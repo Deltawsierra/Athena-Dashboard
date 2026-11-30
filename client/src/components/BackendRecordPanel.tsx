@@ -20,6 +20,7 @@ import {
   BACKEND_RECORD_TITLE, COLLECTING, DIFFERS_FROM_DIRECT, MIRRORED, NOT_MIRRORED, NOT_YET_IN_RECORD, NO_LONGER_ASKED,
   NO_VERDICT_DID_NOT_FINISH, NO_VERDICT_SERVED, PDF_LINK, engagementLine,
 } from "@/lib/backendRecordCopy";
+import { backendVerdictTone } from "@/lib/backendVerdictTone";
 import type { BackendRecordView } from "@shared/backend-record";
 
 /** The engine's and the backend's states for a run that did not finish. */
@@ -30,7 +31,8 @@ function pillOf(backend: BackendRecordView): { tone: StatusTone; text: string } 
   if (backend.collected === null) return { tone: "neutral", text: "not asked yet" };
   if (backend.collected === false) return { tone: backend.watch === "unwatched" ? "neutral" : "progress", text: backend.watch === "unwatched" ? "no longer asked" : "collecting" };
   if (backend.status !== null && DID_NOT_FINISH.has(backend.status)) return { tone: "neutral", text: backend.status };
-  if (backend.verdictLabel !== null || backend.verdict !== null) return { tone: "complete", text: backend.verdictLabel ?? backend.verdict ?? "" };
+  // The words are the backend's; the colour follows its verdict word, and is neutral for one not known here.
+  if (backend.verdictLabel !== null || backend.verdict !== null) return { tone: backendVerdictTone(backend.verdict), text: backend.verdictLabel ?? backend.verdict ?? "" };
   return { tone: "neutral", text: backend.status ?? "collected" };
 }
 
