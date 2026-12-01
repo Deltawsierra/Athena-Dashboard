@@ -51,6 +51,7 @@ import {
   unreadableIn,
 } from "./parts";
 import type { DecisionHistory, DecisionSupport, DecisionTransitionRecord } from "./types";
+import { WITHDRAWN_NOT_MARKED, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
 /** The decision itself. Only READY reads positive; an undecided deployment reads "Not assessed". */
 export function ReleaseDecisionChip({ decision, label }: { decision: string | null; label?: string | null }) {
@@ -164,6 +165,7 @@ function Named({
   testId,
   from,
   lists = [],
+  caveat = null,
 }: {
   title: string;
   count: number;
@@ -171,6 +173,8 @@ function Named({
   testId: string;
   from?: DecisionSupport["claims"];
   lists?: string[];
+  /** Said beside the count, where the count may hold something it should not be read as. */
+  caveat?: string | null;
 }) {
   const unread = lists.reduce((sum, list) => sum + unreadableIn(from, list), 0);
   if (count === 0 && unread === 0) return null;
@@ -179,6 +183,7 @@ function Named({
       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
         {title} ({count})
       </p>
+      {caveat && <p className="text-[11px] text-amber-400" data-testid={`${testId}-caveat`}>{caveat}</p>}
       <ul className="mt-1 space-y-1">{children}</ul>
       {lists.map((list) => (
         <UnreadableRows key={list} from={from} list={list} />
@@ -292,6 +297,8 @@ export function ReleaseGateView({ data, history }: { data: DecisionSupport; hist
     claims.supersededToolContracts.length + claims.authorityChainsBroken.length +
     claims.authorityChainsUnproven.length + claims.authorityChainsMissing.length + claims.effectClassesUnknown.length;
   const unread = HOLDING_LISTS.reduce((sum, list) => sum + unreadableIn(claims, list), 0);
+  // The backend left claims out as withdrawn and does not mark which: a count of the claims it lists may hold one.
+  const withdrawnCaveat = claims.withdrawnNotCounted === undefined || claims.withdrawnNotCounted === 0 ? null : WITHDRAWN_NOT_MARKED;
   return (
     <div className="space-y-4" data-screen="release-gate">
       <Section title="Release decision" icon={<Scale className="h-4 w-4 text-primary" />} testId="decision-section">
@@ -314,6 +321,7 @@ export function ReleaseGateView({ data, history }: { data: DecisionSupport; hist
             {data.note}
           </p>
         )}
+        <WithdrawnNotCounted count={claims.withdrawnNotCounted} />
         <p className="text-[12px] text-muted-foreground">
           The decision is Athena-Backend&apos;s. It is evidence for a release a person decides, not that decision.
         </p>
@@ -341,7 +349,7 @@ export function ReleaseGateView({ data, history }: { data: DecisionSupport; hist
           <Absent testId="nothing-named">The backend names no claim, chain, effect or contract here.</Absent>
         ) : (
           <div className="space-y-3">
-            <Named title="Contradicted claims" count={claims.contradicted.length} testId="claims-contradicted" from={claims} lists={["contradicted"]}>
+            <Named title="Contradicted claims" count={claims.contradicted.length} testId="claims-contradicted" from={claims} lists={["contradicted"]} caveat={withdrawnCaveat}>
               {claims.contradicted.map((c) => (
                 <li key={c.uuid} className="text-[12px] text-muted-foreground">
                   <span className="text-foreground">{c.claimType}</span> — {c.statement}
@@ -354,6 +362,7 @@ export function ReleaseGateView({ data, history }: { data: DecisionSupport; hist
               testId="claims-stale"
               from={claims}
               lists={["stale", "unknown"]}
+              caveat={withdrawnCaveat}
             >
               {[...claims.stale, ...claims.unknown].map((c) => (
                 <li key={c.uuid} className="text-[12px] text-muted-foreground">

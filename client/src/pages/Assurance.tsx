@@ -84,6 +84,7 @@ import type { UnreadableRows as UnreadableCounts } from "@/components/authority/
 import RepairStanding from "@/components/RepairStanding";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
+import { SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
 interface AssuranceStatus {
   configured: boolean;
@@ -6660,6 +6661,8 @@ interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
+  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248). */
+  standing?: string;
 }
 interface DecisionSupport {
   decision: string | null;
@@ -6676,6 +6679,8 @@ interface DecisionSupport {
     supporting: ClaimBrief[];
     /** Rows of a list above the server could not read, by list (server/assurance.ts rowsOf); absent when every row was read. */
     unreadable?: UnreadableCounts;
+    /** Current claim versions the backend left out as withdrawn; absent where none; null when not a count. */
+    withdrawnNotCounted?: number | null;
   };
   note: string;
 }
@@ -6724,6 +6729,7 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
           {claims.map((c) => (
             <li key={c.uuid} className="text-[11px] text-muted-foreground">
               <span className="text-foreground">{c.claimType}</span> — {c.statement}
+              <SupportingStandingMark standing={c.standing} />
             </li>
           ))}
         </ul>
@@ -6750,7 +6756,8 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
         </span>
         {data.claims.retestPending && <span className="text-[11px] text-amber-400">retest pending</span>}
       </div>
-      <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">{data.note}</p>
+      <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground" data-testid="decision-support-note">{data.note}</p>
+      <WithdrawnNotCounted count={data.claims.withdrawnNotCounted} />
       <div className="space-y-2">
         {bucket("Contradicted (holds at needs remediation)", data.claims.contradicted, "text-sev-high", "contradicted")}
         {bucket("Stale", data.claims.stale, "text-amber-400", "stale")}
