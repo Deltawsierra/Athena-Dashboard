@@ -81,6 +81,10 @@ import { cn } from "@/lib/utils";
 import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
+import RepairStanding from "@/components/RepairStanding";
+import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
+import { claimGone, standingView } from "@/lib/claimStanding";
+import { SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
 interface AssuranceStatus {
   configured: boolean;
@@ -138,6 +142,9 @@ interface Finding {
   // What a closure of this finding stands on: the backend closure gate's own
   // verdict (server/assurance.ts AssuranceClosure). Null when it was not served.
   closure?: FindingClosure | null;
+  // What the finding's repair stands on (athena-backend #248, components/RepairStanding.tsx):
+  // absent from an older backend; null when served in a shape the server could not read.
+  repair?: FindingRepair | null;
 }
 interface ClosureRunView { ran: boolean | null; outcome: string | null }
 interface FindingClosure {
@@ -1958,6 +1965,8 @@ function FindingRow({
           remediation "resolved" says someone called the work done, not that the
           finding is closed (Athena-Backend #125 review round 1, F3). */}
       <ClosureStanding closure={f.closure ?? null} closed={f.status === "closed"} />
+      {/* The repair state, the backend's, per property; where it and the displays above disagree, both are said. */}
+      <RepairStanding repair={f.repair} old={{ status: f.status, closureStanding: f.closure?.standing ?? null }} testId={`repair-standing-${f.uuid}`} />
       {/* Remediation workflow (Phase 2.3): the state chip and assignee for
           everyone; the move/assign controls for an admin. Kept on its own row,
           and labelled as workflow, so it never reads as the security verdict. */}
@@ -6144,6 +6153,36 @@ interface Claim {
   lastSeen: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  // How the claim stands now (athena-backend #248; lib/claimStanding.ts): absent from an
+  // older backend, null when served null. Either reads "standing not served", never current.
+  standing?: ClaimStanding | null;
+}
+
+/** A claim's standing, drawn on its row with why (lib/claimStanding.ts). */
+function ClaimStandingLine({ standing }: { standing: ClaimStanding | null | undefined }) {
+  const view = standingView(standing);
+  const tone =
+    view.tone === "gone"
+      ? "border-sev-high/40 bg-sev-high/10 text-sev-high"
+      : view.tone === "narrowed"
+        ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+        : "border-border/50 bg-surface-1/50 text-muted-foreground";
+  return (
+    <div className="mt-1 text-[11px]" data-testid="claim-standing" data-standing={standing?.standing ?? "not-served"}>
+      <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium", tone)} data-testid="text-claim-standing">
+        {view.words}
+      </span>
+      {view.holdsFor && <span className="ml-1.5 text-muted-foreground" data-testid="text-claim-standing-holds-for">{view.holdsFor}</span>}
+      {view.why.length > 0 && (
+        <ul className="mt-0.5 list-disc pl-4 text-muted-foreground" data-testid="text-claim-standing-why">
+          {view.why.map((reason, i) => <li key={i}>Why: {reason}</li>)}
+        </ul>
+      )}
+      {standing?.unreadable && (
+        <p className="text-amber-400/90" data-testid="text-claim-standing-unreadable">Some of what it stands on was served in a shape this console cannot read.</p>
+      )}
+    </div>
+  );
 }
 
 // Mirrors assurance/claims.py `_ALLOWED`; kept in lockstep so the console only
@@ -6505,9 +6544,12 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
             // Own keys only: a status named like an object key ("constructor") has no moves.
             const nextStates = Object.hasOwn(CLAIM_TRANSITIONS, c.status) ? CLAIM_TRANSITIONS[c.status] : [];
             const strengthInput = { ...c, retestDue: retestDue(c) };
-            const { value: strength, basis: strengthBasis } = retestsReading
-              ? claimStrengthWhileReading(c)
-              : { value: claimStrength(strengthInput), basis: claimStrengthBasis(strengthInput) };
+            // A withdrawn or superseded claim supports nothing: it shows no strength, whatever its status reads.
+            const { value: strength, basis: strengthBasis } = claimGone(c.standing)
+              ? { value: "strength —", basis: `No strength: this claim is ${c.standing?.standing}, and supports nothing.` }
+              : retestsReading
+                ? claimStrengthWhileReading(c)
+                : { value: claimStrength(strengthInput), basis: claimStrengthBasis(strengthInput) };
             return (
               <li key={c.uuid} className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -6551,6 +6593,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                   )}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{c.statement}</p>
+                <ClaimStandingLine standing={c.standing} />
                 {c.contradictingSummary && (
                   <p className="mt-1 text-[11px] text-sev-high">{c.contradictingSummary}</p>
                 )}
@@ -6618,6 +6661,8 @@ interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
+  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248). */
+  standing?: string;
 }
 interface DecisionSupport {
   decision: string | null;
@@ -6634,6 +6679,8 @@ interface DecisionSupport {
     supporting: ClaimBrief[];
     /** Rows of a list above the server could not read, by list (server/assurance.ts rowsOf); absent when every row was read. */
     unreadable?: UnreadableCounts;
+    /** Current claim versions the backend left out as withdrawn; absent where none; null when not a count. */
+    withdrawnNotCounted?: number | null;
   };
   note: string;
 }
@@ -6682,6 +6729,7 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
           {claims.map((c) => (
             <li key={c.uuid} className="text-[11px] text-muted-foreground">
               <span className="text-foreground">{c.claimType}</span> — {c.statement}
+              <SupportingStandingMark standing={c.standing} />
             </li>
           ))}
         </ul>
@@ -6708,7 +6756,8 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
         </span>
         {data.claims.retestPending && <span className="text-[11px] text-amber-400">retest pending</span>}
       </div>
-      <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">{data.note}</p>
+      <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground" data-testid="decision-support-note">{data.note}</p>
+      <WithdrawnNotCounted count={data.claims.withdrawnNotCounted} />
       <div className="space-y-2">
         {bucket("Contradicted (holds at needs remediation)", data.claims.contradicted, "text-sev-high", "contradicted")}
         {bucket("Stale", data.claims.stale, "text-amber-400", "stale")}

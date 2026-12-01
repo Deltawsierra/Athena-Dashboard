@@ -51,6 +51,8 @@ import {
   retestCheckLine, retestChecksCount,
 } from "@/lib/backendRecordCopy";
 import type { RetestCheckView } from "@shared/backend-record";
+import type { FindingRepair } from "@shared/repair-and-standing";
+import RepairStanding from "@/components/RepairStanding";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import Rate from "@/components/Rate";
 import Disagreement, { verdictsSplit } from "@/components/Disagreement";
@@ -71,6 +73,10 @@ interface RecordFinding {
   test: { id: string; status: string } | null;
   /** The engine's retest verdicts the backend recorded against it as RETEST CHECKS (latest ten); never closure evidence. */
   retestChecks: RetestCheckView[];
+  /** The closure gate's verdict, as relayed; null or absent when not served. */
+  closure?: { standing: string } | null;
+  /** What its repair stands on (athena-backend #248): absent from an older backend; null when not readable. */
+  repair?: FindingRepair | null;
 }
 interface ClientRecordFindings {
   clientId: string; engagementId: number | null; deployments: Array<{ uuid: string; name: string }>; findings: RecordFinding[]; readAt: string;
@@ -171,10 +177,10 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground" data-testid="text-risks-backend-empty">{RISKS_BACKEND_EMPTY}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left">
+          <table className="w-full min-w-[1140px] text-left">
             <thead>
               <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                {["Severity", "Finding", "Status", "Deployment", "Engine run", "Scan", RETEST_CHECKS_COLUMN].map((h) => (
+                {["Severity", "Finding", "Status", "Repair", "Deployment", "Engine run", "Scan", RETEST_CHECKS_COLUMN].map((h) => (
                   <th key={h} className="px-3 py-2 font-medium">{h}</th>
                 ))}
               </tr>
@@ -187,6 +193,14 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                     <td className="px-3 py-2.5"><SeverityPill severity={severityFrom(one.severity)} /></td>
                     <td className="px-3 py-2.5 text-[12px] text-foreground" data-testid="text-record-finding-title">{one.title}</td>
                     <td className="px-3 py-2.5"><StatusPill tone="neutral">{one.statusLabel || one.status}</StatusPill></td>
+                    {/* The backend's repair state, per property; where it and the status or the closure gate disagree, both are said. */}
+                    <td className="min-w-[220px] px-3 py-2.5 align-top" data-testid={`cell-record-finding-repair-${one.uuid}`}>
+                      {one.repair === undefined ? (
+                        <span className="text-[12px] text-muted-foreground">not served</span>
+                      ) : (
+                        <RepairStanding repair={one.repair} old={{ status: one.status, closureStanding: one.closure?.standing ?? null }} testId={`record-finding-repair-${one.uuid}`} />
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{deployment?.name ?? "—"}</td>
                     <td className="athena-mono px-3 py-2.5 text-[12px] text-muted-foreground" data-testid="text-record-finding-run">
                       {one.engineRunId !== null ? engineRunRef(one.engineRunId) : "—"}

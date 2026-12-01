@@ -179,6 +179,8 @@ export interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
+  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248). */
+  standing?: string;
 }
 
 export interface DecisionSupport {
@@ -206,6 +208,8 @@ export interface DecisionSupport {
     effectClassesUnknown: ConsequentialEffect[];
     /** Rows of a list above the server could not read, by list; absent when every row was read. */
     unreadable?: UnreadableRows;
+    /** Current claim versions the backend left out as withdrawn (athena-backend #248); absent where none; null when not a count. */
+    withdrawnNotCounted?: number | null;
   };
   note: string;
 }
