@@ -216,7 +216,8 @@ function Limit({ approval }: { approval: BindingApproval }) {
   if (approval.maxTargets === null && approval.windowS === null) return <Absent testId="approval-limit">names no limit per window</Absent>;
   return (
     <span data-testid="approval-limit" className="text-foreground">
-      at most {approval.maxTargets ?? "(not served)"} targets per {approval.windowS ?? "(not served)"} s
+      at most {approval.maxTargets ?? "(not served)"} {approval.maxTargets === 1 ? "target" : "targets"} per{" "}
+      {approval.windowS ?? "(not served)"} s
     </span>
   );
 }
