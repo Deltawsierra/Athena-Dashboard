@@ -790,8 +790,16 @@ function CommandConsole({
   const draftJson = JSON.stringify(draft, null, 2);
   const cli = `mythos-failsafe sign --key YOUR_KEY.key --key-id YOUR_KEY_ID --draft draft.json`;
 
+  // Not for a stop in force (said first) nor one a start lifted: the engine is no longer answered it.
+  const fullySigned = Boolean(data) && command.status === "ready" && command.inForce === undefined && command.liftedAt === undefined;
+
+  // Three parts, so the dialog is never taller than the window (ui/dialog.tsx bounds it): what the command is
+  // and how many have signed stays in view above, the buttons stay in view below, and only the steps between
+  // them scroll. The dialog used to grow with its steps and was centred, so on a window about 800 px high its
+  // title and the signature count were off-screen above, where no scroll reached them.
   return (
-    <div className="space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-5" data-testid="command-console">
+      <div className="shrink-0 space-y-5" data-testid="command-console-head">
       {notices}
       {unread}
       {data && (
@@ -838,16 +846,6 @@ function CommandConsole({
         </span>
       </div>
 
-      {/* Not for a stop in force (said above, first) nor one a start lifted: the engine is no longer answered it. */}
-      {command.status === "ready" && command.inForce === undefined && command.liftedAt === undefined && (
-        <GlassCard ruling bodyClassName="flex items-start gap-3">
-          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
-          <p className="text-sm text-foreground/90">
-            Fully signed. The engine will verify the signatures itself and apply this on its next poll.
-            Nothing on this server can make it act sooner.
-          </p>
-        </GlassCard>
-      )}
       </>
       )}
       {!data && (
@@ -855,6 +853,21 @@ function CommandConsole({
           {actionLabel(command.action)}{" "}
           <span className="athena-mono text-xs text-muted-foreground">· {command.engineId}</span>
         </div>
+      )}
+      </div>
+
+      {/* The one part that scrolls. With steps to sign it keeps a least height, so on a window too short for all
+          three parts the dialog itself scrolls (ui/dialog.tsx) and nothing is out of reach. */}
+      {(fullySigned || open) && (
+      <div className={cn("flex-1 space-y-5 overflow-y-auto pr-1", open && "min-h-[8rem]")} data-testid="command-console-steps">
+      {fullySigned && (
+        <GlassCard ruling bodyClassName="flex items-start gap-3">
+          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
+          <p className="text-sm text-foreground/90">
+            Fully signed. The engine will verify the signatures itself and apply this on its next poll.
+            Nothing on this server can make it act sooner.
+          </p>
+        </GlassCard>
       )}
 
       {open && (
@@ -934,7 +947,11 @@ function CommandConsole({
           </div>
         </>
       )}
+      </div>
+      )}
 
+      {/* Cancel, Close and Submit signature: in view whatever the window's height, never below a scroll. */}
+      <div className="shrink-0 space-y-5" data-testid="command-console-actions">
       <Divider className="my-1" />
       <div className="flex flex-wrap justify-between gap-3">
         {data && command.inForce === true ? (
@@ -973,6 +990,7 @@ function CommandConsole({
             </Button>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
@@ -1694,8 +1712,9 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
 
       {/* ---- command console ---- */}
       <Dialog open={openUuid !== null} onOpenChange={(open) => !open && setOpenUuid(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        {/* A column, so the console's steps are the part that scrolls and the title stays in view (CommandConsole). */}
+        <DialogContent className="flex max-w-2xl flex-col" data-testid="dialog-failsafe-command">
+          <DialogHeader className="shrink-0">
             <DialogTitle>Failsafe command</DialogTitle>
             <DialogDescription>
               Sign out of band and relay the signatures. The engine verifies every command itself.

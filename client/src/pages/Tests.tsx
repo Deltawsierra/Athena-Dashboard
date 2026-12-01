@@ -53,6 +53,7 @@ import {
   DASHBOARD_DIRECT, SOURCE_FILTER_ALL, SOURCE_FILTER_BACKEND, SOURCE_FILTER_DIRECT, SOURCE_FILTER_LABEL, SOURCE_FILTER_NONE,
 } from "@/lib/sourceLabels";
 import { ADOPTED_FROM_RECORD, NOT_LINKED_TO_CLIENT, RECORD_PENDING_PILL, recordPill } from "@/lib/backendRecordCopy";
+import { backendVerdictTone } from "@/lib/backendVerdictTone";
 
 /**
  * The row's pill for where a scan's record is (lib/sourceLabels.ts,
@@ -61,13 +62,14 @@ import { ADOPTED_FROM_RECORD, NOT_LINKED_TO_CLIENT, RECORD_PENDING_PILL, recordP
  * not finish, "pending" before -- and this dashboard's direct record for a scan
  * it dispatched itself. None for a test no engine run stands behind.
  */
-function recordSourcePill(test: Test): { tone: StatusTone; text: string; source: "backend" | "direct" } | null {
+export function recordSourcePill(test: Pick<Test, "findings">): { tone: StatusTone; text: string; source: "backend" | "direct" } | null {
   if (backendScanIdOf(test.findings) !== null) {
     const snapshot = (test.findings as { backend?: { status?: unknown; verdict?: unknown; verdictLabel?: unknown } }).backend;
     if (snapshot && typeof snapshot.status === "string") {
       const label = typeof snapshot.verdictLabel === "string" ? snapshot.verdictLabel
         : typeof snapshot.verdict === "string" ? snapshot.verdict : snapshot.status;
-      return { tone: typeof snapshot.verdict === "string" ? "complete" : "neutral", text: recordPill(label), source: "backend" };
+      // The colour follows the backend's verdict word (lib/backendVerdictTone.ts): never green for a verdict that is not READY.
+      return { tone: backendVerdictTone(snapshot.verdict), text: recordPill(label), source: "backend" };
     }
     return { tone: "progress", text: RECORD_PENDING_PILL, source: "backend" };
   }
