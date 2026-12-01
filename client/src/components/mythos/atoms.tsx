@@ -78,13 +78,18 @@ export function SeverityPill({ severity }: { severity: Severity }) {
 }
 
 /* --- status pill (semantic tones) -------------------------------------- */
-export type StatusTone = "complete" | "progress" | "approved" | "passed" | "review" | "neutral";
+// "attention" and "critical" are for a state that asks for work or stands against
+// going on (a backend verdict of NEEDS_REMEDIATION or BLOCKED, lib/backendVerdictTone.ts):
+// neither is ever drawn in the green of a completed run.
+export type StatusTone = "complete" | "progress" | "approved" | "passed" | "review" | "attention" | "critical" | "neutral";
 const STATUS_TONE: Record<StatusTone, string> = {
   complete: "emerald",
   approved: "emerald",
   passed: "emerald",
   progress: "amber",
   review: "sky",
+  attention: "orange",
+  critical: "red",
   neutral: "zinc",
 };
 export function StatusPill({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
@@ -92,10 +97,15 @@ export function StatusPill({ tone, children }: { tone: StatusTone; children: Rea
     emerald: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
     amber: "text-amber-400 border-amber-500/30 bg-amber-500/10",
     sky: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+    orange: "text-orange-400 border-orange-500/30 bg-orange-500/10",
+    red: "text-sev-high border-sev-high/40 bg-sev-high/10",
     zinc: "text-muted-foreground border-border/60 bg-surface-1/50",
   };
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium", map[STATUS_TONE[tone]])}>
+    <span
+      className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium", map[STATUS_TONE[tone]])}
+      data-tone={tone}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {children}
     </span>
