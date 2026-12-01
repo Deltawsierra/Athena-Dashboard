@@ -74,6 +74,8 @@ type Thread = {
   closing: boolean;
   closed: (() => void) | null;
   ending: Promise<void> | null;
+  /** Its ending has been logged (it is said once, whichever of its signs came first). */
+  endSaid: boolean;
 };
 
 /** The tests table's columns: an answer that is a row of it (or a list of them) is a test this process now holds. */
@@ -132,6 +134,13 @@ function refusal(message: string, said: string): Error {
  *     as not known to be written, and never sent again.
  *   - A thread that ends refuses every call it held, at once, as not known
  *     (to be written); the next call starts a new one. Nothing is retried.
+ *     "At once" is when the thread says it is ending (store-worker.ts), or
+ *     an exception nothing caught there reaches here ('error'), whichever is
+ *     first -- not its 'exit' event, which comes once its ending is over:
+ *     closing the database (a checkpoint of the log, and its sync) and its
+ *     checkpointer thread stopping took 2,695 ms on Windows CI, and the calls
+ *     held waited for it, the reads past 2 s for their own time. The 'exit'
+ *     still refuses whatever is left (a thread that could not say so).
  *   - updateTestWith's change runs here, on the loop, by compare and swap
  *     (updateTestWith).
  *
@@ -402,7 +411,7 @@ export class StoreClient {
       ? new Worker(REQUIRE_THE_ENTRY, { eval: true, workerData })
       : new Worker(this.file.entry, { workerData });
     const thread: Thread = {
-      worker, ready: false, startLate: false, startTimer: null, waiting: [], pending: new Map(), failed: null, closing: false, closed: null, ending: null,
+      worker, ready: false, startLate: false, startTimer: null, waiting: [], pending: new Map(), failed: null, closing: false, closed: null, ending: null, endSaid: false,
     };
     this.thread = thread;
     thread.startTimer = setTimeout(() => {
@@ -417,25 +426,42 @@ export class StoreClient {
     worker.on("message", (message: unknown) => this.answer(thread, message));
     worker.on("error", (cause: unknown) => {
       thread.failed = cause instanceof Error ? cause.message : String(cause);
+      // An exception nothing caught: the thread is ending (its 'exit' comes once that is over).
+      this.ended(thread, `it failed: ${thread.failed}`);
     });
     worker.on("exit", (code: number) => {
       forget();
-      if (thread.startTimer) clearTimeout(thread.startTimer);
-      if (this.thread === thread) this.thread = null;
-      const why = thread.closing ? "it was closed" : thread.failed ? `it failed: ${thread.failed}` : `it exited with code ${code}`;
-      const waiting = thread.waiting;
-      thread.waiting = [];
-      for (const call of waiting) this.refuse(call, `the store's worker thread ended before it started (${why})`, false);
-      for (const call of Array.from(thread.pending.values())) {
-        if (call.timer) clearTimeout(call.timer);
-        if (!call.settled) this.refuse(call, `the store's worker thread ended before it answered (${why})`, true);
-        call.late?.reject(refusal(`the store's worker thread ended before it answered (${why}): ${call.method}, what it reads is not known`,
-          "the store did not answer; nothing was read"));
-      }
-      thread.pending.clear();
-      if (!thread.closing) console.error(`[db] the store's worker thread ended (${why}); the next call starts a new one`);
+      this.ended(thread, thread.failed ? `it failed: ${thread.failed}` : `it exited with code ${code}`);
     });
     return thread;
+  }
+
+  /**
+   * The thread is ending, or has ended: every call it held is refused now, as
+   * not known (to be written), and none is sent to it again; the next call
+   * starts a new thread, while this one may still be ending. Called when the
+   * thread says it is ending, on an 'error', and on its 'exit': the first
+   * refuses, the others find nothing left.
+   */
+  private ended(thread: Thread, cause: string): void {
+    if (thread.startTimer) clearTimeout(thread.startTimer);
+    thread.startTimer = null;
+    if (this.thread === thread) this.thread = null;
+    const why = thread.closing ? "it was closed" : cause;
+    const waiting = thread.waiting;
+    thread.waiting = [];
+    for (const call of waiting) this.refuse(call, `the store's worker thread ended before it started (${why})`, false);
+    const held = Array.from(thread.pending.values());
+    thread.pending.clear();
+    for (const call of held) {
+      if (call.timer) clearTimeout(call.timer);
+      call.timer = null;
+      if (!call.settled) this.refuse(call, `the store's worker thread ended before it answered (${why})`, true);
+      call.late?.reject(refusal(`the store's worker thread ended before it answered (${why}): ${call.method}, what it reads is not known`,
+        "the store did not answer; nothing was read"));
+    }
+    if (!thread.closing && !thread.endSaid) console.error(`[db] the store's worker thread ended (${why}); the next call starts a new one`);
+    thread.endSaid = true;
   }
 
   private send(thread: Thread, call: Call): void {
@@ -479,7 +505,7 @@ export class StoreClient {
   private answer(thread: Thread, message: unknown): void {
     if (message === null || typeof message !== "object") return;
     const said = message as {
-      ready?: boolean; closed?: boolean; mirror?: Mirror; id?: number;
+      ready?: boolean; closed?: boolean; ending?: unknown; mirror?: Mirror; id?: number;
       result?: unknown; error?: StoreErrorMessage; rows?: unknown[]; more?: boolean;
     };
     if (said.mirror) mirror(said.mirror);
@@ -496,6 +522,10 @@ export class StoreClient {
     }
     if (said.closed) {
       thread.closed?.();
+      return;
+    }
+    if ("ending" in said) {
+      this.ended(thread, `it is exiting with code ${String(said.ending)}`);
       return;
     }
     if (typeof said.id !== "number") return;
