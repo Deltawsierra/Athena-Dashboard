@@ -165,4 +165,27 @@ describe("the store's worker thread ends with calls in flight", () => {
       await close(dash);
     }
   }, 60_000);
+
+  it("a close sent to a thread its disk holds ends once the thread has ended, not at the close's own 5 s", async () => {
+    const dash = await aDashboard("the-thread-ends-while-it-closes");
+    const { store } = around;
+    try {
+      let holding = false;
+      store.onHeld = () => { holding = true; };
+      store.holdFor(HELD_MS);
+      const read = dash.storage.getAllClients().then(() => "answered", () => "refused");
+      await until(() => holding, (one) => one, 5_000);
+      // The close goes to the thread, which its disk holds: it cannot answer it.
+      const closing = (dash.storage as unknown as { close(): Promise<void> }).close().then(() => Date.now());
+      const exited = await store.endTheStoreThread();
+      const closedAt = await closing;
+      console.log(`[the thread ends while it closes] the close was over ${closedAt - exited} ms after the thread said it was exiting`);
+      expect(await read).toBe("refused");
+      expect(closedAt - exited, "the close waited for its own time, not the thread's end").toBeLessThan(1_000);
+    } finally {
+      store.holdFor(0);
+      store.onHeld = null;
+      await close(dash);
+    }
+  }, 60_000);
 });

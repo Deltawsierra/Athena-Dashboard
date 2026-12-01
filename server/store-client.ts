@@ -373,6 +373,8 @@ export class StoreClient {
       // A thread whose statement the disk holds may not get to it: it is ended anyway.
       const timer = setTimeout(end, 5_000);
       thread.closed = end;
+      // A thread that ends meanwhile (or has) has nothing to close: done once it has, not at the 5 s.
+      thread.worker.once("exit", end);
       try {
         thread.worker.postMessage({ close: true });
       } catch {
