@@ -19,7 +19,7 @@
  * not open, and the all-clear says it does not count them.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
   AlertTriangle,
@@ -52,6 +52,7 @@ import {
 } from "@/lib/backendRecordCopy";
 import type { RetestCheckView } from "@shared/backend-record";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
+import Rate from "@/components/Rate";
 import { isOpenStatus, untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 
 /* ---- live types (subset of the API shapes) ---------------------------- */
@@ -110,7 +111,7 @@ const RIPPLE = [
   { icon: UserX, text: "Reputational damage and customer churn" },
 ];
 
-function Donut({ segments, center, sub }: { segments: { value: number; color: string }[]; center: string; sub: string }) {
+function Donut({ segments, center, sub }: { segments: { value: number; color: string }[]; center: ReactNode; sub: string }) {
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const r = 52, c = 2 * Math.PI * r;
   let offset = 0;
@@ -347,9 +348,25 @@ export default function Risks() {
       status: STATUS_TONE[f.status] ?? { label: humanize(f.status), tone: "neutral" as StatusTone },
     }));
 
-  // A share of nothing is not 0%: with no findings on record, or none in hand,
-  // there is no remediated share to show.
-  const fixedPct = ready && findings.length > 0 ? `${Math.round(((counts.fixed ?? 0) / findings.length) * 100)}%` : "—";
+  // A share of nothing is not 0%: with no findings in hand there is no
+  // remediated share to show ("—"), and with none on record it is not known.
+  // Read from the one list, numerator and denominator alike; unknown: a finding
+  // in no status this screen reads.
+  const fixedPct: ReactNode = ready
+    ? (
+      <Rate
+        counts={{
+          numerator: findings.filter((f) => f.status === "fixed").length,
+          denominator: findings.length,
+          unknown: findings.filter((f) => !Object.hasOwn(STATUS_TONE, f.status)).length,
+        }}
+        of="findings fixed"
+        compact
+        figureClassName="athena-figure text-[20px] font-semibold text-foreground"
+        testId="risks-fixed-rate"
+      />
+    )
+    : "—";
   const remediation = [
     { label: "Fixed", value: counts.fixed ?? 0, cls: "bg-emerald-400", color: "hsl(150 60% 55%)" },
     { label: "Acknowledged", value: counts.acknowledged ?? 0, cls: "bg-sky-400", color: "hsl(205 80% 60%)" },

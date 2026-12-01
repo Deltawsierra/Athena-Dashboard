@@ -63,6 +63,7 @@ import { useSearch } from "wouter";
 import PageHero from "@/components/mythos/PageHero";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
+import { ServedRate } from "@/components/Rate";
 import { Divider } from "@/components/mythos/Ornament";
 import {
   AssetClassChip,
@@ -3983,10 +3984,11 @@ function PostureBandChip({ band }: { band: string | null }) {
 }
 
 // A ratio the backend reports as a TRUE ratio of two real counts, or null when
-// there was no basis to compute it (a zero denominator). Rendered as a percent,
-// or an em-dash when null — NEVER a fake 0%, which would read as measured.
-function ratioPct(ratio: number | null): string {
-  return ratio === null ? "—" : `${Math.round(ratio * 100)}%`;
+// there was no basis to compute it (a zero denominator). Drawn by ServedRate:
+// "not known" when null, NEVER a fake 0%, and beside it that the counts it was
+// computed from are not served (none of these ratios comes with its own).
+function ratioPct(ratio: number | null, of: string): ReactNode {
+  return <ServedRate ratio={ratio} of={of} />;
 }
 
 // An ordinal assurance-maturity band, worn honestly: it describes how well-
@@ -4531,10 +4533,10 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(assetCoverage.coverageRatio)}</span> classified
+              <span className="text-foreground">{ratioPct(assetCoverage.coverageRatio, "assets classified")}</span> classified
             </span>
             <span>
-              <span className="text-foreground">{ratioPct(assetCoverage.managedRatio)}</span> managed
+              <span className="text-foreground">{ratioPct(assetCoverage.managedRatio, "assets managed")}</span> managed
             </span>
             <span>{assetCoverage.totalAssets} total</span>
           </div>
@@ -4617,7 +4619,7 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            <span className="text-foreground">{ratioPct(remediation.resolutionRatio)}</span>{" "}
+            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow")}</span>{" "}
             resolved-in-workflow{" "}
             <span className="text-muted-foreground/80">
               — a process claim (work called done), not security closure
@@ -4782,7 +4784,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(evidenceFreshness.freshnessRatio)}</span>{" "}
+              <span className="text-foreground">{ratioPct(evidenceFreshness.freshnessRatio, "of evidence within its TTL")}</span>{" "}
               {/* "0-day TTL" was a default leaking into a sentence: it claimed this
                   deployment's evidence expires the instant it is written. When the
                   backend reports no TTL the sentence says so and stops. */}
@@ -4812,7 +4814,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(changeBacklog.needsReassessmentRatio)}</span>{" "}
+              <span className="text-foreground">{ratioPct(changeBacklog.needsReassessmentRatio, "of findings needing reassessment")}</span>{" "}
               needs reassessment
             </span>
             <span>
@@ -4850,7 +4852,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            <span className="text-foreground">{ratioPct(remediation.resolutionRatio)}</span>{" "}
+            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow")}</span>{" "}
             resolved-in-workflow{" "}
             <span className="text-muted-foreground/80">
               — a process claim (a human marked the work done), not a security closure

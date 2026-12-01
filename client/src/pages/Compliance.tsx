@@ -30,6 +30,8 @@ import SampleDataNotice from "@/components/SampleDataNotice";
 import { Divider, Corners } from "@/components/mythos/Ornament";
 import { cn } from "@/lib/utils";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
+import Rate from "@/components/Rate";
+import { rateOf, type RateCounts } from "@/lib/rate";
 import { ASVS_CURRENT_RELEASE, ASVS_MAPPED_VERSION } from "@shared/asvs-edition";
 
 type ControlState = "failing" | "tested" | "not_covered" | "not_run";
@@ -68,18 +70,28 @@ function MappingStatement({ version }: { version: string }) {
   );
 }
 
-function ReadinessDonut({ pct }: { pct: number | string }) {
-  const share = typeof pct === "number" ? pct : 0;
+/**
+ * The tested share, from the mapping's own counts, drawn with them (components/Rate.tsx):
+ * "not known" for a mapping of no requirement, never 0%. `rate` is "…" or "—" while
+ * the mapping is not in hand.
+ */
+function ReadinessDonut({ rate }: { rate: RateCounts | string }) {
+  const reading = typeof rate === "string" ? null : rateOf(rate);
+  const share = reading?.known ? ((rate as RateCounts).numerator as number) / ((rate as RateCounts).denominator as number) : 0;
   const r = 52, c = 2 * Math.PI * r;
   return (
     <div className="relative h-[140px] w-[140px] shrink-0">
       <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
         <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(40 20% 30% / 0.35)" strokeWidth="12" />
         <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(var(--gold))" strokeWidth="12" strokeLinecap="round"
-          strokeDasharray={`${(share / 100) * c} ${c}`} style={{ filter: "drop-shadow(0 0 6px hsl(44 88% 62% / 0.6))" }} />
+          strokeDasharray={`${share * c} ${c}`} style={{ filter: "drop-shadow(0 0 6px hsl(44 88% 62% / 0.6))" }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="athena-figure text-[26px] font-semibold text-foreground">{typeof pct === "number" ? `${pct}%` : pct}</span>
+        {typeof rate === "string" ? (
+          <span className="athena-figure text-[26px] font-semibold text-foreground">{rate}</span>
+        ) : (
+          <Rate counts={rate} of="requirements tested" compact figureClassName="athena-figure text-[20px] font-semibold text-foreground" testId="asvs-tested-rate" />
+        )}
         <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Tested</span>
       </div>
     </div>
@@ -123,9 +135,11 @@ export default function Compliance() {
   // The server reports the edition it mapped against; before it answers, the
   // edition this build's mapping is pinned to -- the same constant it reads.
   const version = summary?.version ?? ASVS_MAPPED_VERSION;
-  const testedPct: number | string = ready
-    ? (total ? Math.round(((summary?.tested ?? 0) / total) * 100) : 0)
-    : count(() => 0);
+  // The tested share of the requirements the mapping lists; with none listed it is not known, never 0%.
+  // Unknown: the requirements no scan reached (not run, or not covered), whose state is not known.
+  const testedRate: RateCounts | string = ready && summary
+    ? { numerator: summary.tested, denominator: total, unknown: summary.notRun + summary.notCovered }
+    : String(count(() => 0));
 
   // show the requirements that matter first: failing, then not-run, then tested
   const orderRank: Record<ControlState, number> = { failing: 0, not_run: 1, tested: 2, not_covered: 3 };
@@ -249,7 +263,7 @@ export default function Compliance() {
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface-1/50 px-2 py-0.5 text-[10px] text-muted-foreground">ASVS {version}</span>
             </div>
             <div className="flex items-center gap-4">
-              <ReadinessDonut pct={testedPct} />
+              <ReadinessDonut rate={testedRate} />
               <ul className="flex-1 space-y-1.5">
                 {legend.map((l) => (
                   <li key={l.label} className="flex items-center gap-2 text-[12px]">

@@ -58,12 +58,12 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
   },
   coverage: {
     rows: [
-      { name: "Customer Support Agent", pct: 100 },
-      { name: "Fraud Detection", pct: 87 },
-      { name: "Document Intelligence", pct: 71 },
-      { name: "Marketing Assistant", pct: 56 },
-      { name: "Internal Knowledge Copilot", pct: 43 },
-      { name: "Code Review Assistant", pct: 38 },
+      { name: "Customer Support Agent", pct: 100.0, rate: { numerator: 8, denominator: 8, unknown: 0 } },
+      { name: "Fraud Detection", pct: 86.6667, rate: { numerator: 13, denominator: 15, unknown: 0 } },
+      { name: "Document Intelligence", pct: 71.4286, rate: { numerator: 5, denominator: 7, unknown: 0 } },
+      { name: "Marketing Assistant", pct: 55.5556, rate: { numerator: 5, denominator: 9, unknown: 0 } },
+      { name: "Internal Knowledge Copilot", pct: 42.8571, rate: { numerator: 3, denominator: 7, unknown: 0 } },
+      { name: "Code Review Assistant", pct: 37.5, rate: { numerator: 3, denominator: 8, unknown: 0 } },
     ],
   },
   attention: {
