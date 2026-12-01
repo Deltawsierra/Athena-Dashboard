@@ -416,8 +416,14 @@ export default function AIHealth() {
               <AnimatedContainer direction="up" delay={0.1}>
                 <Reading
                   testId="reading-success" label="Scans that completed" icon={ShieldCheck} unit="%"
-                  value={latest.successRate}
-                  absent="no scan has finished yet, and 100% of nothing is not a success rate"
+                  // A null rate is not "no scan has finished": the sampler
+                  // leaves it out until one has, but a row written another way
+                  // can carry none, and nothing on this page counts finished
+                  // scans. Not served at all is said as such, never drawn as "%".
+                  value={latest.successRate ?? null}
+                  absent={latest.successRate === undefined
+                    ? "not known: the server did not serve a rate with this reading"
+                    : "not known: this reading carries no rate (the sampler records one once a scan has completed or failed)"}
                 />
               </AnimatedContainer>
               <AnimatedContainer direction="up" delay={0.15}>
