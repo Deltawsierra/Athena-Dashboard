@@ -32,6 +32,7 @@ import { isKeyBug, useKeyedPress } from "@/lib/keyedPress";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { isAdmin } from "@/utils/auth";
 import { retestCheckRecordLine } from "@/lib/backendRecordCopy";
+import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
 import type { PublicUser } from "@shared/schema";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
@@ -332,7 +333,7 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
             title: "Not known to the engine",
             description: `The engine does not know retest run ${result.runId} -- it has ended or never ran -- so nothing was stopped.`,
           }
-          : { title: "Stop sent", description: `The engine accepted the stop for retest run ${result.runId}.` });
+          : stopToast(readStopAnswer(result, `retest run ${result.runId}`)));
     },
     onError: (error: Error) => toast({
       title: "Not stopped",

@@ -43,6 +43,8 @@ import NoStopPanel from "@/components/NoStopPanel";
 import { backendOnly, failsafeOnly, noStopCanBeSent, notKnownToEngine, unfinishedRunOf } from "@/lib/engineRuns";
 import { NOT_KNOWN_LABEL, readingNote, recordedBy } from "@/lib/notKnownCopy";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
+import StopReport, { useStopReports } from "@/components/StopReport";
 import type { Test, Client, Site, CreateTest } from "@shared/schema";
 import { countsNotRecorded, reportedTotal } from "@shared/latest-scans";
 import {
@@ -162,6 +164,7 @@ export default function Tests() {
     isLoading,
     isError: testsFailed,
     error: testsError,
+    dataUpdatedAt: testsReadAt,
   } = useQuery<Test[]>({
     queryKey: ["/api/tests"],
   });
@@ -230,19 +233,22 @@ export default function Tests() {
   // someone else started -- this list showed the scan with Edit and Delete
   // and no way to stop it. The abort route asks the engine and says if it did
   // not stop; nothing here decides that a scan has stopped.
+  // Each Stop's press, the engine's answer, and what the row last reported, kept apart (StopReport).
+  const stopReports = useStopReports();
   const stopMutation = useMutation({
     mutationFn: async (id: string) => {
       const response = await apiRequest("POST", `/api/scans/${id}/abort`, undefined);
-      return (await response.json()) as { stopped: boolean; runId: string; alreadyFinished?: boolean };
+      return (await response.json()) as unknown;
     },
     onSuccess: (result, id) => {
       queryClient.invalidateQueries({ queryKey: [`/api/scans/${id}`] });
       void invalidateTestsAndFindings();
-      toast(result.alreadyFinished
-        ? { title: "Already finished", description: `The engine answered that run ${result.runId} had already ended; nothing was stopped.` }
-        : { title: "Stop sent", description: `The engine accepted the stop for run ${result.runId}.` });
+      const what = runNamedIn(result);
+      stopReports.answered(id, result, what);
+      toast(stopToast(readStopAnswer(result, what)));
     },
-    onError: (error) => {
+    onError: (error, id) => {
+      stopReports.refused(id, error.message);
       toast({ title: "Not stopped", description: error.message, variant: "destructive" });
     },
   });
@@ -726,13 +732,23 @@ export default function Tests() {
                                 {notKnownNoteOf(test)}
                               </p>
                             )}
+                            <StopReport
+                              report={stopReports.reports[test.id]}
+                              status={`its record says ${test.status}`}
+                              readAt={testsReadAt > 0 ? testsReadAt : null}
+                              testId={`stop-report-${test.id}`}
+                            />
                           </div>
                           <div className="flex gap-2">
                             {unfinishedRunOf(test) && !backendOnly(test) && (
                               <Button
                                 size="sm"
                                 variant="destructive"
-                                onClick={() => stopMutation.mutate(test.id)}
+                                onClick={() => {
+                                  // The stop first; the press is recorded after it has been started, never before.
+                                  stopMutation.mutate(test.id);
+                                  stopReports.pressed(test.id);
+                                }}
                                 disabled={stopMutation.isPending && stopMutation.variables === test.id}
                                 data-testid={`button-stop-${test.id}`}
                               >
