@@ -82,7 +82,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, apiRequest, rowsRead, type RowsRead } from "@/lib/queryClient";
 import { UnreadableLists, UnreadableRows, notAListIn, unreadableIn } from "@/components/authority/parts";
 import { cn } from "@/lib/utils";
-import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, readingAgeWords, useNow } from "@/components/ReadingAge";
+import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, readingAgeWords, servedReadTime, useNow } from "@/components/ReadingAge";
 
 /* ---- API shapes (mirror server/failsafe.ts) --------------------------- */
 
@@ -1361,7 +1361,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
         <GlassCard bodyClassName="space-y-2">
           <span className="athena-label">Engine governor</span>
           {/* Its own component, which owns the clock: only this cell re-renders every second. */}
-          <GovernorCell state={state} unread={stateUnread} readAt={stateQ.dataUpdatedAt} />
+          <GovernorCell state={state} unread={stateUnread} readAt={servedReadTime(stateQ.data, stateQ.dataUpdatedAt)} />
         </GlassCard>
         <StatCard
           label="Awaiting signatures"

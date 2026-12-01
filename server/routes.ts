@@ -5718,7 +5718,9 @@ export function registerRoutes(app: Express): void {
     // No engine, no runs: said, not refused, so a page without one shows no error.
     if (!engine.isConfigured()) return void res.json({ runs: [], configured: false });
     try {
-      res.json({ runs: await engine.activeRuns(), configured: true });
+      const runs = await engine.activeRuns();
+      // When this server read the engine's list (ISO): the page ages the list from this, not from when it got it.
+      res.json({ runs, configured: true, readAt: new Date().toISOString() });
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
         return void res.status(503).json({ error: cause.message });

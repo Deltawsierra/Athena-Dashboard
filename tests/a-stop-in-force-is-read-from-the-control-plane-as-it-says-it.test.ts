@@ -357,10 +357,12 @@ describe("7. an older control plane (none of the keys or headers): every answer 
     };
     served.headers = { "X-Failsafe-More": "false" };
     const state = await admin.get("/api/failsafe/state");
+    // Every field as it was, and one of this server's own, whatever the control plane sends: when it read it (readAt).
     expect(state.body).toEqual({
       engineId: "athena-1", engineState: null, engineStateAvailable: false,
       awaitingSignatures: [viewed("standdown-old", "stand_down"), viewed("resume-old", "resume")],
       ready: [viewed("pause-old", "pause", "ready")], recent: [],
+      readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
     });
 
     served.commands = [cmd("pause-old", "pause", "ready")];
