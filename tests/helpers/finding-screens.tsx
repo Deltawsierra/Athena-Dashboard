@@ -113,6 +113,22 @@ function mountSeeded(ui: ReactElement, seed: Array<[unknown[], unknown]>) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
+/**
+ * A finding's repair (athena-backend #248) carrying the planted text everywhere the
+ * backend serves text: a property's name, a not-applicable reason, who recorded it.
+ */
+function plantedRepair(p: Planted) {
+  const row = {
+    property: p.text, state: "incomplete", kind: "root_fix", compensatingControl: false, attackRetest: "succeeded",
+    legitimateControl: "succeeded", reason: null, recordedBy: p.text, recordedAt: null, ref: "rv-1",
+  };
+  return {
+    state: "incomplete", basis: "verifications", verified: false,
+    properties: [row, { ...row, ref: "rv-2", state: "not_applicable", kind: "not_applicable", reason: p.text }],
+    retest: { engineRunId: "run-1", verdict: "inconclusive", result: "inconclusive", closes: false, collectedAt: null },
+  };
+}
+
 /* ---- the findings register (Risks, /findings) ---------------------------------- */
 
 export function mountRisks(p: Planted) {
@@ -125,6 +141,7 @@ export function mountRisks(p: Planted) {
     findings: [{
       uuid: "bf1", title: p.text, severity: "high", status: "open", statusLabel: p.text, findingType: p.text,
       deploymentUuid: "d1", scanUuid: null, engineRunId: null, test: null, retestChecks: [],
+      repair: plantedRepair(p),
     }],
   };
   return mountSeeded(<Risks />, [
@@ -236,6 +253,7 @@ export async function mountAssurance(p: Planted) {
     assetUuid: null, assetName: p.text, changeStatus: "new", changeLabel: p.text, ageDays: 3, stale: true,
     receipt: { algorithm: "sha256", digest: "9".repeat(64), evidenceCount: 1 },
     assignee: p.text, remediationState: "triage",
+    repair: plantedRepair(p),
     closure: {
       standing: "not_closable", retestRequired: true, reasons: [p.text],
       evidence: {

@@ -81,6 +81,8 @@ import { cn } from "@/lib/utils";
 import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
+import RepairStanding from "@/components/RepairStanding";
+import type { FindingRepair } from "@shared/repair-and-standing";
 
 interface AssuranceStatus {
   configured: boolean;
@@ -138,6 +140,9 @@ interface Finding {
   // What a closure of this finding stands on: the backend closure gate's own
   // verdict (server/assurance.ts AssuranceClosure). Null when it was not served.
   closure?: FindingClosure | null;
+  // What the finding's repair stands on (athena-backend #248, components/RepairStanding.tsx):
+  // absent from an older backend; null when served in a shape the server could not read.
+  repair?: FindingRepair | null;
 }
 interface ClosureRunView { ran: boolean | null; outcome: string | null }
 interface FindingClosure {
@@ -1958,6 +1963,8 @@ function FindingRow({
           remediation "resolved" says someone called the work done, not that the
           finding is closed (Athena-Backend #125 review round 1, F3). */}
       <ClosureStanding closure={f.closure ?? null} closed={f.status === "closed"} />
+      {/* The repair state, the backend's, per property; where it and the displays above disagree, both are said. */}
+      <RepairStanding repair={f.repair} old={{ status: f.status, closureStanding: f.closure?.standing ?? null }} testId={`repair-standing-${f.uuid}`} />
       {/* Remediation workflow (Phase 2.3): the state chip and assignee for
           everyone; the move/assign controls for an admin. Kept on its own row,
           and labelled as workflow, so it never reads as the security verdict. */}
