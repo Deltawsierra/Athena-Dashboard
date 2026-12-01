@@ -674,7 +674,10 @@ export default function AthenaScan() {
                   {scan.state}
                 </span>
               </div>
-              <h2 className="mt-3 break-all text-xl font-semibold text-foreground">{target || "—"}</h2>
+              {/* The target this scan's record names, not the form's field: a
+                  scan opened by its link has nothing typed there, and a target
+                  typed after the start is not this scan's. */}
+              <h2 className="mt-3 break-all text-xl font-semibold text-foreground">{recordedTarget?.trim() ? recordedTarget : "—"}</h2>
               <p className="mt-1 text-[13px] text-muted-foreground">{clientName}</p>
               {/* Where this scan is recorded (lib/sourceLabels.ts): here, from the
                   engine; no backend verdict, claim or report applies to it. */}
