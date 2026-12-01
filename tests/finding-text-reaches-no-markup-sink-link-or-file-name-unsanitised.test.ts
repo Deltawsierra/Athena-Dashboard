@@ -81,6 +81,17 @@ describe("a saved file's name from finding text (safeFileName)", () => {
     expect(safeFileName("<script>alert(1)</script>.json")).toBe("_script_alert(1)__script_.json");
   });
 
+  it("removes a lone high surrogate and a lone low surrogate, and keeps a valid pair", () => {
+    expect(safeFileName("a\uD83Db.json")).toBe("ab.json");
+    expect(safeFileName("a\uDE00b.json")).toBe("ab.json");
+    expect(safeFileName("a\uD83D\uDE00b.json")).toBe("a\uD83D\uDE00b.json");
+  });
+
+  it("is parsed by an engine with no regular-expression lookbehind (no lookbehind in lib/appFile.ts)", () => {
+    const source = readFileSync(join(ROOT, "client", "src", "lib", "appFile.ts"), "utf8");
+    expect(source).not.toMatch(/\(\?<[!=]/);
+  });
+
   it("falls back when nothing is left, and cleans the fallback too", () => {
     expect(safeFileName("‮​...", "incident-pack.json")).toBe("incident-pack.json");
     expect(safeFileName("", "=bad/name.json")).toBe("bad_name.json");

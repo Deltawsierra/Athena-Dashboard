@@ -84,7 +84,9 @@ export const FILE_NAME_MAX = 120;
 export function safeFileName(name: string, fallback = "download"): string {
   let clean = String(name)
     .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]/g, "")
-    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    // A valid pair is matched first and kept; a surrogate left over is alone, and removed.
+    // (No lookbehind and no u flag: an older Safari parses neither, and the build targets below ES6.)
+    .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (found) => (found.length === 2 ? found : ""))
     .replace(/[<>:"/\\|?*]/g, "_")
     .replace(/\s+/g, " ")
     .replace(/^[\s.\-=+@]+/, "")
