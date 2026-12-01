@@ -82,7 +82,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, apiRequest, rowsRead, type RowsRead } from "@/lib/queryClient";
 import { UnreadableLists, UnreadableRows, notAListIn, unreadableIn } from "@/components/authority/parts";
 import { cn } from "@/lib/utils";
-import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, useNow } from "@/components/ReadingAge";
+import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, readingAgeWords, useNow } from "@/components/ReadingAge";
 
 /* ---- API shapes (mirror server/failsafe.ts) --------------------------- */
 
@@ -1314,11 +1314,6 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <GlassCard bodyClassName="space-y-2">
           <span className="athena-label">Engine governor</span>
-          {state && (
-            <p className="text-[11px]">
-              <ReadingAge readAt={stateQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.failsafeState} now={now} testId="text-governor-read-age" />
-            </p>
-          )}
           {!state ? (
             <div>
               <StatusPill tone="neutral">Not read</StatusPill>
@@ -1329,11 +1324,20 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
             <div>
               <StatusPill tone="neutral">Not current</StatusPill>
               <p className="mt-1.5 text-xs text-muted-foreground" data-testid="text-governor-last">
-                last read as {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"}
+                last read as {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"};{" "}
+                <ReadingAge readAt={stateQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.failsafeState} now={now} testId="text-governor-read-age" />
               </p>
             </div>
           ) : state.engineStateAvailable ? (
-            <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>
+            // Current: its age rides in the tooltip and accessible description; past its bound it is said above.
+            <span
+              className="inline-flex"
+              title={readingAgeWords(stateQ.dataUpdatedAt, readingAgeOf(stateQ.dataUpdatedAt, now, STALE_AFTER_MS.failsafeState), STALE_AFTER_MS.failsafeState)}
+              data-testid="text-governor-read-age"
+              data-reading="current"
+            >
+              <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>
+            </span>
           ) : (
             <div>
               <StatusPill tone="neutral">Not reported</StatusPill>
