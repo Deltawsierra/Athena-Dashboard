@@ -82,7 +82,8 @@ import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
 import RepairStanding from "@/components/RepairStanding";
-import type { FindingRepair } from "@shared/repair-and-standing";
+import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
+import { claimGone, standingView } from "@/lib/claimStanding";
 
 interface AssuranceStatus {
   configured: boolean;
@@ -6151,6 +6152,36 @@ interface Claim {
   lastSeen: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  // How the claim stands now (athena-backend #248; lib/claimStanding.ts): absent from an
+  // older backend, null when served null. Either reads "standing not served", never current.
+  standing?: ClaimStanding | null;
+}
+
+/** A claim's standing, drawn on its row with why (lib/claimStanding.ts). */
+function ClaimStandingLine({ standing }: { standing: ClaimStanding | null | undefined }) {
+  const view = standingView(standing);
+  const tone =
+    view.tone === "gone"
+      ? "border-sev-high/40 bg-sev-high/10 text-sev-high"
+      : view.tone === "narrowed"
+        ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+        : "border-border/50 bg-surface-1/50 text-muted-foreground";
+  return (
+    <div className="mt-1 text-[11px]" data-testid="claim-standing" data-standing={standing?.standing ?? "not-served"}>
+      <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium", tone)} data-testid="text-claim-standing">
+        {view.words}
+      </span>
+      {view.holdsFor && <span className="ml-1.5 text-muted-foreground" data-testid="text-claim-standing-holds-for">{view.holdsFor}</span>}
+      {view.why.length > 0 && (
+        <ul className="mt-0.5 list-disc pl-4 text-muted-foreground" data-testid="text-claim-standing-why">
+          {view.why.map((reason, i) => <li key={i}>Why: {reason}</li>)}
+        </ul>
+      )}
+      {standing?.unreadable && (
+        <p className="text-amber-400/90" data-testid="text-claim-standing-unreadable">Some of what it stands on was served in a shape this console cannot read.</p>
+      )}
+    </div>
+  );
 }
 
 // Mirrors assurance/claims.py `_ALLOWED`; kept in lockstep so the console only
@@ -6512,9 +6543,12 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
             // Own keys only: a status named like an object key ("constructor") has no moves.
             const nextStates = Object.hasOwn(CLAIM_TRANSITIONS, c.status) ? CLAIM_TRANSITIONS[c.status] : [];
             const strengthInput = { ...c, retestDue: retestDue(c) };
-            const { value: strength, basis: strengthBasis } = retestsReading
-              ? claimStrengthWhileReading(c)
-              : { value: claimStrength(strengthInput), basis: claimStrengthBasis(strengthInput) };
+            // A withdrawn or superseded claim supports nothing: it shows no strength, whatever its status reads.
+            const { value: strength, basis: strengthBasis } = claimGone(c.standing)
+              ? { value: "strength —", basis: `No strength: this claim is ${c.standing?.standing}, and supports nothing.` }
+              : retestsReading
+                ? claimStrengthWhileReading(c)
+                : { value: claimStrength(strengthInput), basis: claimStrengthBasis(strengthInput) };
             return (
               <li key={c.uuid} className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -6558,6 +6592,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                   )}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{c.statement}</p>
+                <ClaimStandingLine standing={c.standing} />
                 {c.contradictingSummary && (
                   <p className="mt-1 text-[11px] text-sev-high">{c.contradictingSummary}</p>
                 )}
