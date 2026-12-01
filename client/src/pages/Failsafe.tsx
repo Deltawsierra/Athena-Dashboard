@@ -82,6 +82,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, apiRequest, rowsRead, type RowsRead } from "@/lib/queryClient";
 import { UnreadableLists, UnreadableRows, notAListIn, unreadableIn } from "@/components/authority/parts";
 import { cn } from "@/lib/utils";
+import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, useNow } from "@/components/ReadingAge";
 
 /* ---- API shapes (mirror server/failsafe.ts) --------------------------- */
 
@@ -1184,6 +1185,8 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
     refetchInterval: 5_000,
   });
   const state$ = loaded(stateQ);
+  // This page's clock, for the governor's age (components/ReadingAge.tsx). Display only: nothing is gated on it.
+  const now = useNow();
   // Shown only while the status and the state are both in hand: a state read
   // under a status nobody can read now is not shown as current.
   const state = stateReadable && state$.state === "ready" ? state$.data : undefined;
@@ -1311,10 +1314,23 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <GlassCard bodyClassName="space-y-2">
           <span className="athena-label">Engine governor</span>
+          {state && (
+            <p className="text-[11px]">
+              <ReadingAge readAt={stateQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.failsafeState} now={now} testId="text-governor-read-age" />
+            </p>
+          )}
           {!state ? (
             <div>
               <StatusPill tone="neutral">Not read</StatusPill>
               <p className="mt-1.5 text-xs text-muted-foreground">{stateUnread}</p>
+            </div>
+          ) : !isCurrent(readingAgeOf(stateQ.dataUpdatedAt, now, STALE_AFTER_MS.failsafeState)) ? (
+            // A read that hangs keeps its last answer: past its bound it is not the governor now.
+            <div>
+              <StatusPill tone="neutral">Not current</StatusPill>
+              <p className="mt-1.5 text-xs text-muted-foreground" data-testid="text-governor-last">
+                last read as {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"}
+              </p>
             </div>
           ) : state.engineStateAvailable ? (
             <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>

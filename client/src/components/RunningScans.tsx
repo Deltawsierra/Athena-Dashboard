@@ -34,6 +34,7 @@ import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
+import ReadingAge, { STALE_AFTER_MS } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
@@ -102,7 +103,12 @@ export default function RunningScans({ exclude, className }: { exclude: string |
 
   const retests = engineRuns$.state === "ready" ? engineRuns$.data.runs.filter((run) => run.kind === "retest") : [];
   const retestList = retests.length > 0 && (
-    <ul className="mt-3 space-y-2" data-testid="list-running-retests">
+    <>
+    <p className="mt-3 text-[11px]">
+      The engine&apos;s list of live runs:{" "}
+      <ReadingAge readAt={engineRunsQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.engineRuns} testId="running-retests-read-age" />
+    </p>
+    <ul className="mt-1 space-y-2" data-testid="list-running-retests">
       {retests.map((run, index) => (
         <li key={run.stopId ?? `unnamed-${index}`} className="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid={`running-retest-${run.stopId ?? index}`}>
           <div className="min-w-0 text-[13px]">
@@ -144,6 +150,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
         </li>
       ))}
     </ul>
+    </>
   );
   const engineUnread = engineRuns$.state === "error" && (
     <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-retests-unread">
