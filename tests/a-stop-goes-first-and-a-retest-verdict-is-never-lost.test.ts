@@ -542,11 +542,15 @@ describe("the kill switch", () => {
     eng.abort = abortsOf(load(PR71, "at-once-then-stopped"))[0];
     vi.spyOn(storage, "createActivityLog").mockRejectedValue(new Error("database is locked"));
     const engaged = await admin.patch("/api/ai-control").send({ killSwitchEnabled: true });
+    // The answer goes before the records (the owner's ruling of 1 Dec): what they came to is said on the next
+    // read of the switch's state, read once none is being written -- with the mocked failure still in place.
+    const state = await until(async () => (await admin.get("/api/ai-control")).body,
+      (body) => body.killSwitchRecordsBeingWritten === undefined);
     vi.restoreAllMocks();
     try {
       expect(engaged.status).toBe(200);
-      expect(engaged.body.writeFailures.length).toBeGreaterThan(0);
-      expect(engaged.body.writeFailures[0]).toMatch(/could not be written: database is locked/);
+      expect(state.writeFailures.length).toBeGreaterThan(0);
+      expect(state.writeFailures[0]).toMatch(/could not be written: database is locked/);
     } finally {
       await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "operational" });
     }

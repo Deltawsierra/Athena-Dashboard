@@ -545,9 +545,16 @@ export default function Risks() {
             </p>
           </GlassCard>
 
-          <GlassCard hover={false}>
-            <p className="athena-label mb-1">Likely Ripple Effects</p>
-            <p className="mb-3 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60">Illustrative — not from scan data</p>
+          {/* RIPPLE is a fixed list written here, drawn from no finding, scan
+              or target: it sits beside the sharpest real finding, so it says
+              plainly that it is general guidance and not about anything on
+              this screen. Never "likely": that is a judgement nobody made. */}
+          <GlassCard hover={false} data-testid="card-ripple-guidance">
+            <p className="athena-label mb-1">Possible Ripple Effects</p>
+            <p className="mb-3 text-[11px] leading-snug text-muted-foreground" data-testid="text-ripple-guidance">
+              General guidance on what a serious finding can lead to. Not an observation about any finding or target on
+              this screen, and not from scan data.
+            </p>
             <ul className="space-y-3">
               {RIPPLE.map((r) => {
                 const Icon = r.icon;

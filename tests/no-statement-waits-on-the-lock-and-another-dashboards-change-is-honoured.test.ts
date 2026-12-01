@@ -289,8 +289,11 @@ describe("a burst of writes started in one turn of the loop, under a held lock",
       expect(stopAfter).toBeLessThanOrEqual(100);
       expect(answer.status).toBe(200);
       expect(answer.body.writeFailures).toBeUndefined();
-      const records = (await storage.getAllActivityLogs())
+      // The records land after the answer (the owner's ruling of 1 Dec): read until they are in, or 5 s.
+      const kept = async () => (await storage.getAllActivityLogs())
         .filter((one) => (one.details as { via?: string } | null)?.via === "kill_switch");
+      let records = await kept();
+      for (const deadline = Date.now() + 5_000; records.length < 101 && Date.now() < deadline; records = await kept()) await sleep(20);
       expect(records).toHaveLength(101);
     } finally {
       lag?.stop();
