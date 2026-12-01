@@ -83,6 +83,8 @@ import { isSampleMode, overviewSample, SampleModeBanner, SamplePanelLabel } from
 import { cn } from "@/lib/utils";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import { notKnownToEngine } from "@/lib/engineRuns";
+import Rate from "@/components/Rate";
+import type { RateCounts } from "@/lib/rate";
 import { notKnownCount } from "@/lib/notKnownCopy";
 import { untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 import { readScan } from "@shared/latest-scans";
@@ -119,7 +121,7 @@ export interface OverviewModel {
   postureFigures: { value: string | number; label: string }[];
   trend: PanelRows<TrendRow>;
   environments: PanelRows<{ env: string; value: number; tone: string }>;
-  coverage: PanelRows<{ name: string; pct: number | null; detail?: string }>;
+  coverage: PanelRows<{ name: string; pct: number | null; rate: RateCounts | null; detail?: string }>;
   /** How many clients the coverage list shows of how many, and how many have no scan. */
   coverageNote?: string;
   attention: PanelRows<{ name: string; note: string; sev: Severity | null; ago: string | null }>;
@@ -380,10 +382,20 @@ function useLiveOverview(): OverviewModel {
         testList.some((t) => t.siteId === site.id && t.status === "completed"),
       ).length;
       return own.length === 0
-        ? { name: client.name, pct: null, detail: "No sites registered" }
+        ? { name: client.name, pct: null, rate: null, detail: "No sites registered" }
         : {
             name: client.name,
-            pct: Math.round((scanned / own.length) * 100),
+            // For the order and the bar only; the figure is drawn by Rate, with its counts.
+            pct: (scanned / own.length) * 100,
+            // Unknown: a site with no completed scan whose scan the engine does not know, so whether it ran is not known.
+            rate: {
+              numerator: scanned,
+              denominator: own.length,
+              unknown: own.filter((site) =>
+                !testList.some((t) => t.siteId === site.id && t.status === "completed")
+                && testList.some((t) => t.siteId === site.id && notKnownToEngine({ findings: t.findings, status: t.status })),
+              ).length,
+            },
             detail: `${scanned} of ${plural(own.length, "site")} scanned`,
           };
     });
@@ -795,7 +807,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                     <span className="block truncate text-[13px] text-muted-foreground">{p.name}</span>
                     {p.detail && <span className="block text-[11px] text-muted-foreground/70">{p.detail}</span>}
                   </span>
-                  {p.pct === null ? (
+                  {p.pct === null || p.rate === null ? (
                     <span className="text-[12px] text-muted-foreground">—</span>
                   ) : (
                     <div className="flex items-center gap-3">
@@ -805,7 +817,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                           style={{ width: `${p.pct}%`, background: p.pct >= 70 ? undefined : "hsl(var(--muted-foreground) / 0.5)" }}
                         />
                       </div>
-                      <span className="w-9 text-right text-[12px] font-medium text-foreground">{p.pct}%</span>
+                      <Rate counts={p.rate} of="sites scanned" compact className="min-w-9 justify-end" figureClassName="text-right text-[12px] font-medium text-foreground" />
                     </div>
                   )}
                 </li>

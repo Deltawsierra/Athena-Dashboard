@@ -40,6 +40,7 @@ import { Divider } from "@/components/mythos/Ornament";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, scanStartFailureTitle } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
 import { outcomeUnknown, useKeyedPress } from "@/lib/keyedPress";
 import { loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
@@ -270,13 +271,11 @@ export default function AthenaScan() {
   const stop = useMutation({
     mutationFn: async () => {
       const response = await apiRequest("POST", `/api/scans/${testId}/abort`, undefined);
-      return (await response.json()) as { stopped: boolean; alreadyFinished?: boolean };
+      return (await response.json()) as unknown;
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: [`/api/scans/${testId}`] });
-      toast(result.alreadyFinished
-        ? { title: "Already finished", description: "The engine answered that this scan had already ended; nothing was stopped." }
-        : { title: "Stop sent", description: "The engine will send no further request for this scan." });
+      toast(stopToast(readStopAnswer(result, "this scan", "The engine will send no further request for this scan.")));
     },
     onError: (error: Error) =>
       toast({ title: "Not stopped", description: error.message, variant: "destructive" }),
@@ -603,11 +602,10 @@ export default function AthenaScan() {
                 type="button"
                 variant="destructive"
                 onClick={() => stop.mutate()}
-                disabled={stop.isPending}
                 data-testid="button-stop-scan"
               >
                 <Square className="mr-2 h-4 w-4" />
-                {stop.isPending ? "Stopping…" : "Stop"}
+                {stop.isPending ? "Stopping… (press to resend)" : "Stop"}
               </Button>
             )}
             {engine && !engineReady && (

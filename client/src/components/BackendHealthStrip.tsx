@@ -28,6 +28,7 @@ import {
   type UnrecognizedField,
 } from "@shared/backend-health";
 import { cn } from "@/lib/utils";
+import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, useNow } from "@/components/ReadingAge";
 
 export const BACKEND_HEALTH_KEY = ["/api/backend-health"] as const;
 
@@ -193,7 +194,14 @@ export function BackendHealthPanel({ view, problem, problemState }: {
   problem?: string;
   problemState?: BackendHealthState;
 }) {
-  const state: BackendHealthState = view ? view.state : (problemState ?? "unknown");
+  // A reading past its bound on this page's clock (the window slept, or this
+  // page's reads stopped) is not drawn as the state now: "ok", "degraded" and
+  // "uncounted" read unknown, and the age says why (components/ReadingAge.tsx).
+  const now = useNow();
+  const age = view?.readAt ? readingAgeOf(view.readAt, now, STALE_AFTER_MS.backendHealth) : null;
+  const notCurrent = age !== null && !isCurrent(age);
+  const served: BackendHealthState = view ? view.state : (problemState ?? "unknown");
+  const state: BackendHealthState = notCurrent && (served === "ok" || served === "degraded" || served === "uncounted") ? "unknown" : served;
   const detail = view !== null && (
     view.reasons.length > 0 || view.workers.length > 0 || view.unknownWorkers.length > 0
     || view.unrecognized.length > 0 || view.odd.length > 0 || view.message !== null
@@ -218,8 +226,11 @@ export function BackendHealthPanel({ view, problem, problemState }: {
           <span className="text-muted-foreground" data-testid="backend-health-counts-not-reported">counts not reported</span>
         )}
         {view?.readAt && (
-          <span className="text-muted-foreground" data-testid="backend-health-read-at">
-            read {new Date(view.readAt).toLocaleTimeString()}
+          <ReadingAge readAt={view.readAt} staleAfterMs={STALE_AFTER_MS.backendHealth} now={now} testId="backend-health-read-at" />
+        )}
+        {notCurrent && served !== state && (
+          <span className="text-muted-foreground" data-testid="backend-health-last-state">
+            (last read as {STATE_WORDS[served]})
           </span>
         )}
         {view?.reading && <span className="text-muted-foreground">reading now</span>}

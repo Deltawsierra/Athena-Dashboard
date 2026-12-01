@@ -32,6 +32,9 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import NoStopPanel from "@/components/NoStopPanel";
+import StopReport, { useStopReports } from "@/components/StopReport";
+import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
+import ReadingAge, { STALE_AFTER_MS } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
@@ -49,45 +52,63 @@ interface EngineRun {
 export default function RunningScans({ exclude, className }: { exclude: string | null; className?: string }) {
   const { toast } = useToast();
   // Re-read now and then, so a scan started elsewhere shows up here.
-  const tests$ = loaded(useQuery<Test[]>({ queryKey: ["/api/tests"], refetchInterval: 15_000 }));
+  const testsQ = useQuery<Test[]>({ queryKey: ["/api/tests"], refetchInterval: 15_000 });
+  const tests$ = loaded(testsQ);
   const clients$ = loaded(useQuery<Client[]>({ queryKey: ["/api/clients"] }));
   // More often: a retest can be running for as little as the engine's 30 s wait.
-  const engineRuns$ = loaded(useQuery<{ runs: EngineRun[]; configured: boolean }>({
+  const engineRunsQ = useQuery<{ runs: EngineRun[]; configured: boolean }>({
     queryKey: ["/api/engine/runs"], refetchInterval: 5_000,
-  }));
+  });
+  const engineRuns$ = loaded(engineRunsQ);
+  // Each Stop's press, the engine's answer, and what the run last reported, kept apart (StopReport).
+  const scanStops = useStopReports();
+  const retestStops = useStopReports();
+  const readAtOf = (updatedAt: number) => (updatedAt > 0 ? updatedAt : null);
 
   const stopRetest = useMutation({
     mutationFn: async (runId: string) => {
       const response = await apiRequest("POST", `/api/retests/${encodeURIComponent(runId)}/abort`, undefined);
-      return (await response.json()) as { stopped: boolean; runId: string; alreadyFinished?: boolean };
+      return (await response.json()) as unknown;
     },
-    onSuccess: (result) => {
+    onSuccess: (result, runId) => {
       queryClient.invalidateQueries({ queryKey: ["/api/engine/runs"] });
-      toast(result.alreadyFinished
-        ? { title: "Already finished", description: `Retest run ${result.runId} had already ended; nothing was stopped.` }
-        : { title: "Stop sent", description: `The engine accepted the stop for retest run ${result.runId}.` });
+      const read = readStopAnswer(result, `retest run ${runId}`);
+      retestStops.answered(runId, result, `retest run ${runId}`);
+      toast(stopToast(read));
     },
-    onError: (error: Error) => toast({ title: "Not stopped", description: error.message, variant: "destructive" }),
+    onError: (error: Error, runId) => {
+      retestStops.refused(runId, error.message);
+      toast({ title: "Not stopped", description: error.message, variant: "destructive" });
+    },
   });
 
   const stop = useMutation({
     mutationFn: async (testId: string) => {
       const response = await apiRequest("POST", `/api/scans/${testId}/abort`, undefined);
-      return (await response.json()) as { stopped: boolean; runId: string; alreadyFinished?: boolean };
+      return (await response.json()) as unknown;
     },
     onSuccess: (result, testId) => {
       queryClient.invalidateQueries({ queryKey: [`/api/scans/${testId}`] });
       void invalidateTestsAndFindings();
-      toast(result.alreadyFinished
-        ? { title: "Already finished", description: `Run ${result.runId} had already ended; nothing was stopped.` }
-        : { title: "Stop sent", description: `The engine accepted the stop for run ${result.runId}.` });
+      const what = runNamedIn(result);
+      const read = readStopAnswer(result, what);
+      scanStops.answered(testId, result, what);
+      toast(stopToast(read));
     },
-    onError: (error: Error) => toast({ title: "Not stopped", description: error.message, variant: "destructive" }),
+    onError: (error: Error, testId) => {
+      scanStops.refused(testId, error.message);
+      toast({ title: "Not stopped", description: error.message, variant: "destructive" });
+    },
   });
 
   const retests = engineRuns$.state === "ready" ? engineRuns$.data.runs.filter((run) => run.kind === "retest") : [];
   const retestList = retests.length > 0 && (
-    <ul className="mt-3 space-y-2" data-testid="list-running-retests">
+    <>
+    <p className="mt-3 text-[11px]">
+      The engine&apos;s list of live runs:{" "}
+      <ReadingAge readAt={engineRunsQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.engineRuns} testId="running-retests-read-age" />
+    </p>
+    <ul className="mt-1 space-y-2" data-testid="list-running-retests">
       {retests.map((run, index) => (
         <li key={run.stopId ?? `unnamed-${index}`} className="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid={`running-retest-${run.stopId ?? index}`}>
           <div className="min-w-0 text-[13px]">
@@ -95,6 +116,14 @@ export default function RunningScans({ exclude, className }: { exclude: string |
             <p className="text-muted-foreground">
               retest · {run.stopId !== null ? `engine run ${run.stopId}` : "no run id from the engine"} · {run.state}
             </p>
+            {run.stopId !== null && (
+              <StopReport
+                report={retestStops.reports[run.stopId]}
+                status={`the engine lists it as ${run.state}`}
+                readAt={readAtOf(engineRunsQ.dataUpdatedAt)}
+                testId={`stop-report-retest-${run.stopId}`}
+              />
+            )}
           </div>
           {run.stopId !== null ? (
             // Never disabled: a Stop request that hangs must not take away the
@@ -103,7 +132,11 @@ export default function RunningScans({ exclude, className }: { exclude: string |
               type="button"
               variant="destructive"
               size="sm"
-              onClick={() => stopRetest.mutate(run.stopId as string)}
+              onClick={() => {
+                // The stop first; the press is recorded after it has been started, never before.
+                stopRetest.mutate(run.stopId as string);
+                retestStops.pressed(run.stopId as string);
+              }}
               data-testid={`button-stop-retest-run-${run.stopId}`}
             >
               <Square className="mr-2 h-4 w-4" />
@@ -117,6 +150,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
         </li>
       ))}
     </ul>
+    </>
   );
   const engineUnread = engineRuns$.state === "error" && (
     <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-retests-unread">
@@ -196,6 +230,12 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                   {clientName(test.clientId)} · engine run {runId} · {test.status} · started{" "}
                   {new Date(test.startedAt).toLocaleString()}
                 </p>
+                <StopReport
+                  report={scanStops.reports[test.id]}
+                  status={`its record says ${test.status}`}
+                  readAt={readAtOf(testsQ.dataUpdatedAt)}
+                  testId={`stop-report-scan-${test.id}`}
+                />
               </div>
               {backendOnly(test) ? (
                 // Only the backend's Stop reaches this run until a direct read of it succeeds (decision 7).
@@ -205,12 +245,15 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => stop.mutate(test.id)}
-                  disabled={stop.isPending && stop.variables === test.id}
+                  onClick={() => {
+                    // The stop first; the press is recorded after it has been started, never before.
+                    stop.mutate(test.id);
+                    scanStops.pressed(test.id);
+                  }}
                   data-testid={`button-stop-scan-${test.id}`}
                 >
                   <Square className="mr-2 h-4 w-4" />
-                  {stop.isPending && stop.variables === test.id ? "Stopping…" : "Stop"}
+                  {stop.isPending && stop.variables === test.id ? "Stopping… (press to resend)" : "Stop"}
                 </Button>
               )}
             </li>

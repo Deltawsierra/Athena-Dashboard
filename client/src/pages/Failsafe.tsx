@@ -82,6 +82,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, apiRequest, rowsRead, type RowsRead } from "@/lib/queryClient";
 import { UnreadableLists, UnreadableRows, notAListIn, unreadableIn } from "@/components/authority/parts";
 import { cn } from "@/lib/utils";
+import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, readingAgeWords, useNow } from "@/components/ReadingAge";
 
 /* ---- API shapes (mirror server/failsafe.ts) --------------------------- */
 
@@ -1107,6 +1108,54 @@ interface FailsafeProps {
 }
 
 /** The failsafe console page, as the app's route mounts it. */
+/**
+ * The engine governor's cell: not read; not current (a read past its bound,
+ * with what it was last read as and its age); the state, with its age in the
+ * tooltip; or not reported. It owns the clock (useNow), so the second-by-second
+ * re-render is this cell's alone, not the whole console's. Display only:
+ * nothing is gated on the clock.
+ */
+function GovernorCell({ state, unread, readAt }: { state: FailsafeStateView | undefined; unread: string; readAt: number }) {
+  const now = useNow();
+  const age = readingAgeOf(readAt, now, STALE_AFTER_MS.failsafeState);
+  return (
+    <>
+      {!state ? (
+        <div>
+          <StatusPill tone="neutral">Not read</StatusPill>
+          <p className="mt-1.5 text-xs text-muted-foreground">{unread}</p>
+        </div>
+      ) : !isCurrent(age) ? (
+        // A read that hangs keeps its last answer: past its bound it is not the governor now.
+        <div>
+          <StatusPill tone="neutral">Not current</StatusPill>
+          <p className="mt-1.5 text-xs text-muted-foreground" data-testid="text-governor-last">
+            last read as {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"};{" "}
+            <ReadingAge readAt={readAt} staleAfterMs={STALE_AFTER_MS.failsafeState} now={now} testId="text-governor-read-age" />
+          </p>
+        </div>
+      ) : state.engineStateAvailable ? (
+        // Current: its age rides in the tooltip and accessible description; past its bound it is said above.
+        <span
+          className="inline-flex"
+          title={readingAgeWords(readAt, age, STALE_AFTER_MS.failsafeState)}
+          data-testid="text-governor-read-age"
+          data-reading="current"
+        >
+          <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>
+        </span>
+      ) : (
+        <div>
+          <StatusPill tone="neutral">Not reported</StatusPill>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            The engine does not yet publish its live governor state.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function Failsafe() {
   return <FailsafeConsole />;
 }
@@ -1311,21 +1360,8 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <GlassCard bodyClassName="space-y-2">
           <span className="athena-label">Engine governor</span>
-          {!state ? (
-            <div>
-              <StatusPill tone="neutral">Not read</StatusPill>
-              <p className="mt-1.5 text-xs text-muted-foreground">{stateUnread}</p>
-            </div>
-          ) : state.engineStateAvailable ? (
-            <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>
-          ) : (
-            <div>
-              <StatusPill tone="neutral">Not reported</StatusPill>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                The engine does not yet publish its live governor state.
-              </p>
-            </div>
-          )}
+          {/* Its own component, which owns the clock: only this cell re-renders every second. */}
+          <GovernorCell state={state} unread={stateUnread} readAt={stateQ.dataUpdatedAt} />
         </GlassCard>
         <StatCard
           label="Awaiting signatures"

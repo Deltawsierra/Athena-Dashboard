@@ -58,6 +58,49 @@ export function fileNameOf(path: string, fallback: string): string {
   return /\.[A-Za-z0-9]{1,8}$/.test(name) ? name : fallback;
 }
 
+/** The longest file name a save is given: long enough to read, short of every file system's limit. */
+export const FILE_NAME_MAX = 120;
+
+/**
+ * A name a saved file may be given, from text that may have come from a target,
+ * an engine or a finding (a deployment's name, a finding's id, a document's
+ * title): a name, never a path, never a hidden or reordered one, never a
+ * formula a spreadsheet would run when the file is opened from a listing.
+ *
+ *   - control characters, and characters that hide or reorder text (the
+ *     right-to-left override, zero-width marks), are removed: "\u202Egnp.exe"
+ *     would otherwise save as a name that reads "exe.png";
+ *   - path separators and the characters no Windows file name may hold
+ *     (< > : " / \ | ? *) become "_", so a name is never a path;
+ *   - a leading dot, dash, space, or formula character (= + - @) is removed,
+ *     so the name is neither hidden nor read as a formula or an option;
+ *   - trailing dots and spaces are removed (Windows drops them), runs of white
+ *     space become one space, and a reserved device name (CON, NUL, COM1...)
+ *     is prefixed "_";
+ *   - longer than FILE_NAME_MAX, it is cut, keeping its extension.
+ *
+ * Nothing left: `fallback`, cleaned the same way.
+ */
+export function safeFileName(name: string, fallback = "download"): string {
+  let clean = String(name)
+    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]/g, "")
+    // A valid pair is matched first and kept; a surrogate left over is alone, and removed.
+    // (No lookbehind and no u flag: an older Safari parses neither, and the build targets below ES6.)
+    .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (found) => (found.length === 2 ? found : ""))
+    .replace(/[<>:"/\\|?*]/g, "_")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.\-=+@]+/, "")
+    .replace(/[\s.]+$/, "");
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(clean)) clean = `_${clean}`;
+  if (clean.length > FILE_NAME_MAX) {
+    const dot = clean.lastIndexOf(".");
+    const extension = dot > 0 && clean.length - dot <= 9 ? clean.slice(dot) : "";
+    clean = clean.slice(0, FILE_NAME_MAX - extension.length).replace(/[\s.]+$/, "") + extension;
+  }
+  if (clean === "") return fallback === "download" ? "download" : safeFileName(fallback, "download");
+  return clean;
+}
+
 /** How long a saved file's Blob URL is kept before it is revoked: long enough for the download to have read it. */
 export const BLOB_URL_KEPT_MS = 60_000;
 
@@ -90,7 +133,7 @@ export async function saveAppFile(path: string, fileName: string): Promise<void>
     // Never put on the page: a detached link's click starts the download in Chromium.
     const link = document.createElement("a");
     link.href = url;
-    link.download = fileName;
+    link.download = safeFileName(fileName);
     link.click();
   } finally {
     // Later, not now: the download the click starts reads the Blob URL after

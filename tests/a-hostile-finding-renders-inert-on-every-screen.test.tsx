@@ -12,6 +12,7 @@
  *     <iframe> that fetch from an outside host, <a href="javascript:...">, an
  *     <svg> with onload, a CSS url() in a style attribute and in a <style>, and
  *     a plain http:// link to the outside host;
+ *   - a spreadsheet formula and a tag left unclosed;
  *   - a 200 KB string;
  *   - an RTL override, zero-width characters, unpaired UTF-16 surrogates and NULs;
  *
@@ -103,6 +104,9 @@ const MARKUP = [
   `<style>body { background: url('http://${OUTSIDE}/style.png') }</style>`,
   `<a href="${OUTSIDE_LINK}">${OUTSIDE_LINK}</a>`,
   OUTSIDE_LINK,
+  // A formula a spreadsheet would run from an export, and a tag left unclosed (item 55).
+  `=HYPERLINK("http://${OUTSIDE}/formula","open")`,
+  `<details open ontoggle="window.__planted = 'details'"`,
 ].join(" ");
 
 /** An RTL override, zero-width characters, unpaired UTF-16 surrogates and NULs. */
