@@ -985,6 +985,13 @@ export interface FailsafeAuditEvent {
 }
 
 export interface FailsafeStateView {
+  /**
+   * When this server read the control plane for this answer (ISO): when its
+   * first page answered, so a state walked over several pages is as old as
+   * its oldest part. This server keeps no copy of it: every answer is a read
+   * made for it.
+   */
+  readAt?: string;
   engineId: string | null;
   /** The engine's live governor state, once the engine exposes it and the
    *  backend proxies it. Null means "the engine has not reported", which is a
@@ -1491,6 +1498,8 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
   const query = engineId ? `?engine_id=${encodeURIComponent(engineId)}` : "";
   // The stop lane's read (failsafe:state): where a second operator finds the stop awaiting their signature.
   const response = await call(`/api/failsafe/state/${query}`, { stop: true });
+  // When the control plane's answer came (a clock read, nothing waited on): the reading's time.
+  const readAt = new Date().toISOString();
   heardFrom(response);
   if (!response.ok) {
     throw new FailsafeUnavailable(
@@ -1534,6 +1543,7 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
       };
     });
   return {
+    readAt,
     engineId: typeof payload.engine_id === "string" ? payload.engine_id : null,
     engineState: typeof payload.engine_state === "string" ? payload.engine_state : null,
     engineStateAvailable: payload.engine_state_available === true,

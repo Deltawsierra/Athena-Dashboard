@@ -34,7 +34,7 @@ import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
-import ReadingAge, { STALE_AFTER_MS } from "@/components/ReadingAge";
+import ReadingAge, { STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
@@ -56,9 +56,11 @@ export default function RunningScans({ exclude, className }: { exclude: string |
   const tests$ = loaded(testsQ);
   const clients$ = loaded(useQuery<Client[]>({ queryKey: ["/api/clients"] }));
   // More often: a retest can be running for as little as the engine's 30 s wait.
-  const engineRunsQ = useQuery<{ runs: EngineRun[]; configured: boolean }>({
+  const engineRunsQ = useQuery<{ runs: EngineRun[]; configured: boolean; readAt?: string }>({
     queryKey: ["/api/engine/runs"], refetchInterval: 5_000,
   });
+  // When the server read the engine's list, where it says; else when this page's read of it came back.
+  const engineRunsReadAt = servedReadTime(engineRunsQ.data, engineRunsQ.dataUpdatedAt);
   const engineRuns$ = loaded(engineRunsQ);
   // Each Stop's press, the engine's answer, and what the run last reported, kept apart (StopReport).
   const scanStops = useStopReports();
@@ -106,7 +108,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
     <>
     <p className="mt-3 text-[11px]">
       The engine&apos;s list of live runs:{" "}
-      <ReadingAge readAt={engineRunsQ.dataUpdatedAt} staleAfterMs={STALE_AFTER_MS.engineRuns} testId="running-retests-read-age" />
+      <ReadingAge readAt={engineRunsReadAt} staleAfterMs={STALE_AFTER_MS.engineRuns} testId="running-retests-read-age" />
     </p>
     <ul className="mt-1 space-y-2" data-testid="list-running-retests">
       {retests.map((run, index) => (
@@ -120,7 +122,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
               <StopReport
                 report={retestStops.reports[run.stopId]}
                 status={`the engine lists it as ${run.state}`}
-                readAt={readAtOf(engineRunsQ.dataUpdatedAt)}
+                readAt={readAtOf(engineRunsReadAt)}
                 testId={`stop-report-retest-${run.stopId}`}
               />
             )}

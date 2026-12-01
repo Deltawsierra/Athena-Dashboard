@@ -3,8 +3,9 @@
  *
  *   1. the press: this page sent the stop, and when;
  *   2. the engine's answer, as this server relayed it (lib/stopAnswer.ts), and
- *      when this page received it -- the engine's own time of taking it is not
- *      served, and is said not to be;
+ *      when this page received it -- and when this console's server read it,
+ *      where the answer says (its `readAt`); the engine's own time of taking
+ *      it is not served, and is said not to be;
  *   3. what the scan last reported, and when that was read: a read from before
  *      the press is said to be from before it.
  *
@@ -16,12 +17,14 @@
  */
 import { useCallback, useState } from "react";
 
+import { servedReadTime } from "@/components/ReadingAge";
 import { readStopAnswer, type StopAnswerRead } from "@/lib/stopAnswer";
 
 /** One Stop's press and answer, as this page saw them. */
 export interface StopReportState {
   pressedAt: number;
-  answer: { at: number; read: StopAnswerRead } | { at: number; refused: string } | null;
+  /** `servedAt`: when this console's server read the engine's answer, where it said (its readAt); else absent. */
+  answer: { at: number; read: StopAnswerRead; servedAt?: number } | { at: number; refused: string } | null;
 }
 
 /** The record of each Stop pressed on this page, by the id its Stop names. */
@@ -34,9 +37,13 @@ export function useStopReports() {
   }, []);
   const answered = useCallback((id: string, body: unknown, what: string) => {
     const at = Date.now();
+    const servedAt = servedReadTime(body, 0);
     setReports((previous) => ({
       ...previous,
-      [id]: { pressedAt: previous[id]?.pressedAt ?? at, answer: { at, read: readStopAnswer(body, what) } },
+      [id]: {
+        pressedAt: previous[id]?.pressedAt ?? at,
+        answer: { at, read: readStopAnswer(body, what), ...(servedAt > 0 ? { servedAt } : {}) },
+      },
     }));
   }, []);
   const refused = useCallback((id: string, message: string) => {
@@ -70,7 +77,15 @@ export default function StopReport({ report, status, readAt, testId }: {
       <dt>The engine</dt>
       <dd data-testid={testId && `${testId}-engine`} data-engine={answer === null ? "pending" : "refused" in answer ? "refused" : answer.read.engine}>
         {engine}
-        {answer !== null && <> · answer received here at {clock(answer.at)}; the engine&apos;s own time is not served</>}
+        {answer !== null && (
+          <>
+            {" · "}
+            {"servedAt" in answer && answer.servedAt !== undefined && (
+              <span data-testid={testId && `${testId}-served`}>answer read by this console&apos;s server at {clock(answer.servedAt)}; </span>
+            )}
+            answer received here at {clock(answer.at)}; the engine&apos;s own time is not served
+          </>
+        )}
       </dd>
       <dt>Last reported</dt>
       <dd data-testid={testId && `${testId}-reported`}>

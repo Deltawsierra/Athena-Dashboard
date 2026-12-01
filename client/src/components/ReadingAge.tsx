@@ -7,8 +7,8 @@
  * page went on drawing it as current -- the failsafe's governor "running", the
  * backend "ok", the engine's live list -- for as long as the read hung, or the
  * window slept. The age is counted here, on this page's clock, from when the
- * reading was taken (the server's read time where it serves one, else when this
- * page's read of it came back), and re-counted every second.
+ * reading was taken (the server's read time where it serves one, servedReadTime,
+ * else when this page's read of it came back), and re-counted every second.
  *
  * A read time ahead of this machine's clock cannot be aged: it is said as that,
  * and not shown as current. No read time at all is "not read yet".
@@ -47,6 +47,21 @@ export function readTimeOf(readAt: number | string | null | undefined): number |
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
+}
+
+/**
+ * When a reading was taken, in milliseconds: the time this console's server
+ * read it (`readAt`, ISO), where the answer carries one -- the failsafe
+ * state, the engine's runs and status, a stop's answer -- and else
+ * `receivedAt`, when this page's read of it came back (a query's
+ * dataUpdatedAt; 0 when not read), as before the server served one. A
+ * reading's age is then the reading's, not how long ago this page received
+ * it: a read the server took late in a slow answer is not made younger.
+ */
+export function servedReadTime(served: unknown, receivedAt: number): number {
+  const readAt = served !== null && typeof served === "object" ? (served as { readAt?: unknown }).readAt : undefined;
+  const at = typeof readAt === "string" ? readTimeOf(readAt) : null;
+  return at !== null && at > 0 ? at : receivedAt;
 }
 
 /** How old a reading is, and whether it is past `staleAfterMs`. Exactly at the bound is still current. */

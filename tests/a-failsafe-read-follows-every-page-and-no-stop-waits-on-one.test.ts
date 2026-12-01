@@ -415,9 +415,11 @@ describe("2. a list is complete only when its last page said no more; a walk cut
     served.state = [{ body: { engine_id: "athena-1", engine_state: "running", engine_state_available: true,
       awaiting_signatures: [cmd("old-1", "pause")], ready: [], recent: [], more: true }, more: "true" }];
     const cut = await listed();
+    // Every field as before, and this server's own read time (readAt), whatever the control plane sends.
     expect(cut).toEqual({
       engineId: "athena-1", engineState: "running", engineStateAvailable: true,
       awaitingSignatures: [expect.objectContaining({ uuid: "old-1" })], ready: [], recent: [], more: true,
+      readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
     });
     expect(pageReads("/api/failsafe/state/")).toHaveLength(1);
     served.state = [{ body: { engine_id: "athena-1", engine_state: "running", engine_state_available: true,

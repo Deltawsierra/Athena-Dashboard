@@ -316,7 +316,7 @@ describe("athena-engine #71: a verdict is filed, a status never is", () => {
     engineState.abort = aborting;
     const stop = await agent.post(`/api/retests/${res.body.engineRunId}/abort`);
     expect(stop.status).toBe(200);
-    expect(stop.body).toEqual({ stopped: true, runId: accepted.run_id });
+    expect(stop.body).toEqual({ stopped: true, runId: accepted.run_id, readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) });
     expect(calls.map((one) => one.line)).toContain(`POST /api/scans/${accepted.run_id}/abort`);
 
     expect(await checksOf(finding.id)).toEqual([]);

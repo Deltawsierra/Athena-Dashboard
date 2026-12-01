@@ -55,6 +55,18 @@ export function serveStore(dispatch: StoreDispatch): void {
     }
     return Object.keys(out).length > 0 ? out : undefined;
   };
+  // A thread that ends -- process.exit, or an exception nothing caught -- says so as it begins to, before
+  // anything else: its ending is not instant (it closes the database, a checkpoint of the log and its sync, and
+  // waits for its checkpointer thread to stop), and its 'exit' event comes only once that is over. The client
+  // refuses every call this thread holds on this (store-client.ts), not on the 'exit'. Its calls run here no
+  // more: this is the last thing this thread's JavaScript does.
+  process.on("exit", (code) => {
+    try {
+      port.postMessage({ ending: code });
+    } catch {
+      // The port is gone: the 'exit' event says it instead.
+    }
+  });
   try {
     openDatabase();
   } catch (cause) {

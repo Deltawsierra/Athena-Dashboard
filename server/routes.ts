@@ -4576,6 +4576,10 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
 
+    // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
+    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    const readAt = new Date().toISOString();
+
     // The engine's answer, not an assumption. Recording "aborted" on a stop
     // the engine did not accept would be the record saying a scan halted when
     // it is still running against somebody's system -- and a run that had
@@ -4590,8 +4594,8 @@ export function registerRoutes(app: Express): void {
     }
     const stopOutcome = outcomeOf(outcome);
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED }
-      : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}) });
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
+      : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5614,6 +5618,9 @@ export function registerRoutes(app: Express): void {
       }
       throw cause;
     }
+    // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
+    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    const readAt = new Date().toISOString();
     if (!outcome.accepted && !outcome.alreadyFinished && !outcome.unknownRun) {
       return void res.status(502).json({
         error: "the engine did not accept the stop; the retest may still be running",
@@ -5641,12 +5648,12 @@ export function registerRoutes(app: Express): void {
       void noted.then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });
     }
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED }
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
       : stopOutcome.namedOnly
-        ? { stopped: false, unknownRun: true, namedOnly: true, mayStillBeRunning: true, runId, detail: UNKNOWN_NAMED_RUN }
+        ? { stopped: false, unknownRun: true, namedOnly: true, mayStillBeRunning: true, runId, detail: UNKNOWN_NAMED_RUN, readAt }
         : outcome.unknownRun
-        ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}) });
+        ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
     // After the stop and its answer, the whole of it: a write that failed
     // unsends nothing, and a slow one holds no answer.
     await gone;
@@ -5718,7 +5725,9 @@ export function registerRoutes(app: Express): void {
     // No engine, no runs: said, not refused, so a page without one shows no error.
     if (!engine.isConfigured()) return void res.json({ runs: [], configured: false });
     try {
-      res.json({ runs: await engine.activeRuns(), configured: true });
+      const runs = await engine.activeRuns();
+      // When this server read the engine's list (ISO): the page ages the list from this, not from when it got it.
+      res.json({ runs, configured: true, readAt: new Date().toISOString() });
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
         return void res.status(503).json({ error: cause.message });

@@ -25,23 +25,29 @@ import { prelude, storeInATestWorker } from "./store-in-a-test-worker";
  * `onHeld` is called once, as the first statement is held, before it waits
  * (the store's thread says so as it starts to wait). `endTheStoreThread()`
  * ends the store's thread while a statement of its is held, as a crash would,
- * and answers when it said it was exiting. `release()` puts better-sqlite3
- * and the store's worker file back as they were.
+ * and answers when it said it was exiting. `endingTakesMs`: how long the
+ * thread then takes to end, at the least, after it said so -- as a thread
+ * ends that closes its database (a checkpoint of the log, and its sync) and
+ * waits for its checkpointer thread to stop mid-checkpoint: measured on
+ * Windows CI, 121 ms and 2,695 ms between the thread saying it was exiting
+ * and its 'exit' event. `release()` puts better-sqlite3 and the store's
+ * worker file back as they were.
  */
 export interface HeldStore {
   holdFor(ms: number): void;
   held: Array<{ startedAt: number; heldMs: number; sql: string; thread?: "store" | "main" }>;
   onHeld: (() => void) | null;
-  endTheStoreThread(): Promise<number>;
+  endTheStoreThread(endingTakesMs?: number): Promise<number>;
   release(): void;
 }
 
 let made = 0;
 
 export function aStoreThatCanBeHeld(): HeldStore {
-  const shared = new SharedArrayBuffer(16);
+  const shared = new SharedArrayBuffer(24);
   const until = new Float64Array(shared, 0, 1);
-  const flags = new Int32Array(shared, 8, 2);
+  // [0]: woken when the hold changes; [1]: 1 ends the store's thread; [2]: how long its ending takes, at the least (ms).
+  const flags = new Int32Array(shared, 8, 3);
   made += 1;
   const name = `athena-held-store-${process.pid}-${made}-${Date.now()}`;
   const channel = new BroadcastChannel(name);
@@ -71,9 +77,10 @@ export function aStoreThatCanBeHeld(): HeldStore {
     },
     held: [],
     onHeld: null,
-    endTheStoreThread() {
+    endTheStoreThread(endingTakesMs = 0) {
       return new Promise<number>((said) => {
         exited = said;
+        Atomics.store(flags, 2, endingTakesMs);
         Atomics.store(flags, 1, 1);
         Atomics.notify(flags, 0);
       });

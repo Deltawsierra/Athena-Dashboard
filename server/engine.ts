@@ -95,6 +95,13 @@ export interface EngineStatus {
   detail: string;
   /** What the engine says about itself, when it answered. */
   health?: unknown;
+  /**
+   * When this server read the engine for this answer (ISO): when its /health
+   * answered, or the call failed. Absent when no engine is configured (nothing
+   * was read). This server keeps no copy of it: every answer is a read made
+   * for it.
+   */
+  readAt?: string;
 }
 
 export interface EngineScan {
@@ -877,6 +884,8 @@ export async function status(): Promise<EngineStatus> {
   }
   try {
     const response = await call("/health");
+    // When the engine's answer came: the reading's time, whatever it says.
+    const readAt = new Date().toISOString();
     if (!response.ok) {
       return {
         configured: true,
@@ -884,6 +893,7 @@ export async function status(): Promise<EngineStatus> {
         authorized: false,
         url,
         detail: `the engine answered ${response.status}: ${await body(response)}`,
+        readAt,
       };
     }
     const health = await jsonWithin(response, "the health check").catch(() => null);
@@ -895,6 +905,7 @@ export async function status(): Promise<EngineStatus> {
       url,
       detail: credential.detail,
       health,
+      readAt,
     };
   } catch (cause) {
     return {
@@ -903,6 +914,8 @@ export async function status(): Promise<EngineStatus> {
       authorized: false,
       url,
       detail: cause instanceof Error ? cause.message : String(cause),
+      // When the read failed: "not reachable" was read then.
+      readAt: new Date().toISOString(),
     };
   }
 }
