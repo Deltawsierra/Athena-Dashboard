@@ -25,6 +25,7 @@ import {
 import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
 export { NOT_A_LIST, type UnreadableRows };
 import { runIdFrom } from "@shared/engine-record";
 import type { RetestCheckView } from "@shared/backend-record";
@@ -149,6 +150,13 @@ export interface AssuranceFinding {
    * closure stands on, and no check moves it. Empty when the backend served none.
    */
   retestChecks: RetestCheckView[];
+  /**
+   * What the finding's repair stands on (athena-backend #248, `FindingSerializer.repair`,
+   * assurance/repair_states.py `repair_of`), every word as served (shared/repair-and-standing.ts).
+   * Absent when the backend served no `repair` (an older backend); null when it served one
+   * this server cannot read as an object. Either is "not said", never a state.
+   */
+  repair?: FindingRepair | null;
 }
 
 /** The closure standings the backend serves, closed. Anything else reads "unknown". */
@@ -1568,6 +1576,60 @@ function finding(raw: Record<string, unknown>): AssuranceFinding {
     retestChecks: Array.isArray(raw.retest_checks)
       ? raw.retest_checks.map(readRetestCheck).filter((one): one is RetestCheckView => one !== null)
       : [],
+    // Additive, and only where served: a finding from an older backend keeps the shape it had.
+    ...(Object.hasOwn(raw, "repair") ? { repair: findingRepair(raw.repair) } : {}),
+  };
+}
+
+/** Text as served, or null: an id the backend may serve as a number is kept as its digits. */
+const idOrNull = (v: unknown): string | null =>
+  typeof v === "string" && v !== "" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
+
+function repairProperty(raw: Record<string, unknown>): RepairProperty {
+  return {
+    property: str(raw.property),
+    state: strOrNull(raw.state),
+    kind: strOrNull(raw.kind),
+    compensatingControl: boolOrNull(raw.compensating_control),
+    attackRetest: strOrNull(raw.attack_retest),
+    legitimateControl: strOrNull(raw.legitimate_control),
+    reason: strOrNull(raw.reason),
+    recordedBy: strOrNull(raw.recorded_by),
+    recordedAt: strOrNull(raw.recorded_at),
+    ref: strOrNull(raw.ref),
+  };
+}
+
+function repairRetest(raw: unknown): RepairRetest | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  return {
+    engineRunId: idOrNull(r.engine_run_id),
+    verdict: strOrNull(r.verdict),
+    result: strOrNull(r.result),
+    closes: boolOrNull(r.closes),
+    collectedAt: strOrNull(r.collected_at),
+  };
+}
+
+/**
+ * A finding's repair as served (athena-backend assurance/repair_states.py `repair_of`):
+ * its state, basis, the backend's `verified`, every property's latest record, and the
+ * engine's latest retest check. Every word is carried as served: which ones a page
+ * knows is the page's, and the finding's state is the backend's, never computed here.
+ * A property row that is not a record is counted (rowsOf), never dropped silently.
+ */
+function findingRepair(raw: unknown): FindingRepair | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const unreadable: UnreadableRows = {};
+  return {
+    state: strOrNull(r.state),
+    basis: strOrNull(r.basis),
+    verified: boolOrNull(r.verified),
+    properties: rowsOf(r.properties, unreadable, "properties").map(repairProperty),
+    retest: repairRetest(r.retest),
+    ...withUnreadable(unreadable),
   };
 }
 
@@ -4123,6 +4185,13 @@ export interface AssuranceClaim {
   lastSeen: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /**
+   * How the claim stands now (athena-backend #248, `AssuranceClaimSerializer.standing`,
+   * assurance/claim_footing.py): current, narrowed, withdrawn or superseded, with why.
+   * Carried only where the backend served the field: null when it served null (a read
+   * that hands it no standings) or a shape this server cannot read. Never "current".
+   */
+  standing?: ClaimStanding | null;
 }
 
 /** One attributed step in a claim's lifecycle (backend ClaimEventSerializer). */
@@ -4189,6 +4258,22 @@ function claim(raw: Record<string, unknown>): AssuranceClaim {
     lastSeen: strOrNull(raw.last_seen),
     createdAt: strOrNull(raw.created_at),
     updatedAt: strOrNull(raw.updated_at),
+    ...(Object.hasOwn(raw, "standing") ? { standing: claimStanding(raw.standing) } : {}),
+  };
+}
+
+/** A claim's standing as served, every word as it is; null when not served as an object. */
+function claimStanding(raw: unknown): ClaimStanding | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const unreadable: UnreadableRows = {};
+  return {
+    standing: strOrNull(r.standing),
+    reasons: textsOf(r.reasons, unreadable, "reasons"),
+    // null (not served, or not a list) is not "holds for nothing": a withdrawn claim's [] is.
+    narrowedTo: Array.isArray(r.narrowed_to) ? textsOf(r.narrowed_to, unreadable, "narrowedTo") : null,
+    restsOn: textsOf(r.rests_on, unreadable, "restsOn"),
+    ...withUnreadable(unreadable),
   };
 }
 
@@ -4699,6 +4784,12 @@ export interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
+  /**
+   * The claim's standing where the backend marked it (athena-backend #248: a supporting
+   * claim that holds only narrowed is served `"standing": "narrowed"`); absent where it
+   * marked none.
+   */
+  standing?: string;
 }
 /** A deployment's six-state decision WITH why (SPINE Stage 1C). */
 export interface DecisionSupport {
@@ -4751,6 +4842,12 @@ export interface DecisionSupport {
     effectClassesUnknown: ConsequentialEffect[];
     /** How many rows of each list above could not be read (rowsOf); absent when every row was read. */
     unreadable?: UnreadableRows;
+    /**
+     * How many current claim versions the backend left out of the decision's figures as
+     * withdrawn (athena-backend #248, served only where there are any). Absent when not
+     * served; null when served as something that is not a count.
+     */
+    withdrawnNotCounted?: number | null;
   };
   note: string;
 }
@@ -4761,8 +4858,12 @@ function claimBrief(raw: Record<string, unknown>): ClaimBrief {
     claimType: str(raw.claim_type),
     status: str(raw.status),
     statement: str(raw.statement),
+    ...(typeof raw.standing === "string" ? { standing: raw.standing } : {}),
   };
 }
+/** A count as served: a whole number, at least 0; null for anything else. */
+const countOrNull = (v: unknown): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
 /**
  * A list of claims as served. A row that is not a record is counted in
  * `unreadable[list]` (rowsOf), never read: one bad row used to fail the whole
@@ -4799,6 +4900,8 @@ function mapDecisionSupport(raw: Record<string, unknown>): DecisionSupport {
       authorityChainsMissing: rowsOf(claims.authority_chains_missing, unreadable, "authorityChainsMissing").map(consequentialEffect),
       effectClassesUnknown: rowsOf(claims.effect_classes_unknown, unreadable, "effectClassesUnknown").map(consequentialEffect),
       ...withUnreadable(unreadable),
+      // Only where served: a decision with no withdrawn claim publishes what it always did.
+      ...(Object.hasOwn(claims, "withdrawn_not_counted") ? { withdrawnNotCounted: countOrNull(claims.withdrawn_not_counted) } : {}),
     },
     note: str(raw.note),
   };
