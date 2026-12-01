@@ -1268,10 +1268,11 @@ function runningScansOf(rows: Test[]): Array<{ test: Test; runId: string }> {
  * nor the flag waits for the stops to leave past STOPS_LEAVE_WAIT_MS after
  * the press (a stop whose connection never opens leaves only at its call
  * deadline); a stop not left by then can be held by them on a stalled disk. The records of
- * the stops -- a log line each, and the watches' notes -- are written once
- * every stop has been answered, so no write, however slow or failed, delays
- * another run's stop. A write that failed is counted in `writeFailures` and
- * said.
+ * the stops -- a log line each, and the watches' notes -- are handed back
+ * (`records`), not written: the route starts them as it answers, once every
+ * stop has been answered, and awaits none of them (writeKillSwitchRecords). So
+ * no write, however slow or failed, delays another run's stop, or the answer.
+ * A write that failed is said on the next read of the switch's state.
  *
  * Whom it stops is as before: the same lists, each run claimed once. Only
  * when the database is read has moved, from the press's own turn to the
@@ -1280,7 +1281,7 @@ function runningScansOf(rows: Test[]): Array<{ test: Test; runId: string }> {
 function stopEverythingRunning(
   req: Request, watcher: retests.RetestWatcher, press: KillPress,
 ): {
-  swept: Promise<{ stops: RecordedStops; engineRuns: EngineSweep; writeFailures: string[] }>;
+  swept: Promise<{ stops: RecordedStops; engineRuns: EngineSweep; records: KillSwitchRecord[] }>;
   storeMayWrite: Promise<void>;
 } {
   // This press's own store work waits for its stops to leave, but for at most STOPS_LEAVE_WAIT_MS from now.
@@ -1291,7 +1292,7 @@ function stopEverythingRunning(
   });
   const stopsLeftOrWaitOver = () => Promise.race([stopsLeft(press), leaveWaitOver]);
   const who = actor(req);
-  const records: Array<() => Promise<string | null>> = [];
+  const records: KillSwitchRecord[] = [];
   /**
    * Every run id a stop was sent to (press.claimed): one stop per run,
    * whichever list names it first -- or a start this press caught in flight
@@ -1439,9 +1440,7 @@ function stopEverythingRunning(
       }
     }
 
-    // Then write.
-    const writeFailures = (await Promise.all(records.map((write) => write()))).filter((one): one is string => one !== null);
-
+    // The records are not written here: the route starts them as it answers (writeKillSwitchRecords).
     const resumed = watcher.resumeState();
     const engineRuns: EngineSweep = listed.ok
       ? {
@@ -1470,7 +1469,7 @@ function stopEverythingRunning(
           : rows.detail,
         ...(scans.length > 0 ? { scans } : {}),
       };
-    return { stops, engineRuns, writeFailures };
+    return { stops, engineRuns, records };
   })();
   return { swept: answered, storeMayWrite };
 }
@@ -2065,6 +2064,65 @@ const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | nul
 /** Whether this dashboard holds the switch engaged in memory (a press whose flag is not stored yet, or could not be). */
 export function killSwitchEngagedInMemory(): boolean {
   return killSwitchMemory.engaged;
+}
+
+/** One record of a kill switch press: its write, resolving to null once written or to why it could not be. */
+type KillSwitchRecord = () => Promise<string | null>;
+
+/** How many record failures the read of the switch's state lists; any past that are counted, never dropped silently. */
+const KILL_SWITCH_FAILURES_LISTED = 100;
+
+/**
+ * The records of the kill switch's presses (the owner's ruling of 1 Dec: the
+ * answer goes first). The press answers once every stop is answered, and its
+ * records -- each stop's log line, the watches' notes, the press's own log
+ * line -- are written after, awaited by nothing. What they came to is said on
+ * every read of the switch's state (GET /api/ai-control): how many are still
+ * being written, never read as written, and each that could not be written,
+ * kept for as long as this dashboard runs, and logged as it fails.
+ */
+const killSwitchRecords: { beingWritten: number; failures: string[]; notListed: number } = {
+  beingWritten: 0, failures: [], notListed: 0,
+};
+
+/**
+ * Start writing a press's records, in this turn, and await none of them: the
+ * answer is sent right after, and no record holds it. Each in-memory note (a
+ * watch's accepted stop) is made at once, as each write starts. Returns how
+ * many were started.
+ */
+function writeKillSwitchRecords(records: KillSwitchRecord[]): number {
+  for (const write of records) {
+    killSwitchRecords.beingWritten += 1;
+    let written: Promise<string | null>;
+    try {
+      written = write();
+    } catch (cause) {
+      written = Promise.resolve(`a record of the kill switch could not be written: ${causeOf(cause)}`);
+    }
+    void written.then((failure) => failure, (cause) => `a record of the kill switch could not be written: ${causeOf(cause)}`)
+      .then((failure) => {
+        if (failure !== null) {
+          console.warn(logLine(`[kill switch] ${failure}`));
+          killSwitchRecords.failures.push(failure);
+          if (killSwitchRecords.failures.length > KILL_SWITCH_FAILURES_LISTED) {
+            killSwitchRecords.failures.shift();
+            killSwitchRecords.notListed += 1;
+          }
+        }
+        killSwitchRecords.beingWritten -= 1;
+      });
+  }
+  return records.length;
+}
+
+/** What the press's records came to, for a read of the switch's state: said only when there is something to say. */
+function killSwitchRecordsRead(): { killSwitchRecordsBeingWritten?: number; writeFailures?: string[]; writeFailuresNotListed?: number } {
+  return {
+    ...(killSwitchRecords.beingWritten > 0 ? { killSwitchRecordsBeingWritten: killSwitchRecords.beingWritten } : {}),
+    ...(killSwitchRecords.failures.length > 0 ? { writeFailures: [...killSwitchRecords.failures] } : {}),
+    ...(killSwitchRecords.notListed > 0 ? { writeFailuresNotListed: killSwitchRecords.notListed } : {}),
+  };
 }
 
 /**
@@ -5903,9 +5961,13 @@ export function registerRoutes(app: Express): void {
   app.get("/api/ai-control", asyncHandler(async (_req, res) => {
     const settings = (await storage.getAIControlSettings()) ?? (await storage.updateAIControlSettings({}));
     // A press this dashboard holds in memory is the switch's state whatever the row says yet (killSwitchMemory).
+    // And what the kill switch's records came to (killSwitchRecords): still being written, or not written.
     res.json(killSwitchMemory.engaged
-      ? { ...settings, killSwitchEnabled: true, ...(killSwitchMemory.notStored !== null ? { killSwitchNotStored: killSwitchMemory.notStored } : {}) }
-      : { ...settings, killSwitchEnabled: rowEngaged(settings) });
+      ? {
+        ...settings, killSwitchEnabled: true, ...(killSwitchMemory.notStored !== null ? { killSwitchNotStored: killSwitchMemory.notStored } : {}),
+        ...killSwitchRecordsRead(),
+      }
+      : { ...settings, killSwitchEnabled: rowEngaged(settings), ...killSwitchRecordsRead() });
   }));
 
   /**
@@ -6056,11 +6118,12 @@ export function registerRoutes(app: Express): void {
     }
     let stops: RecordedStops | null = null;
     let engineRuns: EngineSweep | null = null;
-    let writeFailures: string[] = [];
+    /** The records of this press: started as it answers, awaited by nothing (writeKillSwitchRecords). */
+    let records: KillSwitchRecord[] = [];
     if (sweep !== null) {
       // Neither list failing is a 500: what the page must say is which list
       // could not be read -- not that nothing ran.
-      ({ stops, engineRuns, writeFailures } = await sweep.swept);
+      ({ stops, engineRuns, records } = await sweep.swept);
       // Decision 6: each stopped hybrid scan's record at the backend, once THIS
       // answer has gone out, whichever way it goes -- never before it, never
       // awaited by it.
@@ -6128,15 +6191,24 @@ export function registerRoutes(app: Express): void {
           ...(engineRuns.retestsUnlisted ? { retestsUnlisted: engineRuns.retestsUnlisted } : {}),
         },
     };
-    try {
-      await storage.createActivityLog({
-        action: "updated", entityType: "ai_control", entityId: settings?.id ?? "ai_control", details: logged, ...actor(req),
-      });
-    } catch (cause) {
-      // Once stops were sent, their outcome reaches the page whatever the log did.
-      if (stops === null) throw cause;
-      writeFailures.push(`the record of engaging the kill switch could not be written: ${causeOf(cause)}`);
+    const pressLog = { action: "updated", entityType: "ai_control", entityId: settings?.id ?? "ai_control", details: logged, ...actor(req) };
+    if (stops === null) {
+      await storage.createActivityLog(pressLog);
+    } else {
+      // Once stops were sent, their outcome reaches the page whatever the log does: the press's own log line is
+      // one of its records, written after the answer like the rest.
+      records.push(() => storage.createActivityLog(pressLog).then(() => null,
+        (cause) => `the record of engaging the kill switch could not be written: ${causeOf(cause)}`));
     }
+    /**
+     * The answer, with this press's records started in the same turn and
+     * awaited by nothing: it says how many are being written, and carries no
+     * record failure -- each is said on the next read of the switch's state.
+     */
+    const answer = (status: number, body: Record<string, unknown>) => {
+      const started = stops !== null ? writeKillSwitchRecords(records) : 0;
+      res.status(status).json({ ...body, ...(stops !== null ? { recordsBeingWritten: started } : {}) });
+    };
     // A later change to one of these fields was STORED after this one's own
     // write settled -- or before it, overtaking it, so this one wrote nothing:
     // this answer states the settings stored now, not this request's, and
@@ -6156,12 +6228,11 @@ export function registerRoutes(app: Express): void {
       // Nothing of this request was written: a request that arrived after it
       // stored one of these fields first. Its stops, if it sent any, went all
       // the same, and are said; the settings answered are the ones stored now.
-      return void res.status(409).json({
+      return void answer(409, {
         message: `Nothing of this change was saved: ${SUPERSEDED}.` +
           (stops !== null ? " Every stop was sent all the same; what each came to is below." : ""),
         ...current,
         ...(stops !== null ? { engaged: engagedNow, stops, engineRuns } : {}),
-        ...(writeFailures.length > 0 ? { writeFailures } : {}),
         ...noted,
         written: false,
         ...superseded,
@@ -6171,7 +6242,7 @@ export function registerRoutes(app: Express): void {
       // The flag is not stored; the press is held in memory all the same
       // (killSwitchMemory) unless a later change let it go: said, with the
       // stops, which went out regardless.
-      return void res.status(500).json({
+      return void answer(500, {
         message: engagedNow
           ? `The kill switch's flag could not be stored: ${notStored}. It is engaged in this dashboard's memory: every ` +
             "write here but a stop is refused until it is switched off here, but another dashboard on this database " +
@@ -6185,7 +6256,6 @@ export function registerRoutes(app: Express): void {
         stored: false,
         stops,
         engineRuns,
-        ...(writeFailures.length > 0 ? { writeFailures } : {}),
         ...noted,
         ...refusedNote,
         ...superseded,
@@ -6194,7 +6264,7 @@ export function registerRoutes(app: Express): void {
     if (refused !== null) {
       // Every stop sent; the rest of the request refused, by name -- with the
       // switch as it stands now, which a later change may have turned off.
-      return void res.status(refused.status).json({
+      return void answer(refused.status, {
         message: (engagedNow
           ? "The kill switch was engaged and every stop was sent, but the other fields sent with it "
           : "The kill switch was engaged and every stop was sent, and a later change has since switched it off " +
@@ -6205,15 +6275,14 @@ export function registerRoutes(app: Express): void {
         engaged: engagedNow,
         stops,
         engineRuns,
-        ...(writeFailures.length > 0 ? { writeFailures } : {}),
         ...noted,
         ...refusedNote,
         ...superseded,
       });
     }
-    res.json(stops === null
+    answer(200, stops === null
       ? { ...current, ...superseded }
-      : { ...current, stops, engineRuns, ...(writeFailures.length > 0 ? { writeFailures } : {}), ...noted, ...superseded });
+      : { ...current, stops, engineRuns, ...noted, ...superseded });
   }));
 
   // ==== AI CHAT ====

@@ -77,13 +77,40 @@ interface StopReport {
   stops: KillSwitchStops;
   /** Absent when the server said nothing about the engine's own list; then nothing is said of it. */
   engineRuns?: EngineSweep;
-  /** Records of the stops that could not be written. The stops themselves were sent first. */
-  writeFailures?: string[];
+  /**
+   * How many records of this press the server was writing when it answered. The answer goes before its records
+   * (the owner's ruling of 1 Dec): what they came to is on the next read of the switch's state (recordsSaid).
+   */
+  recordsBeingWritten?: number;
   /** Set when the switch is engaged only in the server's memory: its flag could not be stored (the server's words). */
   memoryOnly?: string;
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What the kill switch's records came to, as the read of the switch's state
+ * serves it (GET /api/ai-control): how many are still being written, and each
+ * that could not be written, with a count of any past those listed. A field
+ * that is there but cannot be read makes the whole account not known -- never
+ * read as written.
+ */
+type RecordsSaid =
+  | { state: "read"; beingWritten: number; failures: string[]; notListed: number; failed: number }
+  | { state: "not known" };
+function recordsSaid(settings: unknown): RecordsSaid {
+  const served = (settings ?? {}) as { killSwitchRecordsBeingWritten?: unknown; writeFailures?: unknown; writeFailuresNotListed?: unknown };
+  const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+  const { killSwitchRecordsBeingWritten: beingWritten, writeFailures: failures, writeFailuresNotListed: notListed } = served;
+  if (beingWritten !== undefined && !isCount(beingWritten)) return { state: "not known" };
+  if (notListed !== undefined && !isCount(notListed)) return { state: "not known" };
+  if (failures !== undefined && !(Array.isArray(failures) && failures.every((one) => typeof one === "string"))) return { state: "not known" };
+  const listed = (failures as string[] | undefined) ?? [];
+  return {
+    state: "read", beingWritten: beingWritten ?? 0, failures: listed, notListed: notListed ?? 0,
+    failed: listed.length + (notListed ?? 0),
+  };
+}
 
 /**
  * A stop that did not take: neither accepted, nor answered "not running", nor
@@ -239,6 +266,10 @@ export default function AIControlPanel() {
   // right under "Could not load the AI control settings".
   const settings$ = loaded(useQuery<AIControlSetting>({
     queryKey: ["/api/ai-control"],
+    // While the kill switch's records are being written, read the state again until they are (recordsSaid).
+    refetchInterval: (query) =>
+      (query.state.data as { killSwitchRecordsBeingWritten?: unknown } | undefined)?.killSwitchRecordsBeingWritten !== undefined
+        ? 1_000 : false,
   }));
   const settings = settings$.state === "ready" ? settings$.data : undefined;
   const isLoading = settings$.state === "loading";
@@ -290,7 +321,7 @@ export default function AIControlPanel() {
       // server's 500 says what each came to: that is read, not thrown away.
       const answered = (await response.clone().json().catch(() => null)) as
         (AIControlSetting & {
-          stops?: KillSwitchStops; engineRuns?: EngineSweep; engaged?: boolean; message?: string; writeFailures?: string[];
+          stops?: KillSwitchStops; engineRuns?: EngineSweep; engaged?: boolean; message?: string; recordsBeingWritten?: number;
           superseded?: string; stored?: boolean;
         }) | null;
       if (!response.ok && answered?.engaged === false && answered.stops) {
@@ -308,7 +339,7 @@ export default function AIControlPanel() {
       }
       await throwIfResNotOk(response);
       return answered as AIControlSetting & {
-        stops?: KillSwitchStops; engineRuns?: EngineSweep; notEngaged?: string; notSaved?: string; writeFailures?: string[];
+        stops?: KillSwitchStops; engineRuns?: EngineSweep; notEngaged?: string; notSaved?: string; recordsBeingWritten?: number;
         superseded?: string; memoryOnly?: string;
       };
     },
@@ -318,7 +349,8 @@ export default function AIControlPanel() {
       const memoryOnly = "memoryOnly" in result && result.memoryOnly ? result.memoryOnly : undefined;
       const report: StopReport | null = result.stops
         ? {
-          stops: result.stops, engineRuns: result.engineRuns, notEngaged: result.notEngaged, writeFailures: result.writeFailures,
+          stops: result.stops, engineRuns: result.engineRuns, notEngaged: result.notEngaged,
+          ...(typeof result.recordsBeingWritten === "number" ? { recordsBeingWritten: result.recordsBeingWritten } : {}),
           ...(offSinceSuperseded ? { offSinceSuperseded } : {}),
           ...(memoryOnly ? { memoryOnly } : {}),
         }
@@ -335,9 +367,9 @@ export default function AIControlPanel() {
               result.superseded ? `A later change was saved after this one: ${result.superseded}.` : "",
               stopSentence(report.stops, leadOf(report)),
               report.engineRuns ? engineSweepSentence(report.engineRuns) : "",
-              report.writeFailures && report.writeFailures.length > 0
-                ? `Every stop was sent first; ${count(report.writeFailures.length, "record")} of them could not be written ` +
-                  `(${report.writeFailures.join("; ")}).`
+              report.recordsBeingWritten !== undefined && report.recordsBeingWritten > 0
+                ? `Every stop was sent first; ${count(report.recordsBeingWritten, "record")} of them ` +
+                  `${report.recordsBeingWritten === 1 ? "is" : "are"} being written, and this page says what came of them.`
                 : "",
             ].filter(Boolean).join(" ")
           : "The server did not say what it stopped.",
@@ -409,6 +441,7 @@ export default function AIControlPanel() {
   // here -- every write but a stop is refused -- but not on the record.
   const notStoredWhy = (settings as (AIControlSetting & { killSwitchNotStored?: unknown }) | undefined)?.killSwitchNotStored;
   const heldInMemoryOnly = typeof notStoredWhy === "string" ? notStoredWhy : null;
+  const records = recordsSaid(settings);
   // The status as recorded. It used to read "Offline" for anything but
   // "active", so the installer's "operational" showed as offline.
   const statusLabel = !known
@@ -497,6 +530,24 @@ export default function AIControlPanel() {
                   ({heldInMemoryOnly}). Every write here but a stop is refused, but another dashboard on this database
                   does not see it, and a restart of this dashboard forgets it. Press it again once the database takes
                   writes.
+                </p>
+              )}
+              {records.state === "not known" && (
+                <p className="text-sm p-3 rounded-lg border border-destructive" data-testid="text-kill-switch-records-not-known">
+                  Whether the kill switch&apos;s records were written is not known: the server&apos;s account of them could
+                  not be read.
+                </p>
+              )}
+              {records.state === "read" && records.beingWritten > 0 && (
+                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-records-being-written">
+                  {count(records.beingWritten, "record")} of the kill switch {records.beingWritten === 1 ? "is" : "are"} still
+                  being written: {records.beingWritten === 1 ? "it is" : "each is"} said here once it is written or could not be.
+                </p>
+              )}
+              {records.state === "read" && records.failed > 0 && (
+                <p className="text-sm p-3 rounded-lg border border-destructive" data-testid="text-kill-switch-write-failures">
+                  Every stop was sent first; {count(records.failed, "record")} of the kill switch could not be written (
+                  {[...records.failures, ...(records.notListed > 0 ? [`${records.notListed} more, not listed here`] : [])].join("; ")}).
                 </p>
               )}
               {stopReport?.memoryOnly !== undefined && (
