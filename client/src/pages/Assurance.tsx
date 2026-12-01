@@ -74,7 +74,7 @@ import {
   type Severity,
 } from "@/components/mythos/atoms";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { revokeBlobUrlLater } from "@/lib/appFile";
+import { revokeBlobUrlLater, safeFileName } from "@/lib/appFile";
 import { isKeyBug, saysOutcomeUnknown, useKeyedPress } from "@/lib/keyedPress";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -2180,7 +2180,7 @@ export function AiBomPanel({ deploymentUuid }: { deploymentUuid: string }) {
               const url = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = url;
-              a.download = `ai-bom-${data.deployment.name || data.deployment.uuid}.json`;
+              a.download = safeFileName(`ai-bom-${data.deployment.name || data.deployment.uuid}.json`, "ai-bom.json");
               a.click();
               revokeBlobUrlLater(url);
             } catch {
@@ -3774,7 +3774,7 @@ export function AssuranceReceiptPanel({ deploymentUuid }: { deploymentUuid: stri
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = `assurance-receipt-${data.system.name || data.system.uuid}.json`;
+                a.download = safeFileName(`assurance-receipt-${data.system.name || data.system.uuid}.json`, "assurance-receipt.json");
                 a.click();
                 revokeBlobUrlLater(url);
               } catch {
@@ -8047,7 +8047,7 @@ export function IncidentPackView({ findingUuid }: { findingUuid: string }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `incident-pack-${data.identity.finding.uuid}.json`;
+      a.download = safeFileName(`incident-pack-${data.identity.finding.uuid}.json`, "incident-pack.json");
       a.click();
       revokeBlobUrlLater(url);
     } catch {

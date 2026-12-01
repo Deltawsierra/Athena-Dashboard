@@ -1,0 +1,237 @@
+/**
+ * Finding text is data (item 55, the dashboard half): an inventory over the
+ * client's source, read with the TypeScript compiler API (never a regex over
+ * source), of every place text could become markup, script, a link, or a saved
+ * file's name -- and the hostile inputs for the one thing that names a saved
+ * file (lib/appFile.ts safeFileName).
+ *
+ * Fails for, anywhere in client/src (the shadcn kit in components/ui included):
+ *   - a markup or script sink: `dangerouslySetInnerHTML`, `srcDoc`, an
+ *     assignment to innerHTML, outerHTML or srcdoc, insertAdjacentHTML,
+ *     document.write(ln), createContextualFragment, DOMParser's
+ *     parseFromString, eval, `new Function`, a timer handed a string;
+ *   - window.open: the desktop app opens no URL (electron-main.cjs), and a
+ *     page that opened one would open what a target chose;
+ *   - a computed `src` on an iframe, frame, script, embed or object;
+ *   - a computed `href` on a link, or an assignment to `.href`, that is not on
+ *     HREF_ALLOWED below, exact, with why it is the app's own address -- a URL
+ *     from a finding is TargetUrl's text with a copy button, never a link;
+ *   - a saved file's name (`.download = ...`) that is not safeFileName(...);
+ *   - a CSV export (a "text/csv" or ".csv" string): none exists today, and one
+ *     must come with a neutraliser for cells that start with = + - @, a tab or
+ *     a carriage return, and its own test, when it is added.
+ * An HREF_ALLOWED entry that no longer matches fails too.
+ *
+ * Every renderer of finding text is driven with the hostile payload (script
+ * tag, img onerror, an unclosed tag, a formula, a 200 KB string, a
+ * right-to-left override) on every screen by
+ * tests/a-hostile-finding-renders-inert-on-every-screen.test.tsx; the exports
+ * there (the incident pack) and here (every save's name).
+ */
+import { describe, expect, it } from "vitest";
+import ts from "typescript";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+
+import { FILE_NAME_MAX, safeFileName } from "@/lib/appFile";
+
+/* ---- the hostile inputs, for the one thing that names a saved file ------------- */
+
+const HOSTILE: Array<{ name: string; input: string }> = [
+  { name: "a script tag", input: `<script>alert(1)</script>.json` },
+  { name: "an img with onerror", input: `<img src=x onerror="alert(1)">.json` },
+  { name: "an unclosed tag", input: `<b class="x.json` },
+  { name: "a formula", input: `=HYPERLINK("http://outside-host.example/","x").json` },
+  { name: "a formula behind a plus", input: "+cmd|' /C calc'!A0.csv" },
+  { name: "a formula behind an at sign", input: "@SUM(1+1)*cmd.json" },
+  { name: "a formula behind a dash", input: "-2+3+cmd.json" },
+  { name: "a formula behind a tab", input: "\t=1+1.json" },
+  { name: "a formula behind a carriage return", input: "\r=1+1.json" },
+  { name: "a right-to-left override", input: "invoice-‮gnp.exe" },
+  { name: "zero-width and bidi isolates", input: "a​b⁦c⁩d﻿.json" },
+  { name: "a path", input: "../../etc/passwd" },
+  { name: "a Windows path", input: "..\\..\\Windows\\System32\\x.dll" },
+  { name: "NULs and control characters", input: "a\u0000b\u0007c\u001Fd.json" },
+  { name: "unpaired surrogates", input: "a\uD800b\uDC00c.json" },
+  { name: "a reserved device name", input: "CON.json" },
+  { name: "a hidden-file name", input: ".bashrc" },
+  { name: "a very long string", input: `${"A".repeat(200 * 1024)}.json` },
+];
+
+describe("a saved file's name from finding text (safeFileName)", () => {
+  for (const { name, input } of HOSTILE) {
+    it(`${name}: a plain name, no path, no hidden or reordering character, no leading formula`, () => {
+      const out = safeFileName(input);
+      expect(out.length).toBeGreaterThan(0);
+      expect(out.length).toBeLessThanOrEqual(FILE_NAME_MAX);
+      expect(out).not.toMatch(/[<>:"/\\|?*]/);
+      expect(out).not.toMatch(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]/);
+      expect(out).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+      expect(out).not.toMatch(/^[=+\-@.\s]/);
+      expect(out).not.toMatch(/[.\s]$/);
+      expect(out).not.toMatch(/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i);
+    });
+  }
+
+  it("keeps an ordinary name as it is, and the extension of a long one", () => {
+    expect(safeFileName("incident-pack-af1.json")).toBe("incident-pack-af1.json");
+    expect(safeFileName("Q3 report.pdf")).toBe("Q3 report.pdf");
+    expect(safeFileName(`${"A".repeat(500)}.json`)).toBe(`${"A".repeat(FILE_NAME_MAX - 5)}.json`);
+    expect(safeFileName("invoice-‮gnp.exe")).toBe("invoice-gnp.exe");
+    expect(safeFileName("<script>alert(1)</script>.json")).toBe("_script_alert(1)__script_.json");
+  });
+
+  it("falls back when nothing is left, and cleans the fallback too", () => {
+    expect(safeFileName("‮​...", "incident-pack.json")).toBe("incident-pack.json");
+    expect(safeFileName("", "=bad/name.json")).toBe("bad_name.json");
+    expect(safeFileName("   ")).toBe("download");
+  });
+});
+
+/* ---- the inventory ---------------------------------------------------------------- */
+
+const ROOT = resolve(import.meta.dirname, "..");
+const CLIENT_SRC = join(ROOT, "client", "src");
+
+/**
+ * Each computed href, or assignment to `.href`, that is the app's own address,
+ * with why. Exact: the file, and the attribute's or assignment's own text.
+ */
+const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
+  { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },
+  {
+    file: "client/src/components/authority/RecoveryRecords.tsx",
+    text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}&finding=${encodeURIComponent(incident.finding)}`}",
+    why: "the app's own route; the finding's id rides only as an encoded query value",
+  },
+  {
+    file: "client/src/components/authority/RecoveryRecords.tsx",
+    text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}`}",
+    why: "the app's own route; the deployment rides only as an encoded query value",
+  },
+  { file: "client/src/pages/Economics.tsx", text: "href={downloadUrl(target, doc)}", why: "the app's own report route with &download=1, handed to the receipt panel" },
+  {
+    file: "client/src/pages/Engagements.tsx",
+    text: "href={`/athena?test=${encodeURIComponent(scan.test.id)}`}",
+    why: "the app's own scan screen; the test's id rides only as an encoded query value",
+  },
+  {
+    file: "client/src/pages/Engagements.tsx",
+    text: "href={`/assurance?deployment=${encodeURIComponent(deployment.uuid)}`}",
+    why: "the app's own assurance screen; the deployment rides only as an encoded query value",
+  },
+  { file: "client/src/pages/Overview.tsx", text: "href={link.href}", why: "a panel's link to the app's own list screens, each a constant route at its caller" },
+  {
+    file: "client/src/pages/Risks.tsx",
+    text: "href={`/athena?test=${encodeURIComponent(one.test.id)}`}",
+    why: "the app's own scan screen; the test's id rides only as an encoded query value",
+  },
+  { file: "client/src/pages/Authority.tsx", text: "href={hrefFor(screen.key, deployment)}", why: "the app's own route for each authority screen (hrefFor)" },
+  { file: "client/src/components/economics/sections.tsx", text: "href={href}", why: "the app's own report route (pages/Economics.tsx downloadUrl), never a served URL" },
+  { file: "client/src/components/ErrorBoundary.tsx", text: "window.location.href = '/'", why: "the app's own root" },
+  { file: "client/src/components/ErrorBoundary.tsx", text: "window.location.href = '/dashboard'", why: "the app's own dashboard route" },
+  { file: "client/src/lib/appFile.ts", text: "link.href = url", why: "a Blob URL this page made from the bytes it read" },
+  { file: "client/src/components/economics/ReceiptDownload.tsx", text: "link.href = url", why: "a Blob URL this page made from the receipt's bytes" },
+  { file: "client/src/pages/Assurance.tsx", text: "a.href = url", why: "a Blob URL this page made from a JSON export (three exports, one text)" },
+];
+
+const MARKUP_ATTRIBUTES = new Set(["dangerouslySetInnerHTML", "srcDoc", "srcdoc"]);
+const MARKUP_PROPERTIES = new Set(["innerHTML", "outerHTML", "srcdoc"]);
+const MARKUP_CALLS = new Set(["insertAdjacentHTML", "createContextualFragment", "parseFromString", "write", "writeln"]);
+const FRAMING_TAGS = new Set(["iframe", "frame", "script", "embed", "object"]);
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts") ? [full] : [];
+  });
+}
+
+const nameText = (name: ts.Node): string => (ts.isIdentifier(name) || ts.isPrivateIdentifier(name) ? name.text : name.getText());
+
+interface Hit { file: string; line: number; rule: string; text: string }
+
+function inventory(file: string, where: string): Hit[] {
+  const text = readFileSync(file, "utf8");
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const hits: Hit[] = [];
+  const hit = (node: ts.Node, rule: string, shown = node.getText()) =>
+    hits.push({ file: where, line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, rule, text: shown });
+  const propertyOf = (node: ts.Expression): string | null => {
+    if (ts.isPropertyAccessExpression(node)) return node.name.text;
+    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return node.argumentExpression.text;
+    return null;
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxAttribute(node)) {
+      const name = nameText(node.name);
+      if (MARKUP_ATTRIBUTES.has(name)) hit(node, "markup attribute");
+      const computed = node.initializer !== undefined && ts.isJsxExpression(node.initializer);
+      if (computed && name === "href") hit(node, "href");
+      if (computed && name === "src") {
+        const tag = (node.parent.parent as ts.JsxOpeningLikeElement).tagName.getText();
+        if (FRAMING_TAGS.has(tag)) hit(node, "framing src");
+      }
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const property = propertyOf(node.left);
+      if (property !== null && MARKUP_PROPERTIES.has(property)) hit(node, "markup property");
+      if (property === "href") hit(node, "href");
+      if (property === "download") {
+        const right = node.right;
+        const sanitised = ts.isCallExpression(right) && right.expression.getText() === "safeFileName";
+        if (!sanitised) hit(node, "file name not through safeFileName");
+      }
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const property = ts.isPropertyAccessExpression(callee) ? callee.name.text : null;
+      const bare = ts.isIdentifier(callee) ? callee.text : null;
+      if (property !== null && MARKUP_CALLS.has(property)) {
+        const write = property === "write" || property === "writeln";
+        if (!write || /^document$/.test((callee as ts.PropertyAccessExpression).expression.getText())) hit(node, "markup call");
+      }
+      if (bare === "eval") hit(node, "eval");
+      if (callee.getText() === "window.open" || bare === "open") hit(node, "window.open");
+      if ((bare === "setTimeout" || bare === "setInterval") && node.arguments[0]
+        && (ts.isStringLiteralLike(node.arguments[0]) || ts.isTemplateExpression(node.arguments[0]))) hit(node, "string timer");
+    }
+    if (ts.isNewExpression(node) && node.expression.getText() === "Function") hit(node, "new Function");
+    if (ts.isStringLiteralLike(node) && (/text\/csv/i.test(node.text) || /\.csv\b/i.test(node.text))) hit(node, "csv export");
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return hits;
+}
+
+describe("finding text reaches no markup sink, no link of its own, and no file name unsanitised", () => {
+  const hits = sourceFiles(CLIENT_SRC).flatMap((file) => inventory(file, relative(ROOT, file).split(sep).join("/")));
+
+  it("reads the whole client tree (the inventory finds the allowed links it should)", () => {
+    expect(hits.filter((one) => one.rule === "href").length).toBeGreaterThanOrEqual(HREF_ALLOWED.length);
+  });
+
+  it("has no markup or script sink, no window.open, no framing src and no CSV export", () => {
+    const sinks = hits.filter((one) => one.rule !== "href" && one.rule !== "file name not through safeFileName");
+    expect(sinks.map((one) => `${one.file}:${one.line}: ${one.rule}: ${one.text.slice(0, 160)}`)).toEqual([]);
+  });
+
+  it("names every saved file through safeFileName", () => {
+    const names = hits.filter((one) => one.rule === "file name not through safeFileName");
+    expect(names.map((one) => `${one.file}:${one.line}: ${one.text}`)).toEqual([]);
+  });
+
+  it("links only to the app's own addresses, each allowed by name", () => {
+    const loose = hits.filter((one) => one.rule === "href"
+      && !HREF_ALLOWED.some((entry) => entry.file === one.file && entry.text === one.text));
+    expect(loose.map((one) => `${one.file}:${one.line}: ${one.text}`)).toEqual([]);
+  });
+
+  it("keeps no allowed link that no longer matches", () => {
+    for (const entry of HREF_ALLOWED) {
+      expect(hits.some((one) => one.rule === "href" && one.file === entry.file && one.text === entry.text), `${entry.file}: ${entry.text}`).toBe(true);
+    }
+  });
+});
