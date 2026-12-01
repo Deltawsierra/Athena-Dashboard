@@ -33,6 +33,7 @@ import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { isAdmin } from "@/utils/auth";
 import { retestCheckRecordLine } from "@/lib/backendRecordCopy";
 import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
+import Disagreement, { verdictsOpposed } from "@/components/Disagreement";
 import type { PublicUser } from "@shared/schema";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
@@ -230,19 +231,42 @@ function VerdictView({ twinId, result }: { twinId: number; result: RetestResult 
   });
   const read = standing.data?.answer === "verdict" ? standing.data.result.backend : undefined;
   const backend = read ?? result.backend ?? null;
+  // The backend's record of this same check says the opposite verdict: two records disagree,
+  // and the headline is that, never one of them (components/Disagreement.tsx).
+  const recorded = backend?.check?.verdict ?? null;
+  const opposed = verdictsOpposed(result.verdict, recorded);
   return (
     <div className="mt-3 flex items-start gap-2 border-t border-border/60 pt-3" data-testid={`verdict-${twinId}`}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: style.colour }} />
+      {opposed ? (
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "hsl(var(--gold))" }} />
+      ) : (
+        <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: style.colour }} />
+      )}
       <div className="min-w-0 space-y-1">
-        <div className="athena-label" style={{ color: style.colour }} data-testid={`text-verdict-${twinId}`}>
-          {style.label}
+        <div
+          className="athena-label"
+          style={{ color: opposed ? "hsl(var(--gold))" : style.colour }}
+          data-testid={`text-verdict-${twinId}`}
+          data-disagree={opposed ? "" : undefined}
+        >
+          {opposed ? "The records disagree" : style.label}
         </div>
+        {opposed && (
+          <Disagreement
+            title="The engine's verdict and Athena-Backend's record of the same check disagree"
+            sides={[
+              { source: "the engine's answer to this retest", says: verdictStyle(result.verdict).label, at: result.checkedAt },
+              { source: "Athena-Backend's record of the check", says: verdictStyle(recorded as string).label, at: backend?.check?.collectedAt ?? null },
+            ]}
+            testId={`verdict-disagreement-${twinId}`}
+          />
+        )}
         {/* The engine's sentence, then what the verdict means.
             The detail carries the reason -- a connection refused,
             an unapproved detector set -- and summarising it away
             is how "inconclusive" starts reading as "fine". */}
         <p className="text-sm text-muted-foreground">{result.detail}</p>
-        <p className="text-xs text-muted-foreground">{style.meaning}</p>
+        {!opposed && <p className="text-xs text-muted-foreground">{style.meaning}</p>}
         {/* A run the engine ended stopped after its check was recorded is
             never drawn as one that finished -- anyway, or cleanly. */}
         {result.stoppedAfterRecording ? (

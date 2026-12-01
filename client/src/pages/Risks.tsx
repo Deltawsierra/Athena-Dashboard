@@ -53,6 +53,7 @@ import {
 import type { RetestCheckView } from "@shared/backend-record";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import Rate from "@/components/Rate";
+import Disagreement, { verdictsSplit } from "@/components/Disagreement";
 import { isOpenStatus, untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 
 /* ---- live types (subset of the API shapes) ---------------------------- */
@@ -203,6 +204,22 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                       {(one.retestChecks ?? []).length === 0 ? (
                         <span className="text-muted-foreground" data-testid="text-record-finding-no-retest-checks">{RETEST_CHECKS_NONE}</span>
                       ) : (
+                        <>
+                          {verdictsSplit(one.retestChecks.map((check) => check.verdict)) && (
+                            <Disagreement
+                              title="The recorded retest checks of this finding disagree"
+                              sides={(["closed", "still_open"] as const).map((verdict) => {
+                                const said = one.retestChecks.filter((check) => check.verdict === verdict);
+                                return {
+                                  source: `${said.length} recorded check${said.length === 1 ? "" : "s"}`,
+                                  says: verdict === "closed" ? "closed" : "still open",
+                                  at: said.map((check) => check.engineCheckedAt).filter((when) => when !== null).sort().at(-1) ?? null,
+                                };
+                              })}
+                              className="mb-1"
+                              testId={`record-finding-retest-checks-disagree-${one.uuid}`}
+                            />
+                          )}
                         <details data-testid={`record-finding-retest-checks-${one.uuid}`}>
                           <summary className="cursor-pointer text-gold" data-testid="text-record-finding-retest-checks-count">
                             {retestChecksCount(one.retestChecks.length)}
@@ -216,6 +233,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                             ))}
                           </ul>
                         </details>
+                        </>
                       )}
                     </td>
                   </tr>
