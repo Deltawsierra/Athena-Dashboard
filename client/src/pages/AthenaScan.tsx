@@ -602,11 +602,10 @@ export default function AthenaScan() {
                 type="button"
                 variant="destructive"
                 onClick={() => stop.mutate()}
-                disabled={stop.isPending}
                 data-testid="button-stop-scan"
               >
                 <Square className="mr-2 h-4 w-4" />
-                {stop.isPending ? "Stopping…" : "Stop"}
+                {stop.isPending ? "Stopping… (press to resend)" : "Stop"}
               </Button>
             )}
             {engine && !engineReady && (

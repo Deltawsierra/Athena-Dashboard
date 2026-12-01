@@ -250,11 +250,10 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                     stop.mutate(test.id);
                     scanStops.pressed(test.id);
                   }}
-                  disabled={stop.isPending && stop.variables === test.id}
                   data-testid={`button-stop-scan-${test.id}`}
                 >
                   <Square className="mr-2 h-4 w-4" />
-                  {stop.isPending && stop.variables === test.id ? "Stopping…" : "Stop"}
+                  {stop.isPending && stop.variables === test.id ? "Stopping… (press to resend)" : "Stop"}
                 </Button>
               )}
             </li>

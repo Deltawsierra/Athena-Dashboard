@@ -749,11 +749,10 @@ export default function Tests() {
                                   stopMutation.mutate(test.id);
                                   stopReports.pressed(test.id);
                                 }}
-                                disabled={stopMutation.isPending && stopMutation.variables === test.id}
                                 data-testid={`button-stop-${test.id}`}
                               >
                                 <Square className="w-4 h-4 mr-1" />
-                                {stopMutation.isPending && stopMutation.variables === test.id ? "Stopping…" : "Stop"}
+                                {stopMutation.isPending && stopMutation.variables === test.id ? "Stopping… (press to resend)" : "Stop"}
                               </Button>
                             )}
                             <Button
