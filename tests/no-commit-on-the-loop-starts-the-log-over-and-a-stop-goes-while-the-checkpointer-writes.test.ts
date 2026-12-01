@@ -140,6 +140,51 @@ function commitsSeenBy(probe: Database.Database): number {
   return probe.pragma("data_version", { simple: true }) as number;
 }
 
+/**
+ * The last write before an idle window, and then the checkpointer's answer to
+ * it: waited for, not slept for. `marker` (another connection, as any writer
+ * is to the thread) commits `restarted_at = 0` to the one log_restarts row;
+ * only a checkpointer thread writes that row with a time, and it writes it in
+ * the turn that starts the log over. So `restarted_at > 0` read afterwards
+ * means a turn that began after this commit -- it read it -- has checkpointed
+ * the whole log and started it over: the one commit the writes call for. That
+ * turn settled on a data_version that already holds every write, and its own
+ * commit does not change its data_version, so the next idle window owes the
+ * thread nothing. `counted`, where given, waits too for the turn as the thread
+ * reports it (checkpointerTurns), so a turn that was not counted is not taken
+ * for one that was.
+ *
+ * Bounded (10 s, many of the thread's 1 s turns), and fails loudly at the
+ * bound: a thread that never answers the writes is a failure, not a wait.
+ * This replaced a fixed 1.5 s sleep, which a loaded Windows runner's late
+ * turn overran (the turn's restart landed inside the idle window: "expected
+ * 3 to be 2").
+ */
+async function theThreadAnswered(marker: Database.Database, counted?: () => number, ms = 10_000) {
+  const restartsBefore = counted?.();
+  const deadline = Date.now() + ms;
+  // Tried again off this loop while a lock is held (busy_timeout 0): a busy wait here would block the loop.
+  marker.pragma("busy_timeout = 0");
+  const zero = marker.prepare("INSERT INTO log_restarts (id, restarted_at) VALUES (1, 0) ON CONFLICT(id) DO UPDATE SET restarted_at = 0");
+  for (;;) {
+    try {
+      zero.run();
+      break;
+    } catch (cause) {
+      if ((cause as { code?: string }).code !== "SQLITE_BUSY" || Date.now() > deadline) throw cause;
+      await sleep(10);
+    }
+  }
+  const restartedAt = () => (marker.prepare("SELECT restarted_at FROM log_restarts WHERE id = 1").get() as { restarted_at: number }).restarted_at;
+  while (!(restartedAt() > 0 && (counted === undefined || counted() > (restartsBefore as number)))) {
+    if (Date.now() > deadline) {
+      throw new Error(`no checkpointer turn started the log over within ${ms} ms of the last write ` +
+        `(restarted_at ${restartedAt()}, restarts counted ${counted?.() ?? "not read"} from ${restartsBefore ?? "not read"})`);
+    }
+    await sleep(10);
+  }
+}
+
 describe("no commit on the event loop starts the write-ahead log over", () => {
   it("after the checkpointer thread has moved the whole log into the database, and then sat idle, a commit on the loop appends to the log", async () => {
     const { dbPath, storage, watcher } = await boot("restart-after-checkpoint");
@@ -190,8 +235,13 @@ describe("the checkpointer thread writes nothing while the database is idle, and
     const probe = new Database(dbPath);
     try {
       await someWrites(storage, "before-idle");
-      // The thread's checkpoint and its write, then nothing.
-      await sleep(1_500);
+      // The thread's checkpoint and its write, waited for (counted), then nothing.
+      const marker = new Database(dbPath);
+      try {
+        await theThreadAnswered(marker, () => dbm.checkpointerTurns.counts.restarted ?? 0);
+      } finally {
+        marker.close();
+      }
       let seen = commitsSeenBy(probe);
       await sleep(2_500);
       expect(commitsSeenBy(probe)).toBe(seen);
@@ -199,7 +249,15 @@ describe("the checkpointer thread writes nothing while the database is idle, and
       // A second dashboard's thread on the same file.
       dbm.startCheckpointer(second, dbPath);
       await someWrites(storage, "two-threads");
-      await sleep(2_500);
+      // One of the two threads starts the log over after the writes; the other then finds a log of one frame and
+      // writes nothing. Waited for by the row alone: the store thread's report of its turns replaces this
+      // thread's counts on the event loop (store-client.ts), so a count here is not one thread's.
+      const marker2 = new Database(dbPath);
+      try {
+        await theThreadAnswered(marker2);
+      } finally {
+        marker2.close();
+      }
       seen = commitsSeenBy(probe);
       await sleep(3_000);
       expect(commitsSeenBy(probe)).toBe(seen);
