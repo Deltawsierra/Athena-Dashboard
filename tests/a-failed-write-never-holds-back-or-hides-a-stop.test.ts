@@ -199,7 +199,7 @@ describe("a failed write never holds back or hides a stop", () => {
     const stop = await admin.post(`/api/scans/${scan.testId}/abort`);
     expect(engine.calls).toContain(`POST /api/scans/${scan.runId}/abort`);
     expect(stop.status, `body: ${JSON.stringify(stop.body)}`).toBe(200);
-    expect(stop.body).toEqual({ stopped: true, runId: scan.runId });
+    expect(stop.body).toEqual({ stopped: true, runId: scan.runId, readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) });
     vi.restoreAllMocks();
     await recordState(scan.testId);
   });

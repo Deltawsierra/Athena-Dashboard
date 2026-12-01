@@ -406,7 +406,7 @@ describe("stopping a scan", () => {
 
     const stopped = await agent.post(`/api/scans/${testId}/abort`);
     expect(stopped.status).toBe(200);
-    expect(stopped.body).toEqual({ stopped: true, runId: "run-stop" });
+    expect(stopped.body).toEqual({ stopped: true, runId: "run-stop", readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) });
     expect(aborts).toEqual(["/api/scans/run-stop/abort"]);
 
     const logs = await agent.get("/api/logs");

@@ -5,11 +5,12 @@
  * does not (components/ReadingAge.tsx servedReadTime). A reading the server
  * took 45 s ago and this page received just now is 45 s old: past the 30 s
  * bound of the failsafe state and of the engine's runs, it is not current.
- * An answer without readAt (an older server) is aged as before.
+ * An answer without readAt (an older server) is aged as before. A stop's
+ * answer says when the server read it, beside when this page received it.
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 
 import { servedReadTime } from "@/components/ReadingAge";
@@ -23,7 +24,7 @@ beforeAll(() => {
   } as unknown as typeof IntersectionObserver;
   window.HTMLElement.prototype.scrollIntoView ??= () => {};
 });
-afterEach(() => { cleanup(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 
@@ -96,5 +97,45 @@ describe("the failsafe governor", () => {
   it("an answer without readAt is aged from when this page received it, as before", () => {
     mount(<Failsafe />, failsafeSeed({}));
     expect(governor()).toBe("Engine governorrunning");
+  });
+});
+
+describe("a retest's Stop", () => {
+  it("says when the server read the engine's answer, beside when this page received it; the stop went first", async () => {
+    const servedAt = new Date(Date.now() - 2_000);
+    const asked: string[] = [];
+    let answer!: (body: unknown) => void;
+    const answered = new Promise<unknown>((resolve) => { answer = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? "GET"} ${url}`);
+      const body = await answered;
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    mount(<RunningScans exclude={null} />, [
+      [["/api/tests"], []], [["/api/clients"], []],
+      [["/api/engine/runs"], { configured: true, runs: [run], readAt: new Date(Date.now() - 10_000).toISOString() }],
+    ]);
+    fireEvent.click(screen.getByTestId("button-stop-retest-run-rt-1"));
+    await waitFor(() => expect(asked).toEqual(["POST /api/retests/rt-1/abort"]));
+    // What the engine's list last said, read by the server before the press: said as before it.
+    expect(screen.getByTestId("stop-report-retest-rt-1-reported").textContent).toMatch(/^the engine lists it as running · read at .+, before the press$/);
+    await act(async () => { answer({ stopped: true, runId: "rt-1", readAt: servedAt.toISOString() }); });
+    await waitFor(() => expect(screen.getByTestId("stop-report-retest-rt-1-engine").getAttribute("data-engine")).toBe("accepted"));
+    expect(screen.getByTestId("stop-report-retest-rt-1-served").textContent)
+      .toBe(`answer read by this console's server at ${servedAt.toLocaleTimeString()}; `);
+    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/answer received here at .+; the engine's own time is not served$/);
+  });
+
+  it("an answer without readAt says only when this page received it, as before", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stopped: true, runId: "rt-1" }),
+      { status: 200, headers: { "Content-Type": "application/json" } })));
+    mount(<RunningScans exclude={null} />, [
+      [["/api/tests"], []], [["/api/clients"], []],
+      [["/api/engine/runs"], { configured: true, runs: [run] }],
+    ]);
+    fireEvent.click(screen.getByTestId("button-stop-retest-run-rt-1"));
+    await waitFor(() => expect(screen.getByTestId("stop-report-retest-rt-1-engine").getAttribute("data-engine")).toBe("accepted"));
+    expect(screen.queryByTestId("stop-report-retest-rt-1-served")).toBeNull();
+    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/· answer received here at .+; the engine's own time is not served$/);
   });
 });

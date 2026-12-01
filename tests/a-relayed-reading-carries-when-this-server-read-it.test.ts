@@ -21,6 +21,10 @@ import { makeApp, signIn, signInToBackend } from "./helpers";
  *   - An engine that cannot be reached is a reading too ("not reachable"): it
  *     carries when that was found.
  *   - This server keeps no copy of any of them: two reads, two times.
+ *   - A stop's answer (the abort routes) carries when this server read the
+ *     engine's answer to it: stamped after the stop was sent and answered,
+ *     never before it. The engine's answer has no time of its own, so no
+ *     `engineAcceptedAt` is served.
  *
  * Every field the answers carried before is still there, as it was; readAt is
  * one more.
@@ -73,6 +77,9 @@ function engine() {
     sent.push({ line, at: Date.now() });
     if (req.url === "/health") return json(res, 200, { status: "ok" });
     if (req.url === "/api/scans/active") return json(res, 200, { active: [{ run_id: "run-1", target: "https://acme.example/", state: "running", kind: "retest" }] });
+    // A stop's answer, as the engine gives it: no time of its own in it.
+    if (req.method === "POST" && req.url === "/api/scans/run-1/abort") return json(res, 200, { state: "stopping" });
+    if (req.method === "POST" && req.url === "/api/scans/run-ended/abort") return json(res, 200, { state: "completed", detail: "not running" });
     return json(res, 404, { detail: "no" });
   });
 }
@@ -171,6 +178,32 @@ describe("a relayed reading carries when this server read it", () => {
     expect(sentAt("GET /api/scans/active")).toHaveLength(2);
     expect(Date.parse(second.res.body.readAt)).toBeGreaterThan(Date.parse(first.res.body.readAt));
     expect(Date.parse(second.res.body.readAt)).toBeGreaterThanOrEqual(second.before);
+  });
+});
+
+describe("a stop's answer carries when this server read the engine's answer to it", () => {
+  it("taken, or the run already over: readAt after the engine answered, before the page received it; the stop itself went first", async () => {
+    for (const [runId, expected] of [["run-1", { stopped: true, runId: "run-1" }],
+      ["run-ended", { stopped: false, alreadyFinished: true, runId: "run-ended", state: "completed" }]] as const) {
+      sent.length = 0;
+      askedAt.length = 0;
+      const before = Date.now();
+      const res = await admin.post(`/api/retests/${runId}/abort`).send({});
+      const after = Date.now();
+      expect(res.status, runId).toBe(200);
+      expect(res.body, runId).toMatchObject(expected);
+      expect(res.body.readAt, runId).toMatch(ISO);
+      const readAt = Date.parse(res.body.readAt);
+      const line = `POST /api/scans/${runId}/abort`;
+      const [stopArrived] = askedAt.filter((one) => one.line === line).map((one) => one.at);
+      const [engineSent] = sentAt(line);
+      // The stop reached the engine as soon as it was pressed: the stamp is taken after its answer, never before it.
+      expect(stopArrived - before, `${runId}: the stop waited on nothing`).toBeLessThan(HOLD_MS);
+      expect(readAt, runId).toBeGreaterThanOrEqual(engineSent);
+      expect(readAt, runId).toBeLessThanOrEqual(after);
+      // The engine's answer carries no time of its own: none is invented.
+      expect(res.body, runId).not.toHaveProperty("engineAcceptedAt");
+    }
   });
 });
 
