@@ -237,7 +237,9 @@ for (const backend of BACKENDS) {
       expect(JSON.stringify((row!.findings as { results: unknown }).results)).toBe(JSON.stringify(RESULTS));
       const answered = await second.agent.get(`/api/scans/${testId}`);
       expect(answered.body.backend).toMatchObject({ collected: true, status: "completed", engineRunId: runId });
-      expect(await collectedLogs(second, scanId)).toHaveLength(1);
+      // The log's entry is written after the watch's end is on the record (collectWatchHooks.recordEnd), so it
+      // is waited for, then counted: read at once, it was not there yet on a slow store (Windows CI, 7 Dec 2026).
+      expect(await until(() => collectedLogs(second, scanId), (logs) => logs.length > 0)).toHaveLength(1);
 
       // The watch is over: nothing is asked or filed again.
       await new Promise((r) => setTimeout(r, 150));

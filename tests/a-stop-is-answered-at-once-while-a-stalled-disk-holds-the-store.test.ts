@@ -143,17 +143,26 @@ async function aDashboardWatchingARetest(runId: string) {
 /**
  * The person presses a Stop (`stopPath`, which sends the engine a stop for
  * `runId`); the store is held for HELD_MS from the moment the Stop reaches the
- * dashboard. What the memory said of the watch when the first statement was
- * held is kept.
+ * dashboard. What the memory said of the watch when the Stop's answer had
+ * come is kept, and whether the store was still held then (`heldWhenAnswered`):
+ * the note cannot have reached the record while it was.
+ *
+ * It was read when the FIRST statement was held, whichever that was. The
+ * Stop's own note is written after its answer, so a statement of anything
+ * else (the watcher's next read of the engine, held on the store's thread
+ * without holding the loop) can be the first, before the engine has taken the
+ * stop: memory then says nothing yet, and rightly. Seen once on Windows CI
+ * (main, 7 Dec 2026): the Stop was answered inside its bound and
+ * `stopAcceptedAt` read null.
  */
 async function pressWhileTheStoreIsHeld(
   base: string, cookie: string, stopPath: string, runId: string, watcher: import("../server/retests").RetestWatcher,
 ) {
-  let memoryWhenHeld: ReturnType<typeof watcher.peek> | null = null;
+  let heldUntil = 0;
   const arrived = (message: unknown) => {
     const req = (message as { request: IncomingMessage }).request;
     if (req.method !== "POST" || req.url !== stopPath) return;
-    store.onHeld = () => { memoryWhenHeld = watcher.peek(runId) ?? null; };
+    heldUntil = Date.now() + HELD_MS;
     store.holdFor(HELD_MS);
   };
   dc.subscribe("http.server.request.start", arrived);
@@ -162,15 +171,17 @@ async function pressWhileTheStoreIsHeld(
     const id = `${runId}-${Date.now()}`;
     person.stdin!.write(JSON.stringify({ id, method: "POST", url: `${base}${stopPath}`, cookie }) + "\n");
     const answer = await until(() => answers.find((one) => one.id === id), (one) => one !== undefined, HELD_MS + 10_000);
+    // Read in one turn of the loop: what memory says now the answer has come, and whether the store is still held.
+    const memoryWhenHeld = watcher.peek(runId) ?? null;
+    const heldWhenAnswered = Date.now() < heldUntil;
     const reached = await until(() => engineCalls.find((one) => one.line === `POST /api/scans/${runId}/abort`),
       (one) => one !== undefined, 5_000);
     // The hold is over once every statement it held has run.
     await until(() => Date.now(), () => store.held.length > heldBefore, HELD_MS + 5_000);
-    return { answer: answer!, reached, heldNow: store.held.slice(heldBefore), memoryWhenHeld: memoryWhenHeld as ReturnType<typeof watcher.peek> | null };
+    return { answer: answer!, reached, heldNow: store.held.slice(heldBefore), memoryWhenHeld, heldWhenAnswered };
   } finally {
     dc.unsubscribe("http.server.request.start", arrived);
     store.holdFor(0);
-    store.onHeld = null;
   }
 }
 
@@ -179,7 +190,7 @@ describe("a Stop while a stalled disk holds the SQLite store for 3 s", () => {
     const runId = "held-store-accepted";
     const { server, base, cookie, storage, watcher } = await aDashboardWatchingARetest(runId);
     try {
-      const { answer, reached, heldNow, memoryWhenHeld } = await pressWhileTheStoreIsHeld(base, cookie, `/api/retests/${runId}/abort`, runId, watcher);
+      const { answer, reached, heldNow, memoryWhenHeld, heldWhenAnswered } = await pressWhileTheStoreIsHeld(base, cookie, `/api/retests/${runId}/abort`, runId, watcher);
       expect(answer.error).toBeUndefined();
       expect(answer.status).toBe(200);
       expect(answer.body).toMatchObject({ stopped: true, runId });
@@ -190,6 +201,7 @@ describe("a Stop while a stalled disk holds the SQLite store for 3 s", () => {
       // The store was held after the Stop arrived: a statement waited out (nearly) the whole hold.
       expect(Math.max(...heldNow.map((one) => one.heldMs))).toBeGreaterThan(HELD_MS - 500);
       // While the record waited on the disk, memory already said the engine had taken the stop.
+      expect(heldWhenAnswered, "the store was still held when the answer came").toBe(true);
       expect(memoryWhenHeld?.stopAcceptedAt).toBeInstanceOf(Date);
       expect(memoryWhenHeld?.stopUnreadAt ?? null).toBeNull();
       // And the record follows: the note on the watch's row, and the stop in the log.
@@ -213,7 +225,7 @@ describe("a Stop while a stalled disk holds the SQLite store for 3 s", () => {
     engineModule.engineTimeouts.abortBodyMs = 100;
     await knob("__abortBodyHang", { hang: true });
     try {
-      const { answer, reached, heldNow, memoryWhenHeld } = await pressWhileTheStoreIsHeld(base, cookie, `/api/retests/${runId}/abort`, runId, watcher);
+      const { answer, reached, heldNow, memoryWhenHeld, heldWhenAnswered } = await pressWhileTheStoreIsHeld(base, cookie, `/api/retests/${runId}/abort`, runId, watcher);
       expect(answer.error).toBeUndefined();
       expect(answer.status).toBe(200);
       expect(answer.body).toMatchObject({ stopped: true, runId, answerUnread: true });
@@ -221,6 +233,7 @@ describe("a Stop while a stalled disk holds the SQLite store for 3 s", () => {
       expect(reached!.at - answer.sentAt).toBeLessThan(250);
       expect(answer.answeredAt! - answer.sentAt).toBeLessThan(500);
       expect(Math.max(...heldNow.map((one) => one.heldMs))).toBeGreaterThan(HELD_MS - 500);
+      expect(heldWhenAnswered, "the store was still held when the answer came").toBe(true);
       expect(memoryWhenHeld?.stopUnreadAt).toBeInstanceOf(Date);
       expect(memoryWhenHeld?.stopAcceptedAt ?? null).toBeNull();
       const row = await until(() => storage.getRetestWatch(runId), (one) => one?.stopUnreadAt != null, 5_000);
