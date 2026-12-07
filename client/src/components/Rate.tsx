@@ -5,12 +5,16 @@
  * them, and in the element's accessible label and tooltip instead; never off
  * the element altogether.
  *
- * ServedRate: a ratio the backend computed and served without the counts it
- * computed it from. Its figure is the backend's, and beside it the screen says
- * that its counts are not served, rather than pairing it with counts it may not
- * have been computed from.
+ * ServedRate: a ratio the backend computed and served. Its figure is the
+ * backend's, never recomputed here. Beside it, the counts the backend served it
+ * with (`basis`, Athena-Backend #249): "3 of 4", how many are not known where that
+ * is not 0, and why the ratio is null where it is. Where no counts are served (an
+ * older backend) the screen says so, and where they are served in a shape that
+ * cannot be read it says that, rather than pairing the figure with counts it may
+ * not have been computed from.
  */
-import { COUNTS_NOT_SERVED, rateOf, servedPercent, type RateCounts } from "@/lib/rate";
+import type { RatioBasis } from "@shared/ratio-basis";
+import { COUNTS_NOT_SERVED, COUNTS_UNREADABLE, rateOf, servedBasisWords, servedPercent, type RateCounts } from "@/lib/rate";
 import { cn } from "@/lib/utils";
 
 export default function Rate({
@@ -44,19 +48,35 @@ export default function Rate({
   );
 }
 
-export function ServedRate({ ratio, of, className, testId }: {
+export function ServedRate({ ratio, of, basis, className, testId }: {
   ratio: number | null;
   /** What it is a share of, for the accessible label: "assets classified". */
   of: string;
+  /** The counts served beside it: absent when not served, null when served and unreadable. */
+  basis?: RatioBasis | null;
   className?: string;
   testId?: string;
 }) {
   const percent = servedPercent(ratio);
-  const said = `${percent} ${of}, as the backend served it; ${COUNTS_NOT_SERVED}`;
+  let counts: string;
+  if (basis === undefined) counts = COUNTS_NOT_SERVED;
+  else if (basis === null) counts = COUNTS_UNREADABLE;
+  else {
+    const words = servedBasisWords(ratio, basis);
+    counts = [words.counts, words.unknown, words.why].filter((part): part is string => part !== null).join(" · ");
+  }
+  const said = `${percent} ${of}, as the backend served it; ${counts}`;
   return (
-    <span className={cn("inline-flex flex-wrap items-baseline gap-x-1", className)} data-testid={testId} data-rate="served" aria-label={said} title={said}>
+    <span
+      className={cn("inline-flex flex-wrap items-baseline gap-x-1", className)}
+      data-testid={testId}
+      data-rate="served"
+      data-rate-basis={basis === undefined ? "not-served" : basis === null ? "unreadable" : "served"}
+      aria-label={said}
+      title={said}
+    >
       <span className="text-foreground" data-rate-figure="">{percent}</span>
-      <span className="text-[10px] text-muted-foreground/80" data-rate-counts="">({COUNTS_NOT_SERVED})</span>
+      <span className="text-[10px] text-muted-foreground/80" data-rate-counts="">({counts})</span>
     </span>
   );
 }

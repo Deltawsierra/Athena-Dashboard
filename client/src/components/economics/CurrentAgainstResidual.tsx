@@ -92,10 +92,62 @@ function Kind({ measures, where }: { measures: Measures; where: string }) {
   const kind = text(entry.kind);
   const why = entry.measure === null ? text(entry.why) : null;
   return (
-    <span className="ml-1 text-xs text-muted-foreground" data-kind={kind ?? "unreadable"}>
-      ({kind === null ? "kind unreadable" : KIND_LABEL[kind] ?? kind})
-      {entry.estimate === true ? <Mark kind="estimate" /> : null}
-      {why !== null ? <span className="block" data-not-a-measure="">not held as a measure: {why}</span> : null}
+    <>
+      <span className="ml-1 text-xs text-muted-foreground" data-kind={kind ?? "unreadable"}>
+        ({kind === null ? "kind unreadable" : KIND_LABEL[kind] ?? kind})
+        {entry.estimate === true ? <Mark kind="estimate" /> : null}
+        {why !== null ? <span className="block" data-not-a-measure="">not held as a measure: {why}</span> : null}
+      </span>
+      <UnitPeriodStanding entry={entry} />
+    </>
+  );
+}
+
+/**
+ * Whether a figure is measured, estimated or unknown (Athena-Backend #249, item 53,
+ * assurance/economics/exposure_measures.py STANDING_MEANS), in words. An unknown
+ * standing is never drawn as measured, and a word this console does not know is
+ * drawn as served, marked so.
+ */
+export const STANDING_LABEL: Record<string, string> = {
+  measured: "measured: booked or confirmed for its period",
+  estimated: "estimated: a model computed it, or its record states it as an estimate; never booked",
+  unknown: "standing unknown: whether it was measured or estimated is not established",
+};
+
+/**
+ * A figure's unit, period and standing, as the document serves them beside its kind
+ * (#249). Drawn only where the backend serves any of the three: a figure from an
+ * older backend is drawn as it was. A part not served beside the others says so; a
+ * period of null says none is established (the reason is the figure's own, drawn
+ * beside its kind); a unit of null says it is not known.
+ */
+function UnitPeriodStanding({ entry }: { entry: Doc }) {
+  if (!["unit", "period", "standing"].some((key) => has(entry, key))) return null;
+  const servedUnit = text(entry.unit);
+  const unit = !has(entry, "unit") ? "unit not served" : servedUnit === null || servedUnit === "" ? "unit not known" : `in ${servedUnit}`;
+  let period: string;
+  if (!has(entry, "period")) period = "period not served";
+  else if (entry.period === null) period = "no period established";
+  else {
+    const served = obj(entry.period);
+    const start = text(served?.start);
+    const end = text(served?.end);
+    period = start === null || end === null ? "period unreadable" : `for ${start} to ${end}`;
+  }
+  const word = text(entry.standing);
+  const standing = !has(entry, "standing")
+    ? "standing not served"
+    : word === null
+      ? "standing unreadable"
+      : STANDING_LABEL[word] ?? `standing not recognised here: ${word}`;
+  return (
+    <span
+      className="block text-xs text-muted-foreground"
+      data-figure-standing={word !== null && Object.hasOwn(STANDING_LABEL, word) ? word : "not-known"}
+    >
+      <span data-figure-unit="">{unit}</span> · <span data-figure-period="">{period}</span> ·{" "}
+      <span data-figure-standing-words="">{standing}</span>
     </span>
   );
 }

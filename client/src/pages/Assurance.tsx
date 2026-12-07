@@ -64,6 +64,8 @@ import PageHero from "@/components/mythos/PageHero";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
 import { ServedRate } from "@/components/Rate";
+import type { RatioBasis } from "@shared/ratio-basis";
+import { moveSaid, type ClaimMoveAnswer, type MoveSaid } from "@/lib/claimMove";
 import { Divider } from "@/components/mythos/Ornament";
 import {
   AssetClassChip,
@@ -592,6 +594,8 @@ interface ExecutiveSummary {
     byClassification: Record<string, number>;
     coverageRatio: number | null;
     managedRatio: number | null;
+    coverageRatioBasis?: RatioBasis | null;
+    managedRatioBasis?: RatioBasis | null;
   };
   evidence: {
     byClass: Record<string, number>;
@@ -614,6 +618,7 @@ interface ExecutiveSummary {
     statesReached: string[];
     eventCount: number;
     resolutionRatio: number | null;
+    resolutionRatioBasis?: RatioBasis | null;
   };
   assessments: {
     compliance: { controlsWithActiveFindings: number; worstSeverity: string | null };
@@ -648,6 +653,7 @@ interface OperationalAssurance {
     stale: number;
     ttlDays: number | null;
     freshnessRatio: number | null;
+    freshnessRatioBasis?: RatioBasis | null;
   };
   changeBacklog: {
     total: number;
@@ -657,6 +663,7 @@ interface OperationalAssurance {
     byStatus: Record<string, number>;
     needsReassessment: number;
     needsReassessmentRatio: number | null;
+    needsReassessmentRatioBasis?: RatioBasis | null;
   };
   remediation: {
     open: number;
@@ -666,6 +673,7 @@ interface OperationalAssurance {
     statesReached: string[];
     eventCount: number;
     resolutionRatio: number | null;
+    resolutionRatioBasis?: RatioBasis | null;
   };
   readiness: string;
   summary: {
@@ -3994,10 +4002,10 @@ function PostureBandChip({ band }: { band: string | null }) {
 
 // A ratio the backend reports as a TRUE ratio of two real counts, or null when
 // there was no basis to compute it (a zero denominator). Drawn by ServedRate:
-// "not known" when null, NEVER a fake 0%, and beside it that the counts it was
-// computed from are not served (none of these ratios comes with its own).
-function ratioPct(ratio: number | null, of: string): ReactNode {
-  return <ServedRate ratio={ratio} of={of} />;
+// "not known" when null, NEVER a fake 0%, and beside it the counts the backend
+// served it with (`<name>_basis`, Athena-Backend #249), or that they are not served.
+function ratioPct(ratio: number | null, of: string, basis?: RatioBasis | null): ReactNode {
+  return <ServedRate ratio={ratio} of={of} basis={basis} />;
 }
 
 // An ordinal assurance-maturity band, worn honestly: it describes how well-
@@ -4542,10 +4550,10 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(assetCoverage.coverageRatio, "assets classified")}</span> classified
+              <span className="text-foreground">{ratioPct(assetCoverage.coverageRatio, "assets classified", assetCoverage.coverageRatioBasis)}</span> classified
             </span>
             <span>
-              <span className="text-foreground">{ratioPct(assetCoverage.managedRatio, "assets managed")}</span> managed
+              <span className="text-foreground">{ratioPct(assetCoverage.managedRatio, "assets managed", assetCoverage.managedRatioBasis)}</span> managed
             </span>
             <span>{assetCoverage.totalAssets} total</span>
           </div>
@@ -4628,7 +4636,7 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow")}</span>{" "}
+            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow", remediation.resolutionRatioBasis)}</span>{" "}
             resolved-in-workflow{" "}
             <span className="text-muted-foreground/80">
               — a process claim (work called done), not security closure
@@ -4793,7 +4801,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(evidenceFreshness.freshnessRatio, "of evidence within its TTL")}</span>{" "}
+              <span className="text-foreground">{ratioPct(evidenceFreshness.freshnessRatio, "of evidence within its TTL", evidenceFreshness.freshnessRatioBasis)}</span>{" "}
               {/* "0-day TTL" was a default leaking into a sentence: it claimed this
                   deployment's evidence expires the instant it is written. When the
                   backend reports no TTL the sentence says so and stops. */}
@@ -4823,7 +4831,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
-              <span className="text-foreground">{ratioPct(changeBacklog.needsReassessmentRatio, "of findings needing reassessment")}</span>{" "}
+              <span className="text-foreground">{ratioPct(changeBacklog.needsReassessmentRatio, "of findings needing reassessment", changeBacklog.needsReassessmentRatioBasis)}</span>{" "}
               needs reassessment
             </span>
             <span>
@@ -4861,7 +4869,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow")}</span>{" "}
+            <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow", remediation.resolutionRatioBasis)}</span>{" "}
             resolved-in-workflow{" "}
             <span className="text-muted-foreground/80">
               — a process claim (a human marked the work done), not a security closure
@@ -6469,6 +6477,8 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
       toast({ title: "Could not recompute claims", description: e.message, variant: "destructive" }),
   });
 
+  // What the last move's answer said of the decision, where it said anything.
+  const [moveSaidNow, setMoveSaidNow] = useState<MoveSaid | null>(null);
   const transition = useMutation({
     mutationFn: async ({ uuid, toStatus, note }: { uuid: string; toStatus: string; note: string }) =>
       (
@@ -6477,9 +6487,17 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
           ...(note ? { note } : {}),
         })
       ).json(),
-    onSuccess: () => {
+    onSuccess: (answer: ClaimMoveAnswer | null) => {
+      // Every computed read, the decision's included, is read again: after a
+      // take-down that read is what recomputes the decision it held.
       invalidateAssuranceComputed(deploymentUuid);
-      toast({ title: "Claim transitioned" });
+      const said = moveSaid(answer);
+      setMoveSaidNow(said.description === null ? null : said);
+      toast({
+        title: said.title,
+        ...(said.description !== null ? { description: said.description } : {}),
+        ...(said.failure ? { variant: "destructive" as const } : {}),
+      });
     },
     onError: (e: Error) =>
       toast({ title: "Could not transition claim", description: e.message, variant: "destructive" }),
@@ -6533,6 +6551,15 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
   return (
     <section>
       {heading}
+      {moveSaidNow && (
+        <p
+          className={cn("mb-2 text-[11px]", moveSaidNow.failure ? "text-sev-high" : "text-muted-foreground")}
+          data-testid="claim-move-decision"
+          data-failure={moveSaidNow.failure ? "true" : "false"}
+        >
+          <span className="font-medium text-foreground">{moveSaidNow.title}.</span> {moveSaidNow.description}
+        </p>
+      )}
       {data.length === 0 ? (
         <p className="text-[12px] text-muted-foreground">
           No assurance claims derived yet. {admin ? "Recompute to derive them from the current state." : "An admin recompute derives them from the current state."}

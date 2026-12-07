@@ -26,6 +26,7 @@ import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
+import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
 export { NOT_A_LIST, type UnreadableRows };
 import { runIdFrom } from "@shared/engine-record";
 import type { RetestCheckView } from "@shared/backend-record";
@@ -863,6 +864,9 @@ export interface ExecutiveAssetCoverage {
   coverageRatio: number | null;
   /** managed / total, or null when there are no assets (never a fake 0). */
   managedRatio: number | null;
+  /** The counts behind each ratio (shared/ratio-basis.ts); absent from a backend that serves none. */
+  coverageRatioBasis?: RatioBasis | null;
+  managedRatioBasis?: RatioBasis | null;
 }
 export interface ExecutiveEvidence {
   byClass: Record<string, number>;
@@ -890,6 +894,8 @@ export interface ExecutiveRemediation {
    * only through its status, which the decision already reflects.
    */
   resolutionRatio: number | null;
+  /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+  resolutionRatioBasis?: RatioBasis | null;
 }
 export interface ExecutiveAssessments {
   compliance: { controlsWithActiveFindings: number; worstSeverity: string | null };
@@ -945,6 +951,8 @@ export interface AssuranceOperationalAssurance {
     ttlDays: number | null;
     /** current / total, or null when there are no findings to age (never a fake 0). */
     freshnessRatio: number | null;
+    /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+    freshnessRatioBasis?: RatioBasis | null;
   };
   changeBacklog: {
     total: number;
@@ -956,6 +964,8 @@ export interface AssuranceOperationalAssurance {
     needsReassessment: number;
     /** needsReassessment / total, or null when there are no findings (never a fake 0). */
     needsReassessmentRatio: number | null;
+    /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+    needsReassessmentRatioBasis?: RatioBasis | null;
   };
   /** Remediation velocity, reused wholesale from the workflow roll-up — same shape
    *  as the executive summary's. A resolved state is a PROCESS claim (work called
@@ -969,8 +979,10 @@ export interface AssuranceOperationalAssurance {
     currentEvidence: number;
     staleEvidence: number;
     freshnessRatio: number | null;
+    freshnessRatioBasis?: RatioBasis | null;
     needsReassessment: number;
     needsReassessmentRatio: number | null;
+    needsReassessmentRatioBasis?: RatioBasis | null;
     openRemediation: number;
     resolvedRemediation: number;
     decision: string | null;
@@ -2243,6 +2255,9 @@ function mapExecutiveSummary(raw: Record<string, unknown>): AssuranceExecutiveSu
       // Ratios carried as null when there is no basis to compute — never a 0.
       coverageRatio: numOrNull(coverage.coverage_ratio),
       managedRatio: numOrNull(coverage.managed_ratio),
+      // The counts behind each, where served (#249): never computed here.
+      ...basisBeside(coverage, "coverage_ratio_basis", "coverageRatioBasis"),
+      ...basisBeside(coverage, "managed_ratio_basis", "managedRatioBasis"),
     },
     evidence: {
       byClass: countRecord(evidence.by_class),
@@ -2266,6 +2281,7 @@ function mapExecutiveSummary(raw: Record<string, unknown>): AssuranceExecutiveSu
       eventCount: num(remediation.event_count, 0),
       // A process claim, null when there are no findings — never a fake rate.
       resolutionRatio: numOrNull(remediation.resolution_ratio),
+      ...basisBeside(remediation, "resolution_ratio_basis", "resolutionRatioBasis"),
     },
     assessments: {
       compliance: {
@@ -2331,6 +2347,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       ttlDays: numOrNull(freshness.ttl_days),
       // Null when there are no findings to age — never a fabricated 0%.
       freshnessRatio: numOrNull(freshness.freshness_ratio),
+      ...basisBeside(freshness, "freshness_ratio_basis", "freshnessRatioBasis"),
     },
     changeBacklog: {
       total: num(backlog.total, 0),
@@ -2341,6 +2358,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       needsReassessment: num(backlog.needs_reassessment, 0),
       // Null when there are no findings — never a fabricated 0%.
       needsReassessmentRatio: numOrNull(backlog.needs_reassessment_ratio),
+      ...basisBeside(backlog, "needs_reassessment_ratio_basis", "needsReassessmentRatioBasis"),
     },
     remediation: {
       open: num(remediation.open, 0),
@@ -2351,6 +2369,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       eventCount: num(remediation.event_count, 0),
       // A process claim, null when there are no findings — never a fake rate.
       resolutionRatio: numOrNull(remediation.resolution_ratio),
+      ...basisBeside(remediation, "resolution_ratio_basis", "resolutionRatioBasis"),
     },
     readiness: str(raw.readiness),
     summary: {
@@ -2358,8 +2377,10 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       currentEvidence: num(summary.current_evidence, 0),
       staleEvidence: num(summary.stale_evidence, 0),
       freshnessRatio: numOrNull(summary.freshness_ratio),
+      ...basisBeside(summary, "freshness_ratio_basis", "freshnessRatioBasis"),
       needsReassessment: num(summary.needs_reassessment, 0),
       needsReassessmentRatio: numOrNull(summary.needs_reassessment_ratio),
+      ...basisBeside(summary, "needs_reassessment_ratio_basis", "needsReassessmentRatioBasis"),
       openRemediation: num(summary.open_remediation, 0),
       resolvedRemediation: num(summary.resolved_remediation, 0),
       // None-safe here too: an unassessed deployment carries a null decision.
@@ -4206,11 +4227,23 @@ export interface ClaimEvent {
   createdAt: string | null;
 }
 
-/** What a claim transition did: the claim's new status and the event it wrote. */
+/**
+ * What a claim transition did: the claim's new status and the event it wrote, and,
+ * on a take-down (revoke, contradict), what the backend says of the decision the
+ * move took down (Athena-Backend #249): held pending its recompute
+ * (`decisionPendingRecompute: true`), the decision it is held at (null where it
+ * could not be held) and the backend's sentence. Each field only where the backend
+ * served it, so an answer to any other move, or from an older backend, keeps the
+ * shape it had.
+ */
 export interface ClaimTransitionResult {
   status: string;
   statusLabel: string;
   event: ClaimEvent;
+  decisionRecomputed?: boolean | null;
+  decisionPendingRecompute?: boolean | null;
+  decision?: string | null;
+  decisionUnrecomputed?: string | null;
 }
 
 /** The reconciliation counts a claims recompute returns (SPINE Phase 1). */
@@ -4320,6 +4353,19 @@ export async function claimEvents(uuid: string): Promise<ClaimEvent[]> {
   return rows(payload).map(claimEvent);
 }
 
+/**
+ * What a move's answer says of the decision, each field only where served: a value
+ * served in a shape that is not its own reads null, never false or a decision.
+ */
+function decisionAfterMove(raw: Record<string, unknown>): Partial<ClaimTransitionResult> {
+  const out: Partial<ClaimTransitionResult> = {};
+  if (Object.hasOwn(raw, "decision_recomputed")) out.decisionRecomputed = boolOrNull(raw.decision_recomputed);
+  if (Object.hasOwn(raw, "decision_pending_recompute")) out.decisionPendingRecompute = boolOrNull(raw.decision_pending_recompute);
+  if (Object.hasOwn(raw, "decision")) out.decision = strOrNull(raw.decision);
+  if (Object.hasOwn(raw, "decision_unrecomputed")) out.decisionUnrecomputed = strOrNull(raw.decision_unrecomputed);
+  return out;
+}
+
 /** The claim moves that take a claim down: the backend's stops (safety/stops.py `_TAKE_DOWN`). */
 const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
 
@@ -4340,6 +4386,7 @@ export async function transitionClaim(uuid: string, toStatus: string, note?: str
       status: str(raw.status),
       statusLabel: str(raw.status_label),
       event: claimEvent(objOf(raw.event)),
+      ...decisionAfterMove(raw),
     }),
     // Taking a claim down is a stop (athena-backend safety/stops.py `_revoke_or_contradict`); any other move is not.
     { stop: CLAIM_TAKE_DOWN.has(toStatus) },
