@@ -54,6 +54,7 @@ import { Eye } from "lucide-react";
 import {
   BAD_CURSOR,
   BINDING_BOUND_OVER_APPROVAL,
+  EXECUTION_BASIS_WORDS,
   EXECUTION_STATES,
   WITHHELD_PLAIN_DIGEST,
   effectVersionOf,
@@ -199,8 +200,25 @@ function ExecutionView({ reading }: { reading: EffectReading }) {
       )}
       <span className="text-muted-foreground">basis</span>
       <Served value={execution.basis} from={execution} field="basis" testId="effect-execution-basis" code />
+      <BasisWords basis={execution.basis} />
       <span className="text-muted-foreground">:</span>
       <Served value={execution.words} from={execution} field="words" testId="effect-execution-words" />
+    </span>
+  );
+}
+
+/**
+ * What the basis means, beside the core's word: each of the four as itself
+ * (observed, inferred, reported, simulated), never one read as another; a word the
+ * core does not have is marked so. Nothing where no basis is served (the word's own
+ * place says that).
+ */
+function BasisWords({ basis }: { basis: string | null }) {
+  if (basis === null) return null;
+  const known = Object.hasOwn(EXECUTION_BASIS_WORDS, basis);
+  return (
+    <span className="text-muted-foreground" data-testid="effect-execution-basis-words" data-basis={known ? basis : "not-recognised"}>
+      ({known ? EXECUTION_BASIS_WORDS[basis as keyof typeof EXECUTION_BASIS_WORDS] : "a basis not recognised here"})
     </span>
   );
 }

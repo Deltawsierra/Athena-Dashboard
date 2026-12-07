@@ -63,8 +63,21 @@ export const RECONCILIATION_CANNOT_COMPARE = "reconciliation_cannot_compare";
 export const EXECUTION_STATES = [
   "proposed", "denied", "permitted", "dispatched", "accepted", "committed", "failed", "partial", "unknown",
 ] as const;
-/** The core's bases for an execution state: the record says it, or it is read from what the record holds. */
-export const EXECUTION_BASES = ["observed", "inferred"] as const;
+/**
+ * The core's bases for an execution state (Mythos-Core's one word list, with the
+ * format wave's two new words, owner decision 1 Dec, 5): observed, inferred, and
+ * `reported` (a provider's "accepted" that nobody observed: observed-effect v6) and
+ * `simulated`. Each is its own: neither new word is ever folded into observed.
+ */
+export const EXECUTION_BASES = ["observed", "inferred", "reported", "simulated"] as const;
+
+/** What each basis means, in words, drawn beside the core's word. A basis not here is drawn as served and marked so. */
+export const EXECUTION_BASIS_WORDS: Record<(typeof EXECUTION_BASES)[number], string> = {
+  observed: "the engine observed the effect",
+  inferred: "read from what the record holds; nobody observed the effect",
+  reported: "as the provider reported it; nobody observed the effect",
+  simulated: "from a simulation; no effect on a live system was observed",
+};
 
 /**
  * How a record refers to something: by a keyed reference (its value not carried), by
