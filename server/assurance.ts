@@ -4206,11 +4206,23 @@ export interface ClaimEvent {
   createdAt: string | null;
 }
 
-/** What a claim transition did: the claim's new status and the event it wrote. */
+/**
+ * What a claim transition did: the claim's new status and the event it wrote, and,
+ * on a take-down (revoke, contradict), what the backend says of the decision the
+ * move took down (Athena-Backend #249): held pending its recompute
+ * (`decisionPendingRecompute: true`), the decision it is held at (null where it
+ * could not be held) and the backend's sentence. Each field only where the backend
+ * served it, so an answer to any other move, or from an older backend, keeps the
+ * shape it had.
+ */
 export interface ClaimTransitionResult {
   status: string;
   statusLabel: string;
   event: ClaimEvent;
+  decisionRecomputed?: boolean | null;
+  decisionPendingRecompute?: boolean | null;
+  decision?: string | null;
+  decisionUnrecomputed?: string | null;
 }
 
 /** The reconciliation counts a claims recompute returns (SPINE Phase 1). */
@@ -4320,6 +4332,19 @@ export async function claimEvents(uuid: string): Promise<ClaimEvent[]> {
   return rows(payload).map(claimEvent);
 }
 
+/**
+ * What a move's answer says of the decision, each field only where served: a value
+ * served in a shape that is not its own reads null, never false or a decision.
+ */
+function decisionAfterMove(raw: Record<string, unknown>): Partial<ClaimTransitionResult> {
+  const out: Partial<ClaimTransitionResult> = {};
+  if (Object.hasOwn(raw, "decision_recomputed")) out.decisionRecomputed = boolOrNull(raw.decision_recomputed);
+  if (Object.hasOwn(raw, "decision_pending_recompute")) out.decisionPendingRecompute = boolOrNull(raw.decision_pending_recompute);
+  if (Object.hasOwn(raw, "decision")) out.decision = strOrNull(raw.decision);
+  if (Object.hasOwn(raw, "decision_unrecomputed")) out.decisionUnrecomputed = strOrNull(raw.decision_unrecomputed);
+  return out;
+}
+
 /** The claim moves that take a claim down: the backend's stops (safety/stops.py `_TAKE_DOWN`). */
 const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
 
@@ -4340,6 +4365,7 @@ export async function transitionClaim(uuid: string, toStatus: string, note?: str
       status: str(raw.status),
       statusLabel: str(raw.status_label),
       event: claimEvent(objOf(raw.event)),
+      ...decisionAfterMove(raw),
     }),
     // Taking a claim down is a stop (athena-backend safety/stops.py `_revoke_or_contradict`); any other move is not.
     { stop: CLAIM_TAKE_DOWN.has(toStatus) },

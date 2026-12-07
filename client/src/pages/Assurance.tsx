@@ -64,6 +64,7 @@ import PageHero from "@/components/mythos/PageHero";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
 import { ServedRate } from "@/components/Rate";
+import { moveSaid, type ClaimMoveAnswer, type MoveSaid } from "@/lib/claimMove";
 import { Divider } from "@/components/mythos/Ornament";
 import {
   AssetClassChip,
@@ -6469,6 +6470,8 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
       toast({ title: "Could not recompute claims", description: e.message, variant: "destructive" }),
   });
 
+  // What the last move's answer said of the decision, where it said anything.
+  const [moveSaidNow, setMoveSaidNow] = useState<MoveSaid | null>(null);
   const transition = useMutation({
     mutationFn: async ({ uuid, toStatus, note }: { uuid: string; toStatus: string; note: string }) =>
       (
@@ -6477,9 +6480,17 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
           ...(note ? { note } : {}),
         })
       ).json(),
-    onSuccess: () => {
+    onSuccess: (answer: ClaimMoveAnswer | null) => {
+      // Every computed read, the decision's included, is read again: after a
+      // take-down that read is what recomputes the decision it held.
       invalidateAssuranceComputed(deploymentUuid);
-      toast({ title: "Claim transitioned" });
+      const said = moveSaid(answer);
+      setMoveSaidNow(said.description === null ? null : said);
+      toast({
+        title: said.title,
+        ...(said.description !== null ? { description: said.description } : {}),
+        ...(said.failure ? { variant: "destructive" as const } : {}),
+      });
     },
     onError: (e: Error) =>
       toast({ title: "Could not transition claim", description: e.message, variant: "destructive" }),
@@ -6533,6 +6544,15 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
   return (
     <section>
       {heading}
+      {moveSaidNow && (
+        <p
+          className={cn("mb-2 text-[11px]", moveSaidNow.failure ? "text-sev-high" : "text-muted-foreground")}
+          data-testid="claim-move-decision"
+          data-failure={moveSaidNow.failure ? "true" : "false"}
+        >
+          <span className="font-medium text-foreground">{moveSaidNow.title}.</span> {moveSaidNow.description}
+        </p>
+      )}
       {data.length === 0 ? (
         <p className="text-[12px] text-muted-foreground">
           No assurance claims derived yet. {admin ? "Recompute to derive them from the current state." : "An admin recompute derives them from the current state."}
