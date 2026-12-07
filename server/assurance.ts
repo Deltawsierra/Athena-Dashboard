@@ -26,6 +26,7 @@ import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
+import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
 export { NOT_A_LIST, type UnreadableRows };
 import { runIdFrom } from "@shared/engine-record";
 import type { RetestCheckView } from "@shared/backend-record";
@@ -863,6 +864,9 @@ export interface ExecutiveAssetCoverage {
   coverageRatio: number | null;
   /** managed / total, or null when there are no assets (never a fake 0). */
   managedRatio: number | null;
+  /** The counts behind each ratio (shared/ratio-basis.ts); absent from a backend that serves none. */
+  coverageRatioBasis?: RatioBasis | null;
+  managedRatioBasis?: RatioBasis | null;
 }
 export interface ExecutiveEvidence {
   byClass: Record<string, number>;
@@ -890,6 +894,8 @@ export interface ExecutiveRemediation {
    * only through its status, which the decision already reflects.
    */
   resolutionRatio: number | null;
+  /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+  resolutionRatioBasis?: RatioBasis | null;
 }
 export interface ExecutiveAssessments {
   compliance: { controlsWithActiveFindings: number; worstSeverity: string | null };
@@ -945,6 +951,8 @@ export interface AssuranceOperationalAssurance {
     ttlDays: number | null;
     /** current / total, or null when there are no findings to age (never a fake 0). */
     freshnessRatio: number | null;
+    /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+    freshnessRatioBasis?: RatioBasis | null;
   };
   changeBacklog: {
     total: number;
@@ -956,6 +964,8 @@ export interface AssuranceOperationalAssurance {
     needsReassessment: number;
     /** needsReassessment / total, or null when there are no findings (never a fake 0). */
     needsReassessmentRatio: number | null;
+    /** The counts behind it (shared/ratio-basis.ts); absent from a backend that serves none. */
+    needsReassessmentRatioBasis?: RatioBasis | null;
   };
   /** Remediation velocity, reused wholesale from the workflow roll-up — same shape
    *  as the executive summary's. A resolved state is a PROCESS claim (work called
@@ -969,8 +979,10 @@ export interface AssuranceOperationalAssurance {
     currentEvidence: number;
     staleEvidence: number;
     freshnessRatio: number | null;
+    freshnessRatioBasis?: RatioBasis | null;
     needsReassessment: number;
     needsReassessmentRatio: number | null;
+    needsReassessmentRatioBasis?: RatioBasis | null;
     openRemediation: number;
     resolvedRemediation: number;
     decision: string | null;
@@ -2243,6 +2255,9 @@ function mapExecutiveSummary(raw: Record<string, unknown>): AssuranceExecutiveSu
       // Ratios carried as null when there is no basis to compute — never a 0.
       coverageRatio: numOrNull(coverage.coverage_ratio),
       managedRatio: numOrNull(coverage.managed_ratio),
+      // The counts behind each, where served (#249): never computed here.
+      ...basisBeside(coverage, "coverage_ratio_basis", "coverageRatioBasis"),
+      ...basisBeside(coverage, "managed_ratio_basis", "managedRatioBasis"),
     },
     evidence: {
       byClass: countRecord(evidence.by_class),
@@ -2266,6 +2281,7 @@ function mapExecutiveSummary(raw: Record<string, unknown>): AssuranceExecutiveSu
       eventCount: num(remediation.event_count, 0),
       // A process claim, null when there are no findings — never a fake rate.
       resolutionRatio: numOrNull(remediation.resolution_ratio),
+      ...basisBeside(remediation, "resolution_ratio_basis", "resolutionRatioBasis"),
     },
     assessments: {
       compliance: {
@@ -2331,6 +2347,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       ttlDays: numOrNull(freshness.ttl_days),
       // Null when there are no findings to age — never a fabricated 0%.
       freshnessRatio: numOrNull(freshness.freshness_ratio),
+      ...basisBeside(freshness, "freshness_ratio_basis", "freshnessRatioBasis"),
     },
     changeBacklog: {
       total: num(backlog.total, 0),
@@ -2341,6 +2358,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       needsReassessment: num(backlog.needs_reassessment, 0),
       // Null when there are no findings — never a fabricated 0%.
       needsReassessmentRatio: numOrNull(backlog.needs_reassessment_ratio),
+      ...basisBeside(backlog, "needs_reassessment_ratio_basis", "needsReassessmentRatioBasis"),
     },
     remediation: {
       open: num(remediation.open, 0),
@@ -2351,6 +2369,7 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       eventCount: num(remediation.event_count, 0),
       // A process claim, null when there are no findings — never a fake rate.
       resolutionRatio: numOrNull(remediation.resolution_ratio),
+      ...basisBeside(remediation, "resolution_ratio_basis", "resolutionRatioBasis"),
     },
     readiness: str(raw.readiness),
     summary: {
@@ -2358,8 +2377,10 @@ function mapOperationalAssurance(raw: Record<string, unknown>): AssuranceOperati
       currentEvidence: num(summary.current_evidence, 0),
       staleEvidence: num(summary.stale_evidence, 0),
       freshnessRatio: numOrNull(summary.freshness_ratio),
+      ...basisBeside(summary, "freshness_ratio_basis", "freshnessRatioBasis"),
       needsReassessment: num(summary.needs_reassessment, 0),
       needsReassessmentRatio: numOrNull(summary.needs_reassessment_ratio),
+      ...basisBeside(summary, "needs_reassessment_ratio_basis", "needsReassessmentRatioBasis"),
       openRemediation: num(summary.open_remediation, 0),
       resolvedRemediation: num(summary.resolved_remediation, 0),
       // None-safe here too: an unassessed deployment carries a null decision.

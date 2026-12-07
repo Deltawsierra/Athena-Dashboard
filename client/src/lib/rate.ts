@@ -72,6 +72,34 @@ export function rateOf({ numerator, denominator, unknown }: RateCounts): RateRea
 /** Said beside a ratio the backend serves without the counts it computed it from. */
 export const COUNTS_NOT_SERVED = "its counts are not served";
 
+/** Said beside a ratio whose counts the backend served in a shape that cannot be read. */
+export const COUNTS_UNREADABLE = "its counts could not be read";
+
+/**
+ * The counts the backend served beside a ratio (Athena-Backend #249, `<name>_basis`;
+ * shared/ratio-basis.ts), in words: "3 of 4", "1 not known" only where that count is
+ * not 0 (or is itself not known), and the backend's `why` only where the ratio is
+ * null. `undefined`: not served (an older backend); null: served and unreadable. A
+ * count that cannot be read is "not known", never 0.
+ */
+export interface ServedBasisWords {
+  counts: string;
+  unknown: string | null;
+  why: string | null;
+}
+
+export function servedBasisWords(
+  ratio: number | null,
+  basis: { numerator: number | null; denominator: number | null; unknown: number | null; why: string | null },
+): ServedBasisWords {
+  const count = (value: number | null) => (isCount(value) ? String(value) : NOT_KNOWN_RATE);
+  return {
+    counts: `${count(basis.numerator)} of ${count(basis.denominator)}`,
+    unknown: basis.unknown === 0 ? null : isCount(basis.unknown) ? `${basis.unknown} not known` : "count of unknowns not known",
+    why: ratio === null ? basis.why : null,
+  };
+}
+
 /**
  * A ratio the backend served, to a whole percent, by the same rounding: "not
  * known" for null, and for anything that is not a share (below 0, above 1, not
