@@ -52,6 +52,27 @@ export const WITHHELD_PLAIN_DIGEST = "plain-digest";
 
 /** The backend's named finding of a binding whose bound is larger than an approval's (assurance/observed_effects.py). */
 export const BINDING_BOUND_OVER_APPROVAL = "binding_bound_over_approval";
+/**
+ * The six approval mismatch codes of the Mythos-Core format wave
+ * (mythos_core.action_assurance.approval, at Athena-Backend's pin 13d721c), each in
+ * plain words. Athena-Backend lists none of them today (its pin note: it checks no
+ * approval); they are drawn wherever this console draws an approval finding's code.
+ * A code not here is drawn as itself, never folded into one of these.
+ */
+export const APPROVAL_MISMATCH_WORDS: Record<string, string> = {
+  tool_changed: "the tool is not the one the approval was granted for",
+  adapter_changed: "the tool's adapter is not the one the approval was granted for",
+  effect_class_changed: "the effect class is not the one the approval was granted for",
+  wrong_deployment_identity: "the deployment is not the one the approval names",
+  wrong_destination: "the destination is not the one the approval names",
+  unbound_approval: "the approval names no tool: it is accepted for read only",
+};
+
+/** The plain words for an approval mismatch code, or null for a code that is not one of the six. */
+export function approvalMismatchWords(code: string | null): string | null {
+  return code !== null && Object.hasOwn(APPROVAL_MISMATCH_WORDS, code) ? APPROVAL_MISMATCH_WORDS[code] : null;
+}
+
 /** The reading of a produces hop a reconciliation receipt cannot be compared on (assurance/authority_chain.py REASONS). */
 export const RECONCILIATION_CANNOT_COMPARE = "reconciliation_cannot_compare";
 
