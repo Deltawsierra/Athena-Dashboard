@@ -285,10 +285,12 @@ describe("every Stop goes to the engine before any storage read or write", () =>
     expect(stop.body).toMatchObject({ stopped: false, alreadyFinished: true, runId });
     const scanStop = await admin.post(`/api/scans/${testId}/abort`);
     expect(scanStop.body).toMatchObject({ stopped: false, alreadyFinished: true });
-    await sleep(50);
-    const logs = (await admin.get("/api/logs")).body as Array<{ action: string; details: { runId?: string } }>;
-    // Newest first: the entries these two Stops wrote.
-    const mine = logs.slice(0, logs.length - before).filter((one) => one.details?.runId !== undefined);
+    // Newest first: the entries these two Stops wrote, each after its answer had gone out (routes.ts answerGone,
+    // writeStopRecord): waited for, then counted.
+    const mine = await until(async () => {
+      const logs = (await admin.get("/api/logs")).body as Array<{ action: string; details: { runId?: string } }>;
+      return logs.slice(0, logs.length - before).filter((one) => one.details?.runId !== undefined);
+    }, (list) => list.length >= 2);
     expect(mine).toHaveLength(2);
     expect(mine.map((one) => one.action)).toContain("abort_not_needed");
     expect(mine.map((one) => one.action)).not.toContain("aborted");

@@ -403,9 +403,11 @@ describe("a stop's answer whose body never finishes holds nothing", () => {
       expect(got.v.status).toBe(200);
       expect(got.v.body.stops.scans.find((one: { testId: string }) => one.testId === testId)).toMatchObject({ stopped: true, answerUnread: true });
     }
-    // Recorded as a stop sent whose answer was not read -- never as aborted (accepted).
-    const logged = await storage.getActivityLogsByEntity("test", testId);
-    expect(logged.some((one) => one.action === "abort_sent_answer_unread")).toBe(true);
+    // Recorded as a stop sent whose answer was not read -- never as aborted (accepted). The record is written after
+    // the answer (routes.ts writeKillSwitchRecords): waited for, then counted.
+    const logged = await until(() => storage.getActivityLogsByEntity("test", testId),
+      (rows) => rows.some((one) => one.action === "abort_sent_answer_unread"));
+    expect(logged.filter((one) => one.action === "abort_sent_answer_unread")).toHaveLength(1);
     expect(logged.some((one) => one.action === "aborted")).toBe(false);
     await admin.patch("/api/ai-control").send(REACTIVATE);
   });
@@ -649,11 +651,16 @@ describe("the kill switch says what each stop came to, and writes it after every
     const scans = engaged.body.stops.scans as Array<{ testId: string; stopped: boolean; alreadyFinished?: boolean }>;
     expect(scans.some((one) => one.stopped && one.alreadyFinished)).toBe(false);
     expect(scans.find((one) => one.testId === ended.id)).toMatchObject({ stopped: false, alreadyFinished: true });
-    const log = (await storage.getActivityLogsByEntity("test", ended.id))[0];
-    expect(log.action).toBe("abort_not_needed");
-    const switchLogs = (await storage.getAllActivityLogs())
-      .filter((one) => one.entityType === "ai_control" && (one.details as { stops?: unknown } | null)?.stops)
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    // The stop's record and the press's own log line are written after the answer (routes.ts
+    // writeKillSwitchRecords): each is waited for, then read. This is the only press in this file a run answered
+    // "not running".
+    const logs = await until(() => storage.getActivityLogsByEntity("test", ended.id), (rows) => rows.length > 0);
+    expect(logs.map((one) => one.action)).toEqual(["abort_not_needed"]);
+    const switchLogs = await until(async () => (await storage.getAllActivityLogs())
+      .filter((one) => one.entityType === "ai_control"
+        && (one.details as { stops?: { notRunning?: number } } | null)?.stops?.notRunning !== undefined),
+    (rows) => rows.length > 0);
+    expect(switchLogs).toHaveLength(1);
     const counted = (switchLogs[0].details as { stops: { sent: number; accepted: number; notRunning?: number } }).stops;
     expect(counted.notRunning).toBe(1);
     expect(counted.accepted).toBe(counted.sent - 1);
@@ -670,7 +677,9 @@ describe("the kill switch says what each stop came to, and writes it after every
     const engaged = await admin.patch("/api/ai-control").send({ killSwitchEnabled: true });
     expect(engaged.status).toBe(200);
     expect(watcher.peek(runId)?.stopAcceptedAt).toBeInstanceOf(Date);
-    expect((await storage.getRetestWatch(runId))?.stopAcceptedAt).toBeInstanceOf(Date);
+    // On the record after the answer (RetestWatcher.noteLater): waited for, then read.
+    const noted = await until(() => storage.getRetestWatch(runId), (row) => row?.stopAcceptedAt != null);
+    expect(noted?.stopAcceptedAt).toBeInstanceOf(Date);
     await admin.patch("/api/ai-control").send(REACTIVATE);
 
     const fx2 = load(PR71, "at-once-then-verdict");

@@ -33,6 +33,7 @@ import type { AddressInfo } from "net";
 
 import type { IStorage } from "../server/storage";
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 let hybrid: HybridBackendStandIn | null = null;
@@ -177,9 +178,12 @@ describe("a live run the engine lists with no run id", () => {
     expect(body.engineRuns).toEqual({ listed: true, runs: [], unnamed: 4 });
     expect(aborts).toEqual([]);
     // No other engagement in this file lists four runs with no run id, so this entry is this one's.
-    const logged = await storage.getActivityLogsByEntity("ai_control", body.id);
-    expect(logged.map((one) => (one.details as { engineRuns?: unknown } | null)?.engineRuns))
-      .toContainEqual({ sent: 0, accepted: 0, unnamed: 4 });
+    // The press's own log line is one of its records, written after its answer (routes.ts writeKillSwitchRecords):
+    // waited for, then counted.
+    const thisOne = (one: { details: unknown }) =>
+      JSON.stringify((one.details as { engineRuns?: unknown } | null)?.engineRuns) === JSON.stringify({ sent: 0, accepted: 0, unnamed: 4 });
+    const logged = await until(() => storage.getActivityLogsByEntity("ai_control", body.id), (rows) => rows.some(thisOne), 4_000);
+    expect(logged.filter(thisOne)).toHaveLength(1);
   });
 
   it("is counted as itself beside a scan recorded here as running, which takes nothing off the count", async () => {

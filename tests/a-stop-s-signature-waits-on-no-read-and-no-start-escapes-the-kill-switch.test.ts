@@ -1092,9 +1092,12 @@ describe("every kill-switch answer states the switch as it is when it is given",
     expect(engaged.body.killSwitchEnabled).toBe(false);
     expect(aborts()).toContain(`POST /api/scans/${runId}/abort`);
     expect((await storage.getAIControlSettings())!.killSwitchEnabled).toBe(false);
-    const log = (await storage.getAllActivityLogs())
-      .filter((one) => one.entityType === "ai_control" && (one.details as { notWritten?: string } | null)?.notWritten);
-    expect(log.length).toBeGreaterThan(0);
+    // The press's own log line is one of its records, written after its answer (routes.ts writeKillSwitchRecords):
+    // waited for, then counted. It is the only press in this file that wrote nothing.
+    const log = await until(async () => (await storage.getAllActivityLogs())
+      .filter((one) => one.entityType === "ai_control" && (one.details as { notWritten?: string } | null)?.notWritten),
+    (rows) => rows.length > 0);
+    expect(log).toHaveLength(1);
     expect((log[0].details as { notWritten: string }).notWritten).toMatch(/later change/);
     // Not held engaged in memory either: a write goes through.
     expect((await admin.post("/api/clients").send({ name: "After", company: "A", email: "after@a.test" })).status).toBe(201);

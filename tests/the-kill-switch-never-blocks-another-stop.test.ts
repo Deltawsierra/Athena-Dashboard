@@ -5,6 +5,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
@@ -220,10 +221,14 @@ describe("engaging the kill switch stops what is running, and says what it stopp
   });
 
   it("records each stop against its test", async () => {
-    const logs = (await admin.get("/api/logs")).body as Log[];
+    // Each stop's record is written after the press's answer (routes.ts writeKillSwitchRecords): waited for, then
+    // counted, one per stop.
+    const recordOf = (one: (typeof running)[number]) => (log: Log) => log.action === "aborted" && log.entityId === one.testId
+      && log.details?.via === "kill_switch" && log.details?.runId === one.runId;
+    const logs = await until(async () => (await admin.get("/api/logs")).body as Log[],
+      (list) => running.every((one) => list.some(recordOf(one))), 4_000);
     for (const one of running) {
-      expect(logs.some((log) => log.action === "aborted" && log.entityId === one.testId
-        && log.details?.via === "kill_switch" && log.details?.runId === one.runId)).toBe(true);
+      expect(logs.filter(recordOf(one))).toHaveLength(1);
     }
   });
 

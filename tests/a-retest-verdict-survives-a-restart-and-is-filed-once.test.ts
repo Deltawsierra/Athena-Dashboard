@@ -210,8 +210,9 @@ for (const backend of BACKENDS) {
       const first = await boot(true);
       const { clientId, testId, runId, requester } = await aRetestAnswered202(first, fx);
 
-      // On the record before anything else happens.
-      const recorded = await first.storage.getRetestWatch(runId);
+      // On the record before anything else happens. The row's write is started beside the 202 and not awaited by
+      // it (RetestWatcher.start, ensureRecorded): waited for, then read.
+      const recorded = await until(() => first.storage.getRetestWatch(runId), (row) => row !== undefined);
       expect(recorded).toMatchObject({ engineRunId: runId, testId, clientId, state: "running", requestedBy: requester });
       await until(() => first.storage.getRetestWatch(runId), (row) => row?.findingId != null);
 
@@ -236,10 +237,11 @@ for (const backend of BACKENDS) {
       expect(new Date(checks[0].requestedAt!).getTime()).toBe(new Date(recorded!.startedAt).getTime());
       expect(finding).toMatchObject({ status: "fixed", statusChangedBy: requester });
       expect(finding.statusNote).toMatch(/Filed by the dashboard when the engine finished the retest requested at /);
-      // Logged as collected on the requester's behalf, never as their act now.
-      const logs = await second.agent.get("/api/logs");
-      const collected = logs.body.filter((one: { action: string; details: { engineRunId?: string } }) =>
-        one.action === "retest_collected" && one.details.engineRunId === runId);
+      // Logged as collected on the requester's behalf, never as their act now. The entry is written after the
+      // watch's end is on the record (the watch's recordEnd hook): waited for, then counted.
+      const collected = await until(async () => (await second.agent.get("/api/logs")).body.filter(
+        (one: { action: string; details: { engineRunId?: string } }) => one.action === "retest_collected" && one.details.engineRunId === runId),
+      (list: unknown[]) => list.length > 0);
       expect(collected).toHaveLength(1);
       expect(collected[0].details).toMatchObject({ filedBy: "retest_watch", requestedBy: requester, verdict: "closed" });
 
@@ -269,9 +271,11 @@ for (const backend of BACKENDS) {
       // Both collected it; one filed it.
       const { checks } = await checksOfClient(second, clientId);
       expect(checks).toHaveLength(1);
-      const logs = await first.agent.get("/api/logs");
-      expect(logs.body.filter((one: { action: string; details: { engineRunId?: string } }) =>
-        one.action === "retest_collected" && one.details.engineRunId === runId)).toHaveLength(1);
+      // The entry is written after the watch's end is on the record: waited for, then counted.
+      const logs = await until(async () => (await first.agent.get("/api/logs")).body.filter(
+        (one: { action: string; details: { engineRunId?: string } }) => one.action === "retest_collected" && one.details.engineRunId === runId),
+      (list: unknown[]) => list.length > 0);
+      expect(logs).toHaveLength(1);
       first.watcher.halt();
       second.watcher.halt();
     });

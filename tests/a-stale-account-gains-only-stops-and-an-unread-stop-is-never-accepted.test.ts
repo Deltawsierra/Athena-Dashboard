@@ -546,9 +546,13 @@ describe("the other fields sent with the kill switch, when the account or the sw
     expect(engaged.body.message).toMatch(/other fields sent with it \(maxConcurrentTests\) were not saved/);
     expect(engaged.body.stops.scans.some((one: { runId: string; stopped: boolean }) => one.runId === runId && one.stopped)).toBe(true);
     expect(aborts()).toContain(`POST /api/scans/${runId}/abort`);
-    const switchLog = (await storage.getAllActivityLogs())
-      .filter((one) => one.entityType === "ai_control")
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())[0];
+    // The press's own log line is one of its records, written after its answer (routes.ts writeKillSwitchRecords):
+    // waited for, then read. It is the only press in this file whose flag was not stored.
+    const switchLogs = await until(async () => (await storage.getAllActivityLogs())
+      .filter((one) => one.entityType === "ai_control" && (one.details as { notStored?: string } | null)?.notStored !== undefined),
+    (rows) => rows.length > 0);
+    expect(switchLogs).toHaveLength(1);
+    const switchLog = switchLogs[0];
     expect((switchLog.details as { notStored?: string; refused?: string[] }).notStored).toMatch(/disk is full/);
     expect((switchLog.details as { refused?: string[] }).refused).toEqual(["maxConcurrentTests"]);
     // Not stored; held engaged here until switched off here.
@@ -674,10 +678,16 @@ describe("a stop whose answer was not read is never an accepted one", () => {
     engineServer.closeAllConnections?.();
     expect(engaged.status).toBe(200);
     expect(watcher.peek(runId)?.stopAcceptedAt ?? null).toBeNull();
-    expect((await storage.getRetestWatch(runId))?.stopUnreadAt).toBeInstanceOf(Date);
-    const switchLog = (await storage.getAllActivityLogs())
-      .filter((one) => one.entityType === "ai_control" && (one.details as { stops?: unknown } | null)?.stops)
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())[0];
+    // The watch's note and the press's log line are written after the answer (RetestWatcher.noteLater,
+    // writeKillSwitchRecords): each is waited for, then read. This is the only press in this file with an unread answer.
+    const noted = await until(() => storage.getRetestWatch(runId), (row) => row?.stopUnreadAt != null);
+    expect(noted?.stopUnreadAt).toBeInstanceOf(Date);
+    const switchLogs = await until(async () => (await storage.getAllActivityLogs())
+      .filter((one) => one.entityType === "ai_control"
+        && (one.details as { stops?: { answerUnread?: number } } | null)?.stops?.answerUnread !== undefined),
+    (rows) => rows.length > 0);
+    expect(switchLogs).toHaveLength(1);
+    const switchLog = switchLogs[0];
     const counted = (switchLog.details as { stops: { sent: number; accepted: number; answerUnread?: number } }).stops;
     expect(counted.accepted).toBe(0);
     expect(counted.answerUnread).toBe(counted.sent);

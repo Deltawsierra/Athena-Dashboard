@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import type { Express } from "express";
 
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
@@ -289,8 +290,9 @@ describe("a hybrid run this dashboard's key never reads (decision 7)", () => {
     const direct = engine.dashboardReads(runId);
     expect(direct.length).toBeGreaterThanOrEqual(2);
     expect(direct.every((one) => one.status === 404)).toBe(true);
-    // Filed once by the watch, and never into this dashboard's own ledger.
-    expect(await logsOf("backend_record_collected", testId)).toHaveLength(1);
+    // Filed once by the watch, and never into this dashboard's own ledger. The log's entry is written after the
+    // watch's end is on the record (collectWatchHooks.recordEnd): waited for, then counted.
+    expect(await until(() => logsOf("backend_record_collected", testId), (logs) => logs.length > 0, 4_000)).toHaveLength(1);
     expect(await storage.getFindingsByClient(clientId)).toEqual([]);
     // Ended, the row is read from the record: the engine is asked nothing more.
     engine.calls.length = 0;

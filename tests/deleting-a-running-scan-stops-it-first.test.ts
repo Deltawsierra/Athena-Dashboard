@@ -4,6 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 /**
@@ -236,9 +237,13 @@ describe("the kill switch stops every run the engine lists as live, not only the
     expect(runs.get(stale.runId)).toMatchObject({ testId: stale.testId, stopped: true });
     expect(engine.running.size).toBe(0);
 
-    const logs = (await admin.get("/api/logs")).body as Array<{ action: string; entityType: string; entityId: string; details: any }>;
-    expect(logs.some((l) => l.action === "aborted" && l.entityType === "engine_run" && l.entityId === "run-elsewhere"
-      && l.details?.via === "kill_switch")).toBe(true);
+    // The stops' records and the press's own log line are written after its answer (routes.ts
+    // writeKillSwitchRecords): waited for, then read. This is the first press in this file.
+    const elsewhere = (l: { action: string; entityType: string; entityId: string; details: any }) =>
+      l.action === "aborted" && l.entityType === "engine_run" && l.entityId === "run-elsewhere" && l.details?.via === "kill_switch";
+    const logs = await until(async () => (await admin.get("/api/logs")).body as Array<{ action: string; entityType: string; entityId: string; details: any }>,
+      (list) => list.some(elsewhere) && list.some((l) => l.entityType === "ai_control" && l.details?.engineRuns !== undefined), 4_000);
+    expect(logs.filter(elsewhere)).toHaveLength(1);
     expect(logs.find((l) => l.entityType === "ai_control")?.details?.engineRuns).toEqual({ sent: 3, accepted: 3 });
     await recordState(recorded.testId);
     expect((await admin.patch("/api/ai-control").send(REACTIVATE)).status).toBe(200);
