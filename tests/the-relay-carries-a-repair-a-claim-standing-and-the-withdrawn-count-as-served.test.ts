@@ -76,6 +76,30 @@ const ANSWERS: Record<string, unknown> = {
       withdrawn_not_counted: 2,
     },
   },
+  "/api/assurance/deployments/dep-held/decision-support/": {
+    decision: "needs_remediation", note: "n",
+    claims: {
+      has_claims: true,
+      contradicted: [{ uuid: "c-w", claim_type: "a", status: "contradicted", statement: "s", standing: "withdrawn" }],
+      stale: [{ uuid: "c-s", claim_type: "a", status: "stale", statement: "s", standing: "superseded" }],
+      unknown: [{ uuid: "c-u", claim_type: "a", status: "unknown", statement: "s" }],
+      supporting: [],
+      withdrawn_not_counted: 1,
+    },
+  },
+  "/api/assurance/deployments/dep-1/revalidation-plan/": {
+    deployment_uuid: "dep-1", system_fingerprint: "f", note: "n",
+    summary: { required: 0, still_current: 1, withdrawn_not_counted: 2, outstanding_unknowns: 0 },
+    required: [], outstanding_unknowns: [], still_current: [],
+  },
+  "/api/assurance/deployments/dep-none/revalidation-plan/": {
+    deployment_uuid: "dep-none", system_fingerprint: "f", note: "n",
+    summary: { required: 0, still_current: 1, outstanding_unknowns: 0 }, required: [], outstanding_unknowns: [], still_current: [],
+  },
+  "/api/assurance/deployments/dep-odd/revalidation-plan/": {
+    deployment_uuid: "dep-odd", system_fingerprint: "f", note: "n",
+    summary: { required: 0, still_current: 1, withdrawn_not_counted: -1, outstanding_unknowns: 0 }, required: [], outstanding_unknowns: [], still_current: [],
+  },
   "/api/assurance/deployments/dep-none/decision-support/": {
     decision: "ready", note: "n", claims: { has_claims: true, supporting: [{ uuid: "c-1", claim_type: "a", status: "supported", statement: "s" }] },
   },
@@ -197,5 +221,23 @@ describe("the relay carries a repair, a claim's standing and the withdrawn count
     expect(none.claims.supporting[0]).not.toHaveProperty("standing");
     const odd = await read("/api/assurance/deployments/dep-odd/decision-support");
     expect(odd.claims.withdrawnNotCounted).toBeNull();
+  });
+
+  it("carries the standing of a contradicted, stale or unknown claim where served, and none where not (#250)", async () => {
+    const body = await read("/api/assurance/deployments/dep-held/decision-support");
+    expect(body.claims.contradicted).toEqual([{ uuid: "c-w", claimType: "a", status: "contradicted", statement: "s", standing: "withdrawn" }]);
+    expect(body.claims.stale).toEqual([{ uuid: "c-s", claimType: "a", status: "stale", statement: "s", standing: "superseded" }]);
+    expect(body.claims.unknown).toEqual([{ uuid: "c-u", claimType: "a", status: "unknown", statement: "s" }]);
+    expect(body.claims.withdrawnNotCounted).toBe(1);
+  });
+
+  it("carries the revalidation plan's withdrawn count where served, none where not, and one it cannot read as null (#250)", async () => {
+    expect((await read("/api/assurance/deployments/dep-1/revalidation-plan")).summary).toEqual({
+      required: 0, stillCurrent: 1, outstandingUnknowns: 0, withdrawnNotCounted: 2,
+    });
+    expect((await read("/api/assurance/deployments/dep-none/revalidation-plan")).summary).toEqual({
+      required: 0, stillCurrent: 1, outstandingUnknowns: 0,
+    });
+    expect((await read("/api/assurance/deployments/dep-odd/revalidation-plan")).summary.withdrawnNotCounted).toBeNull();
   });
 });

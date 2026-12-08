@@ -179,7 +179,7 @@ export interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
-  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248). */
+  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248); withdrawn, narrowed or superseded on a contradicted, stale or unknown one (#250). */
   standing?: string;
 }
 
