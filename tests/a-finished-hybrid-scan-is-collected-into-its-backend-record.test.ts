@@ -6,6 +6,7 @@ import type { Express } from "express";
 import request from "supertest";
 
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 /**
@@ -253,12 +254,14 @@ describe("the first finished read starts the collect watch", () => {
     expect(collected.test.status).toBe("completed");
     expect(collected.test).toMatchObject({ highCount: 1, lowCount: 1, vulnerabilitiesFound: 2 });
 
-    // Filed once, by the watch, on the record of this test; and never into the findings ledger.
-    const logs = await collectedLogs(scanId);
+    // Filed once, by the watch, on the record of this test; and never into the findings ledger. The watch's end and
+    // then its log's entry are written after memory says collected (collectWatchHooks.recordEnd): waited for, then read.
+    const logs = await until(() => collectedLogs(scanId), (list) => list.length > 0, 4_000);
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ entityType: "test", entityId: testId, details: { filedBy: "collect_watch", status: "completed", engineRunId: runId } });
     expect(await storage.getFindingsByClient(clientId)).toEqual([]);
-    expect(await storage.getCollectWatch(scanId)).toMatchObject({ testId, engineRunId: runId, state: "collected", lastAnswer: "collected" });
+    expect(await until(() => storage.getCollectWatch(scanId), (row) => row?.state !== "running", 4_000))
+      .toMatchObject({ testId, engineRunId: runId, state: "collected", lastAnswer: "collected" });
   });
 
   it("a run the engine finished inside the backend's launch read is recorded completed, and its first read starts the watch too", async () => {
@@ -290,7 +293,7 @@ describe("the first finished read starts the collect watch", () => {
     const collected = await readUntil(testId, (body) => body.backend?.collected === true);
     expect(collectsOf(scanId).map((one) => one.status)).toEqual([409]);
     expect(collected.backend).toMatchObject({ collected: true, status: "completed", verdict: hybrid.scans.get(scanId)!.verdict });
-    expect(await collectedLogs(scanId)).toHaveLength(1);
+    expect(await until(() => collectedLogs(scanId), (list) => list.length > 0, 4_000)).toHaveLength(1);
   });
 
   it("the backend unable to reach the engine (503) keeps the watch asking, and nothing is read as collected", async () => {

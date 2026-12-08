@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import type { Express } from "express";
 import { makeApp, signIn, signInToBackend } from "./helpers";
+import { until } from "./helpers/a-dashboard-on-a-held-store";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 /**
@@ -409,11 +410,13 @@ describe("stopping a scan", () => {
     expect(stopped.body).toEqual({ stopped: true, runId: "run-stop", readAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) });
     expect(aborts).toEqual(["/api/scans/run-stop/abort"]);
 
-    const logs = await agent.get("/api/logs");
-    expect(logs.body.some(
-      (one: { action: string; entityType: string }) =>
-        one.action === "aborted" && one.entityType === "test",
-    )).toBe(true);
+    // The stop's record is written after its answer has gone out (routes.ts answerGone, writeStopRecord): waited
+    // for, then counted.
+    const logs = await until(async () => (await agent.get("/api/logs")).body.filter(
+      (one: { action: string; entityType: string; entityId: string }) =>
+        one.action === "aborted" && one.entityType === "test" && one.entityId === testId,
+    ), (list: unknown[]) => list.length > 0, 4_000);
+    expect(logs).toHaveLength(1);
   });
 
   it("does not report a scan stopped when the engine did not accept it", async () => {

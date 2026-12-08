@@ -4833,8 +4833,9 @@ export interface ClaimBrief {
   statement: string;
   /**
    * The claim's standing where the backend marked it (athena-backend #248: a supporting
-   * claim that holds only narrowed is served `"standing": "narrowed"`); absent where it
-   * marked none.
+   * claim that holds only narrowed is served `"standing": "narrowed"`; since #250 a
+   * contradicted, stale or unknown claim is served withdrawn, narrowed or superseded
+   * where it does not stand plain current); absent where it marked none.
    */
   standing?: string;
 }
@@ -4998,7 +4999,18 @@ export interface RevalidationCurrent {
 export interface RevalidationPlan {
   deploymentUuid: string;
   systemFingerprint: string;
-  summary: { required: number; stillCurrent: number; outstandingUnknowns: number };
+  summary: {
+    required: number;
+    stillCurrent: number;
+    outstandingUnknowns: number;
+    /**
+     * Claim versions supported or verified on their rows that the plan leaves out of
+     * still current as withdrawn (athena-backend #250 assurance/revalidation.py, served
+     * only where there are any). Absent when not served; null when served as something
+     * that is not a count.
+     */
+    withdrawnNotCounted?: number | null;
+  };
   recomputeAction: string;
   required: RevalidationWork[];
   outstandingUnknowns: RevalidationUnknown[];
@@ -5018,6 +5030,8 @@ function mapRevalidationPlan(raw: Record<string, unknown>): RevalidationPlan {
       required: num(summary.required, 0),
       stillCurrent: num(summary.still_current, 0),
       outstandingUnknowns: num(summary.outstanding_unknowns, 0),
+      // Only where served: a plan with none publishes what it always did.
+      ...(Object.hasOwn(summary, "withdrawn_not_counted") ? { withdrawnNotCounted: countOrNull(summary.withdrawn_not_counted) } : {}),
     },
     recomputeAction: str(raw.recompute_action),
     required: rowsOf(raw.required, unreadable, "required").map((w) => ({

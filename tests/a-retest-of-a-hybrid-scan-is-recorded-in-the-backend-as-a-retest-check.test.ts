@@ -280,7 +280,10 @@ describe("a retest of a scan started through Athena-Backend", () => {
     expect(done.result.notFiled).toBe("no finding on record matches this decision");
     expect(done.result.applied).toBeNull();
     expect(await storage.getFindingsByClient(scan.clientId)).toEqual([]);
-    expect((await storage.getRetestWatch("rt-a"))!.result!.backend).toMatchObject({ state: "recorded", checkId: "rt-a" });
+    // The standing is on the row, then the asking's log entry (RetestCheckWatcher.end): each waited for, then read.
+    const row = await until(() => storage.getRetestWatch("rt-a"),
+      (one) => (one?.result as { backend?: { state?: string } } | null | undefined)?.backend?.state === "recorded");
+    expect(row!.result!.backend).toMatchObject({ state: "recorded", checkId: "rt-a" });
     // Served with the backend finding (server/assurance.ts retestChecks), read by its fields.
     const record = await admin.get(`/api/record/clients/${scan.clientId}/findings`);
     expect(record.status).toBe(200);
@@ -291,7 +294,7 @@ describe("a retest of a scan started through Athena-Backend", () => {
       engineCheckedAt: CHECKED_AT, collectedAt: expect.any(String), collectedBy: "admin",
     }]);
     // Logged as the asking's, never as a person's act now, and never as closure evidence.
-    const logs = await logsOf("retest_check_recorded", "rt-a");
+    const logs = await until(() => logsOf("retest_check_recorded", "rt-a"), (list) => list.length > 0);
     expect(logs).toHaveLength(1);
     expect(logs[0].details).toMatchObject({ filedBy: "retest_check_watch", findingUuid: "f-a", checkId: "rt-a", status: 201, twinRunId: scan.runId, backendScanId: scan.scanId, requestedBy: adminId, closureEvidence: false });
     // Asked once, and never again.
@@ -357,7 +360,9 @@ describe("what the backend answers", () => {
       state: "not_in_record", recorded: false, status: 404, lastAnswer: "not_in_record", findingUuid: "f-c1", checkId: null, check: null,
       detail: "the engine has no run rt-c1 this backend can read",
     });
-    expect((await logsOf("retest_check_not_in_record", "rt-c1"))[0].details).toMatchObject({ status: 404, findingUuid: "f-c1" });
+    const logs = await until(() => logsOf("retest_check_not_in_record", "rt-c1"), (list) => list.length > 0);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].details).toMatchObject({ status: 404, findingUuid: "f-c1" });
     await sleep(150);
     expect(collectsFor("f-c1").map((one) => one.status)).toEqual([404]);
     expect(hybrid.retestChecks.has("rt-c1")).toBe(false);
@@ -450,7 +455,7 @@ describe("what the backend answers", () => {
     const done = await ended("rt-e");
     expect(done.result.backend).toMatchObject({ state: "unwatched", recorded: false, lastAnswer: "unavailable", status: 503, checkId: null, check: null });
     expect(done.result.backend.detail).toMatch(/\(this dashboard stopped asking at its deadline\)$/);
-    expect(await logsOf("retest_check_unwatched", "rt-e")).toHaveLength(1);
+    expect(await until(() => logsOf("retest_check_unwatched", "rt-e"), (list) => list.length > 0)).toHaveLength(1);
     const sent = collectsFor("f-e").length;
     hybrid.controls.engineUnreachable = false;
     await sleep(150);

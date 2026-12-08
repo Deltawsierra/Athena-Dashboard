@@ -86,7 +86,7 @@ import type { UnreadableRows as UnreadableCounts } from "@/components/authority/
 import RepairStanding from "@/components/RepairStanding";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
-import { SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
+import { HoldingStandingMark, PlanWithdrawnNotCounted, SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
 interface AssuranceStatus {
   configured: boolean;
@@ -6688,7 +6688,7 @@ interface ClaimBrief {
   claimType: string;
   status: string;
   statement: string;
-  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248). */
+  /** Served only where the backend marked one: "narrowed" on a supporting claim (athena-backend #248); withdrawn, narrowed or superseded on a contradicted, stale or unknown one (#250). */
   standing?: string;
 }
 interface DecisionSupport {
@@ -6747,7 +6747,8 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
     );
   }
   // A claim row the server could not read is counted under its list, and said
-  // beside it: a bucket whose every row could not be read is still drawn.
+  // beside it: a bucket whose every row could not be read is still drawn. A claim
+  // that holds the decision says its standing, or that none was served.
   const bucket = (title: string, claims: ClaimBrief[], tone: string, list: string) =>
     claims.length === 0 && unreadableIn(data.claims, list) === 0 ? null : (
       <div data-testid={`decision-claims-${list}`}>
@@ -6756,7 +6757,7 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
           {claims.map((c) => (
             <li key={c.uuid} className="text-[11px] text-muted-foreground">
               <span className="text-foreground">{c.claimType}</span> — {c.statement}
-              <SupportingStandingMark standing={c.standing} />
+              {list === "supporting" ? <SupportingStandingMark standing={c.standing} /> : <HoldingStandingMark standing={c.standing} />}
             </li>
           ))}
         </ul>
@@ -6815,7 +6816,13 @@ interface RevalidationWork {
 interface RevalidationPlan {
   deploymentUuid: string;
   systemFingerprint: string;
-  summary: { required: number; stillCurrent: number; outstandingUnknowns: number };
+  summary: {
+    required: number;
+    stillCurrent: number;
+    outstandingUnknowns: number;
+    /** Claim versions left out of still current as withdrawn (athena-backend #250); absent where none; null when not a count. */
+    withdrawnNotCounted?: number | null;
+  };
   recomputeAction: string;
   required: RevalidationWork[];
   outstandingUnknowns: { claimUuid: string; claimType: string; statement: string; status: string }[];
@@ -6875,6 +6882,7 @@ export function RevalidationPlanPanel({ deploymentUuid }: { deploymentUuid: stri
           {data.summary.outstandingUnknowns} outstanding unknowns
         </span>
       </div>
+      <PlanWithdrawnNotCounted count={data.summary.withdrawnNotCounted} />
       <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">{data.note}</p>
       {data.required.length > 0 && (
         <ul className="space-y-2">

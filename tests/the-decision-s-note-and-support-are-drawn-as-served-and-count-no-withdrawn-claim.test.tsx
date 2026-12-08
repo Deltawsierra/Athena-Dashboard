@@ -5,7 +5,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 
 import { DecisionSupportPanel } from "@/pages/Assurance";
 import { ReleaseGateView } from "@/components/authority/ReleaseGate";
-import { WITHDRAWN_NOT_MARKED } from "@/components/DecisionClaimStanding";
 import type { DecisionSupport } from "@/components/authority/types";
 import { lintMicrocopy } from "@shared/persona-lint";
 import { HOSTILE } from "./helpers/repair-and-standing";
@@ -20,9 +19,9 @@ import { HOSTILE } from "./helpers/repair-and-standing";
  *   - the withdrawn count is shown where served, and said where it cannot be read;
  *   - no number on either view includes a withdrawn claim this console could tell
  *     apart: the decision panel computes no count of claims, and where the release
- *     gate counts the claims the backend lists (contradicted, stale, unknown), which
- *     it serves without their standing, and the backend says some are withdrawn,
- *     the count says it may include one;
+ *     gate counts the claims the backend lists (contradicted, stale, unknown), each
+ *     of them says its standing as served since #250, or that none was served
+ *     (this replaced the count's caveat that it may include a withdrawn one);
  *   - a decision with no withdrawn claim draws what it drew before.
  */
 
@@ -95,25 +94,34 @@ describe("the decision-support panel", () => {
 describe("the release gate", () => {
   const gate = (claims: Record<string, unknown>) => render(<ReleaseGateView data={decision(claims) as unknown as DecisionSupport} />);
 
-  it("shows the withdrawn count, and says the claims it counts may include a withdrawn one", () => {
-    gate({ contradicted: [brief("c-1", { status: "contradicted" })], stale: [brief("c-2", { status: "stale" })], withdrawnNotCounted: 1 });
+  it("shows the withdrawn count, and each claim it counts says its standing or that none was served", () => {
+    gate({
+      contradicted: [brief("c-1", { status: "contradicted", standing: "withdrawn" })],
+      stale: [brief("c-2", { status: "stale" })],
+      withdrawnNotCounted: 1,
+    });
     expect(screen.getByTestId("decision-note").textContent).toBe(NOTE);
     expect(screen.getByTestId("decision-withdrawn-not-counted").textContent).toBe(
       "1 current claim version left out as withdrawn: it supports nothing, and the backend counts it in no support for this decision.",
     );
-    expect(screen.getByTestId("claims-contradicted-caveat").textContent).toBe(WITHDRAWN_NOT_MARKED);
-    expect(screen.getByTestId("claims-stale-caveat").textContent).toBe(WITHDRAWN_NOT_MARKED);
+    expect(within(screen.getByTestId("claims-contradicted")).getByTestId("decision-claim-standing").textContent).toBe(
+      "· withdrawn: it supports nothing, and the backend counts it in no support for this decision",
+    );
+    expect(within(screen.getByTestId("claims-stale")).getByTestId("decision-claim-standing").textContent).toBe("· standing not served");
+    expect(screen.queryByTestId("claims-contradicted-caveat")).toBeNull();
+    expect(screen.queryByTestId("claims-stale-caveat")).toBeNull();
   });
 
   it("says nothing more where the backend served no withdrawn count", () => {
     gate({ contradicted: [brief("c-1", { status: "contradicted" })] });
     expect(screen.queryByTestId("decision-withdrawn-not-counted")).toBeNull();
-    expect(screen.queryByTestId("claims-contradicted-caveat")).toBeNull();
+    expect(screen.getByTestId("decision-claim-standing").textContent).toBe("· standing not served");
   });
 
-  it("says the counts may include one where the withdrawn count cannot be read", () => {
+  it("says a withdrawn count it cannot read is not known, and still marks each claim", () => {
     gate({ contradicted: [brief("c-1", { status: "contradicted" })], withdrawnNotCounted: null });
-    expect(screen.getByTestId("claims-contradicted-caveat").textContent).toBe(WITHDRAWN_NOT_MARKED);
+    expect(screen.getByTestId("decision-withdrawn-not-counted").textContent).toMatch(/how many there are is not known/);
+    expect(screen.getByTestId("decision-claim-standing").textContent).toBe("· standing not served");
   });
 });
 
@@ -126,6 +134,5 @@ describe("the words", () => {
       for (const text of texts) expect(lintMicrocopy(text), text).toEqual([]);
       cleanup();
     }
-    expect(lintMicrocopy(WITHDRAWN_NOT_MARKED)).toEqual([]);
   });
 });

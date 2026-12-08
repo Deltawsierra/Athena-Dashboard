@@ -189,7 +189,8 @@ describe("the scan's own Stop", () => {
     expect(Date.parse(reading!.at)).not.toBeNaN();
     expect(mirrorsOf(scanId)).toHaveLength(1);
     expect(hybrid.scans.get(scanId)!.stop_requested_at).not.toBeNull();
-    const logs = await mirrorLogs(scanId);
+    // The log's entry is written after the reading is on the row (mirrorStopToBackend), so it is waited for, then counted.
+    const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ action: "abort_mirrored", entityType: "test", entityId: testId, details: { via: "stop", credential: "stop credential", mirrored: true } });
 
@@ -211,7 +212,9 @@ describe("the scan's own Stop", () => {
     expect(reading!.detail).toContain("answered 503 to the stop mirror");
     expect(reading!.detail).toContain("it was then taken as the person");
     expect(mirrorsOf(scanId).map((one) => [one.by, one.stop, one.status])).toEqual([["service token", true, 503], ["bearer", true, 200]]);
-    expect((await mirrorLogs(scanId))[0]).toMatchObject({ action: "abort_mirrored", details: { credential: "person" } });
+    const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ action: "abort_mirrored", details: { credential: "person" } });
   });
 
   it("a mirror the backend refused twice changes nothing about the Stop's answer, and is shown as not mirrored", async () => {
@@ -225,7 +228,9 @@ describe("the scan's own Stop", () => {
     expect(reading).toMatchObject({ mirrored: false, via: null });
     expect(reading!.detail).toContain("503");
     expect(mirrorsOf(scanId)).toHaveLength(2);
-    expect((await mirrorLogs(scanId))[0]).toMatchObject({ action: "abort_mirror_failed", details: { mirrored: false, credential: null } });
+    const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ action: "abort_mirror_failed", details: { mirrored: false, credential: null } });
     const read = await admin.get(`/api/scans/${testId}`);
     expect(read.body.backend.mirror).toMatchObject({ mirrored: false });
   });
@@ -254,7 +259,9 @@ describe("the scan's own Stop", () => {
     expect(mirror).toMatchObject({ stop: true, by: "service token" });
     expect(mirror.json).toMatchObject({ reason: expect.stringContaining("the engine did not accept the stop") });
     await until(() => mirrorReading(testId), (one) => one !== undefined);
-    expect((await mirrorLogs(scanId))[0]).toMatchObject({ action: "abort_mirrored", details: { via: "stop" } });
+    const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ action: "abort_mirrored", details: { via: "stop" } });
     engine.control.tenantBound = false;
     expect((await admin.post(`/api/scans/${testId}/abort`)).status).toBe(200);
   });
