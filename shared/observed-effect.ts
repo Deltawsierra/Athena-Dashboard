@@ -101,6 +101,18 @@ export const EXECUTION_BASIS_WORDS: Record<(typeof EXECUTION_BASES)[number], str
 };
 
 /**
+ * An execution's standing in words: the core's state, then what its basis means
+ * (for a v6 record a provider accepted and nobody observed: "accepted, as the provider
+ * reported it; nobody observed the effect"). Null where the state or the basis is not
+ * one the core has, or was not served: nothing is said in their place.
+ */
+export function executionStandingWords(state: string | null, basis: string | null): string | null {
+  if (state === null || basis === null) return null;
+  if (!(EXECUTION_STATES as readonly string[]).includes(state) || !Object.hasOwn(EXECUTION_BASIS_WORDS, basis)) return null;
+  return `${state}, ${EXECUTION_BASIS_WORDS[basis as (typeof EXECUTION_BASES)[number]]}`;
+}
+
+/**
  * How a record refers to something: by a keyed reference (its value not carried), by
  * a reference withheld from this reader (with the core's `why`), or in a form this
  * console does not read (its value not carried either).

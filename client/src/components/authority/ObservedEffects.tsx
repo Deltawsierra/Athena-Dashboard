@@ -59,6 +59,7 @@ import {
   WITHHELD_PLAIN_DIGEST,
   approvalMismatchWords,
   effectVersionOf,
+  executionStandingWords,
   isObservedEffect,
   servesPages,
   type BindingApproval,
@@ -204,6 +205,22 @@ function ExecutionView({ reading }: { reading: EffectReading }) {
       <BasisWords basis={execution.basis} />
       <span className="text-muted-foreground">:</span>
       <Served value={execution.words} from={execution} field="words" testId="effect-execution-words" />
+      <ExecutionStanding execution={execution} />
+    </span>
+  );
+}
+
+/**
+ * The execution's standing in this console's words, from the core's state and basis:
+ * said whatever the backend's own words read, so a reported acceptance is never read as
+ * an observed one. Nothing where either is not one the core has.
+ */
+function ExecutionStanding({ execution }: { execution: EffectExecution }) {
+  const words = executionStandingWords(execution.state, execution.basis);
+  if (words === null) return null;
+  return (
+    <span className="basis-full text-muted-foreground" data-testid="effect-execution-standing">
+      Standing: <span className="text-foreground">{words}</span>
     </span>
   );
 }
