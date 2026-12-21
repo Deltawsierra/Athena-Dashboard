@@ -840,7 +840,13 @@ async function writeStopRecord(
   }
 }
 
-/** Send one run its stop, then write what came of it. */
+/**
+ * Send one run its stop, and start the write of what came of it. The outcome
+ * is returned as soon as the engine has answered: the record is written
+ * beside it and never awaited here, so a slow or stalled write holds back no
+ * delete's answer and no start's. A record that could not be written is said
+ * in the log.
+ */
 async function sendStop(
   req: Request,
   run: { runId: string; target: string | null; testId: string | null },
@@ -853,7 +859,8 @@ async function sendStop(
   const who = actor(req);
   const sent = await sendAbort(run.runId);
   const outcome = unreadAnswer ? namedByUnreadAnswer(sent) : sent;
-  await writeStopRecord(who, run, via, outcome, note, namedBy);
+  void writeStopRecord(who, run, via, outcome, note, namedBy)
+    .then((failed) => { if (failed) console.error(logLine(`[stop] ${failed}`)); });
   return outcome;
 }
 
