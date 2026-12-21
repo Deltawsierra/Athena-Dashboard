@@ -209,7 +209,8 @@ function afterInstant(
   if (asked) return { after: asked, afterFrom: "asked" };
   if (path?.state !== "ready") return { after: null, afterFrom: "none" };
   const lists: EdgeChange[][] = [];
-  for (const read of Array.from(changes.values())) if (read.state === "ready") lists.push(read.data.changes);
+  // An edge with nothing ever recorded has no change after the dispatch either.
+  for (const read of Array.from(changes.values())) if (read.state === "ready" && read.data.changes !== null) lists.push(read.data.changes);
   const first = firstRemovalAfter(path.data.dispatchAt, lists);
   return first === null ? { after: null, afterFrom: "none" } : { after: first, afterFrom: "first_removal" };
 }
@@ -221,7 +222,7 @@ export function ReachMapSampleScreen({ figures }: { figures: SampleFigures }) {
   const at = figures.dispatch;
   const before = ready(figures.before);
   const used = usedOn(ready(figures.path), before);
-  const changes = new Map(used.map((edge) => [edge.key, ready<EdgeChanges>({ changes: figures.changesOf(edge.record), truncated: false })]));
+  const changes = new Map(used.map((edge) => [edge.key, ready<EdgeChanges>({ changes: figures.changesOf(edge.record), begun: figures.before.begun, truncated: false })]));
   const { after, afterFrom } = afterInstant(null, ready(figures.path), changes);
   return (
     <ReachMapView
@@ -263,10 +264,17 @@ export function ReachMapView(props: ReachMapViewProps) {
   const changeLists = new Map<string, EdgeChange[] | null>(
     used.map((edge) => {
       const read = props.changes.get(edge.key);
-      return [edge.key, read?.state === "ready" ? read.data.changes : null];
+      // Nothing ever recorded for the edge (changes: null) is no recorded change at all, which is not an unread list.
+      return [edge.key, read?.state === "ready" ? (read.data.changes ?? []) : null];
     }),
   );
   const fix = afterModel && path?.state === "ready" ? afterTheFix(used, afterModel, changeLists, path.data.dispatchAt) : null;
+  const neverRecorded = new Set(
+    used.filter((edge) => {
+      const read = props.changes.get(edge.key);
+      return read?.state === "ready" && read.data.changes === null;
+    }).map((edge) => edge.key),
+  );
 
   return (
     <div className="space-y-4" data-testid="reach-map" data-sample={sample ? "true" : "false"}>
@@ -320,7 +328,7 @@ export function ReachMapView(props: ReachMapViewProps) {
               before={beforeModel}
             />
           </div>
-          <Tables model={beforeModel} steps={steps} fix={fix} sample={sample} />
+          <Tables model={beforeModel} steps={steps} fix={fix} sample={sample} neverRecorded={neverRecorded} />
         </>
       )}
     </div>
@@ -570,6 +578,13 @@ function MapBody({
       </Said>
     );
   }
+  if (model.state === "not_listed") {
+    return (
+      <Said testId="reach-map-not-listed">
+        Athena-Backend said its reach history covers this time and served no list of edges, so nothing is drawn. This is not a map with nothing reachable.
+      </Said>
+    );
+  }
   if (model.state === "not_said") {
     return (
       <Said testId="reach-map-not-said">
@@ -601,10 +616,13 @@ function Partial({ model }: { model: ReachMapModel }) {
       : partial.truncated
         ? `Partial: ${partial.returned ?? "an unsaid number"} of ${partial.total ?? "an unsaid number of"} recorded edges in force were read.`
         : "";
-  const unread = partial.unreadable > 0 ? ` ${partial.unreadable === 1 ? "1 row" : `${partial.unreadable} rows`} could not be read.` : "";
+  const rows = (n: number) => (n === 1 ? "1 row" : `${n} rows`);
+  // Two counts, kept apart: the rows this console could not read, and the rows Athena-Backend itself could not read.
+  const unread = partial.unreadable > 0 ? ` ${rows(partial.unreadable)} could not be read here.` : "";
+  const backend = (partial.backendUnreadable ?? 0) > 0 ? ` ${rows(partial.backendUnreadable as number)} could not be read by Athena-Backend.` : "";
   return (
     <p className="text-[12px] text-amber-400" data-testid="reach-map-partial" data-truncated={String(partial.truncated)}>
-      {`${counts}${unread}`.trim()} What is not read is not drawn, and a step whose edge is not read says so.
+      {`${counts}${unread}${backend}`.trim()} What is not read is not drawn, and a step whose edge is not read says so.
     </p>
   );
 }
@@ -822,7 +840,20 @@ function Legend() {
 
 const cell = "border-b border-border/40 px-2 py-1 align-top";
 
-function Tables({ model, steps, fix, sample }: { model: ReachMapModel | null; steps: PathStep[]; fix: AfterModel | null; sample: boolean }) {
+function Tables({
+  model,
+  steps,
+  fix,
+  sample,
+  neverRecorded,
+}: {
+  model: ReachMapModel | null;
+  steps: PathStep[];
+  fix: AfterModel | null;
+  sample: boolean;
+  /** The edges the path used whose changes read said nothing was ever recorded for them. */
+  neverRecorded: Set<string>;
+}) {
   const after = new Map((fix?.edges ?? []).map((one) => [one.edge.key, one]));
   return (
     <Section title="The same data as tables" testId="reach-tables">
@@ -873,9 +904,11 @@ function Tables({ model, steps, fix, sample }: { model: ReachMapModel | null; st
                   ) : (
                     step.records.map((one) => {
                       const state = one.edge ? after.get(one.edge.key) : undefined;
+                      const never = one.edge !== null && neverRecorded.has(one.edge.key);
                       return (
-                        <div key={one.record} data-testid="reach-step-after" data-status={state?.status ?? "not_followed"}>
+                        <div key={one.record} data-testid="reach-step-after" data-status={state?.status ?? "not_followed"} data-never-recorded={never ? "true" : undefined}>
                           {state ? `${AFTER_STATUS_TEXT[state.status]}${state.removedAt ? ` at ${state.removedAt}` : ""}` : "not followed: not drawn on the map"}
+                          {never && "; Athena-Backend records no change of this edge at all"}
                         </div>
                       );
                     })
@@ -919,7 +952,7 @@ function Tables({ model, steps, fix, sample }: { model: ReachMapModel | null; st
               <ul className="list-inside list-disc text-muted-foreground">
                 {model.notDrawn.map((row, i) => (
                   <li key={`${row.record ?? "none"}:${i}`} data-testid="reach-not-drawn-row">
-                    {recordLabel(row.record)} ({row.kind ?? "kind not recorded"}): {row.why}
+                    {recordLabel(row.record)} ({row.kind ?? "kind not recorded"}), from {row.source} to {row.target}: {row.why}
                   </li>
                 ))}
               </ul>

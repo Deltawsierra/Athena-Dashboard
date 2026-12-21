@@ -25,19 +25,37 @@ export const BACKEND_REFUSED_PARAMETER = "backend_refused_parameter";
 export const MAX_EDGE_TARGET_CHARS = 2048;
 
 /**
- * One exact instant: a date, a time to the minute or finer, and an offset (Z or
- * +hh:mm). Anything else ("yesterday", a bare date, a time with no offset) is not
- * read as an instant here.
+ * One exact instant, as Athena-Backend reads one: a date, a time to the second (a
+ * fraction of up to six digits allowed) and an offset (Z or +hh:mm). Anything else
+ * ("yesterday", a bare date, a time with no seconds or no offset) is not read as an
+ * instant here, so this console never sends one the backend would refuse.
  */
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function isInstant(value: unknown): value is string {
   return typeof value === "string" && INSTANT.test(value) && !Number.isNaN(Date.parse(value));
 }
 
-/** One end of a recorded edge, as the history names it at the instant read. */
+/** A reference discovery could not place, as the history recorded it. */
+export interface EdgeGap {
+  reference: string | null;
+  reasons: string[];
+}
+
+/** A component as the history named it: what a `component` row records. */
+export interface EdgeComponent {
+  kind: string | null;
+  identifier: string | null;
+  name: string | null;
+}
+
+/**
+ * One end of a recorded edge, as the history names it at the instant read: an asset
+ * (uuid, kind, name), a permission, a gap, or a component's naming. Every field not
+ * served is null.
+ */
 export interface EdgeEnd {
-  /** The asset's uuid; null for a permission or a gap, or when none was served. */
+  /** The asset's uuid; null for a permission, a gap or a component's naming, or when none was served. */
   uuid: string | null;
   /** The asset's kind as the history names it then; null when it names none. */
   kind: string | null;
@@ -45,8 +63,10 @@ export interface EdgeEnd {
   name: string | null;
   /** The permission an action edge declares; null otherwise. */
   permission: string | null;
-  /** True when the end is a reference discovery could not place (a gap). */
-  gap: boolean;
+  /** The reference discovery could not place, when the end is one (a gap); null otherwise. */
+  gap: EdgeGap | null;
+  /** The component a `component` row names; null otherwise. */
+  component: EdgeComponent | null;
 }
 
 /** One edge in force at the instant read, and the history row that records it. */
@@ -55,9 +75,12 @@ export interface RecordedEdge {
   record: string | null;
   kind: string | null;
   source: EdgeEnd;
-  target: EdgeEnd;
+  /** Null: the record names no target (a `declares` row), or the backend could not read it (`unreadable`). */
+  target: EdgeEnd | null;
   inForceFrom: string | null;
   noticedAt: string | null;
+  /** The backend's own words when it could not read this row's recorded target; null otherwise. */
+  unreadable: string | null;
 }
 
 /** The edges of one deployment in force at one instant. */
@@ -68,13 +91,18 @@ export interface EdgeHistoryAsOf {
   begun: string | null;
   /** Whether the instant is covered: false before `begun`; null when the backend said nothing. */
   covered: boolean | null;
-  edges: RecordedEdge[];
+  /** Null: the backend served no list (history unknown at this instant), which is not an empty one. */
+  edges: RecordedEdge[] | null;
   returned: number | null;
   total: number | null;
   /** True: some edges in force were left out of this page. Null: not said. */
   truncated: boolean | null;
   pageSize: number | null;
+  offset: number | null;
   nextOffset: number | null;
+  /** How many rows of this page Athena-Backend itself could not read; null when it did not say. Kept apart from `unreadable`. */
+  backendUnreadable: number | null;
+  /** Rows this console could not read, by list. */
   unreadable?: UnreadableRows;
 }
 
@@ -88,17 +116,23 @@ export interface EdgeChange {
 
 /** Every recorded change of one edge, oldest first. */
 export interface EdgeChanges {
-  changes: EdgeChange[];
+  /** Null: nothing was ever recorded for this edge (the history never began), which is not an empty list. */
+  changes: EdgeChange[] | null;
+  /** From when the history covers the deployment; null: it never began, or not said. */
+  begun: string | null;
   truncated: boolean | null;
   unreadable?: UnreadableRows;
 }
 
-/** One reading of a hop, and the edge history row it rests on (null: it rests on none, or none was served). */
+/** One reading of a hop, and the edge history rows it rests on. */
 export interface PathReading {
   verdict: string;
   code: string;
   detail: string;
+  /** The one row it rests on; null when it rests on none, on more than one, or none was served. */
   record: string | null;
+  /** Every row it rests on; empty for none, or when none was served. */
+  records: string[];
 }
 
 /** One hop of the recorded path, with the assets the backend itself resolved its ends to. */

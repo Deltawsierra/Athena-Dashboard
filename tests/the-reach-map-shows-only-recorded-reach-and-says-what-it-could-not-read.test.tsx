@@ -39,21 +39,23 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const asset = (uuid: string, kind: string, name: string | null) => ({ uuid, kind, name, permission: null, gap: false });
-const edge = (record: string, kind: string, source: RecordedEdge["source"], target: RecordedEdge["target"]): RecordedEdge => ({
-  record, kind, source, target, inForceFrom: "2026-10-01T00:00:00Z", noticedAt: "2026-10-01T00:00:00Z",
+const END = { uuid: null, kind: null, name: null, permission: null, gap: null, component: null };
+const asset = (uuid: string, kind: string, name: string | null) => ({ ...END, uuid, kind, name });
+const edge = (record: string, kind: string, source: RecordedEdge["source"], target: RecordedEdge["target"], unreadable: string | null = null): RecordedEdge => ({
+  record, kind, source, target, inForceFrom: "2026-10-01T00:00:00Z", noticedAt: "2026-10-01T00:00:00Z", unreadable,
 });
 const EDGES: RecordedEdge[] = [
   edge("1", "invokes", asset("a-1", "agent", "support-agent"), asset("t-1", "tool", "payments")),
   edge("2", "identity", asset("a-1", "agent", "support-agent"), asset("s-1", "service_account", "refunds-account")),
-  edge("3", "action", asset("t-1", "tool", "payments"), { uuid: null, kind: null, name: null, permission: "payments:refund", gap: false }),
+  edge("3", "action", asset("t-1", "tool", "payments"), { ...END, permission: "payments:refund" }),
   edge("4", "invokes", asset("a-2", "agent", "report-agent"), asset("t-2", "tool", null)),
 ];
-const page = (edges: RecordedEdge[], over: Partial<EdgeHistoryAsOf> = {}): EdgeHistoryAsOf => ({
+const page = (edges: RecordedEdge[] | null, over: Partial<EdgeHistoryAsOf> = {}): EdgeHistoryAsOf => ({
   at: "2026-11-02T10:00:00Z", begun: "2026-10-01T00:00:00Z", covered: true, edges,
-  returned: edges.length, total: edges.length, truncated: false, pageSize: 500, nextOffset: null, ...over,
+  returned: edges?.length ?? 0, total: edges?.length ?? null, truncated: false, pageSize: 500, offset: 0, nextOffset: null,
+  backendUnreadable: 0, ...over,
 });
-const reading = (record: string | null) => ({ verdict: "proven", code: "c", detail: "d", record });
+const reading = (record: string | null) => ({ verdict: "proven", code: "c", detail: "d", record, records: record === null ? [] : [record] });
 const PATH: RecordedPath = {
   uuid: "ch-1", workflow: "refunds", effect: "refund issued", verdict: "proven", effectOutcomeId: "out-1",
   observedAt: "2026-11-02T10:00:00Z", dispatchAt: "2026-11-02T10:00:00Z",
@@ -78,7 +80,7 @@ function props(over: Partial<ReachMapViewProps> = {}): ReachMapViewProps {
     atFrom: "dispatch",
     onAt: () => {},
     before,
-    changes: new Map(used.map((one) => [one.key, ok<EdgeChanges>({ changes: [], truncated: false })])),
+    changes: new Map(used.map((one) => [one.key, ok<EdgeChanges>({ changes: [], begun: "2026-10-01T00:00:00Z", truncated: false })])),
     after: null,
     afterFrom: "none",
     onAfter: () => {},
@@ -138,7 +140,48 @@ describe("what the view shows when it cannot draw", () => {
     expect(within(before()).getByTestId("reach-map-partial").textContent).toMatch(/Partial: 4 of 11 recorded edges in force were read/);
     expect(within(before()).getByTestId("reach-drawing")).toBeTruthy();
     view({ before: ok({ ...page(EDGES), unreadable: { edges: 2 } }) });
-    expect(screen.getAllByTestId("reach-map-partial")[1].textContent).toMatch(/2 rows could not be read/);
+    expect(screen.getAllByTestId("reach-map-partial")[1].textContent).toMatch(/2 rows could not be read here\./);
+  });
+
+  it("says the rows Athena-Backend itself could not read in the same place, apart from the rows this console could not read", () => {
+    view({ before: ok({ ...page(EDGES, { backendUnreadable: 3 }), unreadable: { edges: 1 } }) });
+    const said = within(before()).getByTestId("reach-map-partial").textContent ?? "";
+    expect(said).toMatch(/1 row could not be read here\./);
+    expect(said).toMatch(/3 rows could not be read by Athena-Backend\./);
+  });
+
+  it("says a covered time served with no list of edges as its own case, and unknown history as not covered, never as an empty map", () => {
+    view({ before: ok(page(null)) });
+    expect(within(before()).getByTestId("reach-map-not-listed").textContent).toMatch(/served no list of edges.*not a map with nothing reachable/);
+    expect(within(before()).queryByTestId("reach-map-none-recorded")).toBeNull();
+    cleanup();
+    view({ before: ok(page(null, { covered: false, total: null })) });
+    expect(within(before()).getByTestId("reach-map-not-covered")).toBeTruthy();
+    expect(within(before()).queryByTestId("reach-drawing")).toBeNull();
+  });
+
+  it("shows the backend's own words for a read it refused, not as an outage", () => {
+    view({ before: { state: "error", message: "Athena-Backend refused this read: offset: ?offset= must be a whole number from 0." } });
+    expect(within(before()).getByTestId("reach-map-failed").textContent).toMatch(/Athena-Backend refused this read: offset: \?offset= must be a whole number from 0\./);
+    expect(within(before()).getByTestId("reach-map-failed").textContent).not.toMatch(/unavailable|did not answer/);
+  });
+
+  it("lists a component row, a gap and a row with no target under recorded and not drawn, with what each names", () => {
+    const gapEnd = { ...END, gap: { reference: "payments-v2", reasons: ["not_found"] } };
+    const componentEnd = { ...END, component: { kind: "tool", identifier: "payments@v1", name: "payments" } };
+    view({ before: ok(page([
+      ...EDGES,
+      edge("20", "component", asset("t-1", "tool", "payments"), componentEnd),
+      edge("21", "tool_gap", asset("a-1", "agent", "support-agent"), gapEnd),
+      edge("22", "declares", asset("t-1", "tool", "payments"), null),
+      edge("23", "component", asset("t-3", "tool", null), null, "the recorded target of this row could not be read, so it is not shown"),
+    ])) });
+    const rows = screen.getAllByTestId("reach-not-drawn-row").map((one) => one.textContent ?? "");
+    expect(rows.find((one) => one.startsWith("row 20"))).toMatch(/to component tool payments@v1 named payments/);
+    expect(rows.find((one) => one.startsWith("row 21"))).toMatch(/to unplaced reference payments-v2 \(not_found\)/);
+    expect(rows.find((one) => one.startsWith("row 22"))).toMatch(/to no target recorded/);
+    expect(rows.find((one) => one.startsWith("row 23"))).toMatch(/Athena-Backend could not read this row: the recorded target of this row could not be read/);
+    expect(within(before()).getAllByTestId(/^reach-(path-)?edge$/).map((one) => one.getAttribute("data-record"))).not.toContain("20");
   });
 
   it("says a chain the backend does not have, and draws the map without a path", () => {
@@ -205,6 +248,7 @@ describe("after the fix", () => {
       changes: one.kind === "action"
         ? [{ record: "3", inForce: true, noticedAt: "2026-10-01T00:00:00Z" }, { record: "9", inForce: false, noticedAt: "2026-11-03T09:30:00Z" }]
         : [{ record: one.record, inForce: true, noticedAt: "2026-10-01T00:00:00Z" }],
+      begun: "2026-10-01T00:00:00Z",
       truncated: false,
     })]));
 
@@ -225,6 +269,19 @@ describe("after the fix", () => {
     expect(screen.getByTestId("reach-after-from").textContent).toMatch(/first recorded change after the dispatch/);
     const row = screen.getAllByTestId("reach-path-row").find((one) => one.getAttribute("data-step") === "3")!;
     expect(within(row).getByTestId("reach-step-after").textContent).toBe("removed at 2026-11-03T09:30:00Z");
+  });
+
+  it("says an edge the path used that has no change recorded at all as such, not as an unread list", () => {
+    const used = usedEdges(pathSteps(PATH, buildReachMap(page(EDGES))));
+    view({
+      changes: new Map(used.map((one) => [one.key, ok<EdgeChanges>({ changes: null, begun: null, truncated: false })])),
+      after: "2026-11-04T00:00:00Z",
+      afterFrom: "asked",
+      afterMap: ok(page(EDGES, { at: "2026-11-04T00:00:00Z" })),
+    });
+    const cells = screen.getAllByTestId("reach-step-after");
+    expect(cells.every((one) => one.getAttribute("data-never-recorded") === "true")).toBe(true);
+    expect(cells[0].textContent).toBe("still in force; Athena-Backend records no change of this edge at all");
   });
 
   it("says when the history records no removal after the dispatch, and leaves the time to the operator", () => {

@@ -25,15 +25,18 @@ const AGENT = "agent-1";
 const ACCOUNT = "account-1";
 const TOOL = "tool-1";
 
-const asset = (uuid: string | null, kind: string | null, name: string | null) => ({ uuid, kind, name, permission: null, gap: false });
-const permission = (name: string) => ({ uuid: null, kind: null, name: null, permission: name, gap: false });
-const gap = () => ({ uuid: null, kind: null, name: null, permission: null, gap: true });
-const edge = (record: string | null, kind: string | null, source: RecordedEdge["source"], target: RecordedEdge["target"]): RecordedEdge => ({
-  record, kind, source, target, inForceFrom: "2026-10-01T00:00:00Z", noticedAt: "2026-10-01T00:00:00Z",
+const END = { uuid: null, kind: null, name: null, permission: null, gap: null, component: null };
+const asset = (uuid: string | null, kind: string | null, name: string | null) => ({ ...END, uuid, kind, name });
+const permission = (name: string) => ({ ...END, permission: name });
+const gap = (reference = "payments-v2", reasons = ["not_found"]) => ({ ...END, gap: { reference, reasons } });
+const component = (kind: string, identifier: string, name: string) => ({ ...END, component: { kind, identifier, name } });
+const edge = (record: string | null, kind: string | null, source: RecordedEdge["source"], target: RecordedEdge["target"], unreadable: string | null = null): RecordedEdge => ({
+  record, kind, source, target, inForceFrom: "2026-10-01T00:00:00Z", noticedAt: "2026-10-01T00:00:00Z", unreadable,
 });
-const history = (edges: RecordedEdge[], over: Partial<EdgeHistoryAsOf> = {}): EdgeHistoryAsOf => ({
+const history = (edges: RecordedEdge[] | null, over: Partial<EdgeHistoryAsOf> = {}): EdgeHistoryAsOf => ({
   at: "2026-11-02T10:00:00Z", begun: "2026-10-01T00:00:00Z", covered: true, edges,
-  returned: edges.length, total: edges.length, truncated: false, pageSize: 500, nextOffset: null, ...over,
+  returned: edges?.length ?? 0, total: edges?.length ?? null, truncated: false, pageSize: 500, offset: 0, nextOffset: null,
+  backendUnreadable: 0, ...over,
 });
 
 const RECORDED: RecordedEdge[] = [
@@ -45,7 +48,7 @@ const RECORDED: RecordedEdge[] = [
 const hop = (index: number, relation: string, from: string, to: string, records: (string | null)[]): PathHop => ({
   index, relation, from: { kind: "agent", ref: from }, to: { kind: "tool", ref: to }, verdict: "proven",
   resolvedSource: null, resolvedTarget: null,
-  provenBy: records.map((record) => ({ verdict: "proven", code: "reach_in_force_at_dispatch", detail: "", record })), reasons: [],
+  provenBy: records.map((record) => ({ verdict: "proven", code: "reach_in_force_at_dispatch", detail: "", record, records: record === null ? [] : [record] })), reasons: [],
 });
 const chain = (hops: PathHop[]): RecordedPath => ({
   uuid: "ch-1", workflow: "refunds", effect: "refund issued", verdict: "proven", effectOutcomeId: "out-1",
@@ -75,7 +78,7 @@ describe("the map holds only what the history records", () => {
       ...RECORDED,
       edge("4", "inferred", asset("agent-2", "agent", "report-agent"), asset(TOOL, "tool", "payments")),
       edge("5", "tool_gap", asset(AGENT, "agent", "support-agent"), gap()),
-      edge("6", "component", asset(TOOL, "tool", "payments"), gap()),
+      edge("6", "component", asset(TOOL, "tool", "payments"), component("tool", "payments@v1", "payments")),
       edge("7", "invokes", asset(AGENT, "agent", "support-agent"), asset("store-1", "data_store", "orders")),
       edge("8", null, asset(AGENT, "agent", "support-agent"), asset(TOOL, "tool", "payments")),
     ]));
@@ -130,6 +133,41 @@ describe("the map holds only what the history records", () => {
   });
 });
 
+describe("every target shape the history serves", () => {
+  it("lists a component row with the component it names, a gap with its reference and reasons, and a row with no target as naming none", () => {
+    const map = buildReachMap(history([
+      ...RECORDED,
+      edge("6", "component", asset(TOOL, "tool", "payments"), component("tool", "payments@v1", "payments")),
+      edge("7", "tool_gap", asset(AGENT, "agent", "support-agent"), gap("payments-v2", ["not_found", "ambiguous"])),
+      edge("8", "declares", asset(TOOL, "tool", "payments"), null),
+      edge("9", "invokes", asset(AGENT, "agent", "support-agent"), null),
+    ]));
+    expect(map.edges.map((one) => one.record)).toEqual(["1", "2", "3"]);
+    const listed = Object.fromEntries(map.notDrawn.map((one) => [one.record, one]));
+    expect(listed["6"]).toMatchObject({ target: "component tool payments@v1 named payments" });
+    expect(listed["6"].why).toMatch(/names the nodes/);
+    expect(listed["7"]).toMatchObject({ source: "support-agent", target: "unplaced reference payments-v2 (not_found, ambiguous)" });
+    expect(listed["8"].target).toBe("no target recorded");
+    expect(listed["9"].why).toBe("the record names no target, so there is nothing to draw it to");
+  });
+
+  it("lists a row the backend could not read with the backend's own words, and never draws it", () => {
+    const map = buildReachMap(history([
+      ...RECORDED,
+      edge("10", "component", asset(TOOL, "tool", "payments"), null, "the recorded target of this row could not be read, so it is not shown"),
+    ], { backendUnreadable: 1 }));
+    const row = map.notDrawn.find((one) => one.record === "10")!;
+    expect(row.why).toBe("Athena-Backend could not read this row: the recorded target of this row could not be read, so it is not shown");
+    expect(map.partial).toMatchObject({ isPartial: true, backendUnreadable: 1, unreadable: 0 });
+  });
+
+  it("reads a covered time served with no list of edges as its own case, and an uncovered time with none as not covered", () => {
+    expect(buildReachMap(history(null)).state).toBe("not_listed");
+    expect(buildReachMap(history(null, { covered: false, total: null })).state).toBe("not_covered");
+    expect(buildReachMap(history(null, { begun: null, covered: false, total: null })).state).toBe("not_begun");
+  });
+});
+
 describe("the recorded path is drawn only over the rows its readings cite", () => {
   const map = buildReachMap(history(RECORDED));
 
@@ -138,6 +176,16 @@ describe("the recorded path is drawn only over the rows its readings cite", () =
     expect(step.step).toBe(2);
     expect(step.notRecorded).toBe(false);
     expect(step.records).toEqual([{ record: "1", status: "drawn", edge: map.edges[0] }]);
+  });
+
+  it("draws a step over every row a reading cites in its list, when it cites more than one and names no single row", () => {
+    const many: PathHop = {
+      ...hop(2, "performs", "a", "b", []),
+      provenBy: [{ verdict: "proven", code: "action_in_force_at_dispatch", detail: "", record: null, records: ["2", "3"] }],
+    };
+    const [step] = pathSteps(chain([many]), map);
+    expect(step.notRecorded).toBe(false);
+    expect(step.records.map((one) => [one.record, one.status])).toEqual([["2", "drawn"], ["3", "drawn"]]);
   });
 
   it("says a step whose readings cite no row is not recorded, and draws nothing for it", () => {

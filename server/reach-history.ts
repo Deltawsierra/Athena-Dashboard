@@ -58,15 +58,25 @@ const rowId = (v: unknown): string | null =>
 const object = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
+/** Each element of a list of words that is a string; anything else in it is not one of them. */
+const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((one): one is string => typeof one === "string") : []);
+
+/**
+ * One end as the history serves it: a node `{uuid, kind, name}`, `{gap: {reference,
+ * reasons}}`, `{permission}` or `{component: {kind, identifier, name}}`. Whatever is
+ * not served is null.
+ */
 function edgeEnd(raw: unknown): EdgeEnd {
   const end = object(raw);
-  if (!end) return { uuid: null, kind: null, name: null, permission: null, gap: false };
+  const gap = object(end?.gap);
+  const component = object(end?.component);
   return {
-    uuid: text(end.uuid),
-    kind: text(end.kind),
-    name: text(end.name),
-    permission: text(end.permission),
-    gap: end.gap !== undefined && end.gap !== null,
+    uuid: text(end?.uuid),
+    kind: text(end?.kind),
+    name: text(end?.name),
+    permission: text(end?.permission),
+    gap: gap ? { reference: text(gap.reference), reasons: words(gap.reasons) } : null,
+    component: component ? { kind: text(component.kind), identifier: text(component.identifier), name: text(component.name) } : null,
   };
 }
 
@@ -75,15 +85,23 @@ function recordedEdge(raw: Record<string, unknown>): RecordedEdge {
     record: rowId(raw.record),
     kind: text(raw.kind),
     source: edgeEnd(raw.source),
-    target: edgeEnd(raw.target),
+    // Null on the wire is a row that names no target, or one the backend could not read: kept null.
+    target: raw.target === null || raw.target === undefined ? null : edgeEnd(raw.target),
     inForceFrom: text(raw.in_force_from),
     noticedAt: text(raw.noticed_at),
+    unreadable: text(raw.unreadable),
   };
+}
+
+/** A list the backend served as null (or not at all) is null here, never an empty list; anything else is read row by row. */
+function listOrNull<T>(raw: unknown, unreadable: UnreadableRows, list: string, read: (row: Record<string, unknown>) => T): T[] | null {
+  if (raw === null || raw === undefined) return null;
+  return rowsOf(raw, unreadable, list).map(read);
 }
 
 export function edgeHistoryOf(raw: Record<string, unknown>): EdgeHistoryAsOf {
   const unreadable: UnreadableRows = {};
-  const edges = rowsOf(raw.edges, unreadable, "edges").map(recordedEdge);
+  const edges = listOrNull(raw.edges, unreadable, "edges", recordedEdge);
   return {
     at: text(raw.at),
     begun: text(raw.begun),
@@ -93,19 +111,21 @@ export function edgeHistoryOf(raw: Record<string, unknown>): EdgeHistoryAsOf {
     total: count(raw.total),
     truncated: flag(raw.truncated),
     pageSize: count(raw.page_size),
+    offset: count(raw.offset),
     nextOffset: count(raw.next_offset),
+    backendUnreadable: count(raw.unreadable),
     ...withUnreadable(unreadable),
   };
 }
 
 export function edgeChangesOf(raw: Record<string, unknown>): EdgeChanges {
   const unreadable: UnreadableRows = {};
-  const changes: EdgeChange[] = rowsOf(raw.changes, unreadable, "changes").map((row) => ({
+  const changes = listOrNull(raw.changes, unreadable, "changes", (row): EdgeChange => ({
     record: rowId(row.record),
     inForce: flag(row.in_force),
     noticedAt: text(row.noticed_at),
   }));
-  return { changes, truncated: flag(raw.truncated), ...withUnreadable(unreadable) };
+  return { changes, begun: text(raw.begun), truncated: flag(raw.truncated), ...withUnreadable(unreadable) };
 }
 
 function chainNode(raw: unknown): { kind: string; ref: string } {
@@ -119,6 +139,7 @@ function readings(raw: unknown, unreadable: UnreadableRows, list: string): PathR
     code: text(row.code) ?? "",
     detail: text(row.detail) ?? "",
     record: rowId(row.record),
+    records: Array.isArray(row.records) ? row.records.map(rowId).filter((one): one is string => one !== null) : [],
   }));
 }
 
@@ -157,13 +178,38 @@ export function recordedPathOf(raw: Record<string, unknown>): RecordedPath {
 export class ReachNotServed extends ControlPlaneUnavailable {}
 /** The backend has no such chain for this deployment (its 404 on the one-chain read). */
 export class ChainNotFound extends ControlPlaneUnavailable {}
-/** The backend refused a parameter (its 400), with its words. */
-export class ReachParameterRefused extends ControlPlaneUnavailable {}
+/**
+ * The backend refused a parameter (its 400). `words` is what it said, as it said it:
+ * `{"error", "code"}` gives its sentence and its code; a body with no code (a bad
+ * offset is `{"offset": "..."}`) gives each field's words. Never read as an outage.
+ */
+export class ReachParameterRefused extends ControlPlaneUnavailable {
+  constructor(readonly words: string, readonly backendCode: string | null) {
+    super(`Athena-Backend refused this read: ${words}`);
+  }
+}
+
+/** The backend's words in a 400's body. */
+export function refusalOf(raw: string): { words: string; backendCode: string | null } {
+  let parsed: unknown = null;
+  try { parsed = JSON.parse(raw); } catch { /* not JSON: its text is its words */ }
+  const said = object(parsed);
+  if (!said) return { words: raw.trim() || "no reason was given", backendCode: null };
+  if (typeof said.error === "string" && said.error !== "") return { words: said.error, backendCode: text(said.code) };
+  const fields = Object.entries(said).map(([field, value]) => {
+    const what = typeof value === "string" ? value : Array.isArray(value) ? words(value).join(" ") : JSON.stringify(value);
+    return `${field}: ${what}`;
+  });
+  return { words: fields.join("; ") || "no reason was given", backendCode: text(said.code) };
+}
 
 async function readReach(path: string, onNotFound: (message: string) => Error): Promise<Record<string, unknown>> {
   const response = await call(path);
   if (response.status === 404) throw onNotFound(`the Athena control plane answered 404: ${await body(response)}`);
-  if (response.status === 400) throw new ReachParameterRefused(`the Athena control plane answered 400: ${await body(response)}`);
+  if (response.status === 400) {
+    const { words: said, backendCode } = refusalOf(await body(response));
+    throw new ReachParameterRefused(said, backendCode);
+  }
   if (response.status === 403) {
     throw new ControlPlaneRefused(`the Athena control plane answered 403: ${await body(response)}`, 403);
   }
@@ -240,7 +286,7 @@ export function reachHistoryHandlers(assuranceUnavailable: (res: Response, cause
       return true;
     }
     if (cause instanceof ReachParameterRefused) {
-      refuse(res, 400, BACKEND_REFUSED_PARAMETER, cause.message);
+      res.status(400).json({ error: cause.message, code: BACKEND_REFUSED_PARAMETER, backendCode: cause.backendCode });
       return true;
     }
     return assuranceUnavailable(res, cause);

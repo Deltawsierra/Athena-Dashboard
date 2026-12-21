@@ -80,6 +80,9 @@ export interface MapEdge {
 export interface NotDrawn {
   record: string | null;
   kind: string | null;
+  /** The source and the target as the history recorded them, in words. */
+  source: string;
+  target: string;
   why: string;
 }
 
@@ -90,6 +93,8 @@ export type MapState =
   | "not_covered"
   /** The backend did not say whether the instant is covered: nothing is drawn. */
   | "not_said"
+  /** The backend said the instant is covered and served no list of edges: nothing is drawn. */
+  | "not_listed"
   | "drawn";
 
 export interface ReachMapModel {
@@ -100,15 +105,40 @@ export interface ReachMapModel {
   edges: MapEdge[];
   notDrawn: NotDrawn[];
   /** How much of what is in force was read: the counts as served, and the rows that could not be read. */
-  partial: { truncated: boolean | null; returned: number | null; total: number | null; unreadable: number; isPartial: boolean };
+  partial: {
+    truncated: boolean | null;
+    returned: number | null;
+    total: number | null;
+    /** Rows this console could not read. */
+    unreadable: number;
+    /** Rows Athena-Backend itself could not read, as it counted them; null when it did not say. */
+    backendUnreadable: number | null;
+    isPartial: boolean;
+  };
 }
 
 function unnamed(ref: string): string {
   return `unnamed (${ref})`;
 }
 
+/** One end as the history recorded it, in words: what the tables show for an edge not drawn. */
+export function endText(end: EdgeEnd | null): string {
+  if (end === null) return "no target recorded";
+  if (end.gap !== null) {
+    const reasons = end.gap.reasons.length > 0 ? ` (${end.gap.reasons.join(", ")})` : "";
+    return `unplaced reference ${end.gap.reference ?? "not recorded"}${reasons}`;
+  }
+  if (end.component !== null) {
+    const { kind, identifier, name } = end.component;
+    return `component ${kind ?? "kind not recorded"} ${identifier ?? "identifier not recorded"} named ${name ?? "nothing"}`;
+  }
+  if (end.permission !== null) return `permission ${end.permission}`;
+  if (end.uuid !== null) return end.name ?? unnamed(end.uuid);
+  return "not recorded";
+}
+
 function endColumn(end: EdgeEnd, kind: string, role: "source" | "target"): ColumnKey | null {
-  if (end.gap) return null;
+  if (end.gap !== null || end.component !== null) return null;
   if (end.permission !== null) return role === "target" && kind === "action" ? "permission" : null;
   if (end.uuid === null) return null;
   if (end.kind !== null) return ASSET_COLUMNS[end.kind] ?? null;
@@ -136,31 +166,43 @@ function unreadableCount(history: EdgeHistoryAsOf): number {
 /** The map of what the history holds in force at the instant read. */
 export function buildReachMap(history: EdgeHistoryAsOf): ReachMapModel {
   const unreadable = unreadableCount(history);
+  const backendUnreadable = history.backendUnreadable;
   const partial = {
     truncated: history.truncated,
     returned: history.returned,
     total: history.total,
     unreadable,
-    isPartial: history.truncated !== false || unreadable > 0,
+    backendUnreadable,
+    isPartial: history.truncated !== false || unreadable > 0 || (backendUnreadable ?? 0) > 0,
   };
   const base = { at: history.at, begun: history.begun, partial };
   if (history.begun === null) return { ...base, state: "not_begun", nodes: [], edges: [], notDrawn: [] };
   if (history.covered === false) return { ...base, state: "not_covered", nodes: [], edges: [], notDrawn: [] };
   if (history.covered !== true) return { ...base, state: "not_said", nodes: [], edges: [], notDrawn: [] };
+  if (history.edges === null) return { ...base, state: "not_listed", nodes: [], edges: [], notDrawn: [] };
 
   const nodes = new Map<string, MapNode>();
   const edges: MapEdge[] = [];
   const notDrawn: NotDrawn[] = [];
   for (const edge of history.edges) {
     const kind = edge.kind;
+    const said = { record: edge.record, kind, source: endText(edge.source), target: endText(edge.target) };
+    if (edge.unreadable !== null) {
+      notDrawn.push({ ...said, why: `Athena-Backend could not read this row: ${edge.unreadable}` });
+      continue;
+    }
     if (kind === null || !(kind in DRAWN_EDGE_KINDS)) {
-      notDrawn.push({ record: edge.record, kind, why: (kind && NOT_DRAWN_KINDS[kind]) ?? "an edge kind this map does not draw" });
+      notDrawn.push({ ...said, why: (kind && NOT_DRAWN_KINDS[kind]) ?? "an edge kind this map does not draw" });
+      continue;
+    }
+    if (edge.target === null) {
+      notDrawn.push({ ...said, why: "the record names no target, so there is nothing to draw it to" });
       continue;
     }
     const fromColumn = endColumn(edge.source, kind, "source");
     const toColumn = endColumn(edge.target, kind, "target");
     if (fromColumn === null || toColumn === null) {
-      notDrawn.push({ record: edge.record, kind, why: "one end is not an agent, account, tool or permission the history names, so it is not drawn" });
+      notDrawn.push({ ...said, why: "one end is not an agent, account, tool or permission the history names, so it is not drawn" });
       continue;
     }
     const from = endNode(edge.source, fromColumn, "");
@@ -213,7 +255,10 @@ export function pathSteps(path: RecordedPath, map: ReachMapModel): PathStep[] {
   const byRecord = new Map(map.edges.filter((edge) => edge.record !== null).map((edge) => [edge.record as string, edge]));
   const notDrawn = new Set(map.notDrawn.map((row) => row.record).filter((record): record is string => record !== null));
   return path.hops.map((hop, position) => {
-    const cited = [...hop.provenBy, ...hop.reasons].map((reading) => reading.record).filter((record): record is string => record !== null);
+    // Every row a reading rests on (`records`), or its one row when it names no list.
+    const cited = [...hop.provenBy, ...hop.reasons].flatMap((reading) =>
+      reading.records.length > 0 ? reading.records : reading.record !== null ? [reading.record] : [],
+    );
     const records = Array.from(new Set(cited)).map((record): StepRecord => {
       const edge = byRecord.get(record) ?? null;
       if (edge) return { record, status: "drawn", edge };

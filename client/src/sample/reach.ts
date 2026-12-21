@@ -23,11 +23,12 @@ const BEGUN = "2026-10-01T08:00:00Z";
 const DISPATCH = "2026-11-02T10:00:00Z";
 const FIXED = "2026-11-03T09:30:00Z";
 
-const asset = (uuid: string, kind: string, name: string | null) => ({ uuid, kind, name, permission: null, gap: false });
-const permission = (name: string) => ({ uuid: null, kind: null, name: null, permission: name, gap: false });
+const end = { uuid: null, kind: null, name: null, permission: null, gap: null, component: null };
+const asset = (uuid: string, kind: string, name: string | null) => ({ ...end, uuid, kind, name });
+const permission = (name: string) => ({ ...end, permission: name });
 
 const edge = (record: string, kind: string, source: RecordedEdge["source"], target: RecordedEdge["target"], inForceFrom = BEGUN): RecordedEdge => ({
-  record, kind, source, target, inForceFrom, noticedAt: inForceFrom,
+  record, kind, source, target, inForceFrom, noticedAt: inForceFrom, unreadable: null,
 });
 
 const STANDING: RecordedEdge[] = [
@@ -40,12 +41,15 @@ const STANDING: RecordedEdge[] = [
 ];
 const REFUND = edge("103", "action", asset(TOOL, "tool", "payments"), permission("payments:refund"));
 const INFERRED = edge("108", "inferred", asset(OTHER_AGENT, "agent", "report-agent"), asset(TOOL, "tool", "payments"));
+// A component row: it names the payments tool, and is listed, not drawn.
+const NAMING = edge("109", "component", asset(TOOL, "tool", "payments"), { ...end, component: { kind: "tool", identifier: "payments@sample", name: "payments" } });
 
 const page = (at: string, edges: RecordedEdge[]): EdgeHistoryAsOf => ({
-  at, begun: BEGUN, covered: true, edges, returned: edges.length, total: edges.length, truncated: false, pageSize: 500, nextOffset: null,
+  at, begun: BEGUN, covered: true, edges, returned: edges.length, total: edges.length, truncated: false, pageSize: 500, offset: 0, nextOffset: null,
+  backendUnreadable: 0,
 });
 
-const reading = (code: string, detail: string, record: string | null) => ({ verdict: "proven", code, detail, record });
+const reading = (code: string, detail: string, record: string | null) => ({ verdict: "proven", code, detail, record, records: record === null ? [] : [record] });
 
 const PATH: RecordedPath = {
   uuid: "sample-chain-1",
@@ -94,8 +98,8 @@ const CHANGES: Record<string, EdgeChange[]> = {
 export const REACH_SAMPLE = {
   /** The instant the operator chose before the fix: the dispatch. */
   dispatch: DISPATCH,
-  before: page(DISPATCH, [...STANDING, REFUND, INFERRED]),
-  after: page(FIXED, [...STANDING, INFERRED]),
+  before: page(DISPATCH, [...STANDING, REFUND, INFERRED, NAMING]),
+  after: page(FIXED, [...STANDING, INFERRED, NAMING]),
   path: PATH,
   /** Every recorded change of each edge the path used, by the record it was in force under at the dispatch. */
   changesOf: (record: string | null): EdgeChange[] => (record !== null && CHANGES[record]) || [{ record, inForce: true, noticedAt: BEGUN }],
