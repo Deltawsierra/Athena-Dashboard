@@ -48,7 +48,9 @@ const state: {
   hold: Promise<void> | null;
   active: Exchange | { status: number; body: unknown };
   abort: Exchange | null;
-} = { fixture: null, statusReads: [], hold: null, active: { status: 200, body: { active: [] } }, abort: null };
+  /** What `POST /api/remediation/retest` answers in place of the fixture's own (a derived case). */
+  retest: Exchange | null;
+} = { fixture: null, statusReads: [], hold: null, active: { status: 200, body: { active: [] } }, abort: null, retest: null };
 const calls: string[] = [];
 
 let engine: Server;
@@ -79,7 +81,7 @@ beforeAll(async () => {
           return reply(retestOf(JSON.parse(fs.readFileSync(path.resolve(__dirname, "fixtures", "engine-retest",
             "main-5779e99", "wait-seconds-refused.json"), "utf8"))));
         }
-        return reply(retestOf(fx));
+        return reply(state.retest ?? retestOf(fx));
       }
       if (req.method === "POST" && url.endsWith("/abort")) return state.abort ? reply(state.abort) : json(res, 404, {});
       if (req.method === "GET" && /^\/api\/scans\/[^/]+$/.test(url)) {
@@ -129,7 +131,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   queryClient.clear();
-  Object.assign(state, { fixture: null, statusReads: [], hold: null, active: { status: 200, body: { active: [] } }, abort: null });
+  Object.assign(state, { fixture: null, statusReads: [], hold: null, active: { status: 200, body: { active: [] } }, abort: null, retest: null });
   calls.length = 0;
 });
 
@@ -200,6 +202,22 @@ describe("the retest panel reads a status as a status", () => {
     expect(screen.getByTestId(`text-retest-status-${twinId}`).textContent).toMatch(/before it reached a verdict\. Nothing was filed/);
     expect(screen.queryByTestId(`verdict-${twinId}`)).toBeNull();
     expect(screen.queryByTestId(`button-stop-retest-${twinId}`)).toBeNull();
+  });
+
+  it("202 with no run id (derived: the recorded 202 with its run_id and status_url taken out): Running, with no Stop, and the panel says only the Failsafe console reaches it", async () => {
+    const fx = load("pr71-f4610ae", "running-then-stopped");
+    const { run_id: _runId, status_url: _statusUrl, ...unnamed } = retestOf(fx).body as Record<string, unknown>;
+    state.retest = { ...retestOf(fx), body: unnamed };
+    const twinId = await pressRetest(fx);
+
+    await waitFor(() => expect(screen.getByTestId(`text-retest-phase-${twinId}`).textContent).toBe("Running"));
+    expect(screen.queryByTestId(`button-stop-retest-${twinId}`)).toBeNull();
+    expect(screen.getByTestId(`text-retest-status-${twinId}`).textContent).toContain("only the Failsafe console reaches it");
+    const panel = await screen.findByTestId(`panel-no-stop-retest-${twinId}`);
+    expect(panel.textContent).toContain("No Stop can reach this scan");
+    expect(panel.textContent).toContain("Failsafe console");
+    // Nothing was sent to stop it: no stop can name it.
+    expect(calls.filter((one) => one.endsWith("/abort"))).toEqual([]);
   });
 
   it("202 then the verdict: drawn as the verdict once the run completes", async () => {

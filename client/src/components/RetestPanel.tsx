@@ -34,6 +34,7 @@ import { isAdmin } from "@/utils/auth";
 import { retestCheckRecordLine } from "@/lib/backendRecordCopy";
 import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
 import Disagreement, { verdictsOpposed } from "@/components/Disagreement";
+import NoStopPanel from "@/components/NoStopPanel";
 import type { PublicUser } from "@shared/schema";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
@@ -388,6 +389,8 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
 
   const view: RetestStatusView = latest && latest.answer === "status" ? latest : initial;
   const stoppable = runId !== null && isOpen(view);
+  // Open with no run id from the engine: no Stop and no kill switch can name it, so the panel says what reaches it.
+  const unnamed = runId === null && isOpen(view);
   const clearable = stoppable && view.unreadAnswer === true && isAdmin(session?.user ?? null);
   const ended = ["stopped", "already_finished", "not_known", "cleared"].includes(view.phase);
   const colour = view.phase === "running" ? "hsl(var(--primary))" : ended ? "hsl(var(--muted-foreground))" : "hsl(var(--gold))";
@@ -447,6 +450,7 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
           )}
         </div>
       )}
+      {unnamed && <NoStopPanel testId={`retest-${twinId}`} className="max-w-md" />}
     </div>
   );
 }
