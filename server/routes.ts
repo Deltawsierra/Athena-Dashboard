@@ -4617,16 +4617,31 @@ export function registerRoutes(app: Express): void {
       });
     }
 
+    /**
+     * The record of a stop that did not take (the engine unreachable, or the
+     * stop not accepted): written once the answer has gone out whole
+     * (answerGone), and never awaited by it. A write that is slow, never
+     * finishes or fails changes nothing about the answer; a failure is said
+     * in the log.
+     */
+    const recordFailedStop = (failedStop: StopOutcome): void => {
+      void answerGone(res)
+        .then(() => writeStopRecord(who, { runId, target: null, testId: test.id }, "stop", failedStop))
+        .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
+    };
+
     let outcome: engine.AbortOutcome;
     try {
       outcome = await engine.abortRun(runId);
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
         res.status(503).json({ error: cause.message });
+        const unreached: StopOutcome = { stopped: false, detail: cause.message };
+        recordFailedStop(unreached);
         // Decision 6, after the answer and never awaited by it: the backend's
         // record of the stop asked for -- and the backend's own stop, which
         // may reach a run this dashboard could not.
-        void mirrorStopToBackend(who, test, { stopped: false, detail: cause.message }, "stop");
+        void mirrorStopToBackend(who, test, unreached, "stop");
         return;
       }
       throw cause;
@@ -4652,7 +4667,8 @@ export function registerRoutes(app: Express): void {
       res.status(502).json({
         error: "the engine did not accept the stop; the scan may still be running",
       });
-      // As above: the record of a stop asked for, after the answer, never awaited by it.
+      // As above: the records of a stop asked for, after the answer, never awaited by it.
+      recordFailedStop(stopOutcome);
       void mirrorStopToBackend(who, test, stopOutcome, "stop");
       return;
     }
