@@ -558,6 +558,10 @@ interface ScanStop {
   alreadyFinished?: boolean;
   /** Stop sent, answer unread: the 2xx was read and the rest of the answer was not. Never counted as accepted. */
   answerUnread?: boolean;
+  /** The engine answered "No such scan run" (StopOutcome.unknownRun). `stopped` is false. */
+  unknownRun?: boolean;
+  /** With `unknownRun`: no end, the run may still be running (StopOutcome.namedOnly). */
+  namedOnly?: boolean;
   /** Why not, in the engine's or the network's words; empty when stopped. */
   detail: string;
 }
@@ -764,6 +768,25 @@ function namedByUnreadAnswer(stop: StopOutcome): StopOutcome {
   return stop.unknownRun === true ? { stopped: false, unknownRun: true, namedOnly: true, detail: UNKNOWN_NAMED_RUN } : stop;
 }
 
+/** A 404 "No such scan run" to a stop for a run this dashboard's engine key could never read (`stop: "backend"`): no end. */
+const UNKNOWN_TO_THIS_KEY = "the engine answered \"No such scan run\" to this dashboard's engine key, which could not read " +
+  "this run (Athena-Backend started it with its own key), so that is no end and it may still be running -- " +
+  "Athena-Backend's Stop on the scan's record reaches it, and so do the failsafes";
+
+/**
+ * A scan's stop outcome, by the row it was sent for: the retest Stop's rule.
+ * The engine's "No such scan run" ends the run where that is definite -- the
+ * row's run id is one the engine gave this dashboard's key in an answer that
+ * was read, as a watched retest's id is. It does not for a row whose run this
+ * key could never read (`stop: "backend"`, shared/engine-record.ts
+ * stoppedOnlyAtBackend): there the 404 says only that this key cannot see the
+ * run, which may still be running, and it is said as a stop that did not take.
+ * Every other outcome is as the engine answered it.
+ */
+function scanStopOutcome(findings: unknown, stop: StopOutcome): StopOutcome {
+  return stop.unknownRun === true && stoppedOnlyAtBackend(findings) ? { stopped: false, detail: UNKNOWN_TO_THIS_KEY } : stop;
+}
+
 /**
  * Send one run the abort its own Stop sends. Reads and writes nothing here.
  * `written`: called once the stop's request has been written (engine.abortRun).
@@ -853,12 +876,16 @@ async function sendStop(
   via: "kill_switch" | "delete" | "start_not_recorded",
   note?: string,
   namedBy?: engine.RunNamedBy,
-  /** The run was named by an answer this dashboard did not read: a 404 to its stop is no end (namedByUnreadAnswer). */
-  unreadAnswer = false,
+  /**
+   * What the engine's answer comes to for this run, before it is recorded: for a
+   * run an answer this dashboard did not read named, a 404 to its stop is no end
+   * (namedByUnreadAnswer); for a scan, by its row (scanStopOutcome).
+   */
+  settle: (sent: StopOutcome) => StopOutcome = (sent) => sent,
 ): Promise<StopOutcome> {
   const who = actor(req);
   const sent = await sendAbort(run.runId);
-  const outcome = unreadAnswer ? namedByUnreadAnswer(sent) : sent;
+  const outcome = settle(sent);
   void writeStopRecord(who, run, via, outcome, note, namedBy)
     .then((failed) => { if (failed) console.error(logLine(`[stop] ${failed}`)); });
   return outcome;
@@ -1186,7 +1213,10 @@ function unreadRunView(handle: UnreadRunHandle) {
 async function stopScan(req: Request, test: { id: string; findings: unknown }, runId: string, via: "kill_switch" | "delete"): Promise<ScanStop> {
   const recorded = test.findings as Record<string, unknown>;
   const target = typeof recorded.target === "string" ? recorded.target : null;
-  return { testId: test.id, runId, target, ...(await sendStop(req, { runId, target, testId: test.id }, via)) };
+  return {
+    testId: test.id, runId, target,
+    ...(await sendStop(req, { runId, target, testId: test.id }, via, undefined, undefined, (sent) => scanStopOutcome(test.findings, sent))),
+  };
 }
 
 /** A run the engine listed as live that no running test here recorded, and what its stop came to. */
@@ -1499,9 +1529,17 @@ function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: u
   }));
 }
 
+/**
+ * Whether a delete's stop leaves its run not running: the engine took it, the
+ * run had already ended, or the engine does not know the run where that is
+ * definite (scanStopOutcome: never for a row this dashboard's key could not
+ * read, and never for an id only an unread answer named).
+ */
+const endedForDelete = (stop: ScanStop): boolean => notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true);
+
 /** Refuse a delete while any of its runs could not be stopped: nothing is deleted, and the stops are reported. */
 function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): boolean {
-  const failed = stops.filter((one) => !notRunningAfter(one));
+  const failed = stops.filter((one) => !endedForDelete(one));
   if (failed.length === 0) return false;
   const accepted = stops.filter(acceptedStop).length;
   res.status(409).json({
@@ -1511,10 +1549,17 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
-      unreadSentence(stops) + endedSentence(stops),
+      unreadSentence(stops) + endedSentence(stops) + unknownSentence(stops),
     stops,
   });
   return true;
+}
+
+/** How many of the runs sent a stop the engine answered it does not know, where that is an end; "" for none. */
+function unknownSentence(stops: ScanStop[]): string {
+  const unknown = stops.filter((one) => one.unknownRun === true && one.namedOnly !== true).length;
+  return unknown === 0 ? "" : ` ${unknown} other run${unknown === 1 ? " was" : "s were"} not known to the engine: it answered ` +
+    "\"No such scan run\" (ended or never ran), so nothing was stopped.";
 }
 
 /** How many of the runs sent a stop the engine answered were not running; "" for none. */
@@ -1528,10 +1573,12 @@ function stopsForLog(stops: ScanStop[]): Record<string, string[]> {
   const stopped = stops.filter(acceptedStop).map((one) => one.runId);
   const unread = stops.filter((one) => one.answerUnread === true).map((one) => one.runId);
   const ended = stops.filter((one) => one.alreadyFinished).map((one) => one.runId);
+  const unknown = stops.filter((one) => one.unknownRun === true && one.namedOnly !== true).map((one) => one.runId);
   return {
     ...(stopped.length > 0 ? { stopped } : {}),
     ...(unread.length > 0 ? { stopSentAnswerUnread: unread } : {}),
     ...(ended.length > 0 ? { notRunning: ended } : {}),
+    ...(unknown.length > 0 ? { notKnownToEngine: unknown } : {}),
   };
 }
 
@@ -3782,8 +3829,9 @@ export function registerRoutes(app: Express): void {
       // The stops were accepted; that is not to be reported as a failure.
       return void res.status(500).json({
         message: `Every running scan of this client was sent a stop, and each was stopped (the engine accepted it), had ` +
-          `already ended (the engine answered "not running"), or was answered 2xx with the rest of its answer unread ` +
-          `(stop sent, answer unread), but the client could not be deleted: ${causeOf(cause)}`,
+          `already ended (the engine answered "not running"), was not known to the engine (it answered "No such scan run"), ` +
+          `or was answered 2xx with the rest of its answer unread (stop sent, answer unread), but the client could not be ` +
+          `deleted: ${causeOf(cause)}`,
         stops,
       });
     }
@@ -3938,6 +3986,7 @@ export function registerRoutes(app: Express): void {
       if (stops.length === 0) throw cause;
       return void res.status(500).json({
         message: `Engine run ${stops[0].runId} ${stops[0].alreadyFinished ? "had already ended (the engine answered \"not running\")"
+          : stops[0].unknownRun ? "was sent a stop, and the engine answered that it does not know the run (\"No such scan run\")"
           : stops[0].answerUnread ? "was sent a stop whose answer was not read (stop sent, answer unread)" : "was stopped (the engine accepted the stop)"}, ` +
           `but the test could not be deleted: ${causeOf(cause)}`,
         stops,
@@ -4591,18 +4640,27 @@ export function registerRoutes(app: Express): void {
     // the engine did not accept would be the record saying a scan halted when
     // it is still running against somebody's system -- and a run that had
     // already ended was not aborted by this either.
-    if (!outcome.accepted && !outcome.alreadyFinished) {
+    //
+    // The engine's 404 "No such scan run" is read as the retest Stop reads it
+    // for a watched id: an end where it is definite -- the row's run id is one
+    // the engine gave this dashboard's key in an answer that was read -- and no
+    // end for a row whose run this key could never read (`stop: "backend"`),
+    // which is answered as a stop that did not take (scanStopOutcome). Any
+    // other 404 is a stop the engine did not accept, as before.
+    const stopOutcome = scanStopOutcome(test.findings, outcomeOf(outcome));
+    if (!outcome.accepted && !outcome.alreadyFinished && stopOutcome.unknownRun !== true) {
       res.status(502).json({
         error: "the engine did not accept the stop; the scan may still be running",
       });
       // As above: the record of a stop asked for, after the answer, never awaited by it.
-      void mirrorStopToBackend(who, test, outcomeOf(outcome), "stop");
+      void mirrorStopToBackend(who, test, stopOutcome, "stop");
       return;
     }
-    const stopOutcome = outcomeOf(outcome);
     res.json(outcome.alreadyFinished
       ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
-      : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
+      : stopOutcome.unknownRun
+        ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5375,7 +5433,7 @@ export function registerRoutes(app: Express): void {
           const why = `sent because the engine answered a retest in a shape this dashboard does not read, naming this run: ${cause.message}`;
           stops = await Promise.all(ids.map((runId) =>
             sendStop(req, { runId, target: null, testId: test.id }, "start_not_recorded",
-              `${why}${namedBySentence(cause.namedBy[runId])}`, cause.namedBy[runId], true)));
+              `${why}${namedBySentence(cause.namedBy[runId])}`, cause.namedBy[runId], namedByUnreadAnswer)));
         } finally {
           retestsInFlight.delete(key);
         }
