@@ -3258,8 +3258,8 @@ async function answerRetestStatus(
       reason: status.reason, error: status.error, stoppable: status.engineRunId !== null,
       detail: status.engineRunId !== null
         ? retestPhaseSentence("running", status)
-        : "The engine is running this retest but gave it no run id, so nothing here can name it to stop it: " +
-          "the kill switch stops every run the engine lists by an id, and a failsafe pause stops the engine.",
+        : "The engine is running this retest but gave it no run id, so no Stop and no kill switch here can name it: " +
+          "only the Failsafe console reaches it (pause, stand down or terminate the engine).",
     });
     if (status.engineRunId !== null) void watcher.noteFinding(status.engineRunId).catch(() => undefined);
     await log("retest_started", {});

@@ -477,6 +477,24 @@ describe("a retest launch that failed after its run was registered", () => {
   });
 });
 
+describe("a retest the engine runs with no run id", () => {
+  beforeEach(clearChecks);
+  it("(derived: the recorded 202 with its run_id and status_url taken out) says only the Failsafe console reaches it, never the kill switch", async () => {
+    const fx = load(PR71, "at-once-then-verdict");
+    const launch = launchOf(fx, "/api/remediation/retest");
+    const { run_id: _runId, status_url: _statusUrl, ...unnamed } = launch.body as Record<string, unknown>;
+    engineState.retest = derive(launch, unnamed);
+    const { res, finding } = await retest(fx);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(res.body).toMatchObject({ answer: "status", phase: "running", engineRunId: null, stoppable: false });
+    expect(res.body.detail).toBe(
+      "The engine is running this retest but gave it no run id, so no Stop and no kill switch here can name it: " +
+      "only the Failsafe console reaches it (pause, stand down or terminate the engine).",
+    );
+    expect(await storage.getChecks(finding.id)).toEqual([]);
+  });
+});
+
 describe("a retest stopped while its check was being filed", () => {
   it("asked at once (202): its status read is the verdict the engine filed, filed here once, marked as stopped after recording", async () => {
     const fx = load(PR71, "at-once-then-stopped-after-recording");
