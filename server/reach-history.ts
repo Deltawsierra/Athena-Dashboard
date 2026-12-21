@@ -1,0 +1,306 @@
+/**
+ * The reach map's three reads of Athena-Backend, and every word of their wire.
+ *
+ * The reach map (client/src/components/authority/ReachMap.tsx) draws what one
+ * deployment could reach as of a chosen instant and marks the path one recorded
+ * chain took. It may draw nothing it has to infer, so it reads only what the
+ * backend recorded:
+ *
+ *   GET /api/assurance/deployments/<uuid>/edge-history/?at=<instant>[&offset=]
+ *       the edges in force at that instant (assurance.models.AuthorityEdgeVersion)
+ *   GET /api/assurance/deployments/<uuid>/edge-history/changes/?kind=&source=&target=
+ *       every recorded change of one edge, oldest first
+ *   GET /api/assurance/deployments/<uuid>/authority-chains/<chain>/
+ *       one recorded chain, with the assets the backend resolved each hop to and
+ *       the edge history row each reading rests on
+ *
+ * This is the ONE file that knows those paths and field names: when the backend
+ * names one differently, this file changes and nothing else does. Everything
+ * leaves here in the console's shapes (shared/reach-history.ts).
+ *
+ * Reads only, as the signed-in person, under the read deadline every assurance
+ * read is under (server/routes.ts boundedRelayRead on /api/assurance). Nothing
+ * here writes, locks or queues, and no stop, pause, stand-down, terminate or
+ * revoke goes through this file or waits on it.
+ *
+ * A backend that does not serve these reads answers 404: that is said as
+ * REACH_NOT_SERVED, never as an empty map.
+ */
+import type { Express, Request, Response } from "express";
+
+import { asyncHandler } from "./auth";
+import { HISTORY_MAX_OFFSET, historyOffset } from "./assurance";
+import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
+import { rowsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import {
+  BACKEND_REFUSED_PARAMETER, CHAIN_NOT_FOUND, INVALID_AT, INVALID_EDGE, MAX_EDGE_TARGET_CHARS, REACH_NOT_SERVED, isInstant,
+  type EdgeChange, type EdgeChanges, type EdgeEnd, type EdgeHistoryAsOf, type PathHop, type PathReading, type RecordedEdge,
+  type RecordedPath,
+} from "@shared/reach-history";
+
+// ---- the backend's paths ----
+
+const deploymentPath = (uuid: string) => `/api/assurance/deployments/${encodeURIComponent(uuid)}`;
+
+export const BACKEND_PATHS = {
+  edgeHistory: (uuid: string) => `${deploymentPath(uuid)}/edge-history/`,
+  edgeChanges: (uuid: string) => `${deploymentPath(uuid)}/edge-history/changes/`,
+  chain: (uuid: string, chain: string) => `${deploymentPath(uuid)}/authority-chains/${encodeURIComponent(chain)}/`,
+} as const;
+
+// ---- reading the wire ----
+
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const flag = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
+/** A row id: the backend's ids are integers or strings; either is carried as a string, nothing else as one. */
+const rowId = (v: unknown): string | null =>
+  typeof v === "number" && Number.isFinite(v) ? String(v) : text(v);
+const object = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+function edgeEnd(raw: unknown): EdgeEnd {
+  const end = object(raw);
+  if (!end) return { uuid: null, kind: null, name: null, permission: null, gap: false };
+  return {
+    uuid: text(end.uuid),
+    kind: text(end.kind),
+    name: text(end.name),
+    permission: text(end.permission),
+    gap: end.gap !== undefined && end.gap !== null,
+  };
+}
+
+function recordedEdge(raw: Record<string, unknown>): RecordedEdge {
+  return {
+    record: rowId(raw.record),
+    kind: text(raw.kind),
+    source: edgeEnd(raw.source),
+    target: edgeEnd(raw.target),
+    inForceFrom: text(raw.in_force_from),
+    noticedAt: text(raw.noticed_at),
+  };
+}
+
+export function edgeHistoryOf(raw: Record<string, unknown>): EdgeHistoryAsOf {
+  const unreadable: UnreadableRows = {};
+  const edges = rowsOf(raw.edges, unreadable, "edges").map(recordedEdge);
+  return {
+    at: text(raw.at),
+    begun: text(raw.begun),
+    covered: flag(raw.covered),
+    edges,
+    returned: count(raw.returned),
+    total: count(raw.total),
+    truncated: flag(raw.truncated),
+    pageSize: count(raw.page_size),
+    nextOffset: count(raw.next_offset),
+    ...withUnreadable(unreadable),
+  };
+}
+
+export function edgeChangesOf(raw: Record<string, unknown>): EdgeChanges {
+  const unreadable: UnreadableRows = {};
+  const changes: EdgeChange[] = rowsOf(raw.changes, unreadable, "changes").map((row) => ({
+    record: rowId(row.record),
+    inForce: flag(row.in_force),
+    noticedAt: text(row.noticed_at),
+  }));
+  return { changes, truncated: flag(raw.truncated), ...withUnreadable(unreadable) };
+}
+
+function chainNode(raw: unknown): { kind: string; ref: string } {
+  const node = object(raw);
+  return { kind: text(node?.kind) ?? "", ref: text(node?.ref) ?? "" };
+}
+
+function readings(raw: unknown, unreadable: UnreadableRows, list: string): PathReading[] {
+  return rowsOf(raw, unreadable, list).map((row) => ({
+    verdict: text(row.verdict) ?? "",
+    code: text(row.code) ?? "",
+    detail: text(row.detail) ?? "",
+    record: rowId(row.record),
+  }));
+}
+
+export function recordedPathOf(raw: Record<string, unknown>): RecordedPath {
+  const unreadable: UnreadableRows = {};
+  const hops: PathHop[] = rowsOf(raw.hops, unreadable, "hops").map((hop) => {
+    const resolved = object(hop.resolved);
+    return {
+      index: count(hop.index),
+      relation: text(hop.relation) ?? "",
+      from: chainNode(hop.from),
+      to: chainNode(hop.to),
+      verdict: text(hop.verdict) ?? "",
+      resolvedSource: text(resolved?.source_uuid),
+      resolvedTarget: text(resolved?.target_uuid),
+      provenBy: readings(hop.proven_by, unreadable, "hops.provenBy"),
+      reasons: readings(hop.reasons, unreadable, "hops.reasons"),
+    };
+  });
+  return {
+    uuid: text(raw.uuid),
+    workflow: text(raw.workflow),
+    effect: text(raw.effect),
+    verdict: text(raw.verdict),
+    effectOutcomeId: text(raw.effect_outcome_id),
+    observedAt: text(raw.observed_at),
+    dispatchAt: text(raw.dispatch_at),
+    hops,
+    ...withUnreadable(unreadable),
+  };
+}
+
+// ---- asking ----
+
+/** The backend did not serve this read (its 404): this backend does not serve reach history yet. */
+export class ReachNotServed extends ControlPlaneUnavailable {}
+/** The backend has no such chain for this deployment (its 404 on the one-chain read). */
+export class ChainNotFound extends ControlPlaneUnavailable {}
+/** The backend refused a parameter (its 400), with its words. */
+export class ReachParameterRefused extends ControlPlaneUnavailable {}
+
+async function readReach(path: string, onNotFound: (message: string) => Error): Promise<Record<string, unknown>> {
+  const response = await call(path);
+  if (response.status === 404) throw onNotFound(`the Athena control plane answered 404: ${await body(response)}`);
+  if (response.status === 400) throw new ReachParameterRefused(`the Athena control plane answered 400: ${await body(response)}`);
+  if (response.status === 403) {
+    throw new ControlPlaneRefused(`the Athena control plane answered 403: ${await body(response)}`, 403);
+  }
+  if (!response.ok) {
+    const message = `the Athena control plane answered ${response.status}: ${await body(response)}`;
+    // A 401 the person's renewed token still drew: their backend sign-in ended (as server/assurance.ts reads it).
+    if (response.status === 401) {
+      throw new ControlPlaneSignInRequired(`${message} (Athena-Backend no longer takes your sign-in: sign in to it again)`);
+    }
+    throw new ControlPlaneUnavailable(message);
+  }
+  const payload = await response.json().catch(() => null);
+  const read = object(payload);
+  if (!read) throw new ControlPlaneUnavailable("the Athena control plane returned a body that was not a JSON object");
+  return read;
+}
+
+const notServed = (message: string) => new ReachNotServed(message);
+
+export async function edgeHistory(uuid: string, at: string, offset?: number): Promise<EdgeHistoryAsOf> {
+  const query = new URLSearchParams({ at });
+  if (offset !== undefined) query.set("offset", String(offset));
+  return edgeHistoryOf(await readReach(`${BACKEND_PATHS.edgeHistory(uuid)}?${query.toString()}`, notServed));
+}
+
+export async function edgeChanges(uuid: string, edge: { kind: string; source: string; target: string }): Promise<EdgeChanges> {
+  const query = new URLSearchParams({ kind: edge.kind, source: edge.source, target: edge.target });
+  return edgeChangesOf(await readReach(`${BACKEND_PATHS.edgeChanges(uuid)}?${query.toString()}`, notServed));
+}
+
+export async function recordedPath(uuid: string, chain: string): Promise<RecordedPath> {
+  return recordedPathOf(await readReach(BACKEND_PATHS.chain(uuid, chain), (message) => new ChainNotFound(message)));
+}
+
+// ---- this console's routes ----
+
+/** A chain id as it may go in a read's path: what the deployment ids are held to (client/src/pages/Authority.tsx). */
+const CHAIN_ID = /^[0-9A-Za-z][0-9A-Za-z_-]*$/;
+
+/** The one value of a query parameter, or why it cannot be read. */
+function one(req: Request, key: string): { value?: string; repeated: boolean } {
+  const raw = req.query[key];
+  if (raw === undefined) return { repeated: false };
+  if (typeof raw !== "string") return { repeated: true };
+  return { value: raw, repeated: false };
+}
+
+function refuse(res: Response, status: number, code: string, error: string): void {
+  res.status(status).json({ error, code });
+}
+
+/** Any parameter but `allowed`: refused here, as the backend refuses one, never read as none. */
+function others(req: Request, res: Response, allowed: readonly string[]): boolean {
+  const extra = Object.keys(req.query).filter((name) => !allowed.includes(name));
+  if (extra.length === 0) return false;
+  refuse(res, 400, "unknown_parameter", `this read takes ${allowed.map((name) => `\`${name}\``).join(", ")} and nothing else: ${extra.join(", ")} was sent`);
+  return true;
+}
+
+/**
+ * The reach reads, relayed as GETs. `assuranceUnavailable` is the assurance routes'
+ * own answer to a refused or failed read (server/routes.ts), so these say an outage,
+ * a refusal and a missing sign-in exactly as the authority screens do.
+ */
+export function registerReachHistoryRoutes(
+  app: Express,
+  assuranceUnavailable: (res: Response, cause: unknown) => boolean,
+): void {
+  const answer = (res: Response, cause: unknown) => {
+    if (cause instanceof ReachNotServed) {
+      refuse(res, 404, REACH_NOT_SERVED, "This backend does not serve reach history yet.");
+      return true;
+    }
+    if (cause instanceof ChainNotFound) {
+      refuse(res, 404, CHAIN_NOT_FOUND, "Athena-Backend has no recorded chain with this id for this deployment.");
+      return true;
+    }
+    if (cause instanceof ReachParameterRefused) {
+      refuse(res, 400, BACKEND_REFUSED_PARAMETER, cause.message);
+      return true;
+    }
+    return assuranceUnavailable(res, cause);
+  };
+
+  app.get("/api/assurance/deployments/:uuid/edge-history", asyncHandler(async (req, res) => {
+    if (others(req, res, ["at", "offset"])) return;
+    const at = one(req, "at");
+    if (at.repeated || !isInstant(at.value)) {
+      refuse(res, 400, INVALID_AT, "`at` must be given once, as one exact instant with an offset, for example 2026-11-02T10:00:00Z.");
+      return;
+    }
+    const rawOffset = one(req, "offset");
+    let offset: number | undefined;
+    if (rawOffset.repeated || (rawOffset.value !== undefined && historyOffset(rawOffset.value) === null)) {
+      refuse(res, 400, "invalid_offset", `?offset= must be given once, as plain digits, a whole number from 0 to ${HISTORY_MAX_OFFSET}`);
+      return;
+    }
+    if (rawOffset.value !== undefined) offset = historyOffset(rawOffset.value) ?? undefined;
+    try {
+      res.json(await edgeHistory(req.params.uuid, at.value, offset));
+    } catch (cause) {
+      if (answer(res, cause)) return;
+      throw cause;
+    }
+  }));
+
+  app.get("/api/assurance/deployments/:uuid/edge-history/changes", asyncHandler(async (req, res) => {
+    if (others(req, res, ["kind", "source", "target"])) return;
+    const edge: Record<string, string> = {};
+    for (const key of ["kind", "source", "target"] as const) {
+      const got = one(req, key);
+      if (got.repeated || !got.value || got.value.length > MAX_EDGE_TARGET_CHARS) {
+        refuse(res, 400, INVALID_EDGE, `\`${key}\` must be given once, not empty, and at most ${MAX_EDGE_TARGET_CHARS} characters long.`);
+        return;
+      }
+      edge[key] = got.value;
+    }
+    try {
+      res.json(await edgeChanges(req.params.uuid, { kind: edge.kind, source: edge.source, target: edge.target }));
+    } catch (cause) {
+      if (answer(res, cause)) return;
+      throw cause;
+    }
+  }));
+
+  app.get("/api/assurance/deployments/:uuid/authority-chains/:chain", asyncHandler(async (req, res) => {
+    if (others(req, res, [])) return;
+    if (!CHAIN_ID.test(req.params.chain)) {
+      refuse(res, 400, "invalid_chain", "This is not a chain id Athena-Backend issues, so no chain is read for it.");
+      return;
+    }
+    try {
+      res.json(await recordedPath(req.params.uuid, req.params.chain));
+    } catch (cause) {
+      if (answer(res, cause)) return;
+      throw cause;
+    }
+  }));
+}
