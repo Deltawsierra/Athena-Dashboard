@@ -26,7 +26,7 @@
  * A backend that does not serve these reads answers 404: that is said as
  * REACH_NOT_SERVED, never as an empty map.
  */
-import type { Express, Request, Response } from "express";
+import type { Request, Response } from "express";
 
 import { asyncHandler } from "./auth";
 import { HISTORY_MAX_OFFSET, historyOffset } from "./assurance";
@@ -40,12 +40,11 @@ import {
 
 // ---- the backend's paths ----
 
-const deploymentPath = (uuid: string) => `/api/assurance/deployments/${encodeURIComponent(uuid)}`;
-
+// Each written out whole, so a reader (and tests/the-service-token-rides-on-every-stop-and-on-nothing-else.test.ts) sees the path as sent.
 export const BACKEND_PATHS = {
-  edgeHistory: (uuid: string) => `${deploymentPath(uuid)}/edge-history/`,
-  edgeChanges: (uuid: string) => `${deploymentPath(uuid)}/edge-history/changes/`,
-  chain: (uuid: string, chain: string) => `${deploymentPath(uuid)}/authority-chains/${encodeURIComponent(chain)}/`,
+  edgeHistory: (uuid: string) => `/api/assurance/deployments/${encodeURIComponent(uuid)}/edge-history/`,
+  edgeChanges: (uuid: string) => `/api/assurance/deployments/${encodeURIComponent(uuid)}/edge-history/changes/`,
+  chain: (uuid: string, chain: string) => `/api/assurance/deployments/${encodeURIComponent(uuid)}/authority-chains/${encodeURIComponent(chain)}/`,
 } as const;
 
 // ---- reading the wire ----
@@ -225,14 +224,12 @@ function others(req: Request, res: Response, allowed: readonly string[]): boolea
 }
 
 /**
- * The reach reads, relayed as GETs. `assuranceUnavailable` is the assurance routes'
- * own answer to a refused or failed read (server/routes.ts), so these say an outage,
+ * The handlers of this console's three reach routes (registered in server/routes.ts
+ * beside the authority reads), relayed as GETs. `assuranceUnavailable` is the
+ * assurance routes' own answer to a refused or failed read, so these say an outage,
  * a refusal and a missing sign-in exactly as the authority screens do.
  */
-export function registerReachHistoryRoutes(
-  app: Express,
-  assuranceUnavailable: (res: Response, cause: unknown) => boolean,
-): void {
+export function reachHistoryHandlers(assuranceUnavailable: (res: Response, cause: unknown) => boolean) {
   const answer = (res: Response, cause: unknown) => {
     if (cause instanceof ReachNotServed) {
       refuse(res, 404, REACH_NOT_SERVED, "This backend does not serve reach history yet.");
@@ -249,7 +246,7 @@ export function registerReachHistoryRoutes(
     return assuranceUnavailable(res, cause);
   };
 
-  app.get("/api/assurance/deployments/:uuid/edge-history", asyncHandler(async (req, res) => {
+  const edgeHistoryRead = asyncHandler(async (req, res) => {
     if (others(req, res, ["at", "offset"])) return;
     const at = one(req, "at");
     if (at.repeated || !isInstant(at.value)) {
@@ -269,9 +266,9 @@ export function registerReachHistoryRoutes(
       if (answer(res, cause)) return;
       throw cause;
     }
-  }));
+  });
 
-  app.get("/api/assurance/deployments/:uuid/edge-history/changes", asyncHandler(async (req, res) => {
+  const edgeChangesRead = asyncHandler(async (req, res) => {
     if (others(req, res, ["kind", "source", "target"])) return;
     const edge: Record<string, string> = {};
     for (const key of ["kind", "source", "target"] as const) {
@@ -288,9 +285,9 @@ export function registerReachHistoryRoutes(
       if (answer(res, cause)) return;
       throw cause;
     }
-  }));
+  });
 
-  app.get("/api/assurance/deployments/:uuid/authority-chains/:chain", asyncHandler(async (req, res) => {
+  const chainRead = asyncHandler(async (req, res) => {
     if (others(req, res, [])) return;
     if (!CHAIN_ID.test(req.params.chain)) {
       refuse(res, 400, "invalid_chain", "This is not a chain id Athena-Backend issues, so no chain is read for it.");
@@ -302,5 +299,7 @@ export function registerReachHistoryRoutes(
       if (answer(res, cause)) return;
       throw cause;
     }
-  }));
+  });
+
+  return { edgeHistoryRead, edgeChangesRead, chainRead };
 }

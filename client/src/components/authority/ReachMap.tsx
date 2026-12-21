@@ -927,7 +927,7 @@ function Tables({ model, steps, fix, sample }: { model: ReachMapModel | null; st
           )}
         </>
       ) : (
-        <Said testId="reach-tables-nothing">The tables hold what the map holds; while the map is not drawn, they hold nothing to compare.</Said>
+        <Said testId="reach-tables-nothing">The tables show the same data as the map. No map is drawn above, so there are no rows to show.</Said>
       )}
     </Section>
   );
