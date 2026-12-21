@@ -157,10 +157,9 @@ export function edgeKey(kind: string, source: string, target: string): string {
   return `${kind}\u0000${source}\u0000${target}`;
 }
 
+/** Every row of the read this console could not read, over every list it counted (a list that was not one counts 1). */
 function unreadableCount(history: EdgeHistoryAsOf): number {
-  const held = history.unreadable?.edges;
-  if (held === undefined) return 0;
-  return typeof held === "number" ? held : 1;
+  return Object.values(history.unreadable ?? {}).reduce<number>((sum, held) => sum + (typeof held === "number" ? held : 1), 0);
 }
 
 /** The map of what the history holds in force at the instant read. */

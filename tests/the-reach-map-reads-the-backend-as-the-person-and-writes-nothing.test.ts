@@ -201,7 +201,8 @@ describe("the reach map's reads", () => {
     expect(unreadRow.target).toBeNull();
     expect(unreadRow.unreadable).toBe("the recorded target of this row could not be read, so it is not shown");
     expect(res.body.backendUnreadable).toBe(1);
-    expect(res.body.unreadable).toBeUndefined();
+    // This console's own count, apart: the one gap reason that was not words.
+    expect(res.body.unreadable).toEqual({ "edges.gapReasons": 1 });
   });
 
   it("keeps unknown history unknown: no list of edges and no total, and an edge nothing was ever recorded for as no list of changes, never as empty ones", async () => {

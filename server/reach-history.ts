@@ -31,7 +31,7 @@ import type { Request, Response } from "express";
 import { asyncHandler } from "./auth";
 import { HISTORY_MAX_OFFSET, historyOffset } from "./assurance";
 import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
-import { rowsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import {
   BACKEND_REFUSED_PARAMETER, CHAIN_NOT_FOUND, INVALID_AT, INVALID_EDGE, MAX_EDGE_TARGET_CHARS, REACH_NOT_SERVED, isInstant,
   type EdgeChange, type EdgeChanges, type EdgeEnd, type EdgeHistoryAsOf, type PathHop, type PathReading, type RecordedEdge,
@@ -58,15 +58,13 @@ const rowId = (v: unknown): string | null =>
 const object = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
-/** Each element of a list of words that is a string; anything else in it is not one of them. */
-const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((one): one is string => typeof one === "string") : []);
 
 /**
  * One end as the history serves it: a node `{uuid, kind, name}`, `{gap: {reference,
  * reasons}}`, `{permission}` or `{component: {kind, identifier, name}}`. Whatever is
  * not served is null.
  */
-function edgeEnd(raw: unknown): EdgeEnd {
+function edgeEnd(raw: unknown, unreadable: UnreadableRows): EdgeEnd {
   const end = object(raw);
   const gap = object(end?.gap);
   const component = object(end?.component);
@@ -75,18 +73,18 @@ function edgeEnd(raw: unknown): EdgeEnd {
     kind: text(end?.kind),
     name: text(end?.name),
     permission: text(end?.permission),
-    gap: gap ? { reference: text(gap.reference), reasons: words(gap.reasons) } : null,
+    gap: gap ? { reference: text(gap.reference), reasons: textsOf(gap.reasons, unreadable, "edges.gapReasons") } : null,
     component: component ? { kind: text(component.kind), identifier: text(component.identifier), name: text(component.name) } : null,
   };
 }
 
-function recordedEdge(raw: Record<string, unknown>): RecordedEdge {
+function recordedEdge(raw: Record<string, unknown>, unreadable: UnreadableRows): RecordedEdge {
   return {
     record: rowId(raw.record),
     kind: text(raw.kind),
-    source: edgeEnd(raw.source),
+    source: edgeEnd(raw.source, unreadable),
     // Null on the wire is a row that names no target, or one the backend could not read: kept null.
-    target: raw.target === null || raw.target === undefined ? null : edgeEnd(raw.target),
+    target: raw.target === null || raw.target === undefined ? null : edgeEnd(raw.target, unreadable),
     inForceFrom: text(raw.in_force_from),
     noticedAt: text(raw.noticed_at),
     unreadable: text(raw.unreadable),
@@ -101,7 +99,7 @@ function listOrNull<T>(raw: unknown, unreadable: UnreadableRows, list: string, r
 
 export function edgeHistoryOf(raw: Record<string, unknown>): EdgeHistoryAsOf {
   const unreadable: UnreadableRows = {};
-  const edges = listOrNull(raw.edges, unreadable, "edges", recordedEdge);
+  const edges = listOrNull(raw.edges, unreadable, "edges", (row) => recordedEdge(row, unreadable));
   return {
     at: text(raw.at),
     begun: text(raw.begun),
@@ -139,7 +137,7 @@ function readings(raw: unknown, unreadable: UnreadableRows, list: string): PathR
     code: text(row.code) ?? "",
     detail: text(row.detail) ?? "",
     record: rowId(row.record),
-    records: Array.isArray(row.records) ? row.records.map(rowId).filter((one): one is string => one !== null) : [],
+    records: textsOf(row.records, unreadable, `${list}.records`),
   }));
 }
 
@@ -197,7 +195,7 @@ export function refusalOf(raw: string): { words: string; backendCode: string | n
   if (!said) return { words: raw.trim() || "no reason was given", backendCode: null };
   if (typeof said.error === "string" && said.error !== "") return { words: said.error, backendCode: text(said.code) };
   const fields = Object.entries(said).map(([field, value]) => {
-    const what = typeof value === "string" ? value : Array.isArray(value) ? words(value).join(" ") : JSON.stringify(value);
+    const what = typeof value === "string" ? value : Array.isArray(value) ? textsOf(value, {}, field).join(" ") : JSON.stringify(value);
     return `${field}: ${what}`;
   });
   return { words: fields.join("; ") || "no reason was given", backendCode: text(said.code) };
