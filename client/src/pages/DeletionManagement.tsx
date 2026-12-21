@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import { noStopCanBeSent } from "@/lib/engineRuns";
 import type { Client, Test, Document } from "@shared/schema";
 import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
@@ -42,9 +43,29 @@ export default function DeletionManagement() {
       ? "…"
       : clients.length + tests.length + documents.length;
 
+  /**
+   * The scans a delete would take with it that may still be running and that
+   * no stop can name (lib/engineRuns.ts noStopCanBeSent): the test itself, or
+   * a client's tests. The server refuses such a delete unless it is forced
+   * (`?force=1`), and sends no stop for them; every other running scan's stop
+   * it sends first, forced or not. Read from this page's list of tests: when
+   * that list could not be read, none is known, nothing is forced, and the
+   * server's refusal says what is left.
+   */
+  const noStopScansOf = (target: { type: string; id: string } | null): Test[] =>
+    target === null ? []
+      : tests.filter((test) => (target.type === "tests" ? test.id === target.id : target.type === "clients" && test.clientId === target.id)
+        && noStopCanBeSent(test));
+  const noStopScans = noStopScansOf(deleteTarget);
+  const targetOf = (test: Test) => {
+    const target = (test.findings as { target?: unknown } | null)?.target;
+    return typeof target === "string" ? target : `test ${test.id}`;
+  };
+
   const deleteMutation = useMutation({
-    mutationFn: async ({ type, id }: { type: string; id: string }) => {
-      return await apiRequest("DELETE", `/api/${type}/${id}`);
+    // `force` only when the person was told, in the dialog, that no stop can be sent for a scan this takes with it.
+    mutationFn: async ({ type, id, force }: { type: string; id: string; force?: boolean }) => {
+      return await apiRequest("DELETE", `/api/${type}/${id}${force ? "?force=1" : ""}`);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [`/api/${variables.type}`] });
@@ -72,7 +93,7 @@ export default function DeletionManagement() {
 
   const confirmDelete = () => {
     if (deleteTarget) {
-      deleteMutation.mutate({ type: deleteTarget.type, id: deleteTarget.id });
+      deleteMutation.mutate({ type: deleteTarget.type, id: deleteTarget.id, force: noStopScans.length > 0 });
     }
   };
 
@@ -267,6 +288,18 @@ export default function DeletionManagement() {
               <AlertDialogDescription>
                 Are you sure you want to permanently delete <strong>{deleteTarget?.name}</strong>?
                 This action cannot be undone and all associated data will be lost.
+                {noStopScans.length > 0 && (
+                  <span className="mt-2 block text-destructive" data-testid="text-delete-no-stop">
+                    {noStopScans.length === 1 ? "A scan" : `${noStopScans.length} scans`} this deletes (
+                    {noStopScans.map(targetOf).join(", ")}) may still be running, and the engine gave{" "}
+                    {noStopScans.length === 1 ? "it" : "them"} no run id a stop can name, so no stop can be sent:
+                    deleting only removes {noStopScans.length === 1 ? "its record" : "their records"} here, and a run
+                    that is running goes on. Only the Failsafe console reaches{" "}
+                    {noStopScans.length === 1 ? "it" : "them"}: stop {noStopScans.length === 1 ? "it" : "them"} there
+                    first (pause, stand down or terminate the engine). Deleting anyway sends no stop for{" "}
+                    {noStopScans.length === 1 ? "it" : "them"}.
+                  </span>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -277,7 +310,7 @@ export default function DeletionManagement() {
                 data-testid="button-confirm-delete"
                 disabled={deleteMutation.isPending}
               >
-                {deleteMutation.isPending ? "Deleting..." : "Delete Permanently"}
+                {deleteMutation.isPending ? "Deleting..." : noStopScans.length > 0 ? "Delete without a stop" : "Delete Permanently"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

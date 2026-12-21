@@ -1203,11 +1203,18 @@ export async function startScan(request: ScanRequest, key?: string): Promise<Eng
     // A run it may still be running with no id a stop can name: kept as it
     // always was (recorded running, the Failsafe console in place of a Stop),
     // and said why.
+    // A run with no id a stop can address is reached by neither a Stop nor the
+    // kill switch, only by the Failsafe console; one whose id is blank after
+    // trimming is still sent the kill switch's stop by it (stopIdFrom).
     ...(runIdFrom(payload.run_id) === null && !(final && payload.state === "completed")
       ? {
-        warning: `the engine answered HTTP ${response.status} to this scan start but named no run id a stop can address ` +
-          `(run_id: ${JSON.stringify(payload.run_id ?? null)}), so no Stop here can reach it: it is recorded as running, ` +
-          "and the kill switch on the AI Control page, or a failsafe pause, stops it",
+        warning: stopIdFrom(payload.run_id) === null
+          ? `the engine answered HTTP ${response.status} to this scan start but named no run id a stop can address ` +
+            `(run_id: ${JSON.stringify(payload.run_id ?? null)}), so no Stop and no kill switch here can name it: it is ` +
+            "recorded as running, and only the Failsafe console reaches it (pause, stand down or terminate the engine)"
+          : `the engine answered HTTP ${response.status} to this scan start with a run id no Stop here is offered for ` +
+            `(run_id: ${JSON.stringify(payload.run_id)}): it is recorded as running, the kill switch on the AI Control ` +
+            "page sends it a stop by that id, and the Failsafe console (pause, stand down or terminate the engine) reaches it",
       }
       : {}),
   };

@@ -36,5 +36,8 @@
   "tests/a-store-whose-worker-exits-fails-every-call-at-once.test.ts",
   "tests/a-sign-in-flood-holds-none-of-the-store-s-later-calls.test.ts",
   "tests/an-api-key-stop-goes-from-memory-while-the-disk-holds-the-store.test.ts",
-  "tests/a-relayed-reading-carries-when-this-server-read-it.test.ts"
+  "tests/a-relayed-reading-carries-when-this-server-read-it.test.ts",
+  "tests/a-delete-s-stop-is-answered-without-waiting-on-its-record.test.ts",
+  "tests/a-scans-stop-reads-no-such-scan-run-as-the-retest-stop-does.test.ts",
+  "tests/a-scans-stop-that-did-not-take-is-recorded-after-its-answer.test.ts"
 ]
