@@ -147,10 +147,15 @@ describe("every page query key is a request its route accepts", () => {
     const forms = new Set(found.map((one) => one.form));
     expect(forms).toContain("useQuery");
     expect(forms).toContain("useQueries");
-    // The Observed effects section's later pages: one useQueries entry each, read by its key's address.
+    // The Observed effects section's later pages, and the reach map's recorded changes of each edge the
+    // recorded path used: one useQueries entry each, read by its key's address.
     const listed = urls.filter((one) => one.form === "useQueries");
-    expect(listed.map((one) => one.url)).toEqual([`/api/assurance/deployments/${SAMPLE}/chain-outcomes?before=${SAMPLE}`]);
-    expect(listed[0].where).toMatch(/^client\/src\/components\/authority\/ObservedEffects\.tsx:\d+ \(client\/src\/components\/authority\/ObservedEffects\.tsx:\d+\)$/);
+    expect(listed.map((one) => one.url).sort()).toEqual([
+      `/api/assurance/deployments/${SAMPLE}/chain-outcomes?before=${SAMPLE}`,
+      `/api/assurance/deployments/${SAMPLE}/edge-history/changes?kind=${SAMPLE}&source=${SAMPLE}&target=${SAMPLE}`,
+    ]);
+    const outcomes = listed.find((one) => one.url.includes("/chain-outcomes"));
+    expect(outcomes?.where).toMatch(/^client\/src\/components\/authority\/ObservedEffects\.tsx:\d+ \(client\/src\/components\/authority\/ObservedEffects\.tsx:\d+\)$/);
     // And no form the sweep reads is left with no key it can sample.
     expect(found.every((one) => one.variants.length > 0)).toBe(true);
   });
