@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 
 import {
   afterTheFix, buildReachMap, edgeKey, firstRemovalAfter, layoutReachMap, pathSteps, reachTable, usedEdges,
-} from "@/components/authority/reachMap";
+} from "@/components/authority/reachMapModel";
 import type { EdgeHistoryAsOf, PathHop, RecordedEdge, RecordedPath } from "@shared/reach-history";
 
 /**
- * The reach map's model (client/src/components/authority/reachMap.ts), on the
+ * The reach map's model (client/src/components/authority/reachMapModel.ts), on the
  * console's shapes of what the backend recorded (shared/reach-history.ts):
  *
  *   - a node or a line exists only for an edge the history holds in force, of a kind

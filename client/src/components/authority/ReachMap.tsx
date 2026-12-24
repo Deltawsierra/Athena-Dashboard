@@ -39,7 +39,7 @@ import {
   AFTER_STATUS_TEXT, COLUMNS, LAYOUT, NOT_RECORDED_STEP, RECORD_STATUS_TEXT, afterTheFix, buildReachMap, firstRemovalAfter,
   layoutReachMap, pathSteps, reachTable, recordLabel, stepsOnEdges, usedEdges,
   type AfterModel, type MapEdge, type MapNode, type PathStep, type ReachMapModel,
-} from "./reachMap";
+} from "./reachMapModel";
 
 // ---- the words ----
 

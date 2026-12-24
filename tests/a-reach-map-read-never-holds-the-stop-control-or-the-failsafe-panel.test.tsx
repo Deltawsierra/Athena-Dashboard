@@ -170,7 +170,7 @@ describe("the reach map holds no stop and no write, and no stop control reads it
   const imports = (file: string) => Array.from(source(file).matchAll(/from\s+"([^"]+)"/g)).map((match) => match[1]);
 
   it("the reach map sends nothing: no mutation and no request of its own, only the cache's reads", () => {
-    for (const file of ["client/src/components/authority/ReachMap.tsx", "client/src/components/authority/reachMap.ts"]) {
+    for (const file of ["client/src/components/authority/ReachMap.tsx", "client/src/components/authority/reachMapModel.ts"]) {
       const code = source(file);
       for (const sends of ["useMutation", "apiRequest", "apiFetch", "fetch(", "XMLHttpRequest", "sendBeacon", "setQueryData", "invalidateQueries", "refetchInterval"]) {
         expect(code.includes(sends), `${file} uses ${sends}`).toBe(false);

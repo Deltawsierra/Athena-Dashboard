@@ -9,7 +9,7 @@ import Authority from "@/pages/Authority";
 import {
   NOT_RECORDED_KINDS, NOT_SERVED_TEXT, RECORDED_ONLY, ReachMapView, SIMULATED, type Read, type ReachMapViewProps,
 } from "@/components/authority/ReachMap";
-import { NOT_RECORDED_STEP, buildReachMap, pathSteps, usedEdges } from "@/components/authority/reachMap";
+import { NOT_RECORDED_STEP, buildReachMap, pathSteps, usedEdges } from "@/components/authority/reachMapModel";
 import { getQueryFn, queryClient as appQueryClient } from "@/lib/queryClient";
 import type { EdgeChanges, EdgeHistoryAsOf, RecordedEdge, RecordedPath } from "@shared/reach-history";
 
