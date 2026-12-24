@@ -1,5 +1,5 @@
 /**
- * Authority: five read-only screens over the assurance records Athena-Backend
+ * Authority: six read-only screens over the assurance records Athena-Backend
  * keeps for a deployment, each at its own route.
  *
  *   /authority/workflows   Approved workflows: what is approved, the tools each
@@ -13,6 +13,9 @@
  *   /authority/recovery    Recovery records: each incident's recovery steps, every
  *                          state with what supports it (SPINE SP-1); ?finding=<uuid>
  *                          reads one incident's.
+ *   /authority/reach       Reach map: what the deployment could reach as of a time, as
+ *                          recorded, with the path one recorded chain took marked
+ *                          (?chain=, ?at=, ?after=).
  *
  * The deployment is chosen from the deployments Athena-Backend lists for you
  * (?deployment=<uuid>). Every read goes there as you, through this console's
@@ -34,6 +37,8 @@ import AuthorityChainsScreen from "@/components/authority/AuthorityChains";
 import ToolContractsScreen from "@/components/authority/ToolContracts";
 import ReleaseGateScreen from "@/components/authority/ReleaseGate";
 import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
+import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
+import { SampleModeBanner, isSampleMode, reachSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import { loaded } from "@/lib/loaded";
 import { BACKEND_RECORD } from "@/lib/sourceLabels";
@@ -45,6 +50,7 @@ export const SCREENS = [
   { key: "contracts", label: "Tool contracts" },
   { key: "release", label: "Release gate" },
   { key: "recovery", label: "Recovery records" },
+  { key: "reach", label: "Reach map" },
 ] as const;
 
 export type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -151,6 +157,8 @@ function DeploymentPicker({
 function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deployment: string; finding: string }) {
   // Keyed by the deployment, so nothing read for one deployment is ever drawn under another.
   switch (screen) {
+    case "reach":
+      return <ReachMapScreen key={deployment} deployment={deployment} />;
     case "recovery":
       return <RecoveryRecordsScreen key={deployment} deployment={deployment} finding={finding || undefined} />;
     case "chains":
@@ -179,15 +187,29 @@ export default function Authority({ params }: { params?: { screen?: string } }) 
   const reachable = status?.configured === true && status?.reachable === true && status?.authorized === true;
   const deployments$ = loaded(useQuery<DeploymentRow[]>({ queryKey: ["/api/assurance/deployments"], enabled: reachable }));
   const title = SCREENS.find((one) => one.key === screen)?.label ?? "Approved workflows";
+  const header = (
+    <PageHeader
+      title={title}
+      icon={<Waypoints className="h-8 w-8" />}
+      description="Approvals, the authority behind each effect, the contracts tools are approved under, the release decision, each incident's recovery record, and the recorded reach, as Athena-Backend records them. An administrator may declare an incident's scope."
+      actions={<ScreenTabs current={screen} deployment={deployment} />}
+    />
+  );
+
+  // Sample mode draws the reach map's sample and reads nothing for it: marked as sample, on the page and on each panel.
+  if (screen === "reach" && isSampleMode()) {
+    return (
+      <div className="space-y-6 p-6" data-authority-screen={screen}>
+        {header}
+        <SampleModeBanner />
+        <ReachMapSampleScreen figures={reachSample()} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-6" data-authority-screen={screen}>
-      <PageHeader
-        title={title}
-        icon={<Waypoints className="h-8 w-8" />}
-        description="Approvals, the authority behind each effect, the contracts tools are approved under, the release decision, and each incident's recovery record, as Athena-Backend records them. An administrator may declare an incident's scope."
-        actions={<ScreenTabs current={screen} deployment={deployment} />}
-      />
+      {header}
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" data-testid="text-authority-source">
         {BACKEND_RECORD}
       </p>

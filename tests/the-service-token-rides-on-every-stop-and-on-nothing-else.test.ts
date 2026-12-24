@@ -102,7 +102,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -183,7 +183,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     uuid: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
-  const forms: Record<string, Array<{ params?: Record<string, string>; body?: unknown }>> = {
+  const forms: Record<string, Array<{ params?: Record<string, string>; query?: string; body?: unknown }>> = {
     "POST /api/failsafe/commands": ACTIONS.map((action) => ({ body: { action, engineId: "engine-1", reason: "the route walk" } })),
     "GET /api/failsafe/commands/:uuid": ACTIONS.map((action) => ({ params: { uuid: commandOf[action] } })),
     "POST /api/failsafe/commands/:uuid/signatures": ACTIONS.map((action) => ({ params: { uuid: commandOf[action] }, body: { keyId: "k1", sig: "abcd" } })),
@@ -202,6 +202,9 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "PATCH /api/assurance/provider-assertions/:uuid": [{ body: { value: "eu-west-1" } }],
     "PUT /api/assurance/deployments/:uuid/declared-architecture": [{ body: { components: [] } }],
     "POST /api/assurance/deployments/:uuid/connectors/:connector/push": [{ body: { finding: deployment } }],
+    // The reach map's reads refuse a request with no instant or no edge before it reaches the backend.
+    "GET /api/assurance/deployments/:uuid/edge-history": [{ query: "?at=2026-01-01T00:00:00Z" }],
+    "GET /api/assurance/deployments/:uuid/edge-history/changes": [{ query: "?kind=invokes&source=a&target=b" }],
   };
 
   const table = (app as unknown as { _router: { stack: Array<{ route?: { path: string; methods: Record<string, boolean> } }> } })._router.stack;
@@ -244,7 +247,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     // Signing in and out as someone else, so the admin's session is kept.
     const agent = routePath.startsWith("/api/auth/") ? request.agent(app) : admin;
     for (const form of forms[route] ?? [{}]) {
-      const url = routePath.replace(/:([A-Za-z]+)/g, (_m, name: string) => (form.params ?? {})[name] ?? param[name] ?? "999999");
+      const url = routePath.replace(/:([A-Za-z]+)/g, (_m, name: string) => (form.params ?? {})[name] ?? param[name] ?? "999999") + (form.query ?? "");
       const body = form.body ?? (method === "GET" || method === "DELETE" ? undefined : {});
       await send(agent, route, url, body);
     }

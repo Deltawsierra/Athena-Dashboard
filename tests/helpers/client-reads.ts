@@ -33,6 +33,15 @@ import { vi } from "vitest";
 
 export const ROOT = path.resolve(__dirname, "..", "..");
 export const SAMPLE = "x1";
+/**
+ * The query parameters whose value is an instant, and the instant they are sampled
+ * as: a route that takes one exact ISO-8601 instant (the reach map's `?at=`) refuses
+ * "x1" as it should, so a string sampled there is this instead.
+ */
+export const INSTANT_PARAMETERS = new Set(["at"]);
+export const SAMPLE_INSTANT = "2026-01-01T00:00:00Z";
+const sampledAs = (name: string, value: string | number) =>
+  INSTANT_PARAMETERS.has(name) && value === SAMPLE ? SAMPLE_INSTANT : value;
 /** One query, its options the first argument. */
 const QUERY_HOOKS = new Set([
   "useQuery", "useSuspenseQuery", "useInfiniteQuery", "useSuspenseInfiniteQuery", "usePrefetchQuery", "usePrefetchInfiniteQuery",
@@ -176,7 +185,7 @@ export function sweepClientReads(): Sweep {
         const values = typeValues(checker.getTypeOfSymbolAtLocation(property, declaration));
         if (values === null) return null;
         const value = values.find((one) => one !== undefined);
-        if (value !== undefined && typeof value !== "object") object[property.name] = value;
+        if (value !== undefined && typeof value !== "object") object[property.name] = sampledAs(property.name, value);
       }
       return [object];
     }
@@ -229,7 +238,7 @@ export function sweepClientReads(): Sweep {
         else return null;
         if (values === null) return null;
         const value = values.find((one) => one !== undefined);
-        if (value !== undefined && typeof value !== "object") object[property.name!.getText(sf)] = value;
+        if (value !== undefined && typeof value !== "object") object[property.name!.getText(sf)] = sampledAs(property.name!.getText(sf), value);
       }
       return [object];
     }

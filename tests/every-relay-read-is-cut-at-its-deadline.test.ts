@@ -43,8 +43,19 @@ function getRoutes(express: Express, prefix: string): string[] {
     .filter((layer) => layer.route && layer.route.methods.get)
     .flatMap((layer) => (Array.isArray(layer.route!.path) ? layer.route!.path : [layer.route!.path]))
     .filter((path) => path.startsWith(prefix))
-    .map((path) => path.replace(/:[A-Za-z]+/g, (name) => (name === ":pack" ? "posture" : UUID)));
+    .map((path) => path.replace(/:[A-Za-z]+/g, (name) => (name === ":pack" ? "posture" : UUID)))
+    .map((path) => `${path}${REQUIRED_QUERY.find(([ending]) => path.endsWith(ending))?.[1] ?? ""}`);
 }
+
+/**
+ * The reads that refuse a request without a parameter before anything reaches the
+ * backend (the reach map's: an instant, an edge), asked here with one they take, so
+ * each reaches the stalled backend like every other read.
+ */
+const REQUIRED_QUERY: ReadonlyArray<[string, string]> = [
+  ["/edge-history", "?at=2026-01-01T00:00:00Z"],
+  ["/edge-history/changes", "?kind=invokes&source=a&target=b"],
+];
 
 /** Whether a request to `path` with `method` passes a read-deadline layer before its handler. */
 function bounded(express: Express, method: string, path: string): boolean {

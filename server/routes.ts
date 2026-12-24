@@ -22,6 +22,7 @@ import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type Ado
 import * as failsafe from "./failsafe";
 import * as assurance from "./assurance";
 import { registerEconomicsRoutes } from "./economics";
+import { reachHistoryHandlers } from "./reach-history";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
@@ -7917,6 +7918,14 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // The reach map's reads (server/reach-history.ts): the edges in force at an
+  // instant, one edge's recorded changes, and one recorded chain. GETs only, as the
+  // person, under the read deadline; a backend that does not serve them is said so.
+  const reach = reachHistoryHandlers(assuranceUnavailable);
+  app.get("/api/assurance/deployments/:uuid/edge-history", reach.edgeHistoryRead);
+  app.get("/api/assurance/deployments/:uuid/edge-history/changes", reach.edgeChangesRead);
+  app.get("/api/assurance/deployments/:uuid/authority-chains/:chain", reach.chainRead);
 
   // What a reader is shown of each observed effect's record (Athena-Backend #234
   // `effect_reading`): its tool binding, its execution and what is keyed. A GET, as
