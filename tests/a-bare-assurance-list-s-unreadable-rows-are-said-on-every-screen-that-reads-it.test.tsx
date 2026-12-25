@@ -128,6 +128,73 @@ describe("a bare list's unreadable rows are said on the screen that draws it", (
     await waitFor(() => expect(text()).toContain("2 rows could not be read: deployments"));
   });
 
+  describe("the Engagements record's own lists", () => {
+    const engagement = {
+      id: 7, name: "Autumn test", clientName: null, scopeSummary: null, status: "running", testingWindowStart: null, testingWindowEnd: null,
+      scopeHosts: [], client: null,
+    };
+    const record = (over: Record<string, unknown> = {}) => ({
+      "/api/record/engagements": {
+        readAt: new Date().toISOString(), engagements: [engagement], scans: [], scansUnread: null, deployments: [], deploymentsUnread: null, ...over,
+      },
+      "/api/record/adopt": {
+        at: new Date().toISOString(), throttled: false, listed: 0, adopted: [], alreadyRecorded: 0, awaitingRun: 0, unlinked: 0, remaining: 0,
+        detailUnread: [], writeFailed: null, endedFromRecord: 0, unreadable: 0,
+      },
+    });
+
+    it("say how many rows of each could not be read, and draw no figure from the rest as if it were the whole", async () => {
+      serve(record({ unreadable: { engagements: 1, scans: 3, deployments: 2 } }));
+      mount(<Engagements />);
+      await waitFor(() => expect(text()).toContain("1 row could not be read: engagements"));
+      expect(text()).toContain("3 rows could not be read: scans");
+      expect(screen.getByTestId("stat-engagements").textContent).toContain("1 more could not be read");
+      for (const tile of ["stat-record-scans", "stat-record-running"]) expect(screen.getByTestId(tile).textContent, tile).toContain("3 more could not be read");
+      expect(screen.getByTestId("stat-record-deployments").textContent).toContain("2 more could not be read");
+      // Under the engagement: none that could be read, not none.
+      expect(text()).not.toMatch(/No scans recorded for this engagement|No deployments ingested under this engagement/);
+      expect(screen.getByTestId("text-engagement-scan-counts").textContent).toBe("No scan that could be read is under this engagement.");
+      expect(screen.getByTestId("text-no-deployments").textContent).toBe("No deployment that could be read is under this engagement.");
+    });
+
+    it("a deployments answer that was no list draws no count", async () => {
+      serve(record({ unreadable: { deployments: "not a list" } }));
+      mount(<Engagements />);
+      await waitFor(() => expect(screen.getByTestId("stat-record-deployments").textContent).toContain("—"));
+      expect(screen.getByTestId("stat-record-deployments").textContent).toContain("The record's deployments could not be read");
+    });
+
+    it("with no engagement that could be read, is not said to list none", async () => {
+      serve(record({ engagements: [], unreadable: { engagements: 2 } }));
+      mount(<Engagements />);
+      await waitFor(() => expect(screen.getByTestId("panel-no-engagements").textContent).toBe("No engagement in the record could be read."));
+    });
+
+    it("every row read: the figures alone, and none said as none", async () => {
+      serve(record());
+      mount(<Engagements />);
+      await waitFor(() => expect(text()).toContain("No scans recorded for this engagement."));
+      expect(text()).not.toMatch(/could not be read/);
+      await waitFor(() => expect(screen.getByTestId("text-adoption-outcome").textContent).toBe("Every scan the record lists has its row in this dashboard."));
+    });
+
+    it("the sync never says every scan has its row when some could not be read", async () => {
+      const bodies = record();
+      serve({ ...bodies, "/api/record/adopt": { ...bodies["/api/record/adopt"], unreadable: 2 } });
+      mount(<Engagements />);
+      await waitFor(() => expect(screen.getByTestId("text-adoption-outcome").textContent).toBe(
+        "No scan was adopted this sync. 2 rows of the record's scans list could not be read: whether each has a row here is not known.",
+      ));
+    });
+
+    it("an answer that does not say how many is unread, not none", async () => {
+      const bodies = record();
+      serve({ ...bodies, "/api/record/adopt": { ...bodies["/api/record/adopt"], unreadable: undefined } });
+      mount(<Engagements />);
+      await waitFor(() => expect(screen.getByTestId("text-adoption-outcome").textContent).toContain("The adoption sync could not be read"));
+    });
+  });
+
   it("says nothing once a read finds every row readable", async () => {
     serve(registries());
     mount(<Assurance />);

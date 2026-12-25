@@ -23,7 +23,9 @@ import { TEST_ADMIN_PASSWORD } from "./test-admin";
  */
 
 const ROOT = path.resolve(__dirname, "..");
-const PAGE = "<!doctype html><title>the built page</title>";
+const PAGE = '<!doctype html><title>the built page</title><meta property="csp-nonce" nonce="STYLE_NONCE">';
+/** The page as served: its nonce written in. */
+const SERVED = /^<!doctype html><title>the built page<\/title><meta property="csp-nonce" nonce="([A-Za-z0-9+/=]{24,})">$/;
 const SCRIPT = "/* the built script */";
 
 const made: string[] = [];
@@ -32,13 +34,13 @@ let port = 0;
 let said = "";
 
 /** The path is sent as written: fetch would tidy `..` away before the server saw it. */
-function get(where: string): Promise<{ status: number; type: string; body: string }> {
+function get(where: string): Promise<{ status: number; type: string; policy: string | undefined; body: string }> {
   return new Promise((resolve, reject) => {
     http.get({ host: "127.0.0.1", port, path: where, agent: false }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (piece: string) => { body += piece; });
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, type: String(res.headers["content-type"] ?? ""), body }));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, type: String(res.headers["content-type"] ?? ""), policy: res.headers["content-security-policy"] as string | undefined, body }));
     }).on("error", reject);
   });
 }
@@ -90,17 +92,22 @@ describe("the production server", () => {
     expect(script.type).toMatch(/javascript/);
   });
 
-  it.each(["/", "/tests", "/assurance/some-deployment?tab=claims", "/assets/gone.js"])("answers %s, a path of the app's own, with its page", async (where) => {
+  it.each(["/", "/index.html", "/tests", "/assurance/some-deployment?tab=claims", "/assets/gone.js"])("answers %s, a path of the app's own, with its page and the page's policy", async (where) => {
     const page = await get(where);
-    expect(page).toMatchObject({ status: 200, body: PAGE });
+    expect(page.status).toBe(200);
     expect(page.type).toMatch(/text\/html/);
+    const nonce = SERVED.exec(page.body)?.[1];
+    expect(nonce, page.body).toBeTruthy();
+    expect(page.policy).toContain(`style-src 'self' 'nonce-${nonce}'`);
+    expect(page.policy).toContain("default-src 'none'; script-src 'self'");
   });
 
   it.each(["/api/clients", "/api/no-such-route", "//api/clients", "/%61pi/clients"])("never answers %s, an API path, with a page", async (where) => {
     const answered = await get(where);
     expect(answered.status).toBeGreaterThanOrEqual(400);
     expect(answered.type).toMatch(/application\/json/);
-    expect(answered.body).not.toContain(PAGE);
+    expect(answered.policy, "no policy goes on an API answer").toBeUndefined();
+    expect(answered.body).not.toContain("the built page");
   });
 
   it.each(["/../server-electron.cjs", "/..%2fserver-electron.cjs", "/assets/..%2f..%2fstore-worker.cjs", "/%2e%2e/store-worker.cjs"])(
@@ -137,7 +144,23 @@ describe("the server run from source in production", () => {
     const app = express();
     serveStatic(app, path.join(made[0], "public"));
     expect((await request(app).get("/assets/app.js")).text).toBe(SCRIPT);
-    expect((await request(app).get("/tests")).text).toBe(PAGE);
+    const page = await request(app).get("/tests");
+    expect(page.text).toMatch(SERVED);
+    expect(page.headers["content-security-policy"]).toContain(SERVED.exec(page.text)![1]);
+  });
+
+  it("with ATHENA_CONTENT_POLICY=report-only, the page's policy is reported on and holds nothing back", async () => {
+    process.env.ATHENA_CONTENT_POLICY = "report-only";
+    try {
+      const { serveStatic } = await import("../server/vite");
+      const app = express();
+      serveStatic(app, path.join(made[0], "public"));
+      const page = await request(app).get("/");
+      expect(page.headers["content-security-policy"]).toBeUndefined();
+      expect(page.headers["content-security-policy-report-only"]).toContain("default-src 'none'; script-src 'self'");
+    } finally {
+      delete process.env.ATHENA_CONTENT_POLICY;
+    }
   });
 
   it("does not start without a client build, and names the folder it looked in", async () => {

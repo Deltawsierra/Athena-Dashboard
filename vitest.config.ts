@@ -35,6 +35,11 @@ export default defineConfig(({ mode }) => ({
     // real database file. See tests/setup.ts.
     setupFiles: ["tests/setup.ts"],
     // Each suite opens its own in-memory database, so they must not share a process.
+    // How long a test or a hook may take before it is given up on. Nothing here is a
+    // bound on the app: the files that bound time measure it, and run in their own
+    // phase, whose limits stay as they are. The library's five and ten seconds ended a
+    // test that opens a real database three times, while a runner's disk stood still.
+    ...(mode === "timing" ? {} : { testTimeout: 30_000, hookTimeout: 30_000 }),
     pool: "forks",
     poolOptions: { forks: { singleFork: false } },
   },

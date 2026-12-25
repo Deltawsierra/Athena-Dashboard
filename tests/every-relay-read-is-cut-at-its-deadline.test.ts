@@ -109,8 +109,9 @@ describe("every relay read has one total deadline", () => {
 
   it("every assurance read whose body the backend stalls is answered 504 at the deadline, and its backend read cancelled", async () => {
     // Every assurance read but the status check, which reads only the answer's
-    // status line and never its body (so a stalled body cannot hold it).
-    const paths = getRoutes(app, "/api/assurance").filter((path) => path !== "/api/assurance/status");
+    // status line and never its body (so a stalled body cannot hold it); and the
+    // pauses still owed, which this server answers from its memory and asks nobody.
+    const paths = getRoutes(app, "/api/assurance").filter((path) => path !== "/api/assurance/status" && path !== "/api/assurance/owed-pauses");
     expect(paths.length).toBeGreaterThan(40);
     // All at once, through a browser-like pool on a listening server.
     const login = await request(app).post("/api/auth/login").send({ username: "admin", password: TEST_ADMIN_PASSWORD });

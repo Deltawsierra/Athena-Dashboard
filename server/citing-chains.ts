@@ -23,7 +23,7 @@
 import type { Request, Response } from "express";
 
 import { asyncHandler } from "./auth";
-import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
+import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable, jsonOf } from "./control-plane";
 import { refusalOf } from "./reach-history";
 import { rowsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import {
@@ -116,7 +116,7 @@ export async function citingChains(uuid: string, outcome: string): Promise<Citin
     }
     throw new ControlPlaneUnavailable(message);
   }
-  const read = object(await response.json().catch(() => null));
+  const read = object(await jsonOf(response, "the chains that cite an effect"));
   if (!read) throw new ControlPlaneUnavailable("the Athena control plane returned a body that was not a JSON object");
   return citingChainsOf(read, outcome);
 }

@@ -57,6 +57,30 @@ export function rowsOf(raw: unknown, unreadable: UnreadableRows, list: string): 
 }
 
 /**
+ * The rows of a list, each read by `read`: one that is no record, or that
+ * `read` cannot read (null), is counted under `list`.
+ */
+export function readEach<T>(served: unknown, unreadable: UnreadableRows, list: string, read: (raw: Record<string, unknown>) => T | null): T[] {
+  const got: T[] = [];
+  for (const raw of rowsOf(served, unreadable, list)) {
+    const one = read(raw);
+    if (one !== null) got.push(one);
+    else unreadable[list] = Number(unreadable[list] ?? 0) + 1;
+  }
+  return got;
+}
+
+/**
+ * A list as it was read: the rows that could be, and how many could not, by the
+ * list's name. A route that answers the rows as a bare array sends the count in
+ * a header (UNREADABLE_ROWS_HEADER), so the body stays the array it always was.
+ */
+export interface ListRead<T> {
+  rows: T[];
+  unreadable: UnreadableRows;
+}
+
+/**
  * Every element of a list of text that is a string, as served. rowsOf's sibling
  * for a list whose rows are words, not records (the names of what holds a
  * recovery back): each element that is not a string is counted in

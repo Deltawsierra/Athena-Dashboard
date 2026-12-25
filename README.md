@@ -125,6 +125,7 @@ fails if it returns.
 | ------------------------- | ------------------------------ | ------- |
 | `PORT`                    | `5000`                         | API port |
 | `HOST`                    | `127.0.0.1`                    | Bind address. Loopback by default; set it deliberately to expose the API. |
+| `ATHENA_CONTENT_POLICY`   | enforced                       | The console's page is served with a Content-Security-Policy: its own scripts, styles and answers, and nothing else (`server/built-client.ts`). `report-only` has browsers say on their console what it would refuse, and refuse nothing. No API answer, and so no stop, carries it. |
 | `SESSION_SECRET`          | per-install file, or random    | Signs session cookies. Required in production when not running under Electron. |
 | `ATHENA_DB_PATH`          | see below                      | SQLite file, or `:memory:` |
 | `ATHENA_USER_DATA`        | Electron user-data directory   | Where the database and session secret live |
@@ -293,6 +294,17 @@ The service account's own token is renewed with the refresh token its sign-in
 issued (`/api/token/refresh/`). The backend rotates the refresh token on every
 refresh, so the rotated one is kept for the next. The password is used again
 only when a refresh is refused.
+
+A deployment's pause that the backend could not save, because another transaction
+held the deployment's row, is answered 503 with `code: "pause_owed"` and
+`Retry-After`. This server sends it again itself, at once and then at that
+interval, until an answer says the deployment is paused, the backend refuses it,
+or a person lifts it (`server/owed-pauses.ts`). The press is answered 503 with
+`reason: "pause_owed"`, never as paused; every page says "Not paused yet, sending
+again" with how often it was sent and since when
+(`GET /api/assurance/owed-pauses`). It is kept in memory: a server that is
+stopped sends it no more, and the press stays in the activity log as
+`pause_owed` with no `pause_in_force` after it.
 
 Tests: `tests/a-stop-presents-the-service-token-and-waits-on-no-sign-in.test.ts`
 (a pause, a stand-down, a pause's signature and a deployment pause each reach
@@ -1179,6 +1191,14 @@ Every page of a failsafe read is followed, off the stop path:
 
 (`tests/a-failsafe-read-follows-every-page-and-no-stop-waits-on-one.test.ts`,
 `tests/a-failsafe-command-too-large-to-read-and-a-walk-cut-short-are-said-on-the-console.test.tsx`).
+
+An engine that holds itself takes no work while its state can read `running`: at
+start-up, until the stops in force are back, and for a terminate it can no longer
+apply. The control plane says so beside the state (`engine_hold`), and the console
+shows "Held" first, with the engine's own reasons. Where the engine does not say
+whether it is holding, the console says that, and draws no state as a good one.
+Nothing is decided from it
+(`tests/an-engine-that-holds-itself-is-shown-held-and-never-as-running-freely.test.tsx`).
 
 Who declared each approval version is shown where Athena-Backend serves it
 (`declared_by`) and reads "not recorded" where it does not. A per-build release

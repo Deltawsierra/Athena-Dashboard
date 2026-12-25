@@ -39,10 +39,13 @@
 
 import http from "node:http";
 import https from "node:https";
+import type { LookupFunction } from "node:net";
+import { MAX_ANSWER_BYTES, MAX_ERROR_ANSWER_BYTES, bodyOfMessage, stopSentAgain, tooLargeWords, type AnswerBody } from "./answer-body";
 import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const FAILSAFE_URL_ENV = "ATHENA_FAILSAFE_URL";
 const FAILSAFE_USER_ENV = "ATHENA_FAILSAFE_USER";
@@ -66,7 +69,7 @@ const FAILSAFE_ENGINE_ID_ENV = "ATHENA_FAILSAFE_ENGINE_ID";
  * returned -- no host or allowlist check is weakened.
  *
  * Only the small surface the rest of this file uses is provided: `status`,
- * `ok`, `text()` (read once, within a deadline) and `body.cancel()` (let the
+ * `ok`, `read()` (read once, within a deadline and a limit) and `body.cancel()` (let the
  * answer go -- its request is destroyed, so nothing holds a socket).
  */
 interface ControlPlaneResponse {
@@ -74,7 +77,8 @@ interface ControlPlaneResponse {
   readonly ok: boolean;
   /** A response header's value (several values joined by commas), or undefined when it was not sent. */
   header(name: string): string | undefined;
-  text(): Promise<string>;
+  /** The body, `limit` bytes of it at most: past them the answer is let go, and `cut` says so. */
+  read(limit?: number): Promise<AnswerBody>;
   readonly body: { cancel(): Promise<void> };
 }
 
@@ -88,9 +92,29 @@ interface ControlPlaneResponse {
  */
 type CallInit = { method?: string; headers?: Record<string, string>; body?: string; stop?: boolean };
 
-/** One request to the control plane, answered with its headers. Rejects the way fetch did (a network error), and aborts on `signal`. */
-function send(target: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }): Promise<ControlPlaneResponse> {
+type Outgoing = {
+  method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal;
+  /**
+   * SAFETY: on a connection of its own, never one kept open from a read. The
+   * control plane closes a kept one when it has been quiet for a while, and what
+   * is written on it meanwhile is reset unread: a pause drafted then was lost.
+   * For a stop, and for the sign-in or refresh one may wait on.
+   */
+  ownConnection?: true;
+};
+
+/**
+ * One request to the control plane, answered with its headers. Rejects the way
+ * fetch did (a network error), and aborts on `signal`. SAFETY: it goes by the
+ * addresses held, and by one new lookup only when none of them took the
+ * connection (dnsCache.byHeldAddress): nothing had been sent.
+ */
+async function send(target: string, init: Outgoing): Promise<ControlPlaneResponse> {
   const url = new URL(target);
+  return dnsCache.byHeldAddress(url, (lookup, connectWithinMs) => sendOnce(url, init, lookup, connectWithinMs));
+}
+
+function sendOnce(url: URL, init: Outgoing, lookup: LookupFunction, connectWithinMs?: number): Promise<ControlPlaneResponse> {
   const secure = url.protocol === "https:";
   return new Promise<ControlPlaneResponse>((resolve, reject) => {
     const req = (secure ? https : http).request(url, {
@@ -100,12 +124,11 @@ function send(target: string, init: { method?: string; headers?: Record<string, 
         ...(init.body !== undefined ? { "Content-Length": Buffer.byteLength(init.body) } : {}),
       },
       signal: init.signal,
-      // SAFETY: the cached address, so a stop's call never runs a live
-      // threadpool getaddrinfo. See the note above and server/dns-cache.ts.
-      lookup: dnsCache.lookup,
+      lookup,
+      ...(init.ownConnection ? { agent: false } : {}),
     }, (res) => {
       res.on("error", () => undefined);
-      let reading: Promise<string> | null = null;
+      let reading: Promise<AnswerBody> | null = null;
       const status = res.statusCode ?? 0;
       resolve({
         status,
@@ -114,23 +137,15 @@ function send(target: string, init: { method?: string; headers?: Record<string, 
           const value = res.headers[name.toLowerCase()];
           return Array.isArray(value) ? value.join(",") : value;
         },
-        text(): Promise<string> {
-          if (reading === null) {
-            reading = new Promise<string>((resolveText, rejectText) => {
-              let raw = "";
-              let ended = false;
-              res.setEncoding("utf8");
-              res.on("data", (chunk: string) => { raw += chunk; });
-              res.on("end", () => { ended = true; resolveText(raw); });
-              res.on("close", () => { if (!ended) rejectText(new Error("the connection closed before the answer ended")); });
-            });
-          }
+        read(limit = MAX_ANSWER_BYTES): Promise<AnswerBody> {
+          if (reading === null) reading = bodyOfMessage(res, () => { req.destroy(); }, limit);
           return reading;
         },
         body: { cancel: async () => { req.destroy(); } },
       });
     });
-    req.on("error", (cause) => reject(cause));
+    const nothingSent = dnsCache.watchConnection(req, secure, connectWithinMs);
+    req.on("error", (cause) => reject(nothingSent() && !init.signal?.aborted ? new dnsCache.NeverConnected(cause) : cause));
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });
@@ -154,6 +169,16 @@ export const failsafeTimeouts = { callMs: 15_000, bodyMs: 15_000, stopBodyMs: 2_
 const MAX_ERROR_BODY = 500;
 
 export class FailsafeUnavailable extends Error {}
+
+/** The control plane's answer to `what` was larger than this dashboard reads (server/answer-body.ts): none of it was used. */
+export class FailsafeAnswerTooLarge extends FailsafeUnavailable {
+  constructor(what: string) {
+    super(tooLargeWords("the control plane", what));
+  }
+}
+
+/** A stop answered 2xx, twice, in answers that could not be read: whether it was taken is not known (readStop). */
+export class FailsafeStopUnknown extends FailsafeUnavailable {}
 
 /**
  * The control plane answered, and not with success: the sentence is the one
@@ -202,7 +227,7 @@ function personFailure(cause: unknown): unknown {
 
 function baseUrl(): string | null {
   const raw = (process.env[FAILSAFE_URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {
@@ -442,6 +467,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh }),
+      ownConnection: true,
       signal: controller.signal,
     });
   } catch (cause) {
@@ -454,7 +480,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
   if (!response.ok) {
     throw new FailsafeUnavailable(`the failsafe control plane answered ${response.status} to the refresh: ${await body(response)}`);
   }
-  const payload = asRecord(await jsonWithin(response, failsafeTimeouts.bodyMs, "a refresh").catch(() => null));
+  const payload = asRecord(await jsonWithin(response, failsafeTimeouts.bodyMs, "a refresh").catch(nullUnlessTooLarge));
   if (typeof payload.access !== "string" || !payload.access) {
     throw new FailsafeUnavailable("the failsafe control plane's refresh returned no access token");
   }
@@ -480,6 +506,7 @@ async function signIn(base: string): Promise<Tokens> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
+      ownConnection: true,
       signal: controller.signal,
     });
   } catch (cause) {
@@ -500,7 +527,7 @@ async function signIn(base: string): Promise<Tokens> {
     );
   }
   requestOf.set(response, controller);
-  const payload = (await jsonWithin(response, failsafeTimeouts.bodyMs, "a token").catch(() => null)) as Record<string, unknown> | null;
+  const payload = (await jsonWithin(response, failsafeTimeouts.bodyMs, "a token").catch(nullUnlessTooLarge)) as Record<string, unknown> | null;
   const access = payload && typeof payload.access === "string" ? payload.access : null;
   if (!access) {
     throw new FailsafeUnavailable("the failsafe control plane returned no access token");
@@ -526,11 +553,11 @@ function linked(outer?: AbortSignal): AbortController {
 const requestOf = new WeakMap<ControlPlaneResponse, AbortController>();
 
 /** The rest of an answer whose headers are in, or null when it did not arrive within `ms` (its request is then aborted). */
-async function textWithin(response: ControlPlaneResponse, ms: number): Promise<string | null> {
+async function textWithin(response: ControlPlaneResponse, ms: number, limit = MAX_ANSWER_BYTES): Promise<AnswerBody | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); });
   try {
-    const read = response.text().catch(() => null);
+    const read = response.read(limit).catch(() => null);
     const got = await Promise.race([read, late]);
     if (got === null) requestOf.get(response)?.abort();
     return got;
@@ -539,7 +566,7 @@ async function textWithin(response: ControlPlaneResponse, ms: number): Promise<s
   }
 }
 
-/** An answer's JSON, read within `ms`: FailsafeUnavailable when it did not arrive, or did not parse. */
+/** An answer's JSON, read within `ms`: FailsafeUnavailable when it did not arrive, was too large to read (FailsafeAnswerTooLarge), or did not parse. */
 async function jsonWithin(response: ControlPlaneResponse, ms: number, what: string): Promise<unknown> {
   const raw = await textWithin(response, ms);
   if (raw === null) {
@@ -548,15 +575,42 @@ async function jsonWithin(response: ControlPlaneResponse, ms: number, what: stri
       `${ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`}, so it could not be read`,
     );
   }
+  if (raw.cut) throw new FailsafeAnswerTooLarge(what);
   try {
-    return JSON.parse(raw) as unknown;
+    return JSON.parse(raw.text) as unknown;
   } catch {
     throw new FailsafeUnavailable(`the control plane's answer to ${what} (${response.status}) could not be read`);
   }
 }
 
+/** For a read that says itself why it has no answer: null -- but an answer too large to read is said as that. */
+function nullUnlessTooLarge(cause: unknown): null {
+  if (cause instanceof FailsafeAnswerTooLarge) throw cause;
+  return null;
+}
+
+/**
+ * SAFETY: what a stop's 2xx says, read by `read` -- or, when it was too large to
+ * read, what the same stop sent once more says (server/answer-body.ts
+ * stopSentAgain): the same draft, which the control plane answers with the draft
+ * it already holds; the same signature, which it counts once; the same
+ * withdrawal. When neither tells, what came of it is unknown and said as that
+ * (FailsafeStopUnknown): never a stop taken, and never one refused.
+ */
+function readStop(
+  first: ControlPlaneResponse, what: string, again: () => Promise<ControlPlaneResponse>,
+  read: (answer: ControlPlaneResponse) => Promise<Record<string, unknown>>,
+): Promise<{ answer: ControlPlaneResponse; said: Record<string, unknown> }> {
+  return stopSentAgain(first, {
+    read, again,
+    tooLarge: (cause) => cause instanceof FailsafeAnswerTooLarge,
+    unknown: (why) => new FailsafeStopUnknown(`${tooLargeWords("the control plane", what)}: ${why}. ` +
+      "Whether it was taken is not known: read the commands again to see where it stands, or send it again"),
+  });
+}
+
 async function body(response: ControlPlaneResponse): Promise<string> {
-  return withoutServiceToken((await textWithin(response, failsafeTimeouts.bodyMs)) ?? "").slice(0, MAX_ERROR_BODY);
+  return withoutServiceToken((await textWithin(response, failsafeTimeouts.bodyMs, MAX_ERROR_ANSWER_BYTES))?.text ?? "").slice(0, MAX_ERROR_BODY);
 }
 
 // ==== What a control plane that keeps a stop in force says (athena-backend #242) ====
@@ -600,7 +654,7 @@ const MAX_SAID = 4_000;
  * (503) are shown in its words, never as a generic error.
  */
 async function refusalOf(response: ControlPlaneResponse): Promise<{ raw: string; said?: string }> {
-  const text = withoutServiceToken((await textWithin(response, failsafeTimeouts.bodyMs)) ?? "");
+  const text = withoutServiceToken((await textWithin(response, failsafeTimeouts.bodyMs, MAX_ERROR_ANSWER_BYTES))?.text ?? "");
   const raw = text.slice(0, MAX_ERROR_BODY);
   if (!stopsInForceServed) return { raw };
   try {
@@ -748,6 +802,8 @@ async function call(path: string, init: CallInit = {}, retryAuth = true, signal?
         ...(init.headers ?? {}),
         ...(presented !== null ? { [SERVICE_TOKEN_HEADER]: presented } : {}),
       },
+      // The stop lane's reads are polled, and one that fails is read again: they keep the kept connection.
+      ...(init.stop && init.method !== undefined && init.method !== "GET" ? { ownConnection: true as const } : {}),
       signal: controller.signal,
     });
   } catch (cause) {
@@ -984,6 +1040,45 @@ export interface FailsafeAuditEvent {
   detail: Record<string, unknown>;
 }
 
+/**
+ * Whether the engine says it holds itself, as the control plane passes it on
+ * beside the state (athena-backend failsafe/views.py `_engine_hold`). A held
+ * engine takes no work while its state can read "running". `not_held` only where
+ * the control plane says so in full; anything not said, or not readable, is
+ * `not_said`, never taken for not held. Shown, and nothing else: nothing here
+ * decides anything from it.
+ */
+export interface EngineHold {
+  said: "held" | "not_held" | "not_said";
+  /** What it waits for, and why in the engine's words; `why` null when it gave none that can be read. */
+  waiting: Array<{ condition: string; why: string | null }>;
+  /** How many conditions past the ones here were sent. */
+  more?: number;
+}
+
+/** The control plane shows 20 conditions and one line of how many more; and 500 characters of each reason. */
+const HOLD_CONDITIONS = 21;
+const HOLD_WHY = 540;
+
+/** `engine_hold` as it was sent; undefined when it was not (a control plane from before the field). Never throws. */
+function engineHoldOf(payload: Record<string, unknown>): { engineHold?: EngineHold } {
+  if (!("engine_hold" in payload)) return {};
+  const raw = payload.engine_hold;
+  const hold = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const conditions = hold.waiting;
+  const readable = conditions !== null && typeof conditions === "object" && !Array.isArray(conditions);
+  const named = readable ? Object.entries(conditions as Record<string, unknown>) : [];
+  if (hold.said !== "held" && named.length === 0) {
+    return { engineHold: { said: hold.said === "not_held" && readable ? "not_held" : "not_said", waiting: [] } };
+  }
+  const waiting = named.slice(0, HOLD_CONDITIONS).map(([condition, why]) => ({
+    condition: condition.slice(0, 100),
+    why: typeof why !== "string" || why.trim() === "" ? null
+      : why.length <= HOLD_WHY ? why : `${why.slice(0, HOLD_WHY - 40)}… (${why.length} characters)`,
+  }));
+  return { engineHold: { said: "held", waiting, ...(named.length > HOLD_CONDITIONS ? { more: named.length - HOLD_CONDITIONS } : {}) } };
+}
+
 export interface FailsafeStateView {
   /**
    * When this server read the control plane for this answer (ISO): when its
@@ -998,6 +1093,8 @@ export interface FailsafeStateView {
    *  fact, not "running". */
   engineState: string | null;
   engineStateAvailable: boolean;
+  /** Whether the engine holds itself. Absent from a control plane that sends nothing of it: then it is not said. */
+  engineHold?: EngineHold;
   awaitingSignatures: FailsafeCommand[];
   ready: FailsafeCommand[];
   recent: FailsafeCommand[];
@@ -1547,6 +1644,7 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
     engineId: typeof payload.engine_id === "string" ? payload.engine_id : null,
     engineState: typeof payload.engine_state === "string" ? payload.engine_state : null,
     engineStateAvailable: payload.engine_state_available === true,
+    ...engineHoldOf(payload),
     awaitingSignatures,
     ready,
     recent,
@@ -1612,12 +1710,14 @@ export async function draftCommand(input: {
   engineId: string;
   reason: string;
 }): Promise<{ ok: true; drafted: DraftedCommand } | { ok: false; status: number; detail: string }> {
-  const response = await call("/api/failsafe/commands/", {
+  // A pause, stand-down or terminate is a stop (safety/stops.py `_stop_draft`); a resume or a release is not.
+  const stop = STOP_ACTIONS.has(input.action);
+  const send = () => call("/api/failsafe/commands/", {
     method: "POST",
     body: JSON.stringify({ action: input.action, engine_id: input.engineId, reason: input.reason }),
-    // A pause, stand-down or terminate is a stop (safety/stops.py `_stop_draft`); a resume or a release is not.
-    stop: STOP_ACTIONS.has(input.action),
+    stop,
   });
+  const response = await send();
   if (response.status === 403 || response.status === 400) {
     return { ok: false, status: response.status, detail: await body(response) };
   }
@@ -1627,14 +1727,15 @@ export async function draftCommand(input: {
     );
   }
   // A stop's draft has been made by now: its answer is waited for no longer than a stop's.
-  const bodyMs = STOP_ACTIONS.has(input.action) ? failsafeTimeouts.stopBodyMs : failsafeTimeouts.bodyMs;
-  const payload = asRecord(await jsonWithin(response, bodyMs, "the draft"));
+  const bodyMs = stop ? failsafeTimeouts.stopBodyMs : failsafeTimeouts.bodyMs;
+  const read = async (one: ControlPlaneResponse) => asRecord(await jsonWithin(one, bodyMs, "the draft"));
+  const { answer, said: payload } = stop ? await readStop(response, "the draft", send, read) : { answer: response, said: await read(response) };
   const drafted = remember(command(payload));
   return {
     ok: true,
     drafted: {
       // Audit rows of this draft the control plane could not write are said (the header of the answer in hand).
-      command: { ...drafted, ...auditMissedOf(response.header(FAILSAFE_AUDIT_MISSED_HEADER)) },
+      command: { ...drafted, ...auditMissedOf(answer.header(FAILSAFE_AUDIT_MISSED_HEADER)) },
       signingBytes: typeof payload.signing_bytes === "string" ? payload.signing_bytes : "",
       draft: draftFrom(payload),
       // Drafted, but with no id to open it by: said, never hidden (DASH-FAILSAFE-3). Nothing here reads the
@@ -1676,11 +1777,13 @@ export async function submitSignature(
   uuid: string,
   signature: { keyId: string; sig: string },
 ): Promise<{ ok: true; command: FailsafeCommand } | { ok: false; status: number; detail: string }> {
-  const response = await call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/signatures/`, {
+  const stop = signatureStops(uuid);
+  const send = () => call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/signatures/`, {
     method: "POST",
     body: JSON.stringify({ key_id: signature.keyId, sig: signature.sig }),
-    stop: signatureStops(uuid),
+    stop,
   });
+  const response = await send();
   if (response.status === 400 || response.status === 409) {
     return { ok: false, status: response.status, detail: await body(response) };
   }
@@ -1691,25 +1794,27 @@ export async function submitSignature(
     throw new FailsafeAnswered(`the control plane answered ${response.status}: ${refused.raw}`, response.status, refused.said);
   }
   // The signature has been taken by now (2xx): its answer is waited for no longer than a stop's.
+  const read = async (one: ControlPlaneResponse) => asRecord(await jsonWithin(one, failsafeTimeouts.stopBodyMs, "the signature"));
+  let answer = response;
   let payload: Record<string, unknown>;
   try {
-    payload = asRecord(await jsonWithin(response, failsafeTimeouts.stopBodyMs, "the signature"));
+    ({ answer, said: payload } = stop ? await readStop(response, "the signature", send, read) : { answer: response, said: await read(response) });
   } catch (cause) {
+    if (cause instanceof FailsafeStopUnknown) throw cause;
     throw new FailsafeUnavailable(
       `${cause instanceof Error ? cause.message : String(cause)}. The control plane answered ${response.status}: it took ` +
       "the signature; read the command again to see where it stands",
     );
   }
-  return { ok: true, command: { ...remember(command(payload)), ...auditMissedOf(response.header(FAILSAFE_AUDIT_MISSED_HEADER)) } };
+  return { ok: true, command: { ...remember(command(payload)), ...auditMissedOf(answer.header(FAILSAFE_AUDIT_MISSED_HEADER)) } };
 }
 
 export async function cancelCommand(
   uuid: string,
 ): Promise<{ ok: true; command: FailsafeCommand } | { ok: false; status: number; detail: string; said?: string }> {
-  const response = await call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/cancel/`, {
-    method: "POST",
-    stop: withdrawalStops(uuid),
-  });
+  const stop = withdrawalStops(uuid);
+  const send = () => call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/cancel/`, { method: "POST", stop });
+  const response = await send();
   if (response.status === 403 || response.status === 409) {
     // `detail` is the body as it was always quoted. `said`: the control plane's own sentence, from one that keeps
     // stops in force -- a cancel never ends a stop in force, and its 409 says what does.
@@ -1721,14 +1826,15 @@ export async function cancelCommand(
       `the control plane answered ${response.status}: ${await body(response)}`,
     );
   }
-  const payload = asRecord(await jsonWithin(response, failsafeTimeouts.bodyMs, "the withdrawal"));
+  const read = async (one: ControlPlaneResponse) => asRecord(await jsonWithin(one, failsafeTimeouts.bodyMs, "the withdrawal"));
+  const { answer, said: payload } = stop ? await readStop(response, "the withdrawal", send, read) : { answer: response, said: await read(response) };
   return {
     ok: true,
     command: {
       ...remember(command(payload)),
       // The cancel of a start that had been made ready: the stops it had lifted, back in force or not (#242).
-      ...backInForceOf(payload, response.header(FAILSAFE_BACK_IN_FORCE_HEADER)),
-      ...auditMissedOf(response.header(FAILSAFE_AUDIT_MISSED_HEADER)),
+      ...backInForceOf(payload, answer.header(FAILSAFE_BACK_IN_FORCE_HEADER)),
+      ...auditMissedOf(answer.header(FAILSAFE_AUDIT_MISSED_HEADER)),
     },
   };
 }

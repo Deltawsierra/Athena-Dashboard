@@ -74,7 +74,7 @@ const FAILSAFE_STATUS = { configured: true, reachable: true, authorized: true, u
 const failsafeSeed = (state: Record<string, unknown>): Array<[readonly unknown[], unknown]> => [
   [["/api/failsafe/status"], FAILSAFE_STATUS],
   [failsafeStateKey("athena-1"), {
-    engineId: "athena-1", engineState: "running", engineStateAvailable: true, awaitingSignatures: [], ready: [], recent: [], ...state,
+    engineId: "athena-1", engineState: "running", engineStateAvailable: true, engineHold: { said: "not_held", waiting: [] }, awaitingSignatures: [], ready: [], recent: [], ...state,
   }],
   [["/api/failsafe/audit"], []],
 ];

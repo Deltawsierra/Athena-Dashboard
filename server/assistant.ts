@@ -21,6 +21,8 @@
  */
 
 import * as settings from "./settings";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf, tooLargeWords } from "./answer-body";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const ASSISTANT_URL = settings.FIELDS.assistantUrl.env;
 const ASSISTANT_KEY = settings.FIELDS.assistantKey.env;
@@ -61,7 +63,7 @@ function baseUrl(): string | null {
   // Through settings, for the same reason engine.ts is: a packaged build has
   // no shell, so the settings screen has to be able to reach this.
   const raw = settings.get("assistantUrl");
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 function model(): string {
@@ -105,7 +107,7 @@ export function systemPrompt(context: string): Turn {
 
 async function body(response: Response): Promise<string> {
   try {
-    return (await response.text()).slice(0, MAX_ERROR_BODY);
+    return (await bodyOf(response, MAX_ERROR_ANSWER_BYTES)).text.slice(0, MAX_ERROR_BODY);
   } catch {
     return "";
   }
@@ -191,7 +193,9 @@ export async function reply(history: Turn[], context: string): Promise<string> {
     );
   }
 
-  const payload = (await response.json()) as Record<string, any>;
+  const read = await bodyOf(response);
+  if (read.cut) throw new AssistantUnavailable(tooLargeWords("the assistant", "this message"));
+  const payload = JSON.parse(read.text) as Record<string, any>;
   const text = payload?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || text.trim() === "") {
     // An empty completion is not an answer. Storing one would put a blank

@@ -170,6 +170,12 @@ interface FailsafeStateView {
   engineId: string | null;
   engineState: string | null;
   engineStateAvailable: boolean;
+  /**
+   * Whether the engine says it holds itself, and what it waits for (server/
+   * failsafe.ts EngineHold). A held engine takes no work while its state can read
+   * "running". Absent from an older control plane, which says nothing of it.
+   */
+  engineHold?: { said: string; waiting: Array<{ condition: string; why: string | null }>; more?: number };
   awaitingSignatures: FailsafeCommand[];
   ready: FailsafeCommand[];
   recent: FailsafeCommand[];
@@ -532,6 +538,14 @@ function commandStatusLabel(status: string): string {
       return status;
   }
 }
+
+/** Whether the engine holds itself, as the read said it. Anything but a plain "held" or "not held" is not said. */
+function holdOf(view: FailsafeStateView): "held" | "not_held" | "not_said" {
+  const said = view.engineHold?.said;
+  return said === "held" || said === "not_held" ? said : "not_said";
+}
+
+const HOLD_NOT_SAID = "The engine does not say whether it is holding.";
 
 function engineStateTone(state: string | null): StatusTone {
   switch (state) {
@@ -1108,10 +1122,28 @@ interface FailsafeProps {
 }
 
 /** The failsafe console page, as the app's route mounts it. */
+/** What a held engine waits for, each condition with the engine's own reason. */
+function HoldReasons({ hold }: { hold: NonNullable<FailsafeStateView["engineHold"]> }) {
+  const waiting = Array.isArray(hold.waiting) ? hold.waiting : [];
+  return (
+    <div className="mt-1.5 text-xs text-muted-foreground" data-testid="governor-hold">
+      <p>The engine holds itself and takes no work, whatever its state reads.</p>
+      {waiting.length === 0 ? <p>It gave no reason.</p> : (
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          {waiting.map(({ condition, why }, index) => <li key={index}>{condition}: {why ?? "no reason that could be read"}</li>)}
+          {hold.more !== undefined && <li>{hold.more} more, not shown</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * The engine governor's cell: not read; not current (a read past its bound,
- * with what it was last read as and its age); the state, with its age in the
- * tooltip; or not reported. It owns the clock (useNow), so the second-by-second
+ * with what it was last read as and its age); held, first and with the engine's
+ * reasons, whatever its state reads; the state, with its age in the tooltip; or
+ * not reported. Where the engine does not say whether it is holding, that is
+ * said beside the state, and no state is drawn as a good one. It owns the clock (useNow), so the second-by-second
  * re-render is this cell's alone, not the whole console's. Display only:
  * nothing is gated on the clock.
  */
@@ -1130,8 +1162,17 @@ function GovernorCell({ state, unread, readAt }: { state: FailsafeStateView | un
         <div>
           <StatusPill tone="neutral">Not current</StatusPill>
           <p className="mt-1.5 text-xs text-muted-foreground" data-testid="text-governor-last">
-            last read as {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"};{" "}
+            last read as {holdOf(state) === "held" ? "held, its state " : ""}
+            {state.engineStateAvailable ? (state.engineState ?? "unknown") : "not reported"};{" "}
             <ReadingAge readAt={readAt} staleAfterMs={STALE_AFTER_MS.failsafeState} now={now} testId="text-governor-read-age" />
+          </p>
+        </div>
+      ) : holdOf(state) === "held" ? (
+        <div title={readingAgeWords(readAt, age, STALE_AFTER_MS.failsafeState)} data-testid="text-governor-read-age" data-reading="current">
+          <StatusPill tone="review">Held</StatusPill>
+          <HoldReasons hold={state.engineHold!} />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {state.engineStateAvailable ? `Its state reads ${state.engineState ?? "unknown"}.` : "Its state is not reported."}
           </p>
         </div>
       ) : state.engineStateAvailable ? (
@@ -1142,7 +1183,10 @@ function GovernorCell({ state, unread, readAt }: { state: FailsafeStateView | un
           data-testid="text-governor-read-age"
           data-reading="current"
         >
-          <StatusPill tone={engineStateTone(state.engineState)}>{state.engineState ?? "unknown"}</StatusPill>
+          <span>
+            <StatusPill tone={holdOf(state) === "not_held" ? engineStateTone(state.engineState) : "neutral"}>{state.engineState ?? "unknown"}</StatusPill>
+            {holdOf(state) === "not_said" && <span className="mt-1.5 block text-xs text-muted-foreground" data-testid="governor-hold-not-said">{HOLD_NOT_SAID}</span>}
+          </span>
         </span>
       ) : (
         <div>
@@ -1150,6 +1194,7 @@ function GovernorCell({ state, unread, readAt }: { state: FailsafeStateView | un
           <p className="mt-1.5 text-xs text-muted-foreground">
             The engine does not yet publish its live governor state.
           </p>
+          {holdOf(state) === "not_said" && <p className="mt-1 text-xs text-muted-foreground" data-testid="governor-hold-not-said">{HOLD_NOT_SAID}</p>}
         </div>
       )}
     </>

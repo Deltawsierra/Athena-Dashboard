@@ -43,6 +43,7 @@ import {
 import { ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
+import OwedPauses from "./OwedPauses";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { cn } from "@/lib/utils";
 import athenaStatue from "@assets/mythos/athena-statue.webp";
@@ -316,6 +317,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
         {/* Athena-Backend's health, on every screen: its state and every count by
             name, never "ok" unless the backend said so with every count zero. */}
         <BackendHealthStrip />
+
+        {/* A deployment's pause the backend has not saved yet, on every screen until it is in force. */}
+        <OwedPauses />
 
         {/* Page */}
         <main className="min-w-0 flex-1">{children}</main>
