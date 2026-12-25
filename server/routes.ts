@@ -41,6 +41,7 @@ import { coverageOf } from "@shared/scan-coverage";
 import { UNREADABLE_ROWS_HEADER, unreadableHeaderValue, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
+import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
 import { BAD_CURSOR } from "@shared/observed-effect";
 import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@shared/scope-declaration";
 import { deploymentSummary } from "./summary";
@@ -564,6 +565,8 @@ interface ScanStop {
   unknownRun?: boolean;
   /** With `unknownRun`: no end, the run may still be running (StopOutcome.namedOnly). */
   namedOnly?: boolean;
+  /** The engine has the stop and it is not in force yet (StopOutcome.notInForce). `stopped` is false. */
+  notInForce?: boolean;
   /** Why not, in the engine's or the network's words; empty when stopped. */
   detail: string;
 }
@@ -703,6 +706,15 @@ interface StopOutcome {
    * (UNKNOWN_NAMED_RUN), never "ended or never ran".
    */
   namedOnly?: boolean;
+  /**
+   * The engine has the stop and says it is not in force yet: the process that
+   * answered does not hold the run, and the write that stops it has not
+   * completed. `stopped` is false -- the run may still be running (mayRunAfter)
+   * -- and it is said as exactly that, never as a stop taken or refused.
+   */
+  notInForce?: boolean;
+  /** What the engine said of when it took the stop into force, by its own clock; absent when its answer said nothing of it. */
+  acceptance?: StopAcceptance;
   /** Why not, in the engine's or the network's words; for an ended run, that it had ended; for a stop whose answer's body never arrived, that. */
   detail: string;
 }
@@ -754,11 +766,13 @@ const ANSWER_UNREAD =
 
 /** A stop's outcome from the engine's answer to it. */
 function outcomeOf(outcome: engine.AbortOutcome): StopOutcome {
-  if (outcome.alreadyFinished) return { stopped: false, alreadyFinished: true, detail: ALREADY_FINISHED };
+  const acceptance = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
+  if (outcome.alreadyFinished) return { stopped: false, alreadyFinished: true, detail: ALREADY_FINISHED, ...acceptance };
   if (outcome.unknownRun) return { stopped: false, unknownRun: true, detail: UNKNOWN_RUN };
+  if (outcome.notInForce) return { stopped: false, notInForce: true, detail: notInForceDetail(outcome.notInForce.why), ...acceptance };
   if (!outcome.accepted) return { stopped: false, detail: "the engine did not accept the stop; the scan may still be running" };
-  if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD };
-  return { stopped: true, detail: "" };
+  if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD, ...acceptance };
+  return { stopped: true, detail: "", ...acceptance };
 }
 
 /**
@@ -845,6 +859,8 @@ async function writeStopRecord(
       action: outcome.alreadyFinished ? "abort_not_needed"
         : outcome.unknownRun && outcome.namedOnly ? "abort_named_run_unknown"
         : outcome.unknownRun ? "abort_run_unknown"
+        // Nor is a stop the engine has and does not have in force yet: its run goes on.
+        : outcome.notInForce ? "abort_not_in_force"
         : outcome.answerUnread ? "abort_sent_answer_unread"
           : outcome.stopped ? "aborted" : "abort_failed",
       // Against its test when one records it; against the run when none does.
@@ -854,6 +870,8 @@ async function writeStopRecord(
         runId: run.runId, via,
         ...(run.testId === null ? { target: run.target } : {}),
         ...(outcome.detail ? { detail: outcome.detail } : {}),
+        // When the engine says it took the stop into force, by its own clock, or that it states no time.
+        ...(outcome.acceptance ? { acceptance: outcome.acceptance } : {}),
         ...(note ? { note } : {}),
         ...(namedBy ? { namedBy } : {}),
       },
@@ -924,6 +942,7 @@ async function mirrorStopToBackend(
       : "the scan's deletion on the Athena dashboard, which stops its run first";
   const answered = acceptedStop(outcome) ? "the engine accepted the stop"
     : outcome.answerUnread ? "the engine answered the stop 2xx and the rest of its answer was not read"
+      : outcome.notInForce ? outcome.detail
       : `the engine did not accept the stop (${outcome.detail})`;
   const reason = `${pressed}: ${answered}`;
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
@@ -1019,6 +1038,8 @@ function unreadAnswerStopSentence(runId: string, stop: StopOutcome): string {
           ? `Run ${runId} was sent a stop, and the engine answered "No such scan run": ${UNKNOWN_NAMED_RUN}.`
           : stop.unknownRun
           ? `Run ${runId} was sent a stop, and the engine answered that it does not know this run: it has ended or never ran.`
+          : stop.notInForce
+          ? `Run ${runId} was sent a stop, and ${stop.detail}. It may still be running -- stop it with the kill switch or a failsafe pause.`
           : `Run ${runId} was sent a stop and it did not take (${stop.detail}): it may still be running -- ` +
           "stop it with the kill switch or a failsafe pause.";
 }
@@ -1547,7 +1568,7 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
-        `may still be running and could not be stopped: ${one.detail}.`).join(" ")} ` +
+        `may still be running${one.notInForce ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
@@ -2299,6 +2320,7 @@ function killSwitchStartSentence(runId: string, stop: StopOutcome): string {
     stop.answerUnread ? "the engine answered its stop 2xx, but the rest of the answer was not read (stop sent, answer unread)."
       : stop.stopped ? "the engine accepted the stop."
         : stop.alreadyFinished ? "the engine answered that it had already ended."
+          : stop.notInForce ? `${stop.detail}. It may still be running -- press the kill switch again, or use a failsafe pause.`
           : `the stop did not take (${stop.detail}): it may still be running -- press the kill switch again, or use a failsafe pause.`);
 }
 
@@ -4537,6 +4559,7 @@ export function registerRoutes(app: Express): void {
           error: `${killSwitchStartSentence(stopId, stop)} It could not be recorded here either (${causeOf(cause)}).`,
           reason: "kill_switch", runId: stopId, stopped: stop.stopped,
           ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
         });
       }
       const stop = await sendStop(req, { runId: stopId, target: data.target, testId: null }, "start_not_recorded");
@@ -4549,11 +4572,13 @@ export function registerRoutes(app: Express): void {
             ? "the run was sent a stop, and the engine accepted it"
             : stop.alreadyFinished
               ? "the run was sent a stop, and the engine answered that it had already ended"
+              : stop.notInForce
+              ? `the run was sent a stop, and ${stop.detail}; it may still be running -- stop it with the kill switch or a failsafe pause`
               : `the run was sent a stop and it did not take (${stop.detail}): it may still be running -- ` +
                 "stop it with the kill switch or a failsafe pause"),
         runId: stopId,
         stopped: stop.stopped,
-        ...(stop.alreadyFinished ? { alreadyFinished: true } : {}),
+        ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.notInForce ? { notInForce: true } : {}),
       });
     }
 
@@ -4570,6 +4595,7 @@ export function registerRoutes(app: Express): void {
         error: killSwitchStartSentence(runId, stop),
         reason: "kill_switch", test, runId, stopped: stop.stopped,
         ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
       });
     }
 
@@ -4722,7 +4748,8 @@ export function registerRoutes(app: Express): void {
     }
 
     // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
-    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    // answered, so nothing is added to the stop's path. The engine's own time of taking the stop into force, where
+    // its answer's headers state one, is served beside it as sent (`acceptance`), and is never this one.
     const readAt = new Date().toISOString();
 
     // The engine's answer, not an assumption. Recording "aborted" on a stop
@@ -4737,7 +4764,7 @@ export function registerRoutes(app: Express): void {
     // which is answered as a stop that did not take (scanStopOutcome). Any
     // other 404 is a stop the engine did not accept, as before.
     const stopOutcome = scanStopOutcome(test.findings, outcomeOf(outcome));
-    if (!outcome.accepted && !outcome.alreadyFinished && stopOutcome.unknownRun !== true) {
+    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.notInForce && stopOutcome.unknownRun !== true) {
       res.status(502).json({
         error: "the engine did not accept the stop; the scan may still be running",
       });
@@ -4746,11 +4773,14 @@ export function registerRoutes(app: Express): void {
       void mirrorStopToBackend(who, test, stopOutcome, "stop");
       return;
     }
+    const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, ...accepted, readAt }
       : stopOutcome.unknownRun
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
+        : stopOutcome.notInForce
+        ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5639,6 +5669,7 @@ export function registerRoutes(app: Express): void {
         reason: "kill_switch", answer: "status", phase: "running", engineRunId: runId, testId: test.id, twinId: data.twinId,
         state: status.state, stopped: stop.stopped, stoppable: true,
         ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
       });
       // After the answer: the watch's note, and the record of the stop.
       const noted = stop.answerUnread ? watcher.stopSentUnread(runId) : stop.stopped ? watcher.stopAccepted(runId) : Promise.resolve(null);
@@ -5774,9 +5805,10 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
     // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
-    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    // answered, so nothing is added to the stop's path. The engine's own time of taking the stop into force, where
+    // its answer's headers state one, is served beside it as sent (`acceptance`), and is never this one.
     const readAt = new Date().toISOString();
-    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.unknownRun) {
+    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.notInForce && !outcome.unknownRun) {
       return void res.status(502).json({
         error: "the engine did not accept the stop; the retest may still be running",
       });
@@ -5802,13 +5834,16 @@ export function registerRoutes(app: Express): void {
       const noted = outcome.answerUnread ? watcher.stopSentUnread(runId, gone) : watcher.stopAccepted(runId, gone);
       void noted.then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });
     }
+    const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, ...accepted, readAt }
       : stopOutcome.namedOnly
         ? { stopped: false, unknownRun: true, namedOnly: true, mayStillBeRunning: true, runId, detail: UNKNOWN_NAMED_RUN, readAt }
         : outcome.unknownRun
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
+        : stopOutcome.notInForce
+        ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
     // After the stop and its answer, the whole of it: a write that failed
     // unsends nothing, and a slow one holds no answer.
     await gone;
@@ -6334,13 +6369,16 @@ export function registerRoutes(app: Express): void {
     const refusedNote = refused === null ? {} : { refused: otherFields };
 
     // Counted as the engine answered: accepted, or (said only when there
-    // are any) answered "not running" -- never a run that had ended as accepted.
-    const count = (list: Array<{ stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean }>) => {
+    // are any) answered "not running", or not in force yet -- never a run that
+    // had ended, or one that may still be going, as accepted.
+    const count = (list: Array<{ stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean; notInForce?: boolean }>) => {
       const notRunning = list.filter((one) => one.alreadyFinished).length;
+      const notInForce = list.filter((one) => one.notInForce === true).length;
       const answerUnread = list.filter((one) => one.answerUnread === true).length;
       return {
         sent: list.length, accepted: list.filter(acceptedStop).length,
         ...(answerUnread > 0 ? { answerUnread } : {}), ...(notRunning > 0 ? { notRunning } : {}),
+        ...(notInForce > 0 ? { notInForce } : {}),
       };
     };
     const notWritten = overtaken ? { notWritten: SUPERSEDED } : {};

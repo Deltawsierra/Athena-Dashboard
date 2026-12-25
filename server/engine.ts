@@ -19,6 +19,7 @@ import http from "http";
 import https from "https";
 import * as settings from "./settings";
 import * as dnsCache from "./dns-cache";
+import { readAcceptance, saysNothing, saysNotInForce, type StopAcceptance } from "@shared/stop-acceptance";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { coverageOf } from "@shared/scan-coverage";
@@ -1641,16 +1642,26 @@ export async function activeRuns(): Promise<ActiveRun[]> {
   });
 }
 
-/** Ask a running scan to stop. */
 /**
- * What a stop came to. `accepted`: the engine took it and is stopping the run.
- * `alreadyFinished`: the engine answered that the run is not running -- it had
- * ended before the stop arrived, and nothing was stopped by it. Neither: the
- * engine did not take it (the run may still be going).
+ * What a stop came to. `accepted`: the engine took it into force and is
+ * stopping the run. `alreadyFinished`: the engine answered that the run is not
+ * running -- it had ended before the stop arrived, and nothing was stopped by
+ * it. `notInForce`: the engine has the stop and it is not in force yet. None of
+ * them: the engine did not take it. After either of the last two the run may
+ * still be going.
  */
 export interface AbortOutcome {
   accepted: boolean;
   alreadyFinished: boolean;
+  /**
+   * The engine answered 2xx that it has the stop and does not have it in force
+   * yet (shared/stop-acceptance.ts saysNotInForce), and why, in its own words.
+   * `accepted` is false: read as accepted, a run still going was said, recorded
+   * and deleted as one that had stopped.
+   */
+  notInForce?: { why: string | null };
+  /** What the headers of a 2xx answer say of when the engine took the stop into force; absent when they say nothing of it, and for any other answer. */
+  acceptance?: StopAcceptance;
   /** The run's state as the engine answered it, when it did. */
   state: string | null;
   /**
@@ -1711,8 +1722,16 @@ export async function abortRun(runId: string, written?: () => void): Promise<Abo
   // kill switch, which waits on every stop's answer: it is answered as a stop
   // sent whose answer was not read, and its request is aborted so its socket
   // is let go (bodyWithin).
+  // When it took the stop into force, by its own clock, from headers that came with the answer already in hand.
+  const said = readAcceptance((name) => response.headerValues(name));
+  const acceptance = saysNothing(said) ? {} : { acceptance: said };
   const raw = await bodyWithin(response, engineTimeouts.abortBodyMs);
-  if (raw === null) return { accepted: true, alreadyFinished: false, state: null, answerUnread: true };
+  if (raw === null) {
+    if (saysNotInForce(said, null)) {
+      return { accepted: false, alreadyFinished: false, state: null, notInForce: { why: said.why }, ...acceptance };
+    }
+    return { accepted: true, alreadyFinished: false, state: null, answerUnread: true, ...acceptance };
+  }
   let payload: Record<string, unknown> | null = null;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -1722,8 +1741,13 @@ export async function abortRun(runId: string, written?: () => void): Promise<Abo
   }
   const state = payload && typeof payload.state === "string" ? payload.state : null;
   // Both engines answer a run that has ended `{state, detail: "not running"}`.
-  if (payload && payload.detail === "not running") return { accepted: false, alreadyFinished: true, state };
-  return { accepted: true, alreadyFinished: false, state };
+  if (payload && payload.detail === "not running") return { accepted: false, alreadyFinished: true, state, ...acceptance };
+  if (saysNotInForce(said, payload)) {
+    // The headers' reason; from an engine that sends none, what its body says of the stop.
+    const why = said.why ?? (typeof payload?.detail === "string" ? payload.detail : null);
+    return { accepted: false, alreadyFinished: false, state, notInForce: { why }, ...acceptance };
+  }
+  return { accepted: true, alreadyFinished: false, state, ...acceptance };
 }
 
 /** Ask a running scan to stop: true when the engine took the stop, or the run had already ended. */

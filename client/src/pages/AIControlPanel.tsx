@@ -31,6 +31,8 @@ interface ScanStop {
   unknownRun?: boolean;
   /** With `unknownRun`: an id only an unread answer named, so no end -- the run may still be running. */
   namedOnly?: boolean;
+  /** The engine has the stop and says it is not in force yet: neither accepted nor failed, and the run may still be going. */
+  notInForce?: boolean;
   detail: string;
 }
 
@@ -52,6 +54,7 @@ interface EngineRunStop {
   answerUnread?: boolean;
   unknownRun?: boolean;
   namedOnly?: boolean;
+  notInForce?: boolean;
   detail: string;
 }
 
@@ -115,11 +118,24 @@ function recordsSaid(settings: unknown): RecordsSaid {
 /**
  * A stop that did not take: neither accepted, nor answered "not running", nor
  * answered "No such scan run" -- which is said in the server's own words
- * (unknownSentence), never as a run that "could not be stopped".
+ * (unknownSentence), never as a run that "could not be stopped" -- nor one the
+ * engine has and does not have in force yet, said the same way (notYetSentence).
  */
-const didNotTake = (one: Answered) => !one.stopped && !one.alreadyFinished && !one.unknownRun;
+const didNotTake = (one: Answered) => !one.stopped && !one.alreadyFinished && !one.unknownRun && !one.notInForce;
 
-type Answered = { stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean; unknownRun?: boolean; namedOnly?: boolean; detail?: string };
+type Answered = {
+  stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean; unknownRun?: boolean; namedOnly?: boolean; notInForce?: boolean; detail?: string;
+};
+
+/** The stops the engine has and does not have in force yet, with its reason: their runs go on until it does. */
+function notYetSentence(list: Answered[]): string {
+  const notYet = list.filter((one) => one.notInForce);
+  const words = Array.from(new Set(notYet.map((one) => one.detail ?? ""))).filter((one) => one !== "");
+  const subject = notYet.length === list.length ? (list.length === 1 ? "its stop is not" : "none of their stops is")
+    : `${notYet.length} ${notYet.length === 1 ? "stop is" : "stops are"} not`;
+  return `${subject} in force yet${words.length > 0 ? ` (${words.join("; ")})` : ""}, so ` +
+    `${notYet.length === 1 ? "that run" : "those runs"} may still be going`;
+}
 
 /**
  * The stops the engine answered "No such scan run", in the server's words:
@@ -142,12 +158,14 @@ function unknownSentence(list: Answered[]): string {
  */
 function tookSentence(list: Answered[]): string {
   const accepted = list.filter((one) => one.stopped && !one.answerUnread).length;
+  const notYet = list.filter((one) => one.notInForce).length;
   const unread = list.filter((one) => one.answerUnread).length;
   const ended = list.filter((one) => one.alreadyFinished).length;
   const unknown = list.filter((one) => one.unknownRun).length;
   const all = (n: number) => (n === list.length ? (list.length === 1 ? "it" : "all of them") : `${n}`);
   const parts: string[] = [];
-  if (accepted > 0 || (unread === 0 && ended === 0 && unknown === 0)) parts.push(`the engine accepted ${all(accepted)}`);
+  if (accepted > 0 || (unread === 0 && ended === 0 && unknown === 0 && notYet === 0)) parts.push(`the engine accepted ${all(accepted)}`);
+  if (notYet > 0) parts.push(notYetSentence(list));
   if (unread > 0) {
     const subject = unread === list.length
       ? (list.length === 1 ? "its stop was" : "all of their stops were")
@@ -249,7 +267,7 @@ const leadOf = (report: StopReport) => (report.notEngaged === undefined ? "Kill 
 
 /** Whether every stop the report names was accepted (its answer read), and nothing went unlisted. */
 function everyStopTook(report: StopReport): boolean {
-  const took = (one: Answered) => !didNotTake(one) && !one.answerUnread && !one.namedOnly;
+  const took = (one: Answered) => !didNotTake(one) && !one.answerUnread && !one.namedOnly && !one.notInForce;
   const recorded = report.stops.listed && report.stops.scans.every(took);
   const engine = report.engineRuns === undefined
     || (report.engineRuns.listed && report.engineRuns.runs.every(took) && !report.engineRuns.unnamed);

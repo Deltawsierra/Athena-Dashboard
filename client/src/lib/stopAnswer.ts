@@ -16,10 +16,14 @@
  * already come back, and sends, waits on and writes nothing.
  */
 
+import { acceptanceServed, notInForceSentence, type StopAcceptance } from "@shared/stop-acceptance";
+
 /** The engine's answer to a stop, as far as it was read. */
 export type EngineAnswer =
   /** The engine took the stop and its answer was read. */
   | "accepted"
+  /** The engine has the stop and says it is not in force yet: the run goes on until it is. */
+  | "not-in-force"
   /** The engine answered 2xx and the rest of its answer was not read: whether it took the stop is not known. */
   | "answer-unread"
   /** The engine answered that the run had already ended: nothing was stopped. */
@@ -39,6 +43,8 @@ export interface StopAnswerRead {
   sentence: string;
   /** Whether the run may still be running after this answer. */
   mayStillBeRunning: boolean;
+  /** What the engine said of when it took the stop into force, as this console's server served it; null when it served nothing of it. */
+  acceptance: StopAcceptance | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -50,6 +56,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * more about what taking it means.
  */
 export function readStopAnswer(body: unknown, what: string, accepted?: string): StopAnswerRead {
+  return { ...readAnswer(body, what, accepted), acceptance: isRecord(body) ? acceptanceServed(body.acceptance) : null };
+}
+
+function readAnswer(body: unknown, what: string, accepted?: string): Omit<StopAnswerRead, "acceptance"> {
   if (!isRecord(body)) {
     return {
       engine: "unreadable",
@@ -59,6 +69,14 @@ export function readStopAnswer(body: unknown, what: string, accepted?: string): 
     };
   }
   const detail = typeof body.detail === "string" && body.detail !== "" ? ` (${body.detail})` : "";
+  if (body.notInForce === true) {
+    return {
+      engine: "not-in-force",
+      title: "Stop not in force yet",
+      sentence: notInForceSentence(body.detail, what),
+      mayStillBeRunning: true,
+    };
+  }
   if (body.alreadyFinished === true) {
     return {
       engine: "already-finished",
