@@ -19,6 +19,10 @@
  *                          (?chain=, ?at=, ?after=).
  *   /authority/runs        Measured runs: what the deployment's runs measured, each figure
  *                          with what it was measured under and what it rests on.
+ *   /authority/criteria    Acceptance criteria: what the runs are to meet, written by one
+ *                          administrator and agreed to by another, each version by itself.
+ *   /authority/lists       Fixed lists: the checklist and the fraud follow-through, in the words
+ *                          Athena-Backend has in force, or said to have none.
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -28,8 +32,9 @@
  * server (server/assurance.ts), exactly as the Assurance page's do: the backend's
  * tenant scoping and role checks apply, and a person with no backend sign-in signs
  * in from the banner here. Nothing on these screens starts or stops anything, and the
- * one write is an administrator's declaration of an incident's next scope revision on
- * the recovery screen (components/authority/DeclareScope.tsx), which no Stop waits on;
+ * writes are an administrator's: an incident's next scope revision on the recovery screen
+ * (components/authority/DeclareScope.tsx), and acceptance criteria and the agreement to them
+ * (components/authority/Criteria.tsx). No Stop waits on any of them;
  * the live poll and every Stop are elsewhere and untouched.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -44,6 +49,8 @@ import ToolContractsScreen from "@/components/authority/ToolContracts";
 import ReleaseGateScreen from "@/components/authority/ReleaseGate";
 import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
+import CriteriaScreen from "@/components/authority/Criteria";
+import FixedListsScreen from "@/components/authority/FixedLists";
 import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, reachSample, reapprovalsSample } from "@/sample";
@@ -61,6 +68,8 @@ export const SCREENS = [
   { key: "recovery", label: "Recovery records" },
   { key: "reach", label: "Reach map" },
   { key: "runs", label: "Measured runs" },
+  { key: "criteria", label: "Acceptance criteria" },
+  { key: "lists", label: "Fixed lists" },
   { key: "reapprovals", label: "Re-approvals" },
 ] as const;
 
@@ -170,6 +179,10 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
   switch (screen) {
     case "runs":
       return <MeasuredRunsScreen key={deployment} deployment={deployment} />;
+    case "lists":
+      return <FixedListsScreen key={deployment} deployment={deployment} />;
+    case "criteria":
+      return <CriteriaScreen key={deployment} deployment={deployment} />;
     case "reach":
       return <ReachMapScreen key={deployment} deployment={deployment} />;
     case "recovery":

@@ -25,7 +25,12 @@ const STOP_BOUND_MS = 300;
 const DEPLOYMENT = "0a0a0a0a-0000-4000-8000-00000000000a";
 const OF = `/api/assurance/deployments/${DEPLOYMENT}`;
 /** Everything one page of these records can have under way at once. */
-const HELD: Array<[method: string, path: string, body?: unknown]> = [["GET", `${OF}/measured-runs`]];
+const LIST = "0b0b0b0b-0000-4000-8000-00000000000b";
+const HELD: Array<[method: string, path: string, body?: unknown]> = [
+  // The criteria's page: its lists, the one version read against the runs, and the one write there can be in the whole console.
+  ["GET", `${OF}/fixed-lists?purpose=acceptance_criteria`], ["GET", `${OF}/fixed-lists/${LIST}/answers`],
+  ["POST", `${OF}/fixed-lists/${LIST}/agreement`, { criteria: `sha256:${"0".repeat(64)}` }],
+];
 
 interface Engine { port: number; calls: Array<{ line: string; at: number }>; kill: () => void }
 async function spawnEngine(): Promise<Engine> {
@@ -173,8 +178,10 @@ describe("while the backend takes every request a page of the records can make a
       const killed = await until(() => engine.calls.find((one) => one.line.startsWith("POST /api/scans/") && one.line.endsWith("/abort")), "the kill switch at the engine");
       expect(killed.at - pressed, "the kill switch").toBeLessThanOrEqual(STOP_BOUND_MS);
 
-      // Every one of them was held through all four.
-      expect([settled, front.holding()]).toEqual([0, HELD.length]);
+      // Every read was held through all four; and the write, but where the answer to it had begun: this server
+      // has its status then, which is no recording, and says so at once (outcome_unknown), holding nothing.
+      expect(settled).toBe(stall ? HELD.filter(([method]) => method !== "GET").length : 0);
+      if (!stall) expect(front.holding()).toBe(HELD.length);
       await call("PATCH", "/api/ai-control", { killSwitchEnabled: false });
     }, 60_000);
   }

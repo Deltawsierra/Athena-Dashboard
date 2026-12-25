@@ -1456,6 +1456,31 @@ Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
 `tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
 recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
 
+### What the runs are to meet: acceptance criteria
+
+`/authority/criteria` draws a deployment's acceptance criteria, each version by itself. One
+administrator writes them before a run; another agrees to them, and from then on they judge the
+runs made under them. Criteria are never edited: a change is a new version, drawn beside the one
+it follows. "The customer's own agreement is not recorded" is always shown. Asked for, a version is
+read against its runs: each criterion is met, not met or not known, with why and from which run,
+and there is no overall word.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/assurance/deployments/:uuid/fixed-lists?purpose=&offset=` | the lists, a page at a time, as Athena-Backend's bytes |
+| `GET .../fixed-lists/:list/answers` | one version, read against its answers and runs |
+| `POST .../acceptance-criteria` | an administrator writes criteria, or their next version |
+| `POST .../fixed-lists/:list/agreement` | another administrator agrees to one version, by its digest |
+
+What a criterion may ask is Athena-Backend's own table (`shared/acceptance-criteria.ts`), held to
+it by a recording. A write is sent once; one with no answer is said to be not known, and the
+criteria are read again.
+
+### Fixed lists
+
+`/authority/lists` draws the checklist and the fraud follow-through in the words Athena-Backend
+has in force, by version. While it has none it says so, and no draft is shown.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever
