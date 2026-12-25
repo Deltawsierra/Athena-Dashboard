@@ -1403,6 +1403,32 @@ Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-admin
 `tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
 `tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
+## No failed read takes a stop away
+
+A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever
+the page knows which thing they act on. What could not be read is said beside them.
+
+- **A deployment's Pause** is on its card, open or collapsed, and in the List view. While the
+  cards cannot be drawn whole, each deployment that was read is listed with its Pause alone;
+  while the list itself is not in hand, an administrator pauses one by its id
+  (`client/src/components/PausesApart.tsx`).
+- **A list last read keeps its controls.** A scan's Stop, a retest's Stop, a claim's moves and
+  an API key's Revoke stay when their list cannot be read again, which is said above them.
+- **None is disabled while its own request is out.** One that hangs is sent again by the next
+  press. That holds for a stop drafted or signed on the Failsafe console, and for withdrawing a
+  start.
+- **A session that could not be checked** at start-up, or was not answered in five seconds, is
+  not read as signed out: the kill switch is above the sign-in. It goes with whatever session
+  this browser holds, and this server decides: it takes the press from an administrator, and
+  answers anyone else with a refusal, which is shown with its reason.
+
+What may still hide one: the thing has ended, no Stop can reach it (the page then says what
+does), nothing was ever read of it, or the person's role. Each such condition is listed with
+its reason in `tests/no-control-of-a-stop-hangs-under-the-success-of-a-read.test.ts`, which
+reads the source and refuses any other;
+`tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx` fails each page's reads one at
+a time and presses each control.
+
 ## Known gaps
 
 - Scans started from the Athena and Penetration Testing pages start through

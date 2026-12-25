@@ -19,17 +19,34 @@ function apiUrl(path: string): string {
 export interface AuthState {
   authenticated: boolean;
   user: PublicUser | null;
+  /**
+   * Why whether anybody is signed in is not known: the check failed, or was not answered in
+   * CHECK_MS. Absent where the server said. It is not "nobody is signed in": what must not wait
+   * on knowing -- the kill switch -- is offered then (App.tsx).
+   */
+  unread?: string;
 }
 
+/** The longest the session's check is waited for before the page goes on without it. */
+export const CHECK_MS = 5_000;
+
 export async function checkAuth(): Promise<AuthState> {
+  const cut = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => { reject(new Error(`this server did not answer in ${CHECK_MS / 1000} s`)); cut.abort(); }, CHECK_MS);
+  });
   try {
-    const res = await fetch(apiUrl("/api/auth/check"), { credentials: "include" });
-    if (!res.ok) return { authenticated: false, user: null };
-    const data = (await res.json()) as { authenticated?: boolean; user?: PublicUser };
+    const res = await Promise.race([fetch(apiUrl("/api/auth/check"), { credentials: "include", signal: cut.signal }), late]);
+    // 401 is the server's own word that nobody is signed in.
+    if (!res.ok) return { authenticated: false, user: null, ...(res.status === 401 ? {} : { unread: `this server answered HTTP ${res.status}` }) };
+    const data = (await Promise.race([res.json(), late])) as { authenticated?: boolean; user?: PublicUser };
     return { authenticated: Boolean(data.authenticated), user: data.user ?? null };
-  } catch {
-    // Server unreachable is treated as signed out rather than a crash.
-    return { authenticated: false, user: null };
+  } catch (cause) {
+    // Server unreachable is treated as signed out rather than a crash, and said to be unread.
+    return { authenticated: false, user: null, unread: cause instanceof Error ? cause.message : String(cause) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
