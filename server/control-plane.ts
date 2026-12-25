@@ -49,11 +49,13 @@ import https from "node:https";
 import type { LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf, stopSentAgain, tooLargeWords, type AnswerBody } from "./answer-body";
 import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { currentReadSignal } from "./read-deadline";
 import { sameAddress } from "./same-address";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const URL_ENV = "ATHENA_FAILSAFE_URL";
 const USER_ENV = "ATHENA_FAILSAFE_USER";
@@ -82,6 +84,13 @@ export class ControlPlaneUnavailable extends Error {}
  * token -- which is raised before the request is sent.
  */
 export class ControlPlaneUnanswered extends ControlPlaneUnavailable {}
+
+/** Athena-Backend's answer to `what` was larger than this dashboard reads (server/answer-body.ts): none of it was used. */
+export class ControlPlaneAnswerTooLarge extends ControlPlaneUnavailable {
+  constructor(what: string) {
+    super(tooLargeWords("Athena-Backend", what));
+  }
+}
 
 /**
  * A call that goes as the signed-in person, who has no credential the backend
@@ -132,7 +141,7 @@ function personFailure(cause: unknown): unknown {
 /** The configured backend base URL with any trailing slash removed, or null. */
 export function baseUrl(): string | null {
   const raw = (process.env[URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {
@@ -156,13 +165,49 @@ let tokenInFlight: Promise<string> | null = null;
 /** Bumped by _resetForTests: a token obtained for an earlier generation is not cached. */
 let generation = 0;
 
-/** Quote at most the first `MAX_ERROR_BODY` bytes of a response body. */
+/** Quote at most the first `MAX_ERROR_BODY` characters of a response body: no more than MAX_ERROR_ANSWER_BYTES of it is read. */
 export async function body(response: Response): Promise<string> {
   try {
-    return withoutServiceToken(await response.text()).slice(0, MAX_ERROR_BODY);
+    return withoutServiceToken((await bodyOf(response, MAX_ERROR_ANSWER_BYTES)).text).slice(0, MAX_ERROR_BODY);
   } catch {
     return "";
   }
+}
+
+/**
+ * An answer's body as JSON; null when it is not JSON, or did not arrive whole.
+ * One too large to read is ControlPlaneAnswerTooLarge, never null: `what` it was
+ * the answer to is said with it.
+ */
+export async function jsonOf(response: Response, what = "this request"): Promise<unknown> {
+  let read: AnswerBody;
+  try {
+    read = await bodyOf(response);
+  } catch {
+    return null;
+  }
+  if (read.cut) throw new ControlPlaneAnswerTooLarge(what);
+  try {
+    return JSON.parse(read.text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SAFETY: what a stop's 2xx says, read by `read` -- or, when it was too large to
+ * read, what the same stop sent once more says (server/answer-body.ts
+ * stopSentAgain). When neither tells, what came of the stop is unknown and said
+ * as that: ControlPlaneUnavailable, never a stop taken and never one refused.
+ */
+export async function readStop<T>(first: Response, what: string, again: () => Promise<Response>, read: (response: Response) => Promise<T>): Promise<T> {
+  const { said } = await stopSentAgain(first, {
+    read, again,
+    tooLarge: (cause) => cause instanceof ControlPlaneAnswerTooLarge,
+    unknown: (why) => new ControlPlaneUnavailable(`${tooLargeWords("Athena-Backend", what)}: ${why}. ` +
+      "Whether this stop is in force is not known: read the state again, or send the stop again"),
+  });
+  return said;
 }
 
 /** Answers that carry no body: a Response made with one for them is refused. */
@@ -343,7 +388,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
     if (!response.ok) {
       throw new ControlPlaneUnavailable(`the Athena control plane answered ${response.status} to the refresh: ${await body(response)}`);
     }
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const payload = (await jsonOf(response, "the refresh")) as Record<string, unknown> | null;
     const access = payload && typeof payload.access === "string" && payload.access ? payload.access : null;
     if (!access) {
       throw new ControlPlaneUnavailable("the Athena control plane's refresh returned no access token");
@@ -391,7 +436,7 @@ async function signIn(base: string): Promise<Tokens> {
         `the Athena control plane answered ${response.status} when obtaining a token: ${await body(response)}`,
       );
     }
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const payload = (await jsonOf(response, "the sign-in")) as Record<string, unknown> | null;
     const access = payload && typeof payload.access === "string" ? payload.access : null;
     if (!access) {
       throw new ControlPlaneUnavailable("the Athena control plane returned no access token");

@@ -21,8 +21,10 @@ import type { LookupFunction } from "net";
 import * as settings from "./settings";
 import * as dnsCache from "./dns-cache";
 import { sameAddress } from "./same-address";
+import { MAX_ANSWER_BYTES, bodyOfMessage, tooLargeWords, type AnswerBody } from "./answer-body";
 import { readAcceptance, saysNothing, saysNotInForce, type StopAcceptance } from "@shared/stop-acceptance";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
+import { withoutBlanksAround, withoutTrailingSlashes } from "@shared/trim";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { coverageOf } from "@shared/scan-coverage";
 import type { LoadedModel } from "@shared/schema";
@@ -69,7 +71,9 @@ const MAX_ERROR_BODY = 500;
  * ran past about 330 characters no longer parsed, and a run the engine was
  * scanning was refused as an unread shape and stopped. Past this the rest is
  * never read, and the answer is let go: a body this long is not one either
- * engine sends, and it is read as the shape it then is (not JSON).
+ * engine sends, and it is read as the shape it then is (not JSON). It is also
+ * the most of a stop's own answer that is read (abortRun): both engines answer
+ * one in a few words.
  */
 const MAX_PARSE_BODY = 64 * 1024;
 
@@ -173,6 +177,13 @@ export class EngineUnavailable extends Error {}
  * was asked (a retest on engine main runs to its end whoever is waiting).
  */
 export class EngineTimedOut extends EngineUnavailable {}
+
+/** The engine's answer to `what` was larger than this dashboard reads (server/answer-body.ts): none of it was used. */
+export class EngineAnswerTooLarge extends EngineUnavailable {
+  constructor(what: string) {
+    super(tooLargeWords("the engine", what));
+  }
+}
 
 /**
  * The engine answered, and its answer was a refusal (a 4xx): it did not take
@@ -308,7 +319,7 @@ interface RunsNamed {
 function headerRunIds(response: EngineAnswer): string[] {
   const ids = response.headerValues("x-run-id")
     .flatMap((value) => value.split(","))
-    .map((part) => headerId(part.replace(/^[ \t]+|[ \t]+$/g, "")))
+    .map((part) => headerId(withoutBlanksAround(part)))
     .filter((one): one is string => one !== null);
   return ids.filter((one, at) => ids.indexOf(one) === at);
 }
@@ -411,7 +422,7 @@ function refusedBeforeSending(cause: unknown): boolean {
  * `status`, the text of the body, and a way to let the answer go.
  */
 export class EngineAnswer {
-  private reading: Promise<string> | null = null;
+  private reading: Promise<AnswerBody> | null = null;
   constructor(readonly status: number, private readonly res: http.IncomingMessage, private readonly req: http.ClientRequest) {
     // A connection closed mid-answer is an answer that could not be read: said by text(), never thrown here.
     res.on("error", () => undefined);
@@ -442,29 +453,12 @@ export class EngineAnswer {
 
   /**
    * The rest of the answer; rejects when the connection closed before it
-   * ended. `limit`: at most this many characters are read -- past it, the
-   * first `limit` are the answer, and the rest is never read (the answer is
-   * let go). Read once: a second call has what the first read.
+   * ended. At most `limit` bytes are read -- past it, the first `limit` are the
+   * answer, `cut` says so, and the rest is never read (the answer is let go).
+   * Read once: a second call has what the first read.
    */
-  text(limit = Number.POSITIVE_INFINITY): Promise<string> {
-    if (this.reading === null) {
-      this.reading = new Promise<string>((resolve, reject) => {
-        let raw = "";
-        let ended = false;
-        this.res.setEncoding("utf8");
-        this.res.on("data", (chunk: string) => {
-          if (ended) return;
-          raw += chunk;
-          if (raw.length > limit) {
-            ended = true;
-            resolve(raw.slice(0, limit));
-            this.release();
-          }
-        });
-        this.res.on("end", () => { if (!ended) { ended = true; resolve(raw); } });
-        this.res.on("close", () => { if (!ended) reject(new Error("the connection closed before the answer ended")); });
-      });
-    }
+  read(limit = MAX_ANSWER_BYTES): Promise<AnswerBody> {
+    if (this.reading === null) this.reading = bodyOfMessage(this.res, () => this.release(), limit);
     return this.reading;
   }
 
@@ -524,13 +518,13 @@ const MAX_REDIRECTS = 20;
 /**
  * The rest of an answer whose headers are in, or null when it did not arrive
  * within `ms` -- then the answer is let go: its connection is closed, so a
- * stalled answer holds no socket and no read.
+ * stalled answer holds no socket and no read. `cut`: it was longer than `limit`.
  */
-async function bodyWithin(response: EngineAnswer, ms: number, limit?: number): Promise<string | null> {
+async function bodyWithin(response: EngineAnswer, ms: number, limit = MAX_ANSWER_BYTES): Promise<AnswerBody | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); });
   try {
-    const read = response.text(limit).catch(() => null);
+    const read = response.read(limit).catch(() => null);
     const got = await Promise.race([read, late]);
     if (got === null) response.release();
     return got;
@@ -539,7 +533,7 @@ async function bodyWithin(response: EngineAnswer, ms: number, limit?: number): P
   }
 }
 
-/** An answer's JSON, read within engineTimeouts.bodyMs; throws when it did not arrive, or did not parse. */
+/** An answer's JSON, read within engineTimeouts.bodyMs; throws when it did not arrive, was too large to read, or did not parse. */
 async function jsonWithin(response: EngineAnswer, what: string): Promise<unknown> {
   const raw = await bodyWithin(response, engineTimeouts.bodyMs);
   if (raw === null) {
@@ -548,7 +542,14 @@ async function jsonWithin(response: EngineAnswer, what: string): Promise<unknown
       `${Math.round(engineTimeouts.bodyMs / 1000)} s, so it could not be read`,
     );
   }
-  return JSON.parse(raw) as unknown;
+  if (raw.cut) throw new EngineAnswerTooLarge(what);
+  return JSON.parse(raw.text) as unknown;
+}
+
+/** For a read that says itself why it has no answer: null -- but an answer too large to read is said as that. */
+function nullUnlessTooLarge(cause: unknown): null {
+  if (cause instanceof EngineAnswerTooLarge) throw cause;
+  return null;
 }
 
 /** A JSON answer as an object: a body that is not one is read as an empty object (every field then reads as absent). */
@@ -580,7 +581,7 @@ function baseUrl(): string | null {
   // shell to set a variable in, and a settings screen whose changes need one
   // is a settings screen that does not work.
   const raw = settings.get("engineUrl");
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {
@@ -836,7 +837,7 @@ function sendOnce(
 }
 
 async function body(response: EngineAnswer): Promise<string> {
-  return quoted((await bodyWithin(response, engineTimeouts.bodyMs)) ?? "");
+  return quoted((await bodyWithin(response, engineTimeouts.bodyMs, MAX_PARSE_BODY))?.text ?? "");
 }
 
 /**
@@ -846,7 +847,7 @@ async function body(response: EngineAnswer): Promise<string> {
  * never by `shown`.
  */
 async function errorBody(response: EngineAnswer): Promise<{ whole: string; shown: string }> {
-  const whole = (await bodyWithin(response, engineTimeouts.bodyMs, MAX_PARSE_BODY)) ?? "";
+  const whole = (await bodyWithin(response, engineTimeouts.bodyMs, MAX_PARSE_BODY))?.text ?? "";
   return { whole, shown: quoted(whole) };
 }
 
@@ -1161,9 +1162,10 @@ export async function startScan(request: ScanRequest, key?: string): Promise<Eng
   // `"ok"`, not JSON at all) is a shape this dashboard does not read, never
   // engine main's no-`answer` shape read with every field absent. A run its
   // X-Run-Id header names is stopped (routes.ts); none is looked for inside it.
-  const rawScan = await bodyWithin(response, engineTimeouts.bodyMs);
-  if (rawScan === null) {
-    const stalled = `the engine sent the headers of its answer to the scan (${response.status}) but not the rest within ` +
+  const scanBody = await bodyWithin(response, engineTimeouts.bodyMs);
+  if (scanBody === null || scanBody.cut) {
+    const stalled = scanBody !== null ? tooLargeWords("the engine", `the scan (${response.status})`)
+      : `the engine sent the headers of its answer to the scan (${response.status}) but not the rest within ` +
       `${Math.round(engineTimeouts.bodyMs / 1000)} s, so it could not be read`;
     // The engine took the start (its 2xx headers came): a run its X-Run-Id
     // header names is sent a stop, as any unread answer's is (routes.ts).
@@ -1175,6 +1177,7 @@ export async function startScan(request: ScanRequest, key?: string): Promise<Eng
     }
     throw new EngineUnavailable(stalled);
   }
+  const rawScan = scanBody.text;
   let readScan: unknown = undefined;
   let scanIsJson = true;
   try {
@@ -1661,7 +1664,7 @@ export async function activeRuns(): Promise<ActiveRun[]> {
       `the engine answered ${response.status} when asked for its active runs: ${await body(response)}`,
     );
   }
-  const payload = (await jsonWithin(response, "the list of active runs").catch(() => null)) as Record<string, unknown> | null;
+  const payload = (await jsonWithin(response, "the list of active runs").catch(nullUnlessTooLarge)) as Record<string, unknown> | null;
   const listed = payload && typeof payload === "object" ? payload.active : undefined;
   if (!Array.isArray(listed)) {
     throw new EngineUnavailable("the engine's answer did not carry a list of active runs");
@@ -1719,6 +1722,13 @@ export interface AbortOutcome {
    */
   answerUnread?: boolean;
   /**
+   * With `answerUnread`: the rest of the answer came, and was larger than this
+   * dashboard reads (MAX_PARSE_BODY). The stop was sent once more, and this says
+   * what became of that: what came of the stop is not known, so the run is
+   * never taken to have ended by it (routes.ts endedForDelete).
+   */
+  answerTooLarge?: string;
+  /**
    * The engine answered 404 "No such scan run": it has no run under this id --
    * it has ended and been forgotten, or never ran. Nothing was stopped, and
    * nothing is running under this id there. Definite about the run only when
@@ -1737,18 +1747,42 @@ export const NO_SUCH_RUN = "No such scan run";
  * Ask a running scan to stop. `written`, when given, is called once the stop's
  * request has been written whole to its connection (call): the kill switch
  * starts no store work of its own before then.
+ *
+ * SAFETY: a 2xx larger than this dashboard reads says nothing of the stop, so
+ * the stop is sent once more -- the engine takes one twice -- and waited for no
+ * longer than an answer's body is. Only a second 2xx that was read is the
+ * stop's answer. Anything else leaves it unknown (`answerTooLarge`): never a
+ * stop taken, and never one refused, as the first may have been taken.
  */
 export async function abortRun(runId: string, written?: () => void): Promise<AbortOutcome> {
+  const first = await stopOnce(runId, engineTimeouts.callMs, written);
+  if (first.answerTooLarge === undefined) return first;
+  let again: string;
+  try {
+    const second = await stopOnce(runId, engineTimeouts.abortBodyMs);
+    if (second.answerTooLarge === undefined && !second.answerUnread && (second.accepted || second.alreadyFinished || second.notInForce)) return second;
+    again = second.answerTooLarge !== undefined ? "that answer was too large as well"
+      : second.answerUnread ? "the rest of that answer did not arrive in time"
+        : second.unknownRun ? `the engine answered "${NO_SUCH_RUN}", which does not say what the first one did`
+          : "the engine did not take that one, which does not say what the first one did";
+  } catch (cause) {
+    again = `no answer came: ${cause instanceof Error ? cause.message : String(cause)}`;
+  }
+  return { ...first, answerTooLarge: `${first.answerTooLarge}. The stop was sent again, and ${again}` };
+}
+
+/** One stop sent, and its answer. `answerTooLarge` when that was larger than MAX_PARSE_BODY. */
+async function stopOnce(runId: string, timeoutMs: number, written?: () => void): Promise<AbortOutcome> {
   const response = await call(`/api/scans/${encodeURIComponent(runId)}/abort`, {
     method: "POST",
-  }, engineTimeouts.callMs, written);
+  }, timeoutMs, written);
   if (!response.ok) {
     // A 404 is read -- as a 2xx is, for at most engineTimeouts.abortBodyMs
     // and a few bytes -- for the engine's own "No such scan run". Every other
     // refusal's answer is let go at once, unread: its connection is closed
     // (EngineAnswer.release), so nothing of it holds a socket or a read.
     if (response.status === 404) {
-      const raw = await bodyWithin(response, engineTimeouts.abortBodyMs, 1024);
+      const raw = (await bodyWithin(response, engineTimeouts.abortBodyMs, 1024))?.text;
       response.release();
       let detail: unknown = null;
       try {
@@ -1771,13 +1805,17 @@ export async function abortRun(runId: string, written?: () => void): Promise<Abo
   // When it took the stop into force, by its own clock, from headers that came with the answer already in hand.
   const said = readAcceptance((name) => response.headerValues(name));
   const acceptance = saysNothing(said) ? {} : { acceptance: said };
-  const raw = await bodyWithin(response, engineTimeouts.abortBodyMs);
-  if (raw === null) {
+  const got = await bodyWithin(response, engineTimeouts.abortBodyMs, MAX_PARSE_BODY);
+  if (got === null || got.cut) {
     if (saysNotInForce(said, null)) {
       return { accepted: false, alreadyFinished: false, state: null, notInForce: { why: said.why }, ...acceptance };
     }
-    return { accepted: true, alreadyFinished: false, state: null, answerUnread: true, ...acceptance };
+    return {
+      accepted: true, alreadyFinished: false, state: null, answerUnread: true, ...acceptance,
+      ...(got === null ? {} : { answerTooLarge: tooLargeWords("the engine", `the stop (${response.status})`, MAX_PARSE_BODY) }),
+    };
   }
+  const raw = got.text;
   let payload: Record<string, unknown> | null = null;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -2184,9 +2222,10 @@ export async function retest(request: RetestRequest, key?: string): Promise<Rete
     }
     throw new EngineUnavailable(said);
   }
-  const rawRetest = await bodyWithin(response, engineTimeouts.bodyMs);
-  if (rawRetest === null) {
-    const stalled = `the engine sent the headers of its answer to a retest (${response.status}) but not the rest within ` +
+  const retestBody = await bodyWithin(response, engineTimeouts.bodyMs);
+  if (retestBody === null || retestBody.cut) {
+    const stalled = retestBody !== null ? tooLargeWords("the engine", `a retest (${response.status})`)
+      : `the engine sent the headers of its answer to a retest (${response.status}) but not the rest within ` +
       `${Math.round(engineTimeouts.bodyMs / 1000)} s, so it could not be read`;
     // A run its X-Run-Id header names is sent a stop, as any unread answer's
     // is (routes.ts); naming none, its slot is held (mayHaveStarted).
@@ -2197,6 +2236,7 @@ export async function retest(request: RetestRequest, key?: string): Promise<Rete
     }
     throw new EngineUnavailable(stalled);
   }
+  const rawRetest = retestBody.text;
   let read: unknown = undefined;
   let retestIsJson = true;
   try {
@@ -2282,7 +2322,7 @@ export async function retestRun(engineRunId: string): Promise<RetestAnswer> {
       `the engine answered ${response.status} when asked about retest run ${engineRunId}: ${await body(response)}`,
     );
   }
-  const payload = (await jsonWithin(response, `retest run ${engineRunId}`).catch(() => null)) as Record<string, unknown> | null;
+  const payload = (await jsonWithin(response, `retest run ${engineRunId}`).catch(nullUnlessTooLarge)) as Record<string, unknown> | null;
   if (!payload || typeof payload !== "object") {
     throw new EngineUnavailable(`the engine's answer about retest run ${engineRunId} could not be read`);
   }
