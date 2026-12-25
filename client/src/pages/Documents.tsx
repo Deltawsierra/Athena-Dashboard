@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
+import { DOCUMENT_TYPES, documentTypeKey, documentTypeOptions, documentTypesOf } from "@/lib/documentTypes";
 import { Plus, Search, Filter, FileText, Download, Trash2, Calendar, Pencil } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
@@ -125,7 +126,7 @@ export default function Documents() {
     const matchesSearch = doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          doc.description?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesClient = clientFilter === "all" || doc.clientId === clientFilter;
-    const matchesType = typeFilter === "all" || doc.documentType === typeFilter;
+    const matchesType = typeFilter === "all" || `type:${documentTypeKey(doc.documentType)}` === typeFilter;
     
     return matchesSearch && matchesClient && matchesType;
   });
@@ -144,8 +145,6 @@ export default function Documents() {
         return "outline";
     }
   };
-
-  const uniqueTypes = Array.from(new Set(documents.map(d => d.documentType)));
 
   if (isLoading) {
     return (
@@ -218,11 +217,9 @@ export default function Documents() {
                         <SelectValue placeholder="Select type" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="report">Report</SelectItem>
-                        <SelectItem value="contract">Contract</SelectItem>
-                        <SelectItem value="invoice">Invoice</SelectItem>
-                        <SelectItem value="test-results">Test Results</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        {DOCUMENT_TYPES.map((one) => (
+                          <SelectItem key={one.value} value={one.value}>{one.label}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -286,9 +283,10 @@ export default function Documents() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
-                  {uniqueTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type}
+                  {/* Prefixed, so a type recorded as "all" is not the choice above. */}
+                  {documentTypesOf(documents).map(({ key, label }) => (
+                    <SelectItem key={key} value={`type:${key}`}>
+                      {label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -441,11 +439,9 @@ export default function Documents() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="report">Report</SelectItem>
-                      <SelectItem value="contract">Contract</SelectItem>
-                      <SelectItem value="invoice">Invoice</SelectItem>
-                      <SelectItem value="test-results">Test Results</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      {documentTypeOptions(editingDocument.documentType).map((one) => (
+                        <SelectItem key={one.value} value={one.value}>{one.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
