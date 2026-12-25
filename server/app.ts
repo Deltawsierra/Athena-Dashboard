@@ -10,6 +10,7 @@ import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
 import { forgetPerson } from "./person-credential";
+import { sessionGone, sessionUsed } from "./session-cap";
 import { whyTheStoreFailed } from "./store-health";
 
 const SESSION_COOKIE = "athena.sid";
@@ -83,6 +84,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const destroy = store.destroy.bind(store);
   store.destroy = (sid: string, callback?: (err?: unknown) => void) => {
     forgetPerson(sid);
+    sessionGone(sid);
     return destroy(sid, callback);
   };
 
@@ -105,6 +107,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
     }),
   );
+
+  // Which of an account's sessions was used last: what its cap goes by (session-cap.ts). From memory, and never waited on.
+  app.use((req, _res, next) => {
+    if (req.session?.userId) sessionUsed(req.session.userId, req.sessionID);
+    next();
+  });
 
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false }));

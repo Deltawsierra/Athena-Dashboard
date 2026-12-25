@@ -1,5 +1,6 @@
 import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-query";
 import { noteUnreadableRows } from "@/lib/unreadableReads";
+import { signedOutFrom, type SignedOut } from "@shared/signed-out";
 import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableFromHeader, type UnreadableRows } from "@shared/unreadable-rows";
 
 // The page and the API are served from the same origin, in development and in
@@ -14,8 +15,9 @@ function getApiUrl(url: string): string {
 
 /** Raised on 401 so the app can send the user back to the login screen. */
 export class UnauthorizedError extends Error {
-  constructor() {
-    super("Your session has expired. Please sign in again.");
+  /** `why`: the server's own words, when it ended the session itself. */
+  constructor(why?: string) {
+    super(why ?? "Your session has expired. Please sign in again.");
     this.name = "UnauthorizedError";
   }
 }
@@ -80,11 +82,12 @@ export function scanStartFailureTitle(error: unknown): string {
   return "The scan did not start";
 }
 
-type UnauthorizedListener = () => void;
+type UnauthorizedListener = (signedOut: SignedOut | null) => void;
 const unauthorizedListeners = new Set<UnauthorizedListener>();
 
 /**
- * Be told when a request comes back 401.
+ * Be told when a request comes back 401, and why when the server ended the session
+ * itself (shared/signed-out.ts).
  *
  * UnauthorizedError was defined and thrown but never caught, so an expired
  * session left the app believing it was signed in: every screen rendered its
@@ -96,14 +99,14 @@ export function onUnauthorized(listener: UnauthorizedListener): () => void {
   return () => unauthorizedListeners.delete(listener);
 }
 
-function notifyUnauthorized(): void {
-  unauthorizedListeners.forEach((listener) => listener());
+function notifyUnauthorized(signedOut: SignedOut | null): void {
+  unauthorizedListeners.forEach((listener) => listener(signedOut));
 }
 
 /** The server's answer to an account that must change its password (server/auth.ts). */
 export const PASSWORD_CHANGE_REQUIRED = "password change required"; // pragma: allowlist secret
 
-const passwordChangeListeners = new Set<UnauthorizedListener>();
+const passwordChangeListeners = new Set<() => void>();
 
 /**
  * Be told when a request comes back 403 `{"error":"password change required"}`:
@@ -111,7 +114,7 @@ const passwordChangeListeners = new Set<UnauthorizedListener>();
  * install found still on a legacy default), and the app shows the
  * change-password screen.
  */
-export function onPasswordChangeRequired(listener: UnauthorizedListener): () => void {
+export function onPasswordChangeRequired(listener: () => void): () => void {
   passwordChangeListeners.add(listener);
   return () => passwordChangeListeners.delete(listener);
 }
@@ -119,8 +122,9 @@ export function onPasswordChangeRequired(listener: UnauthorizedListener): () => 
 export async function throwIfResNotOk(res: Response): Promise<void> {
   if (res.ok) return;
   if (res.status === 401) {
-    notifyUnauthorized();
-    throw new UnauthorizedError();
+    const signedOut = signedOutFrom(await res.clone().json().catch(() => null));
+    notifyUnauthorized(signedOut);
+    throw new UnauthorizedError(signedOut?.message);
   }
   if (res.status === 403) {
     const refusal = (await res.clone().json().catch(() => null)) as { error?: unknown } | null;

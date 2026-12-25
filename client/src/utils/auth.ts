@@ -1,4 +1,5 @@
 import type { PublicUser } from "@shared/schema";
+import { signedOutFrom, type SignedOut } from "@shared/signed-out";
 
 /**
  * Session-based authentication.
@@ -19,6 +20,8 @@ function apiUrl(path: string): string {
 export interface AuthState {
   authenticated: boolean;
   user: PublicUser | null;
+  /** Why this browser is not signed in, when the server ended its session itself. */
+  signedOut?: SignedOut | null;
 }
 
 export async function checkAuth(): Promise<AuthState> {
@@ -26,7 +29,7 @@ export async function checkAuth(): Promise<AuthState> {
     const res = await fetch(apiUrl("/api/auth/check"), { credentials: "include" });
     if (!res.ok) return { authenticated: false, user: null };
     const data = (await res.json()) as { authenticated?: boolean; user?: PublicUser };
-    return { authenticated: Boolean(data.authenticated), user: data.user ?? null };
+    return { authenticated: Boolean(data.authenticated), user: data.user ?? null, signedOut: signedOutFrom(data) };
   } catch {
     // Server unreachable is treated as signed out rather than a crash.
     return { authenticated: false, user: null };

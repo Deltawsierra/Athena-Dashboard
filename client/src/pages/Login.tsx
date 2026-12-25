@@ -7,12 +7,16 @@ import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
 import { login } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
+import type { SignedOut } from "@shared/signed-out";
+import { timeOf } from "@/components/OwedPauses";
 
 interface LoginProps {
   onAuthenticated: (user: PublicUser) => void;
+  /** Why the server ended the session this browser had, when it did so itself. */
+  signedOut?: SignedOut | null;
 }
 
-export default function Login({ onAuthenticated }: LoginProps) {
+export default function Login({ onAuthenticated, signedOut = null }: LoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -80,6 +84,12 @@ export default function Login({ onAuthenticated }: LoginProps) {
         </div>
 
         <StoreNotice signedIn={false} className="mb-6 rounded-lg border px-3" />
+
+        {signedOut !== null && (
+          <p role="status" className="mb-6 p-3 rounded-lg border border-sev-medium/50 text-sm" data-testid="text-signed-out">
+            {signedOut.message} This was at {timeOf(signedOut.at)}.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (

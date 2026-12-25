@@ -5,6 +5,7 @@ import { storage } from "./storage-unified";
 import type { ApiKey, User } from "@shared/schema";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
+import { endedByCap } from "./session-cap";
 import { patiently } from "./store-protocol";
 
 declare module "express-session" {
@@ -47,6 +48,9 @@ declare global {
 async function loadSessionUser(req: Request): Promise<User | undefined> {
   const id = req.session?.userId;
   if (!id) return loadApiKeyUser(req);
+  // Ended because its account signed in at one place too many (session-cap.ts): it authorises nothing but a stop
+  // still on its way (sessionUser).
+  if (endedByCap(req.sessionID) !== null) return undefined;
 
   const user = await storage.getUser(id);
   // What the record says now is what the directory holds from now on.
@@ -423,10 +427,13 @@ export function isStopRequest(req: Request): boolean {
  * role is the account's now (the directory above), falling back to the one
  * the session signed in with only for an account this process has never
  * noted -- which a session held in this process's memory store always has.
+ * Null too for a session its account's cap ended, once the stops of a console
+ * that did not know it yet have had their time (session-cap.ts). What asks here
+ * authorises a stop, and nothing else.
  */
 export function sessionUser(req: Request): { id: string; role: string | null } | null {
   const id = req.session?.userId;
-  if (!id) return null;
+  if (!id || endedByCap(req.sessionID)?.stopsStillGo === false) return null;
   const known = accounts.get(id);
   if (known === null) return null;
   if (known !== undefined) return known.isActive ? { id, role: known.role } : null;
@@ -547,6 +554,18 @@ export const requirePasswordChanged: RequestHandler = (req, res, next) => {
   next();
 };
 
+/** 401, and why when the server ended the session itself; a stop is told that it was not sent. */
+export function refuseNotSignedIn(req: Request, res: import("express").Response): void {
+  const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
+  if (ended === null) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+  const notSent = req.method !== "GET" && isStopFromTheRequest(req) ? "This was not sent, and nothing was stopped. " : "";
+  const signedOut = { ...ended.signedOut, message: `${notSent}${ended.signedOut.message}` };
+  res.status(401).json({ message: signedOut.message, signedOut });
+}
+
 /** Rejects the request with 401 unless a live, active account is behind it. */
 export const requireAuth: RequestHandler = (req, res, next) => {
   // A stop with a session is authorised from it. One presented with an API key
@@ -566,7 +585,7 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   loadSessionUser(req)
     .then((user) => {
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseNotSignedIn(req, res);
         return;
       }
       next();
@@ -615,7 +634,7 @@ const adminFromAccount: RequestHandler = (req, res, next) => {
   loadSessionUser(req)
     .then((user) => {
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseNotSignedIn(req, res);
         return;
       }
       // The role comes from the account as it is now, not as it was at login.
@@ -682,7 +701,7 @@ export function requireAdminUnlessStop(kindOf: (req: Request) => Promise<StopKin
         return;
       }
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseNotSignedIn(req, res);
         return;
       }
       if (user.role !== "admin") {

@@ -146,6 +146,12 @@ seconds of there being room. Where the accounts cannot be read at all, nobody si
 in, and the answer names what still stops without the console: the `mythos-failsafe`
 CLI, and the engine's own key.
 
+An account may hold 50 sessions at once (`server/session-cap.ts`). Signed in once
+more, it loses the one it used least recently, never one of another account's and
+never the one that has just signed in. The console that is ended goes to its sign-in
+page and says why. Its Stops, pauses and kill switch still go for two minutes, since
+it looks signed in until its next read; nothing else of it does.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |

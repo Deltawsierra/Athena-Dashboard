@@ -5,6 +5,7 @@ import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
 import { heldInMemory } from "./held-in-memory";
+import { endedByCap, sessionCap, signedInOnceMore } from "./session-cap";
 import { storeHealth, untilItSaves, whyTheStoreFailed } from "./store-health";
 import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
@@ -15,6 +16,7 @@ import {
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp,
   asTheSessionHoldsIt,
   learnApiKeys, noteApiKey, noteApiKeyRevoked,
+  refuseNotSignedIn,
 } from "./auth";
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
@@ -33,7 +35,7 @@ import { citingChainsHandler } from "./citing-chains";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
-import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
+import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
@@ -3537,9 +3539,11 @@ export function registerRoutes(app: Express): void {
   });
 
   // ==== AUTHENTICATION (public) ====
-  /** Record that an account signed in or out, in the background: a line that cannot be written is said in the log, and refuses nobody. */
-  const logSession = (action: "login" | "logout", who: { userId: string; ipAddress: string | null }): void => {
-    const written = (async () => storage.createActivityLog({ action, entityType: "user", entityId: who.userId, details: null, ...who }))();
+  /** Record that an account signed in or out, or had a session ended, in the background: a line that cannot be written is said in the log, and refuses nobody. */
+  const logSession = (
+    action: "login" | "logout" | "session_ended", who: { userId: string; ipAddress: string | null }, details: Record<string, unknown> | null = null,
+  ): void => {
+    const written = (async () => storage.createActivityLog({ action, entityType: "user", entityId: who.userId, details, ...who }))();
     written.catch((cause: unknown) => {
       console.error(`[auth] the ${action} of account ${who.userId} could not be recorded (it went on): ${cause instanceof Error ? cause.message : String(cause)}`);
     });
@@ -3645,6 +3649,13 @@ export function registerRoutes(app: Express): void {
       // SAFETY: a record of the sign-in, not a condition of it. Waited for, its failure on a full disk refused the
       // sign-in, and with it every Stop, pause and kill switch of whoever was signing in.
       logSession("login", { userId: user.id, ipAddress: req.ip ?? null });
+      // Past its cap, the account's least recently used session ends (session-cap.ts): its stops still go for a while,
+      // and its sign-in to Athena-Backend ends now.
+      for (const { sid, lastUsedAt } of signedInOnceMore(user.id, req.sessionID, (gone) => req.sessionStore.destroy(gone))) {
+        forgetPerson(sid);
+        logSession("session_ended", { userId: user.id, ipAddress: req.ip ?? null },
+          { why: "the account's cap on sessions", cap: sessionCap.perAccount, lastUsedAt: new Date(lastUsedAt).toISOString() });
+      }
 
       res.json({ user: publicUser(user) });
     }),
@@ -3666,6 +3677,11 @@ export function registerRoutes(app: Express): void {
   app.get(
     "/api/auth/check",
     asyncHandler(async (req, res) => {
+      const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
+      if (ended !== null) {
+        res.json({ authenticated: false, signedOut: ended.signedOut });
+        return;
+      }
       if (req.session?.userId) {
         const stored = await storage.getUser(req.session.userId);
         const user = stored && stored.isActive ? asTheSessionHoldsIt(req, stored) : undefined;
@@ -3811,7 +3827,7 @@ export function registerRoutes(app: Express): void {
           check.end(ended);
         }
         if (!account || !account.isActive) {
-          res.status(401).json({ message: "Authentication required" });
+          refuseNotSignedIn(req, res);
           return;
         }
         if (ended !== "right") {
@@ -6226,7 +6242,7 @@ export function registerRoutes(app: Express): void {
               "account's key needs it. Nothing was revoked; try again.",
           });
         }
-        if (!account) return void res.status(401).json({ message: "Authentication required" });
+        if (!account) return void refuseNotSignedIn(req, res);
         if (account.role !== "admin") return void res.status(403).json({ message: "Admin role required" });
       }
     }

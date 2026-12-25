@@ -39,6 +39,7 @@ import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
+import type { SignedOut } from "@shared/signed-out";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -108,6 +109,8 @@ function App() {
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<PublicUser | null>(null);
+  // Why this browser was signed out, when the server ended its session itself: said on the sign-in page.
+  const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
 
   // Apply the theme before anything renders so the login screen is themed too.
   useEffect(() => {
@@ -119,6 +122,7 @@ function App() {
     void checkAuth().then((state) => {
       if (cancelled) return;
       setUser(state.user);
+      setSignedOut(state.signedOut ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
     return () => {
@@ -131,8 +135,10 @@ function App() {
   // empty list, which reads as lost data rather than as a lost session.
   useEffect(
     () =>
-      onUnauthorized(() => {
+      onUnauthorized((why) => {
         queryClient.clear();
+        // Every read of a page is refused at once: one that says nothing of it takes no reason back.
+        setSignedOut((known) => why ?? known);
         setUser(null);
         setStatus("anonymous");
         setLocation("/login");
@@ -165,6 +171,7 @@ function App() {
   const handleAuthenticated = useCallback(
     (nextUser: PublicUser) => {
       setUser(nextUser);
+      setSignedOut(null);
       setStatus("authenticated");
       setLocation("/dashboard");
     },
@@ -191,7 +198,7 @@ function App() {
       </div>
     );
   } else if (!user) {
-    content = <Login onAuthenticated={handleAuthenticated} />;
+    content = <Login onAuthenticated={handleAuthenticated} signedOut={signedOut} />;
   } else if (mustChangePassword(user)) {
     // Before anything else. The kill switch is on this screen for an admin:
     // nothing that stops a scan waits on the password being changed.
