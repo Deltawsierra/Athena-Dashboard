@@ -170,7 +170,9 @@ The flag is read at build time: a build made without it cannot show the sample
 figures, and the bundler drops them from it entirely. With it on, each affected page carries a banner and
 every affected panel carries the label "Sample data — not from your
 environment". The sample figures live only in `client/src/sample/`; pages reach
-them through `@/sample`, whose accessors refuse when sample mode is off.
+them through `@/sample`, whose accessors refuse when sample mode is off. Of the
+authority screens, the reach map and the chains screen (one observed effect and
+the chains that cite it) draw their sample in place of a deployment's records.
 
 ### Seeded sample rows (demo installs only)
 

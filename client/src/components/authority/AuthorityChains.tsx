@@ -24,7 +24,10 @@ import { RECONCILIATION_CANNOT_COMPARE } from "@shared/observed-effect";
 import { Absent, Chip, Count, Digest, Fact, NotInHand, Section, ToolName, UnreadableRows, VerdictChip, When, served, unreadableIn, type Tone } from "./parts";
 import type { AuthorityChain, AuthorityChains, ChainHop, ChainNode, ConsequentialEffect } from "./types";
 import { CitingChainsControl } from "./CitingChains";
-import { ObservedEffectsSection } from "./ObservedEffects";
+import { ObservedEffectsSection, ObservedEffectsView } from "./ObservedEffects";
+import { SamplePanelLabel } from "@/sample";
+import type { CitingChains } from "@shared/citing-chains";
+import type { ChainOutcomes } from "@shared/observed-effect";
 
 export { VerdictChip } from "./parts";
 
@@ -421,6 +424,42 @@ export default function AuthorityChainsScreen({ deployment }: { deployment: stri
             open={outcomeId !== null && open === outcomeId}
             onToggle={() => setOpen(open === outcomeId ? null : outcomeId)}
           />
+        )}
+      />
+    </div>
+  );
+}
+
+// ---- the sample screen ----
+
+export interface SampleEffects {
+  deployment: string;
+  page: ChainOutcomes;
+  citing: CitingChains;
+}
+
+/** The sample: one observed effect and the chains that cite it, drawn by the views a real read is drawn by. Nothing is read. */
+export function AuthorityChainsSampleScreen({ figures }: { figures: SampleEffects }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-4" data-testid="effects-sample">
+      <p className="text-[13px] text-muted-foreground" data-testid="sample-effects-scope">
+        The sample holds one observed effect and the chains that cite it. The list of recorded chains has no sample, and the
+        reach map draws its one sample path for either chain.
+      </p>
+      <ObservedEffectsView
+        data={figures.page}
+        citing={(outcomeId) => (
+          <>
+            <SamplePanelLabel />
+            <CitingChainsControl
+              deployment={figures.deployment}
+              outcomeId={outcomeId}
+              open={open}
+              onToggle={() => setOpen(!open)}
+              sample={figures.citing}
+            />
+          </>
         )}
       />
     </div>
