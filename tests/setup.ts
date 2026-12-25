@@ -1,5 +1,3 @@
-import { vi } from "vitest";
-
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
 /**
@@ -22,12 +20,11 @@ process.env.ATHENA_INITIAL_ADMIN_PASSWORD = TEST_ADMIN_PASSWORD;
 /**
  * A page test (one that runs in jsdom) waits five seconds for what it expects, set here
  * once, where the library's own second was missed on a busy machine. The test's own limit
- * is past that, so a wait that fails says what it waited for and is not cut as a test that
- * ran too long. A server test has neither, and the wall-clock phase keeps both as they
- * were: a bound there is the test (vitest.config.ts).
+ * (vitest.config.ts) is past that, so a wait that fails says what it waited for and is not
+ * cut as a test that ran too long. The wall-clock phase keeps the library's second: a
+ * bound there is the test.
  */
 if (typeof document !== "undefined" && import.meta.env.MODE !== "timing") {
   const { configure } = await import("@testing-library/react");
   configure({ asyncUtilTimeout: 5_000 });
-  vi.setConfig({ testTimeout: 20_000 });
 }
