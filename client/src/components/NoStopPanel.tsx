@@ -19,7 +19,9 @@
  * this dashboard's engine key could not read (the engine answered 404 to the
  * first direct read; the server marks the row `stop: "backend"`, owner decision
  * 7): a Stop sent from here would not reach the run, so none is offered until
- * a direct read succeeds. Athena-Backend's own Stop on the scan's record reaches
+ * a direct read succeeds -- but among the running scans, where both ways to stop
+ * it are, beside this (`besideStops`, components/BackendStops.tsx).
+ * Athena-Backend's own Stop on the scan's record reaches
  * it, and so do the failsafes. The kill switch sends it a stop by id all the
  * same, and mirrors that stop into the backend's record.
  */
@@ -37,10 +39,12 @@ import type { PublicUser } from "@shared/schema";
  * is given the links; anyone else is told to ask an admin. Until the session is
  * read, the page does not know, and says so as it does for anyone else.
  */
-export default function NoStopPanel({ className, testId, variant = "failsafe" }: {
+export default function NoStopPanel({ className, testId, variant = "failsafe", besideStops = false }: {
   className?: string;
   testId?: string;
   variant?: "failsafe" | "backend";
+  /** The `backend` variant beside both ways to stop it (components/BackendStops.tsx), and not in place of one. */
+  besideStops?: boolean;
 }) {
   const { data: session } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({
     queryKey: ["/api/auth/check"],
@@ -57,12 +61,23 @@ export default function NoStopPanel({ className, testId, variant = "failsafe" }:
         <>
           <p className="flex items-center gap-2 font-semibold text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            No direct Stop reaches this scan
+            {besideStops ? "A direct Stop may not reach this scan" : "No direct Stop reaches this scan"}
           </p>
           <p className="mt-1" data-testid="text-no-stop-backend">
             Athena-Backend started this run with its own engine key, and this dashboard&apos;s key could not read it
-            (the engine answered 404 to the first direct read), so a Stop sent from here would not reach it. It may
-            still be running. Athena-Backend&apos;s Stop on this scan&apos;s record reaches it: ask for it there.{" "}
+            (the engine answered 404 to the first direct read), so{" "}
+            {besideStops ? (
+              <>
+                the engine may answer a direct Stop as if there were no such run. It may still be running.
+                Athena-Backend&apos;s own Stop reaches it. Each is asked by its button below, the direct one asks for
+                both, and neither waits for the other.
+              </>
+            ) : (
+              <>
+                a Stop sent from here would not reach it. It may still be running. Athena-Backend&apos;s Stop on this
+                scan&apos;s record reaches it: ask for it there.
+              </>
+            )}{" "}
             {admin ? (
               <>
                 The{" "}

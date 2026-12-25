@@ -374,7 +374,7 @@ export function endOtherSessions(
  * is slow, or a database that is locked or failing, must not stand between a
  * stop and what it stops.
  *
- *   - a scan's Stop, and a retest's Stop;
+ *   - a scan's Stop, to the engine or to Athena-Backend, and a retest's Stop;
  *   - engaging the kill switch (a PATCH whose body sets `killSwitchEnabled:
  *     true`). Only the switch itself is authorised from memory: any other
  *     field sent with it is authorised from the account, after the stops are
@@ -408,7 +408,7 @@ export function endOtherSessions(
  */
 export function isStopRequest(req: Request): boolean {
   const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
-  if (req.method === "POST" && /^\/api\/(scans|retests)\/[^/]+\/abort$/i.test(path)) return true;
+  if (req.method === "POST" && /^\/api\/((scans|retests)\/[^/]+\/abort|scans\/[^/]+\/backend-stop)$/i.test(path)) return true;
   if (req.method === "PATCH" && /^\/api\/ai-control$/i.test(path)) {
     const body = req.body && typeof req.body === "object" ? (req.body as { killSwitchEnabled?: unknown }) : {};
     return body.killSwitchEnabled === true;

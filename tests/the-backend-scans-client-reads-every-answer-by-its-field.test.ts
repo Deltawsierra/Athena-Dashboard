@@ -450,7 +450,8 @@ describe("the record", () => {
 describe("the stop mirror", () => {
   it("presents the failsafe service token and is taken on it, with no person's credential", async () => {
     const outcome = await persons.runAsPerson(null, () => client.mirrorStop(SCAN, "stopped from the Athena page"));
-    expect(outcome).toEqual({ mirrored: true, via: "stop credential", status: 200, detail: "" });
+    // Taken; and, apart from that, what the backend said of its own stop of the run.
+    expect(outcome).toEqual({ mirrored: true, via: "stop credential", status: 200, detail: "", stop: { state: "delivered", detail: "had already ended" } });
     const sent = backend.seen.filter((one) => one.path === `/api/pentest/scans/${SCAN}/stop/`);
     expect(sent).toHaveLength(1);
     expect(sent[0].by).toBe("service token");

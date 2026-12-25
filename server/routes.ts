@@ -970,9 +970,31 @@ async function mirrorStopToBackend(
     : outcome.answerUnread ? "the engine answered the stop 2xx and the rest of its answer was not read"
       : outcome.notInForce ? outcome.detail
       : `the engine did not accept the stop (${outcome.detail})`;
-  const reason = `${pressed}: ${answered}`;
+  await askBackendToStop(who, test, backendScanId, `${pressed}: ${answered}`, via);
+}
+
+/**
+ * Ask Athena-Backend for its own stop of a scan it launched, record what it
+ * said on the row and in the log, and answer with it. Never throws. The
+ * reading keeps what the backend said of the run's stop -- carried out, or
+ * still owed -- apart from whether it took the request: a stop it owes is not
+ * one that has happened.
+ */
+async function askBackendToStop(
+  who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "backend_stop",
+): Promise<BackendMirrorReading> {
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
-  const reading: BackendMirrorReading = { at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail };
+  const reading: BackendMirrorReading = {
+    at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail, stop: mirror.stop ?? null,
+  };
+  void recordBackendStop(who, test, backendScanId, reason, via, mirror, reading);
+  return reading;
+}
+
+/** The records of that: on the row, and in the log. After the answer, and awaited by nothing. */
+async function recordBackendStop(
+  who: Who, test: { id: string }, backendScanId: string, reason: string, via: string, mirror: backendScans.MirrorOutcome, reading: BackendMirrorReading,
+): Promise<void> {
   try {
     // Onto the row as it is when the write lands, in one storage step -- the
     // live poll and the collect watch write its findings too, and a read taken
@@ -991,6 +1013,7 @@ async function mirrorStopToBackend(
       entityId: test.id,
       details: {
         backendScanId, via, reason, mirrored: mirror.mirrored, credential: mirror.via, status: mirror.status,
+        ...(mirror.stop ? { stop: mirror.stop.state } : {}),
         ...(mirror.detail ? { detail: mirror.detail } : {}),
       },
       ...who,
@@ -2053,7 +2076,8 @@ const FAILSAFE_RECOVER_ACTIONS = new Set(["resume", "release"]);
 type KillSwitchClass = { kind: "stop" | "command" } | null;
 
 function killSwitchClass(method: string, fullPath: string, body: unknown): KillSwitchClass {
-  if (method === "POST" && /^\/api\/scans\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
+  // A scan's Stop, sent to the engine; and Athena-Backend's own of the same scan.
+  if (method === "POST" && /^\/api\/scans\/[^/]+\/(abort|backend-stop)$/i.test(fullPath)) return { kind: "stop" };
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
@@ -4805,9 +4829,21 @@ export function registerRoutes(app: Express): void {
         .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
     };
 
+    // SAFETY: a run this dashboard's key could never read is, as far as is known, reached only by Athena-Backend's own
+    // stop. That is asked for in this same turn, after the engine's is on its way: a second way to stop waits for no
+    // first, and an engine that never answers held it back for as long as this waits for one. It holds nothing here
+    // either: this route answers as the engine did, and what the backend said is on the row (askBackendToStop).
+    const onlyAtBackend = stoppedOnlyAtBackend(test.findings) ? backendScanIdOf(test.findings) : null;
+    const mirror = (stopped: StopOutcome): void => {
+      if (onlyAtBackend === null) void mirrorStopToBackend(who, test, stopped, "stop");
+    };
     let outcome: engine.AbortOutcome;
     try {
-      outcome = await engine.abortRun(runId);
+      const sent = engine.abortRun(runId);
+      if (onlyAtBackend !== null) {
+        void askBackendToStop(who, test, onlyAtBackend, "the scan's own Stop on the Athena dashboard, sent to the engine at the same moment", "stop");
+      }
+      outcome = await sent;
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
         res.status(503).json({ error: cause.message });
@@ -4816,7 +4852,7 @@ export function registerRoutes(app: Express): void {
         // Decision 6, after the answer and never awaited by it: the backend's
         // record of the stop asked for -- and the backend's own stop, which
         // may reach a run this dashboard could not.
-        void mirrorStopToBackend(who, test, unreached, "stop");
+        mirror(unreached);
         return;
       }
       throw cause;
@@ -4845,7 +4881,7 @@ export function registerRoutes(app: Express): void {
       });
       // As above: the records of a stop asked for, after the answer, never awaited by it.
       recordFailedStop(stopOutcome);
-      void mirrorStopToBackend(who, test, stopOutcome, "stop");
+      mirror(stopOutcome);
       return;
     }
     const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
@@ -4866,7 +4902,27 @@ export function registerRoutes(app: Express): void {
     // Decision 6: the stop's record at the backend -- after the engine's answer
     // has gone out and the stop's own record is written; never awaited by this
     // answer, which has already been sent, and never on the path of the next.
-    void mirrorStopToBackend(who, test, stopOutcome, "stop");
+    mirror(stopOutcome);
+  }));
+
+  /**
+   * Athena-Backend's own Stop of a scan it launched, by itself: the way that
+   * reaches a run this dashboard's engine key cannot, asked for beside the
+   * direct Stop above and waiting for nothing of it. A stop like any other: from
+   * the session in memory, under an engaged kill switch, with the stop's own
+   * credential. It answers what the backend said -- carried out, or owed -- and
+   * never that the run has ended.
+   */
+  app.post("/api/scans/:testId/backend-stop", asyncHandler(async (req, res) => {
+    const test = storage.peekTest(req.params.testId) ?? (await patiently(storage.getTest(req.params.testId)));
+    if (!test) return notFound(res, "Test");
+    const backendScanId = backendScanIdOf(test.findings);
+    if (backendScanId === null) {
+      return void res.status(409).json({ error: "Athena-Backend did not start this scan, so it has no stop of its own for it: use the scan's Stop." });
+    }
+    const said = await askBackendToStop(actor(req), test, backendScanId, "Athena-Backend's own Stop, asked for on the Athena dashboard", "backend_stop");
+    if (!said.mirrored) return void res.status(502).json({ error: `Athena-Backend did not take the stop: ${said.detail}`, readAt: said.at });
+    res.json({ asked: true, state: said.stop?.state ?? null, detail: said.stop?.detail ?? null, readAt: said.at });
   }));
 
   /**

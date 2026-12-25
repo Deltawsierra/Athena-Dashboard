@@ -535,10 +535,14 @@ Two preconditions when deploying:
    the tenant of the key that launched it. The key this dashboard polls and
    stops with (`ATHENA_ENGINE_KEY`) must see the runs the backend's key starts.
    If the first direct read of a new run answers 404, the row is marked
-   `stop: "backend"`: no direct Stop is offered, and the page names what
-   reaches the run -- the backend's own Stop on the scan's record, the kill
-   switch (which sends the stop by id and mirrors it into the record) and the
-   failsafes. The first direct read that succeeds clears the mark and brings
+   `stop: "backend"`, and the page names what reaches the run -- the backend's
+   own Stop on the scan's record, the kill switch (which sends the stop by id
+   and mirrors it into the record) and the failsafes. Among the running scans
+   it has two Stops: the backend's own (`POST /api/scans/:testId/backend-stop`)
+   and the direct one, which asks the engine and the backend in the same
+   moment. Neither waits for the other, and the row says what each answered; a
+   stop the backend took and still owes is said as owed. No other screen offers
+   a Stop for it. The first direct read that succeeds clears the mark and brings
    the Stop back. Such a row is not left "running" for ever either: once the
    engine's 404 to its reads stands -- five reads in a row over at least
    thirty seconds (`notKnown` in `server/routes.ts`; one 404 is an engine that
