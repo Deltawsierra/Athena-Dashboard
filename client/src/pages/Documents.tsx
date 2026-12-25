@@ -362,7 +362,7 @@ export default function Documents() {
 
                     <div className="flex-1 space-y-3">
                       <div>
-                        <h3 className="text-lg font-semibold mb-1 line-clamp-2" data-testid={`text-title-${doc.id}`}>
+                        <h3 className="text-lg font-semibold mb-1 break-words" data-testid={`text-title-${doc.id}`}>
                           {doc.title}
                         </h3>
                         <Badge variant={getTypeColor(doc.documentType)} data-testid={`badge-type-${doc.id}`}>
@@ -371,7 +371,7 @@ export default function Documents() {
                       </div>
 
                       {doc.description && (
-                        <p className="text-sm text-muted-foreground line-clamp-3" data-testid={`text-description-${doc.id}`}>
+                        <p className="text-sm text-muted-foreground line-clamp-3" title={doc.description ?? undefined} data-testid={`text-description-${doc.id}`}>
                           {doc.description}
                         </p>
                       )}

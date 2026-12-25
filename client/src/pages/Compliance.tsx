@@ -174,7 +174,7 @@ export default function Compliance() {
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
 
       {/* stats -- live from the ASVS mapping */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1520px]:grid-cols-5">
         <StatCard layout="tile" label={`ASVS ${version} Requirements`} value={count((v) => v.summary.total)} icon={Layers} />
         <StatCard layout="tile" label="Tested" value={count((v) => v.summary.tested)} icon={FileCheck2} />
         <StatCard layout="tile" label="Open Gaps" value={count((v) => v.summary.failing)} icon={AlertTriangle} accent="high" />
@@ -182,7 +182,7 @@ export default function Compliance() {
         <StatCard layout="tile" label="Tests Considered" value={count((v) => v.testsConsidered)} icon={Box} />
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 min-[1404px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <GlassCard hover={false}>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -289,10 +289,10 @@ export default function Compliance() {
             ) : (
               <ul className="space-y-2.5">
                 {gaps.map((g) => (
-                  <li key={g.requirement.id} className="flex items-center gap-2.5">
+                  <li key={g.requirement.id} className="flex items-baseline gap-2.5">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-sev-high" />
                     <span className="text-[12px] font-medium text-foreground">{g.requirement.id}</span>
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{g.requirement.section}</span>
+                    <span className="min-w-0 flex-1 break-words text-[12px] text-muted-foreground">{g.requirement.section}</span>
                   </li>
                 ))}
               </ul>

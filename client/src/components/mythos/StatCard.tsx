@@ -66,7 +66,7 @@ export default function StatCard({
       <>
         <Ring icon={icon} accent={accent} />
         <div className="min-w-0">
-          <p className="athena-label">{label}</p>
+          <p className="athena-label break-words">{label}</p>
           <p className="mt-1 flex items-baseline gap-2">
             <span className="athena-figure text-[30px] font-semibold leading-none text-foreground">{value}</span>
             {delta && <Delta {...delta} />}
@@ -97,8 +97,8 @@ export default function StatCard({
   return (
     <GlassCard hover={false} className={cn("flex flex-col", className)} data-testid={testId}>
       {tag && <div className="mb-3">{tag}</div>}
-      <div className="flex items-start justify-between">
-        <p className="athena-label max-w-[8rem] leading-tight">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="athena-label min-w-0 max-w-[8rem] break-words leading-tight">{label}</p>
         <Ring icon={icon} accent={accent} />
       </div>
       <p className="mt-3 flex items-baseline gap-3">

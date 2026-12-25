@@ -207,12 +207,12 @@ export default function DeletionManagement() {
                             key={item.id}
                             initial={{ opacity: 0, x: -10 }}
                             animate={{ opacity: 1, x: 0 }}
-                            className="flex items-center justify-between p-3 rounded-lg border hover-elevate"
+                            className="flex items-center justify-between gap-3 p-3 rounded-lg border hover-elevate"
                             data-testid={`item-${category.type}-${item.id}`}
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium truncate">{category.getName(item)}</p>
-                              <p className="text-sm text-muted-foreground truncate">
+                              <p className="font-medium break-words">{category.getName(item)}</p>
+                              <p className="text-sm text-muted-foreground break-words">
                                 {category.getDescription(item)}
                               </p>
                             </div>

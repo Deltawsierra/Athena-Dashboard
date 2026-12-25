@@ -296,7 +296,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel className="truncate">{username}</DropdownMenuLabel>
+                <DropdownMenuLabel className="truncate" title={username}>{username}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* Admins only, as in the rail: the route is registered for nobody else. */}
                 {isAdmin && (

@@ -342,6 +342,25 @@
 }
 
 /* ---------------------------------------------------------------------- */
+/* A table wider than its card                                             */
+/* ---------------------------------------------------------------------- */
+
+/* It scrolls sideways, and its bar stays drawn: without one, a column past the
+   edge reads as a column that is not there. */
+.overflow-x-auto::-webkit-scrollbar {
+  height: 10px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: hsl(var(--surface-2) / 0.6);
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.6);
+  border-radius: 5px;
+}
+
+/* ---------------------------------------------------------------------- */
 /* Motion                                                                  */
 /* ---------------------------------------------------------------------- */
 

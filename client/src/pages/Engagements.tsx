@@ -169,7 +169,7 @@ function ScanRow({ scan }: { scan: RecordScan }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 border-t border-border/40 py-3" data-testid={`record-scan-${scan.uuid}`}>
       <div className="min-w-0 space-y-1">
-        <p className="athena-mono truncate text-[13px] text-foreground" data-testid="text-scan-target">{scan.targetUrl ?? "—"}</p>
+        <p className="athena-mono break-all text-[13px] text-foreground" data-testid="text-scan-target">{scan.targetUrl ?? "—"}</p>
         <p className="text-[12px] text-muted-foreground" data-testid="text-scan-outcome">{outcomeOf(scan)}</p>
         <p className="text-[11px] text-muted-foreground/80">
           {scan.engineRunId !== null && scan.status !== "pending" ? `${engineRunRef(scan.engineRunId)} · ` : ""}

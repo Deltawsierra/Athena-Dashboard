@@ -644,7 +644,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
       <Divider variant="astrolabe" className="mt-5" />
 
       {/* headline metrics */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {model.metrics.map((m) => (
           <StatCard
             key={m.key}
@@ -692,7 +692,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
       )}
 
       {/* posture / trend / env */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[360px_minmax(0,1fr)_360px]">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] min-[1440px]:grid-cols-[360px_minmax(0,1fr)_360px]">
         <Panel id="posture" title="Overall Risk Posture" sample={sample}>
           {"pct" in model.posture ? (
             <>
@@ -807,7 +807,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
               {model.coverage.rows.map((p) => (
                 <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <span className="min-w-0">
-                    <span className="block truncate text-[13px] text-muted-foreground">{p.name}</span>
+                    <span className="block break-words text-[13px] text-muted-foreground">{p.name}</span>
                     {p.detail && <span className="block text-[11px] text-muted-foreground/80">{p.detail}</span>}
                   </span>
                   {p.pct === null || p.rate === null ? (
@@ -848,8 +848,8 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
               {model.attention.rows.map((a) => (
                 <li key={a.name} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-foreground">{a.name}</p>
-                    <p className="truncate text-[12px] text-muted-foreground">{a.note}</p>
+                    <p className="break-words text-[13px] font-medium text-foreground">{a.name}</p>
+                    <p className="break-words text-[12px] text-muted-foreground">{a.note}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     {a.sev && <SeverityPill severity={a.sev} />}
@@ -895,7 +895,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                 <li key={r.name} className="flex items-center gap-3">
                   <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span className="w-12 shrink-0 text-[12px] text-muted-foreground">{r.date}</span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{r.name}</span>
+                  <span className="min-w-0 flex-1 break-words text-[13px] text-foreground">{r.name}</span>
                   <span className="shrink-0 text-[11px] text-muted-foreground">{r.findings} findings</span>
                   <SeverityPill severity={r.sev} />
                 </li>
@@ -913,8 +913,8 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                 <li key={i} className="flex items-center gap-3">
                   <span className="w-4 shrink-0 text-[12px] font-medium text-muted-foreground">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-foreground">{o.t}</span>
-                    {o.meta && <span className="block truncate text-[11px] text-muted-foreground">{o.meta}</span>}
+                    <span className="line-clamp-2 break-words text-[13px] text-foreground" title={o.t}>{o.t}</span>
+                    {o.meta && <span className="block break-words text-[11px] text-muted-foreground">{o.meta}</span>}
                   </span>
                   <SeverityPill severity={o.sev} />
                 </li>
