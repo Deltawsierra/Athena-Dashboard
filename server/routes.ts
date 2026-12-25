@@ -2460,8 +2460,11 @@ const ALLOWED_ORIGINS = new Set<string>([]);
  *
  * There was none: 200 failed sign-ins in seven seconds all answered 401 and the
  * account still worked afterwards. Failures are counted per address and
- * username; a successful sign-in clears the counter. Changing one's own
- * password checks the current one under a counter of its own.
+ * username, and per address alone. A successful sign-in clears the first, its
+ * own name's, and never the second: one account whose password is known would
+ * otherwise buy fifty more guesses at every other name, as often as it signed
+ * in. Changing one's own password checks the current one under a counter of its
+ * own.
  *
  * A failure is a password that was wrong. Every attempt used to be counted as
  * one before its password was checked, so ten sign-ins the store could not
@@ -2510,8 +2513,9 @@ function failuresCounted(key: string, now: number): number {
 }
 
 /**
- * How a password check ended. "wrong" is counted; "right" clears the count;
- * "not_checked" -- the store or the hash failed first -- is neither.
+ * How a password check ended. "wrong" is counted under every key; "right"
+ * clears the count of a name's own key, and is no failure of any; "not_checked"
+ * -- the store or the hash failed first -- is neither.
  */
 type PasswordCheckEnd = "right" | "wrong" | "not_checked";
 
@@ -2523,7 +2527,7 @@ type PasswordCheckEnd = "right" | "wrong" | "not_checked";
  * ends the check it was given exactly once, however the check went.
  */
 function beginPasswordCheck(
-  places: ReadonlyArray<{ key: string; limit: number }>, now: number,
+  places: ReadonlyArray<{ key: string; limit: number; everyName?: true }>, now: number,
 ): { refused: "failures" | "at_once" } | { end: (how: PasswordCheckEnd) => void } {
   if (places.some(({ key, limit }) => failuresCounted(key, now) >= limit)) return { refused: "failures" };
   if (places.some(({ key, limit }) => failuresCounted(key, now) + (passwordChecks.get(key) ?? 0) >= limit)) {
@@ -2533,12 +2537,13 @@ function beginPasswordCheck(
   return {
     // The failure is counted in the turn that gives the place back: no attempt finds the place free and the failure uncounted.
     end: (how) => {
-      for (const { key } of places) {
+      for (const { key, everyName } of places) {
         const others = (passwordChecks.get(key) ?? 1) - 1;
         if (others > 0) passwordChecks.set(key, others);
         else passwordChecks.delete(key);
         if (how === "wrong") recordLoginFailure(key, now);
-        else if (how === "right") loginFailures.delete(key);
+        // An address's count holds other names' failures, which one good password says nothing of.
+        else if (how === "right" && !everyName) loginFailures.delete(key);
       }
     },
   };
@@ -3500,7 +3505,7 @@ export function registerRoutes(app: Express): void {
       // distinct usernames from one address never engaged the throttle and
       // each attempt still paid for a key derivation.
       const check = beginPasswordCheck([
-        { key, limit: LOGIN_MAX_FAILURES }, { key: byAddress, limit: LOGIN_MAX_FAILURES_PER_ADDRESS },
+        { key, limit: LOGIN_MAX_FAILURES }, { key: byAddress, limit: LOGIN_MAX_FAILURES_PER_ADDRESS, everyName: true },
       ], now);
       if ("refused" in check) {
         res.status(429).json({

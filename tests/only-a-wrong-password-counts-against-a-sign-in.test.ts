@@ -119,6 +119,28 @@ describe("an attempt that is not a wrong password", () => {
   });
 });
 
+describe("a sign-in that goes through", () => {
+  it("clears its own name's failures, and none of the address's: one good account buys no more guesses at others", async () => {
+    const checks = vi.spyOn(storage, "validateUser");
+    // Forty-nine wrong passwords, each for a name of its own, then the one account whose password is known.
+    for (let i = 0; i < 49; i += 1) expect((await wrong(`guessed-${i}`)).status).toBe(401);
+    expect((await right()).status).toBe(200);
+    expect((await wrong("guessed-49")).status).toBe(401);
+    // Fifty wrong ones from this address, the good one between them counted as nothing.
+    checks.mockClear();
+    expect((await wrong("guessed-50")).status).toBe(429);
+    expect((await right()).status, "the address is blocked, whatever is sent from it").toBe(429);
+    expect(checks).not.toHaveBeenCalled();
+  });
+
+  it("starts its own name's count again", async () => {
+    for (let i = 0; i < 9; i += 1) expect((await wrong()).status).toBe(401);
+    expect((await right()).status).toBe(200);
+    for (let i = 0; i < 9; i += 1) expect((await wrong()).status).toBe(401);
+    expect((await right()).status).toBe(200);
+  });
+});
+
 describe("changing one's own password has a count of its own", () => {
   const change = (agent: ReturnType<typeof request.agent>, currentPassword: string, newPassword: string) =>
     agent.post("/api/auth/change-password").send({ currentPassword, newPassword });
