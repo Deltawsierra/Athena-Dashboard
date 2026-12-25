@@ -6,6 +6,7 @@ import path from "node:path";
 
 import type { IStorage } from "../server/storage";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
+import { LOCK_TURN_MS } from "./helpers/hold-the-write-lock";
 
 /**
  * `updateTestWith` -- how a scan row's findings are written by the writers
@@ -141,7 +142,7 @@ describe("a test row changed from the row as it lands, with another dashboard on
     const { id } = await aRow();
     const other = new Database(dbPath);
     try {
-      other.pragma("busy_timeout = 0");
+      other.pragma(`busy_timeout = ${LOCK_TURN_MS}`);
       // Another dashboard on the file writes the row's record and holds the lock.
       other.exec("BEGIN IMMEDIATE");
       other.prepare("UPDATE tests SET findings = ? WHERE id = ?").run(JSON.stringify({ runId: "run-1", backend: { status: "stopped" } }), id);

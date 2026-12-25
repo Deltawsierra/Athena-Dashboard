@@ -198,7 +198,7 @@ describe("control screens do not show a failed read as a safe state", () => {
     );
   });
 
-  it("Assurance: a registry that failed hides the views, rather than drawing deployments without it", async () => {
+  it("Assurance: a registry that failed hides the views, and lists each deployment for its Pause alone, with nothing of its findings", async () => {
     const client = mount(<Assurance />, [
       [["/api/assurance/status"], { configured: true, reachable: true, authorized: true, url: "https://cp", detail: "ok" }],
       [["/api/assurance/deployments"], [{
@@ -216,8 +216,10 @@ describe("control screens do not show a failed read as a safe state", () => {
         /Could not load the findings: source failed/,
       ),
     );
-    // The deployment is not drawn as if it had no findings.
-    expect(text()).not.toMatch(/checkout/);
+    // The deployment is named for its Pause, a stop, and is not drawn as if it had no findings: no count, no card, no table.
+    expect(screen.getByTestId("pauses-apart").textContent).toContain("checkout");
+    expect(text()).not.toMatch(/\d+ (finding|open gap|asset)|Deployments under assurance|Depends on/);
+    expect(screen.queryByRole("button", { name: /checkout/ })).toBeNull();
   });
 
   it("Failsafe: status, counts and activity are unknown, not zero or quiet", async () => {

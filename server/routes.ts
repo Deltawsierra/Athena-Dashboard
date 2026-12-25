@@ -4,9 +4,13 @@ import { Readable } from "node:stream";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
-import { storeHealth, whyTheStoreFailed } from "./store-health";
+import { heldInMemory } from "./held-in-memory";
+import { endedByCap, sessionCap, signedInOnceMore } from "./session-cap";
+import { FailedSignIns } from "./failed-sign-ins";
+import { _forgetTriesForTests, placeOf, takeTurn, type HowItEnded } from "./sign-in-pace";
+import { storeHealth, untilItSaves, whyTheStoreFailed } from "./store-health";
 import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
-import { patiently } from "./store-protocol";
+import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
   requireAuth, requireAdmin, requireAdminUnlessStop, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
@@ -14,6 +18,7 @@ import {
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp,
   asTheSessionHoldsIt,
   learnApiKeys, noteApiKey, noteApiKeyRevoked,
+  refuseNotSignedIn,
 } from "./auth";
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
@@ -33,7 +38,7 @@ import { citingChainsHandler } from "./citing-chains";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
-import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
+import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
@@ -961,16 +966,67 @@ async function mirrorStopToBackend(
   // row marked `stop: "backend"` -- the key could never read the run -- it is
   // not: the backend's own stop is what reaches it, so the mirror goes.
   if (outcome.unknownRun === true && !stoppedOnlyAtBackend(test.findings)) return;
-  const pressed = via === "stop" ? "the scan's own Stop on the Athena dashboard"
-    : via === "kill_switch" ? "the Athena dashboard's kill switch"
-      : "the scan's deletion on the Athena dashboard, which stops its run first";
   const answered = acceptedStop(outcome) ? "the engine accepted the stop"
     : outcome.answerUnread ? "the engine answered the stop 2xx and the rest of its answer was not read"
       : outcome.notInForce ? outcome.detail
       : `the engine did not accept the stop (${outcome.detail})`;
-  const reason = `${pressed}: ${answered}`;
+  await askBackendToStop(who, test, backendScanId, `${STOPPED_BY[via]}: ${answered}`, via);
+}
+
+/** What sent a scan its stop, as the backend's record of it says. */
+const STOPPED_BY = {
+  stop: "the scan's own Stop on the Athena dashboard",
+  kill_switch: "the Athena dashboard's kill switch",
+  delete: "the scan's deletion on the Athena dashboard, which stops its run first",
+} as const;
+
+/**
+ * Of these scans, whose stops were just sent to the engine, ask Athena-Backend for
+ * its own of each this dashboard's key could never read (`stop: "backend"`), in
+ * the same turn. `asked` takes each: asked once, and not mirrored again after.
+ *
+ * SAFETY: such a run is reached, as far as is known, only by the backend's own
+ * stop, and a second way to stop waits for no first: asked after the engine had
+ * answered, it was held back by an engine that never did for as long as this
+ * waits for one. It holds nothing either: called after the engine's stops are on
+ * their way, awaited by nothing, and its records are written only once
+ * `mayRecord` has settled.
+ */
+function askWhereOnlyTheBackendCan(
+  who: Who, tests: Array<{ id: string; findings: unknown }>, asked: Set<string>, via: keyof typeof STOPPED_BY, mayRecord?: Promise<unknown>,
+): void {
+  for (const test of tests) {
+    const backendScanId = stoppedOnlyAtBackend(test.findings) ? backendScanIdOf(test.findings) : null;
+    if (backendScanId === null || asked.has(test.id)) continue;
+    asked.add(test.id);
+    void askBackendToStop(who, test, backendScanId, `${STOPPED_BY[via]}, sent to the engine at the same moment`, via, mayRecord);
+  }
+}
+
+/**
+ * Ask Athena-Backend for its own stop of a scan it launched, record what it
+ * said on the row and in the log, and answer with it. Never throws. The
+ * reading keeps what the backend said of the run's stop -- carried out, or
+ * still owed -- apart from whether it took the request: a stop it owes is not
+ * one that has happened. Its records wait for `mayRecord`, when it is given; the
+ * answer does not.
+ */
+async function askBackendToStop(
+  who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "backend_stop",
+  mayRecord?: Promise<unknown>,
+): Promise<BackendMirrorReading> {
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
-  const reading: BackendMirrorReading = { at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail };
+  const reading: BackendMirrorReading = {
+    at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail, stop: mirror.stop ?? null,
+  };
+  void Promise.resolve(mayRecord).then(() => recordBackendStop(who, test, backendScanId, reason, via, mirror, reading));
+  return reading;
+}
+
+/** The records of that: on the row, and in the log. After the answer, and awaited by nothing. */
+async function recordBackendStop(
+  who: Who, test: { id: string }, backendScanId: string, reason: string, via: string, mirror: backendScans.MirrorOutcome, reading: BackendMirrorReading,
+): Promise<void> {
   try {
     // Onto the row as it is when the write lands, in one storage step -- the
     // live poll and the collect watch write its findings too, and a read taken
@@ -989,6 +1045,7 @@ async function mirrorStopToBackend(
       entityId: test.id,
       details: {
         backendScanId, via, reason, mirrored: mirror.mirrored, credential: mirror.via, status: mirror.status,
+        ...(mirror.stop ? { stop: mirror.stop.state } : {}),
         ...(mirror.detail ? { detail: mirror.detail } : {}),
       },
       ...who,
@@ -1002,11 +1059,15 @@ async function mirrorStopToBackend(
 /**
  * Mirror the stops the kill switch or a delete sent, one row each, after every
  * stop's answer went out (afterAnswer). `rows` are the tests as the route held
- * them -- a delete's rows are gone from storage by then. Never awaited by
- * them; never throws.
+ * them -- a delete's rows are gone from storage by then. Not those the backend
+ * was `asked` about as they were sent (askWhereOnlyTheBackendCan). Never awaited
+ * by them; never throws.
  */
-function mirrorStopsToBackend(who: Who, stops: ScanStop[], via: "kill_switch" | "delete", rows: Array<{ id: string; findings: unknown }> = []): void {
+function mirrorStopsToBackend(
+  who: Who, stops: ScanStop[], via: "kill_switch" | "delete", asked: ReadonlySet<string>, rows: Array<{ id: string; findings: unknown }> = [],
+): void {
   for (const stop of stops) {
+    if (asked.has(stop.testId)) continue;
     void (async () => {
       const test = rows.find((one) => one.id === stop.testId) ?? storage.peekTest(stop.testId) ?? (await patiently(storage.getTest(stop.testId)));
       if (test) await mirrorStopToBackend(who, test, stop, via);
@@ -1368,6 +1429,8 @@ function stopEverythingRunning(
 ): {
   swept: Promise<{ stops: RecordedStops; engineRuns: EngineSweep; records: KillSwitchRecord[] }>;
   storeMayWrite: Promise<void>;
+  /** The scans whose own stop the backend was asked for as this sent theirs (askWhereOnlyTheBackendCan). */
+  askedAtBackend: ReadonlySet<string>;
 } {
   // This press's own store work waits for its stops to leave, but for at most STOPS_LEAVE_WAIT_MS from now.
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1432,7 +1495,8 @@ function stopEverythingRunning(
   const stopScan = async ({ test, runId }: { test: Test; runId: string }): Promise<ScanStop> => {
     const recorded = test.findings as Record<string, unknown>;
     const target = typeof recorded.target === "string" ? recorded.target : null;
-    const outcome = await sendAbort(runId);
+    // As the scan's own Stop reads it: "No such scan run" is no end for a run this key could never read (scanStopOutcome).
+    const outcome = scanStopOutcome(test.findings, await sendAbort(runId));
     records.push(() => writeStopRecord(who, { runId, target, testId: test.id }, "kill_switch", outcome));
     return { testId: test.id, runId, target, ...outcome };
   };
@@ -1445,6 +1509,12 @@ function stopEverythingRunning(
   // or STOPS_LEAVE_WAIT_MS after the press -- waited out however long the store takes (patiently): a read refused
   // for its time would leave a scan only the database records without its stop.
   const engineRead = settle(engine.activeRuns());
+  const askedAtBackend = new Set<string>();
+  // What the backend answers is recorded when the flag may be: once every stop sent has left.
+  let mayBeWritten!: () => void;
+  const recordsMayBeWritten = new Promise<void>((settle) => { mayBeWritten = settle; });
+  const askBackend = (tests: Test[]) => askWhereOnlyTheBackendCan(who, runningScansOf(tests).map((one) => one.test), askedAtBackend, "kill_switch", recordsMayBeWritten);
+  askBackend(peeked ?? []);
   const rowsRead = stopsLeftOrWaitOver().then(() => settle(new Promise<Test[]>((read) => read(patiently(storage.getAllTests())))));
 
   // Each run the engine lists that no stop named yet, as soon as the list is in.
@@ -1471,13 +1541,15 @@ function stopEverythingRunning(
   // and never only once it failed. Each is claimed against the stops already
   // sent, so a run the memory list or the engine's list reached first is not
   // sent a second stop, and the engine's sweep skips what this sent.
-  const rowStopsSent: Promise<{ answered: Promise<ScanStop[]> }> = rowsRead.then((rows) => ({
-    answered: rows.ok ? Promise.all(runningScansOf(rows.value).filter((one) => claim(one.runId)).map(stopScan)) : Promise.resolve([]),
-  }));
+  const rowStopsSent: Promise<{ answered: Promise<ScanStop[]> }> = rowsRead.then((rows) => {
+    const answered = rows.ok ? Promise.all(runningScansOf(rows.value).filter((one) => claim(one.runId)).map(stopScan)) : Promise.resolve([]);
+    if (rows.ok) askBackend(rows.value);
+    return { answered };
+  });
   const rowStops: Promise<ScanStop[]> = rowStopsSent.then((sent) => sent.answered);
   // The flag's write: once the database's scans were sent their stops, and every stop sent by then has left --
   // or STOPS_LEAVE_WAIT_MS after the press.
-  const storeMayWrite = rowStopsSent.then(stopsLeftOrWaitOver, stopsLeftOrWaitOver).then(() => clearTimeout(leaveTimer));
+  const storeMayWrite = rowStopsSent.then(stopsLeftOrWaitOver, stopsLeftOrWaitOver).then(() => { clearTimeout(leaveTimer); mayBeWritten(); });
 
   const answered = (async () => {
     // Every stop has been sent; wait for their answers.
@@ -1556,7 +1628,7 @@ function stopEverythingRunning(
       };
     return { stops, engineRuns, records };
   })();
-  return { swept: answered, storeMayWrite };
+  return { swept: answered, storeMayWrite, askedAtBackend };
 }
 
 /**
@@ -1566,14 +1638,18 @@ function stopEverythingRunning(
  * told the engine nothing. The run went on against the customer's system,
  * and with the row went its Stop (the abort route answered 404) and the kill
  * switch's view of it. So each run is sent a stop first, and a row is deleted
- * only once the engine has accepted its stop.
+ * only once the engine has accepted its stop. `asked` takes those the backend was
+ * asked to stop itself as theirs were sent: what it says of them deletes nothing.
  */
-function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: unknown; status: string }>): Promise<ScanStop[]> {
-  return Promise.all(tests.flatMap((test) => {
-    // By any id a stop can address exactly, blank-looking ones included.
+function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: unknown; status: string }>, asked: Set<string>): Promise<ScanStop[]> {
+  // By any id a stop can address exactly, blank-looking ones included.
+  const running = tests.flatMap((test) => {
     const runId = unfinishedStopIdOf(test);
-    return runId === null ? [] : [stopScan(req, test, runId, "delete")];
-  }));
+    return runId === null ? [] : [{ test, runId }];
+  });
+  const stops = Promise.all(running.map(({ test, runId }) => stopScan(req, test, runId, "delete")));
+  askWhereOnlyTheBackendCan(actor(req), running.map((one) => one.test), asked, "delete");
+  return stops;
 }
 
 /**
@@ -2051,7 +2127,8 @@ const FAILSAFE_RECOVER_ACTIONS = new Set(["resume", "release"]);
 type KillSwitchClass = { kind: "stop" | "command" } | null;
 
 function killSwitchClass(method: string, fullPath: string, body: unknown): KillSwitchClass {
-  if (method === "POST" && /^\/api\/scans\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
+  // A scan's Stop, sent to the engine; and Athena-Backend's own of the same scan.
+  if (method === "POST" && /^\/api\/scans\/[^/]+\/(abort|backend-stop)$/i.test(fullPath)) return { kind: "stop" };
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
@@ -2158,10 +2235,30 @@ const STOPS_LEAVE_WAIT_MS = 1_000;
  * (its own, once stored -- from then on the stored row decides, so another
  * dashboard's disengage is honoured -- or a later disengage's). An engage
  * whose flag could not be stored stays engaged here (`notStored` says why)
- * until a disengage is stored from this dashboard: its writes are refused,
- * though another dashboard does not see it, and a restart forgets it.
+ * until it is, by itself, as soon as the store takes a write (keepStoring), or
+ * a disengage is stored from this dashboard: meanwhile its writes are refused,
+ * though another dashboard does not see it, and a restart forgets it, which
+ * the log says as the process ends (held-in-memory.ts).
+ *
+ * SAFETY: never the reverse. Only an engage is written again; a disengage that
+ * could not be stored is refused, and one not known to be stored is followed
+ * by the engage it did not end (writeAIControl).
  */
-const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | null } = { engaged: false, seq: 0, notStored: null };
+const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | null; at: Date; who: Who } = {
+  engaged: false, seq: 0, notStored: null, at: new Date(0), who: { userId: null, ipAddress: null },
+};
+/** The last engage stored after its press could not be: when each was, while the stored row is still the one it wrote. */
+let killSwitchStoredLate: { pressedAt: Date; storedAt: Date } | null = null;
+/** Tests shorten these: how long until the flag is first written again, and the most between two tries (each doubles it). */
+export const killSwitchStoreTiming = { retryMs: 1_000, retryMostMs: 5_000 };
+
+/** The switch is engaged in this process's memory, and its flag not stored: said as the process ends, if it still is then. */
+function heldEngaged(seq: number, at: Date, who: Who, notStored: string | null): void {
+  Object.assign(killSwitchMemory, { engaged: true, seq, at, who, notStored });
+  killSwitchStoredLate = null;
+  heldInMemory("kill switch", () => `the kill switch, engaged at ${killSwitchMemory.at.toISOString()}: its flag was never stored` +
+    `${killSwitchMemory.notStored === null ? "" : ` (${killSwitchMemory.notStored})`}; engage it again on the server that starts next`);
+}
 
 /** Whether this dashboard holds the switch engaged in memory (a press whose flag is not stored yet, or could not be). */
 export function killSwitchEngagedInMemory(): boolean {
@@ -2260,13 +2357,9 @@ function trackStart(kind: StartTicket["kind"]): RequestHandler {
  * engaged in memory (unless a later write of the flag already overtook this
  * press), and every start in flight is marked.
  */
-function pressKillSwitch(seq: number, flagWrittenLaterThan: (seq: number) => boolean): KillPress {
+function pressKillSwitch(seq: number, who: Who, flagWrittenLaterThan: (seq: number) => boolean): KillPress {
   const press = aPress(seq);
-  if (!flagWrittenLaterThan(seq)) {
-    killSwitchMemory.engaged = true;
-    killSwitchMemory.seq = Math.max(killSwitchMemory.seq, seq);
-    killSwitchMemory.notStored = null;
-  }
+  if (!flagWrittenLaterThan(seq)) heldEngaged(Math.max(killSwitchMemory.seq, seq), new Date(), who, null);
   startsInFlight.forEach((ticket) => { ticket.press = press; });
   return press;
 }
@@ -2276,7 +2369,9 @@ function killSwitchFlagStored(seq: number): void {
   if (killSwitchMemory.engaged && seq >= killSwitchMemory.seq) {
     killSwitchMemory.engaged = false;
     killSwitchMemory.notStored = null;
+    heldInMemory("kill switch", null);
   }
+  killSwitchStoredLate = null;
 }
 
 /** An engage's flag could not be stored: it stays engaged in memory, and this says why. */
@@ -2482,136 +2577,69 @@ function hasChanges(data: object): boolean {
 const ALLOWED_ORIGINS = new Set<string>([]);
 
 /**
- * Login throttling.
- *
- * There was none: 200 failed sign-ins in seven seconds all answered 401 and the
- * account still worked afterwards. Failures are counted per address and
- * username, and per address alone. A successful sign-in clears the first, its
- * own name's, and never the second: one account whose password is known would
- * otherwise buy fifty more guesses at every other name, as often as it signed
- * in. Changing one's own password checks the current one under a counter of its
- * own.
- *
- * A failure is a password that was wrong. Every attempt used to be counted as
- * one before its password was checked, so ten sign-ins the store could not
- * answer locked out the right password for a quarter of an hour. The count
- * cannot simply wait for the check: the hash runs off the loop
- * (server/password.ts), so many attempts can be mid-check at once, and a burst
- * would all be let in before the first of them had failed. So each check in
- * flight holds one of the same places a failure does (passwordChecks), from
- * before it is awaited until it is answered (beginPasswordCheck): however many
- * arrive at once, no more are checked than the limit less the failures counted.
+ * Password checks. How fast one account's may be tried from one address is
+ * sign-in-pace.ts. Each is a slow hash (password.ts), run off the loop, so how
+ * many run at once for one address is bounded here: past that a try is told to
+ * come back in a second, whatever it is for, and none of it is counted.
  */
-const LOGIN_MAX_FAILURES = 10;
-// Higher than the per-username limit: several people can share one address.
-const LOGIN_MAX_FAILURES_PER_ADDRESS = 50;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const loginFailures = new Map<string, { count: number; first: number }>();
-/** Password checks begun and not answered yet, under the same keys. Holds no more than there are requests in flight. */
-const passwordChecks = new Map<string, number>();
+const CHECKS_AT_ONCE_PER_ADDRESS = 50;
+const checksOut = new Map<string, number>();
 
-function loginKey(req: Request, username: string): string {
-  // Not lowercased. The account lookup is case sensitive, so folding here let
-  // an attacker who knew only the lowercase spelling of a username lock the
-  // real account out by failing ten times against a casing that does not exist.
-  return `${req.ip ?? "unknown"}|${username}`;
-}
+/** The account's name is not lowercased: the lookup is case sensitive, and a casing no account has must not slow the one that has. */
+const signInKey = (req: Request, username: string): string => `${placeOf(req.ip)}|${username}`;
+/** One's current password, checked to change it, is paced apart: failed sign-ins as a person never keep them from it. */
+const changePasswordKey = (req: Request, username: string): string => `change|${signInKey(req, username)}`;
 
-/** A second bucket, per address only, so a spray across usernames is bounded. */
-function addressKey(req: Request): string {
-  return `addr|${req.ip ?? "unknown"}`;
-}
-
-/** A bucket of its own for one's current password, checked to change it: failed sign-ins as a person never keep them from it. */
-function changePasswordKey(req: Request, username: string): string {
-  return `change|${loginKey(req, username)}`;
-}
-
-/** The failures counted under a key in the window; 0 once the window has passed. */
-function failuresCounted(key: string, now: number): number {
-  const entry = loginFailures.get(key);
-  if (!entry) return 0;
-  if (now - entry.first > LOGIN_WINDOW_MS) {
-    loginFailures.delete(key);
-    return 0;
-  }
-  return entry.count;
+/** Not now: when it may be sent again, for a person and for whatever sends it (`Retry-After`, `tryAgainInSeconds`). */
+function comeBack(res: Response, inMs: number, why: (seconds: string) => string): void {
+  const seconds = Math.max(1, Math.ceil(inMs / 1_000));
+  res.setHeader("Retry-After", String(seconds));
+  res.status(429).json({ message: why(seconds === 1 ? "1 second" : `${seconds} seconds`), tryAgainInSeconds: seconds });
 }
 
 /**
- * How a password check ended. "wrong" is counted under every key; "right"
- * clears the count of a name's own key, and is no failure of any; "not_checked"
- * -- the store or the hash failed first -- is neither.
+ * A turn at checking a password, or null when this has answered the request
+ * itself: its turn is too far off to be held for, or too many are being checked
+ * for its address, or whoever sent it has gone. The turn is taken before anything
+ * is awaited, and the caller ends the one it is given exactly once.
  */
-type SignInCheckEnd = "right" | "wrong" | "not_checked";
-
-/**
- * Take a place for one password check under every key, or say why there is
- * none: "failures" when a key's failures have reached its limit, "at_once" when
- * they reach it only with the checks still in flight. Synchronous, and called
- * before the check is awaited, so no two attempts take one place. The caller
- * ends the check it was given exactly once, however the check went.
- */
-function beginPasswordCheck(
-  places: ReadonlyArray<{ key: string; limit: number; everyName?: true }>, now: number,
-): { refused: "failures" | "at_once" } | { end: (how: SignInCheckEnd) => void } {
-  if (places.some(({ key, limit }) => failuresCounted(key, now) >= limit)) return { refused: "failures" };
-  if (places.some(({ key, limit }) => failuresCounted(key, now) + (passwordChecks.get(key) ?? 0) >= limit)) {
-    return { refused: "at_once" };
+async function turnAtPassword(req: Request, res: Response, key: string, whose: string): Promise<((how: HowItEnded) => void) | null> {
+  const turn = takeTurn(key);
+  if (!turn.in) {
+    comeBack(res, turn.inMs, (time) => `Several wrong passwords for ${whose} came from this address, so the next answer takes longer: it can be tried ` +
+      `again in ${time}. No other account is held by this, and nobody who is signed in.`);
+    return null;
   }
-  for (const { key } of places) passwordChecks.set(key, (passwordChecks.get(key) ?? 0) + 1);
-  return {
-    // The failure is counted in the turn that gives the place back: no attempt finds the place free and the failure uncounted.
-    end: (how) => {
-      for (const { key, everyName } of places) {
-        const others = (passwordChecks.get(key) ?? 1) - 1;
-        if (others > 0) passwordChecks.set(key, others);
-        else passwordChecks.delete(key);
-        if (how === "wrong") recordLoginFailure(key, now);
-        // An address's count holds other names' failures, which one good password says nothing of.
-        else if (how === "right" && !everyName) loginFailures.delete(key);
-      }
-    },
+  if (turn.waitMs > 0) {
+    const gone = await new Promise<boolean>((done) => {
+      const left = () => { clearTimeout(timer); done(true); };
+      const timer = setTimeout(() => { res.off("close", left); done(false); }, turn.waitMs);
+      res.once("close", left);
+    });
+    if (gone) {
+      turn.end("not_checked");
+      return null;
+    }
+  }
+  const place = placeOf(req.ip);
+  const out = checksOut.get(place) ?? 0;
+  if (out >= CHECKS_AT_ONCE_PER_ADDRESS) {
+    turn.end("not_checked");
+    comeBack(res, 1_000, (time) => `Many passwords are being checked for this address at once. Try again in ${time}.`);
+    return null;
+  }
+  checksOut.set(place, out + 1);
+  return (how) => {
+    turn.end(how);
+    const others = (checksOut.get(place) ?? 1) - 1;
+    if (others > 0) checksOut.set(place, others);
+    else checksOut.delete(place);
   };
-}
-
-const LOGIN_MAP_LIMIT = 10_000;
-
-function recordLoginFailure(key: string, now: number): void {
-  // Bounding runs first. It used to sit after the early return below, which is
-  // the path a spray across many usernames always takes, so the one case the
-  // bound existed for could never reach it.
-  if (loginFailures.size >= LOGIN_MAP_LIMIT) {
-    pruneLoginFailures(now);
-  }
-
-  const entry = loginFailures.get(key);
-  if (!entry || now - entry.first > LOGIN_WINDOW_MS) {
-    loginFailures.set(key, { count: 1, first: now });
-    return;
-  }
-  entry.count += 1;
-}
-
-function pruneLoginFailures(now: number): void {
-  const entries = Array.from(loginFailures.entries());
-  for (const [key, value] of entries) {
-    if (now - value.first > LOGIN_WINDOW_MS) loginFailures.delete(key);
-  }
-
-  // Still over the cap means nothing had expired, which is exactly what a fast
-  // spray looks like. Drop the oldest until it fits.
-  if (loginFailures.size >= LOGIN_MAP_LIMIT) {
-    Array.from(loginFailures.entries())
-      .sort((a, b) => a[1].first - b[1].first)
-      .slice(0, Math.ceil(LOGIN_MAP_LIMIT / 4))
-      .forEach(([key]) => loginFailures.delete(key));
-  }
 }
 
 /** Exported for tests, which need a clean slate between cases. */
 export function resetLoginThrottle(): void {
-  loginFailures.clear();
+  _forgetTriesForTests();
 }
 
 function publicUser(user: User): PublicUser {
@@ -3519,12 +3547,27 @@ export function registerRoutes(app: Express): void {
   });
 
   // ==== AUTHENTICATION (public) ====
-  /** Record that an account signed in or out, in the background: a line that cannot be written is said in the log, and refuses nobody. */
-  const logSession = (action: "login" | "logout", who: { userId: string; ipAddress: string | null }): void => {
-    const written = (async () => storage.createActivityLog({ action, entityType: "user", entityId: who.userId, details: null, ...who }))();
+  /** Record that an account signed in or out, or had a session ended, in the background: a line that cannot be written is said in the log, and refuses nobody. */
+  const logSession = (
+    action: "login" | "logout" | "session_ended", who: { userId: string; ipAddress: string | null }, details: Record<string, unknown> | null = null,
+  ): void => {
+    const written = (async () => storage.createActivityLog({ action, entityType: "user", entityId: who.userId, details, ...who }))();
     written.catch((cause: unknown) => {
       console.error(`[auth] the ${action} of account ${who.userId} could not be recorded (it went on): ${cause instanceof Error ? cause.message : String(cause)}`);
     });
+  };
+  const failed = new FailedSignIns(storage);
+  app.locals.failedSignIns = failed;
+  const recordFailedSignIn = async (address: string | null, typed: string): Promise<void> => {
+    try {
+      const account = await storage.getUserByUsername(typed);
+      failed.note({
+        address, account: account ? { id: account.id, username: account.username } : null,
+        why: !account ? "no such account" : account.isActive ? "wrong password" : "this account may not sign in",
+      });
+    } catch {
+      failed.note({ address, account: null, why: "the accounts could not be read again to say why" });
+    }
   };
   app.post(
     "/api/auth/login",
@@ -3534,27 +3577,13 @@ export function registerRoutes(app: Express): void {
         res.status(400).json({ message: "Username and password are required" });
         return;
       }
-      const now = Date.now();
-      const key = loginKey(req, parsed.data.username);
-      const byAddress = addressKey(req);
-
-      // Per username and per address. Only the first existed, so a flood of
-      // distinct usernames from one address never engaged the throttle and
-      // each attempt still paid for a key derivation.
-      const check = beginPasswordCheck([
-        { key, limit: LOGIN_MAX_FAILURES }, { key: byAddress, limit: LOGIN_MAX_FAILURES_PER_ADDRESS, everyName: true },
-      ], now);
-      if ("refused" in check) {
-        res.status(429).json({
-          message: check.refused === "failures"
-            ? "Too many failed sign-in attempts. Try again later."
-            : "Too many sign-in attempts at once. Try again in a moment.",
-        });
-        return;
-      }
+      // SAFETY: slowed for this account from this address alone, and never refused for long: nobody's wrong passwords
+      // keep anybody else from signing in, which is the way to every Stop (sign-in-pace.ts).
+      const endTurn = await turnAtPassword(req, res, signInKey(req, parsed.data.username), "this account");
+      if (endTurn === null) return;
 
       let user: User | undefined;
-      let ended: SignInCheckEnd = "not_checked";
+      let ended: HowItEnded = "not_checked";
       try {
         user = await storage.validateUser(parsed.data.username, parsed.data.password);
         // An account that may not sign in counts as a wrong password whatever was
@@ -3569,10 +3598,12 @@ export function registerRoutes(app: Express): void {
         res.status(503).json({ message: `This server cannot read its accounts, so nobody can sign in: ${why}. ${STOPS_WITHOUT_THIS_CONSOLE}` });
         return;
       } finally {
-        check.end(ended);
+        endTurn(ended);
       }
       if (!user || !user.isActive) {
         res.status(401).json({ message: "Invalid username or password" });
+        // After the answer, and waited for by nothing: which of them it was is for the record, and never in the answer.
+        void recordFailedSignIn(req.ip ?? null, parsed.data.username);
         return;
       }
 
@@ -3627,6 +3658,13 @@ export function registerRoutes(app: Express): void {
       // SAFETY: a record of the sign-in, not a condition of it. Waited for, its failure on a full disk refused the
       // sign-in, and with it every Stop, pause and kill switch of whoever was signing in.
       logSession("login", { userId: user.id, ipAddress: req.ip ?? null });
+      // Past its cap, the account's least recently used session ends (session-cap.ts): its stops still go for a while,
+      // and its sign-in to Athena-Backend ends now.
+      for (const { sid, lastUsedAt } of signedInOnceMore(user.id, req.sessionID, (gone) => req.sessionStore.destroy(gone))) {
+        forgetPerson(sid);
+        logSession("session_ended", { userId: user.id, ipAddress: req.ip ?? null },
+          { why: "the account's cap on sessions", cap: sessionCap.perAccount, lastUsedAt: new Date(lastUsedAt).toISOString() });
+      }
 
       res.json({ user: publicUser(user) });
     }),
@@ -3648,6 +3686,11 @@ export function registerRoutes(app: Express): void {
   app.get(
     "/api/auth/check",
     asyncHandler(async (req, res) => {
+      const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
+      if (ended !== null) {
+        res.json({ authenticated: false, signedOut: ended.signedOut });
+        return;
+      }
       if (req.session?.userId) {
         const stored = await storage.getUser(req.session.userId);
         const user = stored && stored.isActive ? asTheSessionHoldsIt(req, stored) : undefined;
@@ -3767,16 +3810,8 @@ export function registerRoutes(app: Express): void {
         res.status(403).json({ message: "A password is changed from a signed-in session, not with an API key" });
         return;
       }
-      const now = Date.now();
-      const check = beginPasswordCheck([{ key: changePasswordKey(req, user.username), limit: LOGIN_MAX_FAILURES }], now);
-      if ("refused" in check) {
-        res.status(429).json({
-          message: check.refused === "failures"
-            ? "Too many failed attempts. Try again later."
-            : "Too many attempts at once. Try again in a moment.",
-        });
-        return;
-      }
+      const endTurn = await turnAtPassword(req, res, changePasswordKey(req, user.username), "this account's current password");
+      if (endTurn === null) return;
       const { currentPassword, newPassword } = parsed.data;
       // One change at a time per account, verified against the password as it is
       // when this change takes its turn: two changes sent together with the same
@@ -3785,15 +3820,15 @@ export function registerRoutes(app: Express): void {
       // (In this process: dashboards sharing a database each serialise their own.)
       await changingPasswordOf(user.id, async () => {
         let account: User | undefined;
-        let ended: SignInCheckEnd = "not_checked";
+        let ended: HowItEnded = "not_checked";
         try {
           account = await storage.getUser(user.id);
           if (account?.isActive) ended = (await verifyPassword(currentPassword, account.password)).ok ? "right" : "wrong";
         } finally {
-          check.end(ended);
+          endTurn(ended);
         }
         if (!account || !account.isActive) {
-          res.status(401).json({ message: "Authentication required" });
+          refuseNotSignedIn(req, res);
           return;
         }
         if (ended !== "right") {
@@ -3951,9 +3986,10 @@ export function registerRoutes(app: Express): void {
 
     // Its tests' running engine runs are stopped first; nothing is deleted
     // while one of them could not be (stopBeforeDeleting).
-    const stops = await stopBeforeDeleting(req, tests);
+    const asked = new Set<string>();
+    const stops = await stopBeforeDeleting(req, tests, asked);
     // Decision 6: each stop's record at the backend, once this answer has gone out, whichever way it goes.
-    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", tests));
+    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", asked, tests));
     if (refuseUnstoppedDelete(res, "the client", stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the client", tests, stops)) return;
     const withoutStop = tests.filter(unfinishedWithoutRunId).map((one) => one.id);
@@ -4109,9 +4145,10 @@ export function registerRoutes(app: Express): void {
     if (!test) return notFound(res, "Test");
     // A running engine scan is stopped first, and deleted only once the engine
     // accepted the stop (stopBeforeDeleting): its row is its Stop.
-    const stops = await stopBeforeDeleting(req, [test]);
+    const asked = new Set<string>();
+    const stops = await stopBeforeDeleting(req, [test], asked);
     // Decision 6: the stop's record at the backend, once this answer has gone out, whichever way it goes.
-    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", [test]));
+    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", asked, [test]));
     if (refuseUnstoppedDelete(res, "the test", stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the test", [test], stops)) return;
     const withoutStop = unfinishedWithoutRunId(test);
@@ -4771,9 +4808,17 @@ export function registerRoutes(app: Express): void {
         .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
     };
 
+    // SAFETY: a run only the backend's own stop is known to reach has that asked for in this same turn, after the engine's
+    // is on its way. This route answers as the engine did, and what the backend said is on the row.
+    const asked = new Set<string>();
+    const mirror = (stopped: StopOutcome): void => {
+      if (!asked.has(test.id)) void mirrorStopToBackend(who, test, stopped, "stop");
+    };
     let outcome: engine.AbortOutcome;
     try {
-      outcome = await engine.abortRun(runId);
+      const sent = engine.abortRun(runId);
+      askWhereOnlyTheBackendCan(who, [test], asked, "stop");
+      outcome = await sent;
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
         res.status(503).json({ error: cause.message });
@@ -4782,7 +4827,7 @@ export function registerRoutes(app: Express): void {
         // Decision 6, after the answer and never awaited by it: the backend's
         // record of the stop asked for -- and the backend's own stop, which
         // may reach a run this dashboard could not.
-        void mirrorStopToBackend(who, test, unreached, "stop");
+        mirror(unreached);
         return;
       }
       throw cause;
@@ -4811,7 +4856,7 @@ export function registerRoutes(app: Express): void {
       });
       // As above: the records of a stop asked for, after the answer, never awaited by it.
       recordFailedStop(stopOutcome);
-      void mirrorStopToBackend(who, test, stopOutcome, "stop");
+      mirror(stopOutcome);
       return;
     }
     const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
@@ -4832,7 +4877,27 @@ export function registerRoutes(app: Express): void {
     // Decision 6: the stop's record at the backend -- after the engine's answer
     // has gone out and the stop's own record is written; never awaited by this
     // answer, which has already been sent, and never on the path of the next.
-    void mirrorStopToBackend(who, test, stopOutcome, "stop");
+    mirror(stopOutcome);
+  }));
+
+  /**
+   * Athena-Backend's own Stop of a scan it launched, by itself: the way that
+   * reaches a run this dashboard's engine key cannot, asked for beside the
+   * direct Stop above and waiting for nothing of it. A stop like any other: from
+   * the session in memory, under an engaged kill switch, with the stop's own
+   * credential. It answers what the backend said -- carried out, or owed -- and
+   * never that the run has ended.
+   */
+  app.post("/api/scans/:testId/backend-stop", asyncHandler(async (req, res) => {
+    const test = storage.peekTest(req.params.testId) ?? (await patiently(storage.getTest(req.params.testId)));
+    if (!test) return notFound(res, "Test");
+    const backendScanId = backendScanIdOf(test.findings);
+    if (backendScanId === null) {
+      return void res.status(409).json({ error: "Athena-Backend did not start this scan, so it has no stop of its own for it: use the scan's Stop." });
+    }
+    const said = await askBackendToStop(actor(req), test, backendScanId, "Athena-Backend's own Stop, asked for on the Athena dashboard", "backend_stop");
+    if (!said.mirrored) return void res.status(502).json({ error: `Athena-Backend did not take the stop: ${said.detail}`, readAt: said.at });
+    res.json({ asked: true, state: said.stop?.state ?? null, detail: said.stop?.detail ?? null, readAt: said.at });
   }));
 
   /**
@@ -6208,7 +6273,7 @@ export function registerRoutes(app: Express): void {
               "account's key needs it. Nothing was revoked; try again.",
           });
         }
-        if (!account) return void res.status(401).json({ message: "Authentication required" });
+        if (!account) return void refuseNotSignedIn(req, res);
         if (account.role !== "admin") return void res.status(403).json({ message: "Admin role required" });
       }
     }
@@ -6230,10 +6295,18 @@ export function registerRoutes(app: Express): void {
     // And what the kill switch's records came to (killSwitchRecords): still being written, or not written.
     res.json(killSwitchMemory.engaged
       ? {
-        ...settings, killSwitchEnabled: true, ...(killSwitchMemory.notStored !== null ? { killSwitchNotStored: killSwitchMemory.notStored } : {}),
+        ...settings, killSwitchEnabled: true,
+        ...(killSwitchMemory.notStored !== null
+          ? { killSwitchNotStored: killSwitchMemory.notStored, killSwitchPressedAt: killSwitchMemory.at.toISOString() } : {}),
         ...killSwitchRecordsRead(),
       }
-      : { ...settings, killSwitchEnabled: rowEngaged(settings), ...killSwitchRecordsRead() });
+      : {
+        ...settings, killSwitchEnabled: rowEngaged(settings),
+        // Until anything here is changed again, on this dashboard or another: the row is that write's no longer.
+        ...(killSwitchStoredLate !== null && rowEngaged(settings) && settings.lastModifiedAt <= killSwitchStoredLate.storedAt
+          ? { killSwitchPressedAt: killSwitchStoredLate.pressedAt.toISOString(), killSwitchStoredAt: killSwitchStoredLate.storedAt.toISOString() } : {}),
+        ...killSwitchRecordsRead(),
+      });
   }));
 
   /**
@@ -6264,11 +6337,26 @@ export function registerRoutes(app: Express): void {
     const names = Object.keys(fields).filter((field) => field !== "lastModifiedBy");
     const written = aiControlWrites.then(async () => {
       if (laterWriteOf(names, seq)) return null;
+      // A release is written only over a switch that could be read: what it would end has to be known, to stand if it fails.
+      const releases = fields.killSwitchEnabled === false && (killSwitchMemory.engaged || rowEngaged(await storage.getKillSwitchState()));
       let stored: AIControlSetting;
       try {
         stored = await storage.updateAIControlSettings(fields);
       } catch (cause) {
-        if (fields.killSwitchEnabled === true) killSwitchFlagNotStored(seq, causeOf(cause));
+        if (fields.killSwitchEnabled === true) {
+          killSwitchFlagNotStored(seq, causeOf(cause));
+          void keepStoring();
+        } else if (releases && (cause as { code?: unknown } | null)?.code === STORE_NOT_ANSWERED) {
+          // SAFETY: the store may yet write this release, after whoever pressed it was told it failed. So the switch is
+          // engaged here now, and written as that again: the store takes its writes in order, so the engage is the last.
+          if (killSwitchMemory.engaged) killSwitchMemory.notStored = causeOf(cause);
+          else heldEngaged(seq, new Date(), { userId: null, ipAddress: null }, causeOf(cause));
+          void keepStoring();
+          throw Object.assign(new Error(causeOf(cause)), {
+            code: STORE_NOT_ANSWERED,
+            said: "The kill switch is still engaged: the store did not answer in time, so its release does not stand. Release it again once the store answers",
+          });
+        }
         throw cause;
       }
       for (const field of names) aiControlFieldWritten.set(field, Math.max(aiControlFieldWritten.get(field) ?? 0, seq));
@@ -6278,6 +6366,41 @@ export function registerRoutes(app: Express): void {
     });
     aiControlWrites = written.catch(() => undefined);
     return written;
+  };
+  let storing = false;
+  /**
+   * Write the flag of a switch engaged in memory only until it is stored: when the store saves anything again
+   * (store-health.ts), and at most `retryMostMs` apart, since it may be all there is to write. In its place among the
+   * other writes (writeAIControl), so a disengage stored meanwhile ends it. Nothing waits on this; one at a time.
+   */
+  const keepStoring = async (): Promise<void> => {
+    if (storing) return;
+    storing = true;
+    try {
+      for (let wait = killSwitchStoreTiming.retryMs; ; wait = Math.min(wait * 2, killSwitchStoreTiming.retryMostMs)) {
+        await untilItSaves(wait);
+        const { engaged, seq, at, who, notStored } = killSwitchMemory;
+        // Stored or ended meanwhile; or pressed again, and that press is writing it (which comes back here if it cannot).
+        if (!engaged || notStored === null) return;
+        try {
+          if ((await writeAIControl(seq, { killSwitchEnabled: true, lastModifiedBy: who.userId })) === null) continue;
+        } catch {
+          // Said with the switch's state (killSwitchFlagNotStored).
+          continue;
+        }
+        const late = { pressedAt: at, storedAt: new Date() };
+        killSwitchStoredLate = late;
+        console.log(`[kill switch] engaged at ${at.toISOString()} and held in memory since: its flag is stored now`);
+        // The press's own record could not be written either, more likely than not.
+        writeKillSwitchRecords([() => storage.createActivityLog({
+          action: "updated", entityType: "ai_control", entityId: "ai_control", ...who,
+          details: { killSwitchEnabled: true, pressedAt: late.pressedAt.toISOString(), storedAt: late.storedAt.toISOString() },
+        }).then(() => null, (cause) => `the record that the kill switch's flag was stored could not be written: ${causeOf(cause)}`)]);
+        return;
+      }
+    } finally {
+      storing = false;
+    }
   };
   /** The settings stored now, as far as this dashboard wrote them, with the switch as memory holds it. */
   const aiControlNow = (fallback: AIControlSetting | null): AIControlSetting | null => {
@@ -6306,7 +6429,7 @@ export function registerRoutes(app: Express): void {
     // is refused, a start in flight is not sent -- or, accepted after this,
     // is stopped by its run id -- and a resume's or a release's signature is
     // refused, whatever the stored row says yet.
-    const press = data.killSwitchEnabled === true ? pressKillSwitch(seq, flagWrittenLaterThan) : null;
+    const press = data.killSwitchEnabled === true ? pressKillSwitch(seq, actor(req), flagWrittenLaterThan) : null;
     // The stops first (stopEverythingRunning): each goes to the engine before
     // anything is written, and they go together. Then the flag, so every other
     // dashboard refuses writes too -- once every stop has left this process
@@ -6395,7 +6518,8 @@ export function registerRoutes(app: Express): void {
       // awaited by it.
       const stopped = stops.scans ?? [];
       const whoPressed = actor(req);
-      afterAnswer(res, () => mirrorStopsToBackend(whoPressed, stopped, "kill_switch"));
+      const asked = sweep.askedAtBackend;
+      afterAnswer(res, () => mirrorStopsToBackend(whoPressed, stopped, "kill_switch", asked));
     }
 
     // The other fields, now that every stop is answered.
@@ -6515,7 +6639,7 @@ export function registerRoutes(app: Express): void {
         message: engagedNow
           ? `The kill switch's flag could not be stored: ${notStored}. It is engaged in this dashboard's memory: every ` +
             "write here but a stop is refused until it is switched off here, but another dashboard on this database " +
-            "does not see it, and a restart of this one forgets it -- press it again once the database takes writes. " +
+            "does not see it, and a restart of this one forgets it -- until it is stored by itself as soon as the database takes writes. " +
             "Every stop was sent all the same; what each came to is below." +
             (refused !== null ? ` The other fields sent with it (${otherFields.join(", ")}) were not saved.` : "")
           : `The kill switch could not be engaged: ${notStored}, and a later change has since switched it off. Every ` +

@@ -51,7 +51,7 @@ describe("a server that can save nothing", () => {
     open(page);
     await waitFor(() => expect(said()).toContain("Nothing you change is being saved"));
     expect(said()).toContain(`its disk is full, since ${new Date(SINCE).toLocaleTimeString()}`);
-    expect(said()).toMatch(/session, and a kill switch engaged now, end with this server/);
+    expect(said()).toMatch(/session ends with this server; a kill switch engaged now, and a pause still owed, are in its memory only until they can be stored/);
     expect(said()).toContain("Every Stop, every pause and the kill switch are still sent");
   });
 

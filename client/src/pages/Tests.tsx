@@ -653,29 +653,14 @@ export default function Tests() {
 
         <AnimatedContainer direction="up" delay={0.2}>
           <div className="grid gap-6">
-            {testsFailed ? (
-              // A failed read is not an empty record: say so, not "No Tests Found".
-              <GlassCard>
-                <div className="text-center py-12">
-                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">
-                    Could not load tests: {errorMessage(testsError)}
-                  </p>
-                </div>
-              </GlassCard>
-            ) : filteredTests.length === 0 ? (
-              <GlassCard>
-                <div className="text-center py-12">
-                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Tests Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all"
-                      ? "Try adjusting your filters"
-                      : "Create your first security test to get started"}
-                  </p>
-                </div>
-              </GlassCard>
-            ) : (
+            {/* A failed read of the list again takes no row away: a running scan's Stop is on its row. */}
+            {testsFailed && tests.length > 0 && (
+              <p className="text-[13px] text-muted-foreground" data-testid="text-tests-as-last-read">
+                Could not load tests: {errorMessage(testsError)}. The rows below are as last read, and a Stop is sent all the same.
+              </p>
+            )}
+            {/* The rows there are, whatever became of the last read; without any, why. */}
+            {filteredTests.length > 0 ? (
               filteredTests.map((test, index) => {
                 const client = clients.find((c) => c.id === test.clientId);
                 const site = sites.find((s) => s.id === test.siteId);
@@ -917,6 +902,28 @@ export default function Tests() {
                   </motion.div>
                 );
               })
+            ) : testsFailed && tests.length === 0 ? (
+              // A failed read is not an empty record: say so, not "No Tests Found".
+              <GlassCard>
+                <div className="text-center py-12">
+                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">
+                    Could not load tests: {errorMessage(testsError)}
+                  </p>
+                </div>
+              </GlassCard>
+            ) : (
+              <GlassCard>
+                <div className="text-center py-12">
+                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Tests Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    {searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all"
+                      ? "Try adjusting your filters"
+                      : "Create your first security test to get started"}
+                  </p>
+                </div>
+              </GlassCard>
             )}
           </div>
         </AnimatedContainer>

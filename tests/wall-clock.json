@@ -44,5 +44,7 @@
   "tests/a-scans-stop-that-did-not-take-is-recorded-after-its-answer.test.ts",
   "tests/no-stop-waits-on-a-name-lookup-or-a-full-thread-pool.test.ts",
   "tests/an-owed-pause-is-sent-again-until-an-answer-says-it-is-in-force.test.ts",
-  "tests/a-stop-and-the-kill-switch-go-at-once-whatever-paths-other-requests-carry.test.ts"
+  "tests/a-stop-and-the-kill-switch-go-at-once-whatever-paths-other-requests-carry.test.ts",
+  "tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx",
+  "tests/a-guesser-slows-one-account-from-one-address-and-holds-nobody-else.test.ts"
 ]

@@ -31,12 +31,14 @@ import GlassCard from "@/components/GlassCard";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
 import ReadingAge, { STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
+import { cn } from "@/lib/utils";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
 import type { Client, Test } from "@shared/schema";
 
@@ -103,7 +105,9 @@ export default function RunningScans({ exclude, className }: { exclude: string |
     },
   });
 
-  const retests = engineRuns$.state === "ready" ? engineRuns$.data.runs.filter((run) => run.kind === "retest") : [];
+  // The runs last read, whatever became of the read after it: a Stop goes by the run's id, and
+  // a failed poll says nothing of the run. That they are as last read is said beside them.
+  const retests = (engineRunsQ.data?.runs ?? []).filter((run) => run.kind === "retest");
   const retestList = retests.length > 0 && (
     <>
     <p className="mt-3 text-[11px]">
@@ -158,12 +162,26 @@ export default function RunningScans({ exclude, className }: { exclude: string |
     <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-retests-unread">
       Could not read the engine&apos;s list of live runs ({engineRuns$.message}), so a retest running now may not be
       listed here: the kill switch on the AI Control page stops it.
+      {retests.length > 0 && " Those above are as last read, and each Stop is sent all the same."}
     </p>
   );
 
   // A retest's Stop is drawn as soon as the engine's list is in: it does not
   // wait for this app's own list of tests.
-  if (tests$.state === "loading") {
+  // Which scans are running was never read. Once it has been, a read of it that fails takes no Stop away.
+  if (testsQ.data === undefined) {
+    if (tests$.state === "error") {
+      return (
+        <GlassCard ruling className={className}>
+          <p className="text-[13px] text-muted-foreground" data-testid="text-running-scans-unread">
+            Could not read which scans are running: {tests$.message}. A scan started elsewhere can still be stopped with
+            the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
+          </p>
+          {retestList}
+          {engineUnread}
+        </GlassCard>
+      );
+    }
     if (!retestList && !engineUnread) return null;
     return (
       <GlassCard className={className} data-testid="list-running-scans">
@@ -176,23 +194,18 @@ export default function RunningScans({ exclude, className }: { exclude: string |
       </GlassCard>
     );
   }
-  if (tests$.state === "error") {
-    return (
-      <GlassCard ruling className={className}>
-        <p className="text-[13px] text-muted-foreground" data-testid="text-running-scans-unread">
-          Could not read which scans are running: {tests$.message}. A scan started elsewhere can still be stopped with
-          the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
-        </p>
-        {retestList}
-        {engineUnread}
-      </GlassCard>
-    );
-  }
 
-  const running = tests$.data.filter(
+  const running = testsQ.data.filter(
     (test) => test.id !== exclude && (unfinishedRunOf(test) !== null || failsafeOnly(test)),
   );
-  if (running.length === 0 && retests.length === 0) return null;
+  // The list could not be read again: the scans last read keep their Stops, and are said to be as last read.
+  const scansUnread = tests$.state === "error" && (
+    <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-scans-unread">
+      Could not read which scans are running: {tests$.message}. Those below are as last read, and each Stop is sent all the same. A scan
+      started since can be stopped with the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
+    </p>
+  );
+  if (running.length === 0 && retests.length === 0 && !scansUnread && !engineUnread) return null;
   // A scan adopted from the backend record under an engagement no client here names has none (shared/schema.ts tests.clientId).
   const clientName = (id: string | null) =>
     id === null ? NOT_LINKED_TO_CLIENT
@@ -205,6 +218,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
         Scans recorded as running and not started from this page, and every retest the engine lists as live. Each is
         stopped here, or says what stops it.
       </p>
+      {scansUnread}
       <ul className="mt-3 space-y-2">
         {running.map((test) => {
           const recorded = test.findings as { target?: unknown };
@@ -224,34 +238,45 @@ export default function RunningScans({ exclude, className }: { exclude: string |
               </li>
             );
           }
+          const stopDirectly = () => {
+            // The stop first; the press is recorded after it has been started, never before.
+            stop.mutate(test.id);
+            scanStops.pressed(test.id);
+          };
+          const stopReport = (
+            <StopReport
+              report={scanStops.reports[test.id]}
+              status={`its record says ${test.status}`}
+              readAt={readAtOf(testsQ.dataUpdatedAt)}
+              testId={`stop-report-scan-${test.id}`}
+            />
+          );
+          const both = backendOnly(test);
           return (
-            <li key={test.id} className="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid={`running-scan-${test.id}`}>
+            <li key={test.id} className={cn("gap-3 rounded-lg border p-3", both ? "space-y-2" : "flex items-center justify-between")} data-testid={`running-scan-${test.id}`}>
               <div className="min-w-0 text-[13px]">
                 <p className="break-all font-medium text-foreground">{target}</p>
                 <p className="text-muted-foreground">
                   {clientName(test.clientId)} · engine run {runId} · {test.status} · started{" "}
                   {new Date(test.startedAt).toLocaleString()}
                 </p>
-                <StopReport
-                  report={scanStops.reports[test.id]}
-                  status={`its record says ${test.status}`}
-                  readAt={readAtOf(testsQ.dataUpdatedAt)}
-                  testId={`stop-report-scan-${test.id}`}
-                />
+                {!both && stopReport}
               </div>
-              {backendOnly(test) ? (
-                // Only the backend's Stop reaches this run until a direct read of it succeeds (decision 7).
-                <NoStopPanel variant="backend" testId={test.id} className="max-w-md" />
+              {both ? (
+                // The backend's Stop reaches this run; a direct one may not, until a direct read of it succeeds. Both are here.
+                <BackendStops
+                  testId={test.id}
+                  findings={test.findings}
+                  onDirect={stopDirectly}
+                  directPending={stop.isPending && stop.variables === test.id}
+                  directReport={stopReport}
+                />
               ) : (
                 <Button
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => {
-                    // The stop first; the press is recorded after it has been started, never before.
-                    stop.mutate(test.id);
-                    scanStops.pressed(test.id);
-                  }}
+                  onClick={stopDirectly}
                   data-testid={`button-stop-scan-${test.id}`}
                 >
                   <Square className="mr-2 h-4 w-4" />

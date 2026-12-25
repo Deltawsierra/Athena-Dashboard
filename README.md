@@ -134,11 +134,36 @@ memory, and every Stop, pause and kill switch is sent. Nothing else is kept: the
 log says `[store] Nothing is being saved` and why, every page and the sign-in page
 say the same, and `GET /health` answers `{"status":"degraded","store":{...}}`. It
 still answers 200, because a server started again for it would lose the sessions
-and a kill switch engaged since. A server started on a full disk opens the database
+and a kill switch engaged since: whoever watches it must read `status` in the
+answer's body, not the HTTP status alone. That kill switch, and a pause still owed,
+are stored by themselves as soon as the database takes writes, and the page says
+which of the two it is, in memory only or stored and when. Never the reverse: a
+release that could not be stored is not stored later, and a lift recorded late ends
+no pause sent since. If the server ends first, by an exit or a signal, its log names
+what was in its memory only. A server started on a full disk opens the database
 for itself alone, which needs no file beside it, and as usual again within about ten
 seconds of there being room. Where the accounts cannot be read at all, nobody signs
 in, and the answer names what still stops without the console: the `mythos-failsafe`
 CLI, and the engine's own key.
+
+Wrong passwords slow a sign-in and never refuse it for long: they are counted for
+one account from one address together (`server/sign-in-pace.ts`). After five, each
+next try there waits 1 second, doubling to 120. Nobody else behind that address is
+held, and nobody who is signed in. The sign-in page sends a slowed sign-in again by
+itself; anything else is told when by `Retry-After`. A guesser gets 40 tries at an
+account from one address in the first hour and 30 in each after it.
+
+A failed sign-in is on the record (`login_failed` in the activity log,
+`server/failed-sign-ins.ts`): the address, when, why, how often, and the account's
+name only when there is such an account, since what was typed otherwise may be a
+password. One account from one address is at most two lines in ten minutes, at most
+100 such pairs have lines of their own, and the last 10,000 of these lines are kept.
+
+An account may hold 50 sessions at once (`server/session-cap.ts`). Signed in once
+more, it loses the one it used least recently, never one of another account's and
+never the one that has just signed in. The console that is ended goes to its sign-in
+page and says why. Its Stops, pauses and kill switch still go for two minutes, since
+it looks signed in until its next read; nothing else of it does.
 
 ## Configuration
 
@@ -523,10 +548,14 @@ Two preconditions when deploying:
    the tenant of the key that launched it. The key this dashboard polls and
    stops with (`ATHENA_ENGINE_KEY`) must see the runs the backend's key starts.
    If the first direct read of a new run answers 404, the row is marked
-   `stop: "backend"`: no direct Stop is offered, and the page names what
-   reaches the run -- the backend's own Stop on the scan's record, the kill
-   switch (which sends the stop by id and mirrors it into the record) and the
-   failsafes. The first direct read that succeeds clears the mark and brings
+   `stop: "backend"`, and the page names what reaches the run -- the backend's
+   own Stop on the scan's record, the kill switch (which sends the stop by id
+   and mirrors it into the record) and the failsafes. Among the running scans
+   it has two Stops: the backend's own (`POST /api/scans/:testId/backend-stop`)
+   and the direct one, which asks the engine and the backend in the same
+   moment. Neither waits for the other, and the row says what each answered; a
+   stop the backend took and still owes is said as owed. No other screen offers
+   a Stop for it. The first direct read that succeeds clears the mark and brings
    the Stop back. Such a row is not left "running" for ever either: once the
    engine's 404 to its reads stands -- five reads in a row over at least
    thirty seconds (`notKnown` in `server/routes.ts`; one 404 is an engine that
@@ -1426,6 +1455,72 @@ Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
 `tests/the-assurance-records-are-read-as-the-person-and-passed-on-as-served.test.ts` and
 `tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
 recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
+
+## No failed read takes a stop away
+
+A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever
+the page knows which thing they act on. What could not be read is said beside them.
+
+- **A deployment's Pause** is on its card, open or collapsed, and in the List view. While the
+  cards cannot be drawn whole, each deployment that was read is listed with its Pause alone;
+  while the list itself is not in hand, an administrator pauses one by its id
+  (`client/src/components/PausesApart.tsx`).
+- **A list last read keeps its controls.** A scan's Stop, a retest's Stop, a claim's moves and
+  an API key's Revoke stay when their list cannot be read again, which is said above them.
+- **None is disabled while its own request is out.** One that hangs is sent again by the next
+  press. That holds for a stop drafted or signed on the Failsafe console, and for withdrawing a
+  start.
+- **A session that could not be checked** at start-up, or was not answered in five seconds, is
+  not read as signed out: the kill switch is above the sign-in. It goes with whatever session
+  this browser holds, and this server decides: it takes the press from an administrator, and
+  answers anyone else with a refusal, which is shown with its reason.
+
+**When the console itself does not draw.** A page that crashes is replaced by a screen of plain
+elements with the kill switch, the Failsafe console by itself, and a link to `/stop`
+(`client/src/components/ErrorBoundary.tsx`). `/stop` is a page the server writes by itself
+(`server/stop-page.ts`): a form, no script, and none of the console's files, for a bundle an
+update broke or a file that is gone. A press there is handed on as the switch's own request, so
+its guards and its order are the same, and a refused one is said as refused. It signs a person in
+too, because a server that restarted has signed everybody out. A console that has not started
+after five seconds says where that page is, and when the console's own page cannot be read the
+server answers with that one.
+
+`/stop` only ever engages the switch: nothing of its form is read for a press. Who sent a form is
+asked as for every write (below). No page may frame it and no cache keeps it.
+
+Wherever the switch is pressed, what the engine answered to each stop is said in the same words
+(`shared/kill-switch-said.ts`).
+
+What may still hide one: the thing has ended, no Stop can reach it (the page then says what
+does), nothing was ever read of it, or the person's role. Each such condition is listed with
+its reason in `tests/no-control-of-a-stop-hangs-under-the-success-of-a-read.test.ts`, which
+reads the source and refuses any other;
+`tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx` fails each page's reads one at
+a time and presses each control.
+
+## A write comes from this console's own pages
+
+A browser sends the session's cookie with whatever a page on another port of the same host asks
+of this server, so every write that carries it is asked where it came from before any route is
+reached (`server/own-page.ts`):
+
+1. `Sec-Fetch-Site`, which the browser works out itself: `same-origin` and `none` are taken, any
+   other is refused. A server in front that rewrites the address does not disturb it.
+2. Without it: the console's own word (`X-Console-Page`, sent with every write), or an `Origin`
+   that is the address asked at (`Host`) or the one a server in front names (`X-Forwarded-Host`).
+3. With no `Origin` either, as from a script, it is taken.
+
+A refused write answers 403 with `reason: "sent_from_elsewhere"`. **A stop is refused only by the
+first**: an `Origin` that does not match refuses none, because it may be this console, by an old
+browser, behind a server that hides the address. A caller with an API key and no cookie is not
+asked.
+
+A body is read as JSON (`Content-Type: application/json`); any other is answered 415 and nothing
+is done. A form is read in two places alone: the sign-in on `/stop`, and a request that presents an
+API key, which no page's form can carry.
+
+`tests/a-write-is-taken-from-this-console-s-own-pages-and-no-stop-is-lost-to-it.test.ts` tries every
+write in the server's route table as another page would send it, and every stop.
 
 ## Known gaps
 

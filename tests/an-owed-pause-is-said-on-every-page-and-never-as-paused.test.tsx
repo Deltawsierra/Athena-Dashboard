@@ -61,6 +61,17 @@ describe("a pause that is owed", () => {
     expect(said()).toContain(`deployment ${DEP}`);
   });
 
+  it("in the server's memory only is said so, with why; and when it was stored, once it was", async () => {
+    says(pause({ notStored: "database or disk is full", storedAt: null }));
+    open("/dashboard");
+    await waitFor(() => expect(said()).toContain("Held in this server's memory only (database or disk is full): a restart forgets it"));
+    says(pause({ notStored: null, storedAt: FIRST }));
+    await waitFor(() => expect(said()).toContain(`Stored at ${at(FIRST)}: a restart goes on sending it.`));
+    expect(said()).not.toContain("memory only");
+    says(pause());
+    await waitFor(() => expect(screen.queryByTestId("text-owed-pause-stored")).toBeNull());
+  });
+
   it("is named once a page has read the deployments, and its count goes up as it is sent", async () => {
     queryClient.setQueryData(["/api/assurance/deployments"], [{ uuid: DEP, name: "Edge gateway" }]);
     says(pause());

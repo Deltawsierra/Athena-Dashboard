@@ -248,7 +248,7 @@ describe("the scan's own Stop", () => {
     expect((await admin.post(`/api/scans/${testId}/abort`)).status).toBe(200);
   });
 
-  it("a run this dashboard's engine key cannot read (marked stop: backend): the engine's 404 to its stop is no end, and the stop is mirrored", async () => {
+  it("a run this dashboard's engine key cannot read (marked stop: backend): the engine's 404 to its stop is no end, and the backend is asked for its own beside it, once", async () => {
     engine.control.tenantBound = true;
     const { testId, scanId } = await aRunningScan();
     expect((await storage.getTest(testId))!.findings).toMatchObject({ stop: "backend" });
@@ -257,7 +257,7 @@ describe("the scan's own Stop", () => {
     expect(stopped.status).toBe(502);
     const mirror = await hybrid.waitFor((one) => one.method === "POST" && one.path === `/api/pentest/scans/${scanId}/stop/`);
     expect(mirror).toMatchObject({ stop: true, by: "service token" });
-    expect(mirror.json).toMatchObject({ reason: expect.stringContaining("the engine did not accept the stop") });
+    expect(mirror.json).toMatchObject({ reason: expect.stringContaining("sent to the engine at the same moment") });
     await until(() => mirrorReading(testId), (one) => one !== undefined);
     const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
     expect(logs).toHaveLength(1);

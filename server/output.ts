@@ -169,6 +169,13 @@ function streamOf(output: Output, fd: number): Writable {
   return Object.assign(stream, { fd, isTTY: tty.isatty(fd) });
 }
 
+let taken: Output[] = [];
+
+/** Write what is kept of both outputs now, as a process that ends does: false when nothing is taking one of them. */
+export function writeWhatIsLeft(): boolean {
+  return taken.map((output) => output.last()).every(Boolean);
+}
+
 /**
  * From here on, everything this process and its worker threads write to stdout and
  * stderr is kept and written off the event loop. Called once, by the entry points,
@@ -176,7 +183,7 @@ function streamOf(output: Output, fd: number): Writable {
  */
 export function takeTheOutput(): void {
   const outputs = [["stdout", 1], ["stderr", 2]] as const;
-  const taken = outputs.map(([name, fd]) => {
+  taken = outputs.map(([name, fd]) => {
     const output = new Output(fd);
     const stream = streamOf(output, fd);
     Object.defineProperty(process, name, { configurable: true, enumerable: true, get: () => stream });
@@ -187,6 +194,6 @@ export function takeTheOutput(): void {
   process.once("exit", () => {
     // SAFETY: Node waits for the pool as it ends, and one of its threads is in a write that never comes back: the
     // process would stay, answering nothing, and whatever starts it again would wait for it.
-    if (!taken.map((output) => output.last()).every(Boolean)) process.kill(process.pid, "SIGKILL");
+    if (!writeWhatIsLeft()) process.kill(process.pid, "SIGKILL");
   });
 }

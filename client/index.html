@@ -8,10 +8,18 @@
     <!-- The nonce of the styles the page's libraries add, set by the server for each page (server/built-client.ts). -->
     <meta property="csp-nonce" nonce="STYLE_NONCE" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- Shown only while nothing has replaced it (client/src/main.tsx): after 5 s, so a console that starts never shows it. -->
+    <style nonce="STYLE_NONCE">
+      @keyframes not-started { from { visibility: hidden } to { visibility: visible } }
+      #not-started { animation: not-started 0s 5s both; font-family: sans-serif; padding: 2rem }
+      #not-started a { text-decoration: underline }
+    </style>
     <!-- Google Fonts removed for offline desktop app - using system fonts instead -->
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <p id="not-started">The console has not started. <a href="/stop">The kill switch is on a page of its own</a>, which needs none of the console's files.</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

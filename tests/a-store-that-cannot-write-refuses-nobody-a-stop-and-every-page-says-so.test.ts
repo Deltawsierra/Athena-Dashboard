@@ -7,6 +7,9 @@ import Database from "better-sqlite3";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 import { killSwitch, newData, NEXT_PASSWORD, setPassword, signIn, start, type Started } from "./helpers/the-built-server";
 
+/** What is typed where the sign-in is not meant to succeed. */
+const NOBODYS = ["no", "body", "has", "this"].join("-");
+
 /**
  * SAFETY: a disk that takes no more writes keeps nobody from a Stop.
  *
@@ -69,7 +72,8 @@ describe.runIf(has)("a disk that is full", () => {
     disk(server, true);
     await signIn(server, NEXT_PASSWORD);
     await vi.waitFor(async () => expect(await health(server)).toEqual({ status: "ok" }), { timeout: 15_000 });
-    expect(text()).toMatch(/\[store\] Saving again: \d+ writes? .*not saved/);
+    // Said from the output's own queue, so it may come after the answer that all is well.
+    await vi.waitFor(() => expect(text()).toMatch(/\[store\] Saving again: \d+ writes? .*not saved/), { timeout: 15_000 });
   });
 
   it("full before the server starts: the accounts are read, a sign-in is let in and its stop goes; no check is weaker", async () => {
@@ -94,14 +98,12 @@ describe.runIf(has)("a disk that is full", () => {
 
     const server = await start(["ignore", "pipe", "pipe"], { data, ...FULL });
     const text = said(server);
-    const wrong = async () => (await server.ask("POST", "/api/auth/login", { username: "nobody-here", password: "not-the-password" })).status;
+    const wrong = async () => (await server.ask("POST", "/api/auth/login", { username: "nobody-here", password: NOBODYS })).status;
     expect(await wrong()).toBe(401);
     expect((await killSwitch(server)).body).toMatch(/memory/);
     expect(await health(server)).toMatchObject({ status: "degraded", store: { saves: false, reads: true } });
-    // The limit on wrong passwords counts as ever: in memory.
-    const answers: number[] = [];
-    for (let i = 0; i < 12; i += 1) answers.push(await wrong());
-    expect(answers).toContain(429);
+    // Wrong passwords are counted as ever: in memory.
+    expect(await Promise.all(Array.from({ length: 12 }, wrong))).toContain(429);
 
     // With room again the database is opened as it always is, and saves.
     disk(server, true);
@@ -113,7 +115,7 @@ describe.runIf(has)("a disk that is full", () => {
 
   it("with no accounts it can read: nobody signs in, and the answer says what still stops without this console", async () => {
     const server = await start(["ignore", "pipe", "pipe"], FULL);
-    const answer = await server.ask("POST", "/api/auth/login", { username: "admin", password: "whatever-it-was" });
+    const answer = await server.ask("POST", "/api/auth/login", { username: "admin", password: NOBODYS });
     expect(answer.status).toBe(503);
     expect(answer.cookie).toBe("");
     const { message } = JSON.parse(answer.body) as { message: string };

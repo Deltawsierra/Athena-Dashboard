@@ -1,10 +1,84 @@
-import { Component, ErrorInfo, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Home } from "lucide-react";
-import { Button } from "@/components/ui/button";
+/**
+ * The screen shown when a page crashes while it is drawn.
+ *
+ * SAFETY: it keeps the kill switch, a way to the Failsafe console, and a link to the page the
+ * server writes by itself (server/stop-page.ts). What crashed is not known here and may be any
+ * part of the console, so the screen is plain elements: none of the console's own components,
+ * no icon, no read. It decides nothing about who may press: the server does.
+ */
+import { Component, useState, type ErrorInfo, type ReactNode } from "react";
+import type { Pressed } from "@shared/kill-switch-said";
+
+import { pressKillSwitch } from "@/lib/killSwitchPress";
+
+const BUTTON = "rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted";
+
+/** The Failsafe console as it is drawn here: if it is what crashed, that is said, and the rest of the screen stays. */
+class DrawnHere extends Component<{ children: ReactNode }, { crashed: boolean }> {
+  state = { crashed: false };
+
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+
+  render() {
+    if (!this.state.crashed) return this.props.children;
+    return (
+      <p className="text-sm text-foreground" data-testid="text-crash-failsafe">
+        The Failsafe console could not be drawn here either. The kill switch above still stops every running scan and retest, and a pause, a
+        stand-down or a terminate can be drafted and signed on the failsafe control plane itself.
+      </p>
+    );
+  }
+}
+
+/** Drawn inside DrawnHere, so that whatever it does when it is drawn is caught there. */
+function Asked({ draw }: { draw: () => ReactNode }) {
+  return <>{draw()}</>;
+}
+
+/** Every way to stop that this screen can offer. */
+function CrashStops({ failsafe }: { failsafe?: () => ReactNode }) {
+  const [pressed, setPressed] = useState<Pressed | null>(null);
+  const [sending, setSending] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const engage = async () => {
+    setSending(true);
+    setPressed(await pressKillSwitch());
+    setSending(false);
+  };
+
+  return (
+    <div className="space-y-4 rounded-lg border border-destructive bg-card p-6" data-testid="crash-stops">
+      <h2 className="text-lg font-semibold text-foreground">Stop what is running</h2>
+      <p className="text-sm text-muted-foreground">
+        The kill switch stops every running scan and retest, and refuses every write but a stop. It works without the page that crashed. This server
+        takes it from an administrator, and says so if it does not.
+      </p>
+      {/* Never disabled while a press is out: pressing it twice sends the stops twice, which is harmless. */}
+      <button type="button" className="w-full rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground" onClick={() => void engage()} data-testid="button-crash-kill-switch">
+        {sending ? "Engaging... (press to resend)" : "Engage kill switch"}
+      </button>
+      {pressed && <p role="status" className={`text-sm ${pressed.took ? "text-foreground" : "font-medium text-destructive"}`} data-took={pressed.took} data-testid="text-crash-kill-switch">{pressed.said}</p>}
+      <div className="flex flex-wrap gap-3">
+        {failsafe !== undefined && (
+          <button type="button" className={BUTTON} aria-expanded={open} onClick={() => setOpen(!open)} data-testid="button-crash-failsafe">
+            {open ? "Close the Failsafe console" : "Open the Failsafe console here"}
+          </button>
+        )}
+        <a href="/stop" className={BUTTON} data-testid="link-stop-page">The kill switch on a page of its own</a>
+      </div>
+      {open && failsafe !== undefined && <DrawnHere><Asked draw={failsafe} /></DrawnHere>}
+    </div>
+  );
+}
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /** The Failsafe console, drawn by itself when it is asked for on the crash screen, and not before. */
+  failsafe?: () => ReactNode;
 }
 
 interface State {
@@ -28,85 +102,38 @@ export default class ErrorBoundary extends Component<Props, State> {
     this.setState({ error, errorInfo });
   }
 
-  handleReset = () => {
-    this.setState({ hasError: false, error: undefined, errorInfo: undefined });
-    // Use Electron reload if available, otherwise use window reload
-    if (true) {
-      window.location.reload();
-    } else {
-      window.location.href = '/';
-    }
-  };
-
-  handleHome = () => {
-    // Navigate to dashboard using proper routing
-    this.setState({ hasError: false, error: undefined, errorInfo: undefined });
-    window.location.href = '/dashboard';
-  };
-
   render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
+    if (!this.state.hasError) return this.props.children;
+    if (this.props.fallback) return this.props.fallback;
 
-      return (
-        <div className="min-h-screen bg-background flex items-center justify-center p-4">
-          <div className="max-w-2xl w-full space-y-8">
-            <div className="text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="relative">
-                  <div className="absolute inset-0 blur-3xl bg-destructive/20 rounded-full"></div>
-                  <AlertTriangle className="w-24 h-24 text-destructive relative" />
-                </div>
-              </div>
-              
-              <h1 className="text-4xl font-bold">Something went wrong</h1>
-              <p className="text-muted-foreground text-lg">
-                The application encountered an unexpected error. The error was written to the browser console, and its details are shown below.
-              </p>
-            </div>
+    return (
+      <div className="min-h-screen bg-background p-4">
+        <div className="mx-auto max-w-5xl space-y-6 py-8">
+          <div className="space-y-2">
+            <h1 className="text-3xl font-bold text-foreground">Something went wrong</h1>
+            <p className="text-muted-foreground">
+              The application encountered an unexpected error. The error was written to the browser console, and its details are shown below.
+            </p>
+          </div>
 
-            <div className="bg-card border rounded-lg p-6 space-y-4">
-              <div className="space-y-2">
-                <h3 className="font-semibold text-sm text-muted-foreground">Error Details</h3>
-                <code className="block p-3 bg-muted rounded text-sm overflow-auto max-h-32">
-                  {this.state.error?.message || "Unknown error occurred"}
-                </code>
-              </div>
+          <CrashStops failsafe={this.props.failsafe} />
 
-              {process.env.NODE_ENV === "development" && this.state.errorInfo && (
-                <div className="space-y-2">
-                  <h3 className="font-semibold text-sm text-muted-foreground">Stack Trace</h3>
-                  <pre className="p-3 bg-muted rounded text-xs overflow-auto max-h-48">
-                    {this.state.errorInfo.componentStack}
-                  </pre>
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-4 justify-center">
-              <Button
-                onClick={this.handleHome}
-                variant="outline"
-                className="gap-2"
-              >
-                <Home className="w-4 h-4" />
-                Go to Dashboard
-              </Button>
-              <Button
-                onClick={this.handleReset}
-                className="gap-2"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Reload Application
-              </Button>
+          <div className="space-y-4 rounded-lg border bg-card p-6">
+            <h2 className="text-sm font-semibold text-muted-foreground">Error Details</h2>
+            <code className="block p-3 bg-muted rounded text-sm overflow-auto max-h-32">
+              {this.state.error?.message || "Unknown error occurred"}
+            </code>
+            {process.env.NODE_ENV === "development" && this.state.errorInfo && (
+              <pre className="p-3 bg-muted rounded text-xs overflow-auto max-h-48">{this.state.errorInfo.componentStack}</pre>
+            )}
+            {/* Links, not the app's own routing: each loads the page anew. */}
+            <div className="flex flex-wrap gap-3">
+              <a href="/dashboard" className={BUTTON}>Go to Dashboard</a>
+              <button type="button" className={BUTTON} onClick={() => window.location.reload()}>Reload Application</button>
             </div>
           </div>
         </div>
-      );
-    }
-
-    return this.props.children;
+      </div>
+    );
   }
 }

@@ -6,13 +6,15 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { registerRoutes } from "./routes";
+import { registerStopPage } from "./stop-page";
+import { SESSION_COOKIE, onlyOwnWrites, readAKeysForm } from "./own-page";
 import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
 import { forgetPerson } from "./person-credential";
+import { sessionGone, sessionUsed } from "./session-cap";
 import { whyTheStoreFailed } from "./store-health";
 
-const SESSION_COOKIE = "athena.sid";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -83,6 +85,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const destroy = store.destroy.bind(store);
   store.destroy = (sid: string, callback?: (err?: unknown) => void) => {
     forgetPerson(sid);
+    sessionGone(sid);
     return destroy(sid, callback);
   };
 
@@ -106,8 +109,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }),
   );
 
+  // Which of an account's sessions was used last: what its cap goes by (session-cap.ts). From memory, and never waited on.
+  app.use((req, _res, next) => {
+    if (req.session?.userId) sessionUsed(req.session.userId, req.sessionID);
+    next();
+  });
+
   app.use(express.json({ limit: "100kb" }));
-  app.use(express.urlencoded({ extended: false }));
+  // A write the session's cookie carries is taken from this console's own pages alone, and a body is read as
+  // JSON: a page on another port of this host can send the cookie with a form (server/own-page.ts).
+  app.use(readAKeysForm);
+  app.use(onlyOwnWrites);
+  // The kill switch on a page of this server's own, for a console whose files do not load (server/stop-page.ts).
+  // Before the request log, which so names a press there as what it is.
+  registerStopPage(app);
 
   // Request log for API calls: method, path, status, duration. No bodies.
   // The same duration feeds the health sample, so the average response time on

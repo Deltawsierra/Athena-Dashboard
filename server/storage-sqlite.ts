@@ -522,10 +522,11 @@ export class SqliteStorage implements StoreCalls {
       .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"))).run();
     return this.owedPause(deploymentUuid);
   }
-  async endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean> {
+  async endOwedPause(deploymentUuid: string, state: string, at: Date, late = false): Promise<boolean> {
     // The claim: the UPDATE that moves it off `owed` takes the write lock; a second console on this file finds it ended.
     return db.update(schema.owedPauses).set({ state, endedAt: at })
-      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"), lte(schema.owedPauses.firstPressedAt, at)))
+      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"), lte(schema.owedPauses.firstPressedAt, at),
+        late ? lte(schema.owedPauses.lastSentAt, at) : undefined))
       .run().changes === 1;
   }
   private owedPause(deploymentUuid: string): OwedPauseRow | undefined {
@@ -688,6 +689,10 @@ export class SqliteStorage implements StoreCalls {
     };
     db.insert(schema.activityLogs).values(row).run();
     return (await readBack(() => db.select().from(schema.activityLogs).where(eq(schema.activityLogs.id, row.id)).get()))!;
+  }
+  async trimActivityLogs(action: string, keep: number): Promise<number> {
+    return sqlite.prepare("DELETE FROM activity_logs WHERE action = @action AND rowid NOT IN " +
+      "(SELECT rowid FROM activity_logs WHERE action = @action ORDER BY rowid DESC LIMIT @keep)").run({ action, keep }).changes;
   }
 
   // AI health

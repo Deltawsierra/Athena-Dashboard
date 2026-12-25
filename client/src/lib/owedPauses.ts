@@ -29,6 +29,9 @@ export interface OwedPause {
   lastAnswer: string | null;
   decision: string | null;
   endedAt: string | null;
+  /** Why it is in the server's memory only, while it is; and when it was stored, once it could be after all. */
+  notStored: string | null;
+  storedAt: string | null;
 }
 
 export interface OwedReading {
@@ -47,6 +50,7 @@ function pauseFrom(raw: unknown): OwedPause | null {
     deploymentUuid,
     state: STATES.find((state) => state === one.state) ?? "unknown",
     firstPressedAt: text(one.firstPressedAt), lastAnswer: text(one.lastAnswer), decision: text(one.decision), endedAt: text(one.endedAt),
+    notStored: text(one.notStored), storedAt: text(one.storedAt),
     timesSent: typeof one.timesSent === "number" && Number.isFinite(one.timesSent) ? one.timesSent : null,
   };
 }

@@ -10,6 +10,7 @@ import type { AddressInfo } from "net";
 import { PerformanceObserver } from "perf_hooks";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
+import { holdTheWriteLock } from "./helpers/hold-the-write-lock";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
 const madeDirs: string[] = [];
@@ -115,24 +116,6 @@ async function boot(runId: string) {
   // Every test read into memory, as the dashboard does in the background at start-up.
   await storage.getAllTests();
   return { app, agent, watcher, dbPath, testId: test.id, clientId: client.id, storage };
-}
-
-function holdTheWriteLock(dbPath: string) {
-  const lock = new Database(dbPath);
-  try {
-    lock.pragma("busy_timeout = 0");
-    lock.exec("BEGIN IMMEDIATE");
-  } catch (cause) {
-    lock.close();
-    throw cause;
-  }
-  return () => {
-    try {
-      lock.exec("ROLLBACK");
-    } finally {
-      lock.close();
-    }
-  };
 }
 
 /**
