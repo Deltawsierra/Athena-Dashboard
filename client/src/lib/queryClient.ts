@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-query";
+import { noteUnreadableRows } from "@/lib/unreadableReads";
 import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableFromHeader, type UnreadableRows } from "@shared/unreadable-rows";
 
 // The page and the API are served from the same origin, in development and in
@@ -219,6 +220,8 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
       const read: RowsRead<unknown> = { rows: body as unknown[], unreadable: unreadableFromHeader(res.headers.get(UNREADABLE_ROWS_HEADER), list) };
       return read as never;
     }
+    // Any other bare list keeps its shape, and its count is noted beside it (lib/unreadableReads.ts).
+    if (Array.isArray(body)) noteUnreadableRows(queryKey, unreadableFromHeader(res.headers.get(UNREADABLE_ROWS_HEADER), "rows"));
     return body as never;
   };
 

@@ -1,6 +1,7 @@
 import { sqliteTable, text, integer, customType } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "./password-rules";
 
 /**
  * Athena data model.
@@ -631,9 +632,10 @@ const optionalDate = z.coerce.date().nullable().optional();
 const optionalStringArray = z.array(z.string()).nullable().optional();
 const optionalJson = z.unknown().nullable().optional();
 
+/** The password's other rules are the server's (server/password.ts newPasswordRefusal). */
 export const insertUserSchema = createInsertSchema(users, {
   username: z.string().min(1).max(64),
-  password: z.string().min(8).max(256),
+  password: z.string().min(MIN_PASSWORD_LENGTH, TOO_SHORT).max(256),
   role: z.enum(USER_ROLES).default("user"),
   email: z.string().email().max(254).nullable().optional(),
 }).omit({ id: true, createdAt: true });
@@ -692,14 +694,27 @@ export const insertActivityLogSchema = createInsertSchema(activityLogs, {
 }).omit({ id: true, timestamp: true });
 
 /**
+ * What a caller may send to create a document. Who filed it is recorded from the
+ * signed-in session (the route refuses a body that names it), and whether a row
+ * is sample data is the seeder's alone. Shared so the Documents page builds its
+ * body from the same schema the route parses, as the Tests page does
+ * (createTestSchema).
+ */
+export const createDocumentSchema = insertDocumentSchema.omit({ createdBy: true, isSample: true });
+export type CreateDocument = z.infer<typeof createDocumentSchema>;
+
+/**
  * What POST /api/ai-health may set. Never the engine's benchmark: a figure a
  * person typed in would read as the engine's measurement, so both columns are
- * omitted and the sampler is their only writer.
+ * omitted and the sampler is their only writer. Nor a detection accuracy or a
+ * false-positive rate, which nothing here measures: those two stay null.
  */
 export const insertAIHealthMetricSchema = createInsertSchema(aiHealthMetrics, {
   modelsLoaded: optionalStringArray,
   lastTrainingDate: optionalDate,
-}).omit({ id: true, timestamp: true, benchmark: true, benchmarkUnmeasured: true });
+}).omit({
+  id: true, timestamp: true, benchmark: true, benchmarkUnmeasured: true, detectionAccuracy: true, falsePositiveRate: true,
+});
 
 export const insertAIControlSettingSchema = createInsertSchema(aiControlSettings, {
   activeSystems: optionalStringArray,
@@ -748,6 +763,8 @@ export const insertAIChatMessageSchema = createInsertSchema(aiChatMessages, {
 export const insertClassifierSchema = createInsertSchema(classifiers, {
   name: z.string().min(1).max(200),
   type: z.string().min(1).max(100),
+  // A whole percentage. The page's number box alone held it to the range.
+  accuracy: z.number().int().min(0).max(100),
   lastTrainedAt: optionalDate,
 }).omit({ id: true, createdAt: true });
 
@@ -796,8 +813,10 @@ export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
 export type ActivityLog = typeof activityLogs.$inferSelect;
-/** A reading as the sampler writes it: what the API may set, and the engine's benchmark. */
+/** A reading as the sampler writes it: what the API may set, the engine's benchmark, and the two figures that are always null. */
 export type InsertAIHealthMetric = z.infer<typeof insertAIHealthMetricSchema> & {
+  detectionAccuracy?: null;
+  falsePositiveRate?: null;
   benchmark?: BenchmarkReading | null;
   benchmarkUnmeasured?: string | null;
 };

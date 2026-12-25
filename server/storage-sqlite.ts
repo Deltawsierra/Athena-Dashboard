@@ -628,14 +628,15 @@ export class SqliteStorage implements StoreCalls {
 
   // Activity logs
   async getAllActivityLogs(): Promise<ActivityLog[]> {
-    return db.select().from(schema.activityLogs).orderBy(desc(schema.activityLogs.timestamp)).all();
+    // rowid breaks a tie between entries written in one millisecond: newest first, as the in-memory store lists them.
+    return db.select().from(schema.activityLogs).orderBy(desc(schema.activityLogs.timestamp), desc(sql`rowid`)).all();
   }
   async getActivityLogsByEntity(entityType: string, entityId: string): Promise<ActivityLog[]> {
     return db
       .select()
       .from(schema.activityLogs)
       .where(and(eq(schema.activityLogs.entityType, entityType), eq(schema.activityLogs.entityId, entityId)))
-      .orderBy(desc(schema.activityLogs.timestamp))
+      .orderBy(desc(schema.activityLogs.timestamp), desc(sql`rowid`))
       .all();
   }
   async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {

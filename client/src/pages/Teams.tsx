@@ -29,6 +29,8 @@ import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import { Divider } from "@/components/mythos/Ornament";
 import { Avatar, Timeline, StatusPill, type TimelineStep } from "@/components/mythos/atoms";
+import UnreadableReads from "@/components/UnreadableReads";
+import { useSomeUnread } from "@/lib/unreadableReads";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -119,7 +121,7 @@ function approvalWorkflow(
 const MIN_PASSWORD_LENGTH = 12;
 
 const memberInput =
-  "rounded-lg border border-border/60 bg-surface-1/60 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary/40";
+  "rounded-lg border border-border/60 bg-surface-1/60 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/40";
 
 /**
  * The real Add-Member form. It creates an account through the same admin-gated
@@ -325,7 +327,7 @@ function ApiKeysPanel({
               ) : (
                 <StatusPill tone="complete">Active</StatusPill>
               )}
-              <span className="text-[11px] text-muted-foreground/70">
+              <span className="text-[11px] text-muted-foreground/80">
                 created {whenLabel(k.createdAt)} · last used {whenLabel(k.lastUsedAt)}
               </span>
               {!k.revokedAt && (
@@ -381,7 +383,9 @@ export default function Teams() {
   // never re-fetchable, so it is held only in this component's state.
   const [freshKey, setFreshKey] = useState<{ name: string; secret: string } | null>(null);
 
-  const workflow = approvalWorkflow(findings, findingsLoading, findingsError);
+  // None that could be read is not "no findings".
+  const someFindingsUnread = useSomeUnread(["/api/assurance/findings"]);
+  const workflow = approvalWorkflow(findings, findingsLoading, findingsError || (someFindingsUnread && findings.length === 0));
 
   const createMember = useMutation({
     mutationFn: async (input: { username: string; password: string; role: string; email: string | null }) =>
@@ -473,7 +477,7 @@ export default function Teams() {
                 <div className="ml-auto flex items-center gap-2">
                   <label className="hidden items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground md:flex">
                     <Search className="h-3.5 w-3.5" />
-                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search team members…" className="w-40 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search team members…" className="w-40 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
                   </label>
                   <span className="relative inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-[12px] text-muted-foreground">
                     <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -521,7 +525,7 @@ export default function Teams() {
                                 <Icon className="h-4 w-4 text-gold" />
                                 <span className="text-[13px] font-semibold text-foreground">{g.meta.label}</span>
                                 <span className="text-[11px] text-muted-foreground">({g.members.length})</span>
-                                <span className="ml-2 text-[11px] text-muted-foreground/70">{g.meta.blurb}</span>
+                                <span className="ml-2 text-[11px] text-muted-foreground/80">{g.meta.blurb}</span>
                               </div>
                             </td>
                           </tr>
@@ -616,8 +620,9 @@ export default function Teams() {
               <p className="athena-label">Approval Workflow</p>
               <span className="flex items-center gap-1 text-[11px] text-gold">View workflow <ChevronRight className="h-3 w-3" /></span>
             </div>
+            <UnreadableReads reads={[["findings, so not in these counts", ["/api/assurance/findings"]]]} />
             <Timeline steps={workflow} />
-            <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-gold-dim">Human judgment turns insight into impact.</p>
+            <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-gold">Human judgment turns insight into impact.</p>
           </GlassCard>
 
           <GlassCard hover={false}>
@@ -636,7 +641,7 @@ export default function Teams() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground/70">
+            <p className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground/80">
               {active === users.length ? "All members are active." : `${users.length - active} member(s) suspended.`}
             </p>
           </GlassCard>

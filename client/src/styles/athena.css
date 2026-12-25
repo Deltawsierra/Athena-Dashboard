@@ -4,9 +4,11 @@
  * The palette is built around one idea: this is an instrument, not a game.
  * A warm obsidian ground -- lamplight on stone rather than a blue screen --
  * so the data is the brightest thing present, a single gold primary that
- * means "the system is speaking", and severity colours that are only ever
- * used for severity, never for decoration, so a red pixel always means
- * something.
+ * means "the system is speaking", and severity colours mixed for severity. They
+ * are also borrowed for a state that asks for attention (a caution, a read that
+ * failed, a stop), and in a few charts as plain tones (the risk categories on
+ * the Risks page, the sample Overview's environment bars), so a red pixel is
+ * read with the words beside it, never on its own.
  *
  * Gold carries the voice because Athena is the one doing the looking. It was
  * cyan here once, with gold held back for judgement alone; the two ended up
@@ -64,7 +66,7 @@
   --border: 38 18% 84%;
 
   --foreground: 33 30% 12%;
-  --muted-foreground: 36 12% 40%;
+  --muted-foreground: 36 14% 26%;
 
   /* Gold at dark-palette brightness is a pale smear on paper, so the primary
      drops into the bronze it becomes when you turn the lights on. Same metal,
@@ -75,11 +77,63 @@
   --accent-violet: 268 55% 45%;
   --accent-amber: 32 88% 36%;
 
-  --sev-critical: 348 78% 42%;
-  --sev-high: 14 82% 40%;
-  --sev-medium: 32 88% 33%;
-  --sev-low: 205 72% 34%;
-  --sev-info: 36 12% 42%;
+  /* Text, where the fill of the same name is too light to be read as one, and
+     the hues that come from Tailwind. On paper each `emerald-400` kind of step
+     is the deep one of its hue; the fills, tints and borders keep Tailwind's. A
+     test holds every text colour class the client writes to 4.5 to 1. */
+  --text-primary: 38 74% 23%;
+  --text-destructive: var(--destructive);
+  --text-sev-critical: var(--sev-critical);
+  --text-emerald-300: 163 88% 15%;
+  --text-emerald-400: 163 90% 18%;
+  --text-sky-300: 202 82% 21%;
+  --text-sky-400: 201 90% 28%;
+  --text-orange-300: 15 80% 27%;
+  --text-orange-400: 16 85% 33%;
+  --text-teal-300: 175 75% 20%;
+  --text-teal-400: 175 75% 22%;
+  --text-fuchsia-300: 295 70% 30%;
+  --text-fuchsia-400: 295 70% 35%;
+  --text-indigo-300: 243 52% 42%;
+  --text-indigo-400: 243 52% 50%;
+  --text-rose-300: 343 80% 29%;
+  --text-rose-400: 343 80% 36%;
+  --text-slate-300: 215 25% 27%;
+  --text-slate-400: 215 22% 35%;
+
+  /* The two accents as scales, for the `amber-400` and `violet-300` kind of
+     class. A step says how far it stands from the ground, not how light it is:
+     500 is the accent itself, 400 and 300 are for text, and the numbers above
+     500 sink toward the page. So on paper the text steps are the dark ones, and
+     each reads at 4.5 to 1 or better over its own tint on every surface. */
+  --amber-50: 30 80% 8%;
+  --amber-100: 30 84% 11%;
+  --amber-200: 31 86% 15%;
+  --amber-300: 31 87% 19%;
+  --amber-400: 32 88% 25%;
+  --amber-500: var(--accent-amber);
+  --amber-600: 33 84% 47%;
+  --amber-700: 35 84% 60%;
+  --amber-800: 37 86% 73%;
+  --amber-900: 39 88% 85%;
+  --amber-950: 40 88% 93%;
+  --violet-50: 268 60% 12%;
+  --violet-100: 268 58% 18%;
+  --violet-200: 268 57% 25%;
+  --violet-300: 268 56% 32%;
+  --violet-400: 268 55% 38%;
+  --violet-500: var(--accent-violet);
+  --violet-600: 268 52% 57%;
+  --violet-700: 268 56% 69%;
+  --violet-800: 268 62% 80%;
+  --violet-900: 268 68% 90%;
+  --violet-950: 268 72% 95%;
+
+  --sev-critical: 348 78% 38%;
+  --sev-high: 14 82% 34%;
+  --sev-medium: 32 88% 27%;
+  --sev-low: 205 72% 32%;
+  --sev-info: 36 12% 36%;
 
   --chart-1: 38 72% 36%;
   --chart-2: 32 88% 40%;
@@ -95,8 +149,8 @@
   --glow-critical: 0 0 0 1px hsl(348 78% 42% / 0.32);
   --edge: inset 0 1px 0 hsl(0 0% 100% / 0.9);
 
-  --gold: 38 72% 32%;
-  --gold-dim: 38 40% 46%;
+  --gold: 38 72% 27%;
+  --gold-dim: 38 40% 36%;
   --glow-gold: 0 0 0 1px hsl(38 72% 32% / 0.3);
 }
 :root.dark {
@@ -125,13 +179,58 @@
   --accent-violet: 268 55% 62%;
   --accent-amber: 34 92% 58%;
 
-  /* Severity. These five are reserved. A component that needs a colour and
-     is not expressing severity takes a surface or the primary. Medium is
-     pulled toward orange so that it cannot be confused with the gold chrome
-     around it -- the whole point of a reserved colour is that seeing it
-     tells you something. */
+  /* Text where the fill of the same name is too dark to be read as one here, and
+     Tailwind's hues as they are. */
+  --text-primary: 44 82% 60%;
+  --text-destructive: 0 84% 67%;
+  --text-sev-critical: 352 84% 68%;
+  --text-emerald-300: 156.2 71.6% 66.9%;
+  --text-emerald-400: 158.1 64.4% 51.6%;
+  --text-sky-300: 199.4 95.5% 73.9%;
+  --text-sky-400: 198.4 93.2% 59.6%;
+  --text-orange-300: 30.7 97.2% 72.4%;
+  --text-orange-400: 27 96% 61%;
+  --text-teal-300: 170.6 76.9% 64.3%;
+  --text-teal-400: 172.5 66% 50.4%;
+  --text-fuchsia-300: 291.1 93.1% 82.9%;
+  --text-fuchsia-400: 292 91.4% 72.5%;
+  --text-indigo-300: 229.7 93.5% 81.8%;
+  --text-indigo-400: 234.5 89.5% 73.9%;
+  --text-rose-300: 352.6 95.7% 81.8%;
+  --text-rose-400: 351.3 94.5% 71.4%;
+  --text-slate-300: 212.7 26.8% 83.9%;
+  --text-slate-400: 215 20.2% 65.1%;
+
+  /* The same steps against this ground, where the text steps are the light ones. */
+  --amber-50: 42 96% 95%;
+  --amber-100: 41 96% 90%;
+  --amber-200: 38 95% 83%;
+  --amber-300: 36 94% 75%;
+  --amber-400: 34 93% 66%;
+  --amber-500: var(--accent-amber);
+  --amber-600: 32 84% 47%;
+  --amber-700: 30 82% 36%;
+  --amber-800: 29 78% 27%;
+  --amber-900: 28 72% 19%;
+  --amber-950: 28 66% 11%;
+  --violet-50: 268 80% 97%;
+  --violet-100: 268 78% 93%;
+  --violet-200: 268 72% 87%;
+  --violet-300: 268 65% 80%;
+  --violet-400: 268 60% 72%;
+  --violet-500: var(--accent-violet);
+  --violet-600: 268 48% 51%;
+  --violet-700: 268 46% 41%;
+  --violet-800: 268 44% 31%;
+  --violet-900: 268 42% 21%;
+  --violet-950: 268 40% 12%;
+
+  /* Severity. Keep these five for a severity, or for a state that asks for
+     attention: a new component that expresses neither takes a surface or the
+     primary. Medium is pulled toward orange so that it cannot be confused with
+     the gold chrome around it: seeing one of these has to tell you something. */
   --sev-critical: 352 82% 58%;
-  --sev-high: 18 88% 56%;
+  --sev-high: 18 88% 58%;
   --sev-medium: 34 92% 55%;
   --sev-low: 205 75% 58%;
   --sev-info: 38 12% 55%;

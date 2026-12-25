@@ -237,6 +237,15 @@ describe("the engine's measured pair on a health reading", () => {
     // And the next measurement is still compared with what the engine sent.
     expect(await storage.getLatestBenchmarkReading()).toEqual(before);
   });
+
+  it("takes no detection accuracy and no false-positive rate typed in through the API: both stay unmeasured", async () => {
+    const posted = await agent.post("/api/ai-health").send({ cpuUsage: 1, memoryUsage: 2, detectionAccuracy: 99, falsePositiveRate: 1 });
+    expect(posted.status).toBe(201);
+    expect(posted.body.detectionAccuracy).toBeNull();
+    expect(posted.body.falsePositiveRate).toBeNull();
+    const latest = await agent.get("/api/ai-health/latest");
+    expect(latest.body).toMatchObject({ id: posted.body.id, detectionAccuracy: null, falsePositiveRate: null });
+  });
 });
 
 describe("the SQLite backend", () => {

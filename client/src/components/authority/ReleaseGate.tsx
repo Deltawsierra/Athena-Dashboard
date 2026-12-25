@@ -1,6 +1,6 @@
 /**
  * Release gate: the release decision Athena-Backend records for a deployment --
- * its six-state decision, the revision it was read at and the policy it was made
+ * its seven-state decision, the revision it was read at and the policy it was made
  * under -- and every input the backend combines into it, each with what it
  * contributes. Read from GET /api/assurance/deployments/<uuid>/decision-support/
  * (through /api/assurance/deployments/:uuid/decision-support on this server).

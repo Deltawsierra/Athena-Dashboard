@@ -749,7 +749,10 @@ function relaxTestsClientColumn(handle: DatabaseType): void {
  * index, and creating it anyway would fail the open -- and a dashboard that
  * cannot open stops nothing. So duplicates are looked for first, reported
  * (openReport, and the log), and the index is left off until they are dealt
- * with; the claim on the watch still files each run once.
+ * with. A trigger keeps the rule there meanwhile: it refuses a check for a run
+ * that has one, in the index's own words, and reads only the rows already
+ * filed, so the ones filed twice stay as they are. It goes when the index is
+ * created.
  */
 function createCheckRunIndex(handle: DatabaseType): void {
   const duplicates = handle.prepare(
@@ -760,14 +763,26 @@ function createCheckRunIndex(handle: DatabaseType): void {
   if (duplicates.length > 0) {
     console.error(
       `[db] finding_checks holds more than one check for engine run(s) ${openReport.duplicateEngineRunIds.join(", ")}; ` +
-      "the index that files one check per engine run was not created. Remove the extra checks to create it.",
+      "the index that files one check per engine run was not created. Remove the extra checks to create it. " +
+      "Until then a further check for a run that has one is refused.",
     );
+    try {
+      handle.exec(`
+        CREATE TRIGGER IF NOT EXISTS trg_checks_engine_run BEFORE INSERT ON finding_checks
+        WHEN NEW.engine_run_id IS NOT NULL AND EXISTS (SELECT 1 FROM finding_checks WHERE engine_run_id = NEW.engine_run_id)
+        BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: finding_checks.engine_run_id'); END;
+      `);
+    } catch (cause) {
+      // Never the reason the open fails: the claim on the watch still files each run once.
+      console.error(`[db] a further check for a run that has one could not be refused: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
     return;
   }
   handle.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_checks_engine_run ON finding_checks(engine_run_id) " +
     "WHERE engine_run_id IS NOT NULL",
   );
+  handle.exec("DROP TRIGGER IF EXISTS trg_checks_engine_run");
 }
 
 /**
@@ -832,9 +847,12 @@ export function initDatabase(): void {
  * written out where it can be read.
  *
  * It runs only when the old shape is still on disk, inside a transaction, and
- * it copies every row. What it is undoing is a schema that obliged its only
- * writer -- the installer -- to invent a detection-accuracy figure because the
- * column would not accept the truth, which was that nobody had measured one.
+ * it copies every row and every column -- the ones addMissingColumns added
+ * included, which is why it runs after it -- and puts the table's index back,
+ * which the old table takes with it. What it is undoing is a schema that
+ * obliged its only writer -- the installer -- to invent a detection-accuracy
+ * figure because the column would not accept the truth, which was that nobody
+ * had measured one.
  */
 function relaxHealthMetricColumns(handle: DatabaseType): void {
   const columns = handle
@@ -871,14 +889,17 @@ function relaxHealthMetricColumns(handle: DatabaseType): void {
       INSERT INTO ai_health_metrics_rebuilt (
         id, timestamp, cpu_usage, memory_usage, active_scans, total_scans_today,
         success_rate, average_response_time, models_loaded, last_training_date,
-        detection_accuracy, false_positive_rate
+        detection_accuracy, false_positive_rate,
+        guards_checked, guards_failing, benchmark, benchmark_unmeasured
       )
       SELECT id, timestamp, cpu_usage, memory_usage, active_scans, total_scans_today,
              success_rate, average_response_time, models_loaded, last_training_date,
-             detection_accuracy, false_positive_rate
+             detection_accuracy, false_positive_rate,
+             guards_checked, guards_failing, benchmark, benchmark_unmeasured
       FROM ai_health_metrics;
       DROP TABLE ai_health_metrics;
       ALTER TABLE ai_health_metrics_rebuilt RENAME TO ai_health_metrics;
+      CREATE INDEX IF NOT EXISTS idx_ai_health_metrics_timestamp ON ai_health_metrics(timestamp);
     `);
   })();
   console.log("[db] ai_health_metrics rebuilt: the unmeasured columns accept null");

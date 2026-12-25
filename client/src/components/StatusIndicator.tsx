@@ -13,7 +13,7 @@ const statusConfig = {
   online: {
     color: "bg-green-500",
     text: "Online",
-    textColor: "text-green-600 dark:text-green-400",
+    textColor: "text-green-800 dark:text-green-400",
   },
   running: {
     color: "bg-primary animate-pulse-glow",
@@ -23,12 +23,12 @@ const statusConfig = {
   pending: {
     color: "bg-yellow-500 animate-pulse",
     text: "Pending",
-    textColor: "text-yellow-600 dark:text-yellow-400",
+    textColor: "text-yellow-800 dark:text-yellow-400",
   },
   error: {
     color: "bg-red-500 animate-pulse-glow",
     text: "Error",
-    textColor: "text-red-600 dark:text-red-400",
+    textColor: "text-red-800 dark:text-red-400",
   },
   offline: {
     color: "bg-muted-foreground",

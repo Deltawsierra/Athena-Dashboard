@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { promisify } from "util";
+import { MIN_PASSWORD_LENGTH } from "@shared/password-rules";
 
 /**
  * Password hashing for Athena.
@@ -117,8 +118,8 @@ export const LEGACY_DEFAULT_PASSWORDS: readonly string[] = Object.freeze(["admin
 /** The accounts earlier releases seeded with LEGACY_DEFAULT_PASSWORDS. */
 export const LEGACY_DEFAULT_USERNAMES: readonly string[] = Object.freeze(["admin", "testadmin"]);
 
-/** The shortest password a person may set, and the shortest ATHENA_INITIAL_ADMIN_PASSWORD taken. */
-export const MIN_PASSWORD_LENGTH = 12;
+/** One number, shared with the schema a new account is read by and with the pages. */
+export { MIN_PASSWORD_LENGTH };
 
 /** Whether a password is one of the legacy defaults. */
 export function isLegacyDefaultPassword(password: string): boolean {

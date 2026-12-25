@@ -22,15 +22,13 @@ import ts from "typescript";
  * checker's to say. An array written in place (`[a, b]`) is built here, not
  * served, and passes.
  *
- * Each place on the list below says why it may. Keep it short; the bare-list
- * reads are on it until their answer can carry a count (DASH-ROWS report).
+ * Each place on the list below says why it may. Keep it short. A bare list's
+ * answer is an array, so its count goes in a header (server/routes.ts sendList).
  * Files named for settings are left out of the walk, as they are out of every
  * search of this repo.
  */
 
 const ROOT = path.resolve(__dirname, "..");
-
-const PLANNED = "PLANNED (DASH-ROWS phase 2): a bare-list read whose answer is an array, so it has nowhere to carry a count yet; the shape is the lead's decision";
 
 /** Where a list of unread rows may be iterated other than through rowsOf, and how often. */
 const ALLOWED: Record<string, { times: number; why: string }> = {
@@ -41,18 +39,6 @@ const ALLOWED: Record<string, { times: number; why: string }> = {
   "server/assurance.ts raw.filter": { times: 3, why: "strList, numList and referenceReasons: a typeof filter over a list of strings or numbers, not rows; cannot throw" },
   "server/assurance.ts r.reasons.map": { times: 1, why: "a closure's reasons: String(reason) on each, cannot throw" },
   "server/assurance.ts row.filter": { times: 1, why: "an incident pack's evidence row: a list of strings, filtered by typeof; cannot throw" },
-  // The bare-list reads: arrays in, arrays out.
-  "server/assurance.ts raw.evidence.map": { times: 1, why: `a finding's evidence (the findings list). ${PLANNED}` },
-  "server/assurance.ts raw.retest_checks.map": { times: 1, why: "a finding's retest checks: readRetestCheck reads each as unknown and cannot throw; one it cannot read is left out. PLANNED (DASH-ROWS phase 2): counted with the findings list" },
-  "server/assurance.ts raw.assertions.map": { times: 1, why: `a provider's assertions (the providers list). ${PLANNED}` },
-  "server/assurance.ts await pagedRows(\"/api/assurance/deployments/\").map": { times: 1, why: `the deployments list. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(`/api/assurance/findings/${query}`).map": { times: 1, why: `the findings list. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(`/api/assurance/unknowns/${query}`).map": { times: 1, why: `the unknowns list. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(`/api/assurance/assets/${query}`).map": { times: 1, why: `the assets list. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(\"/api/assurance/providers/\").map": { times: 1, why: `the providers list. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(`/api/assurance/claims/${query}`).map": { times: 1, why: `the claims list. ${PLANNED}` },
-  "server/assurance.ts rows(payload).map": { times: 2, why: `a claim's events and a deployment's claims. ${PLANNED}` },
-  "server/assurance.ts await pagedRows(`/api/assurance/retest-requirements/${query}`).map": { times: 1, why: `the retest requirements list. ${PLANNED}` },
   "server/assurance.ts await pagedRows(path, { whole: true }).map": { times: 1, why: "a deployment's retest requirements, read whole: pagedRows refuses the whole read (503) on a row that is not a record, so none reaches the map" },
   // backend-scans.ts: each reader takes the row as unknown and cannot throw.
   "server/backend-scans.ts object.scope_hosts.filter": { times: 1, why: "an engagement's scope hosts: a list of strings, filtered by typeof; cannot throw" },

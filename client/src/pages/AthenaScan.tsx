@@ -415,7 +415,7 @@ export default function AthenaScan() {
             </p>
           </div>
           <div className="flex items-start gap-10 pt-2">
-            <ul className="hidden space-y-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground/70 sm:block">
+            <ul className="hidden space-y-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground/80 sm:block">
               {SCAN_STAGES.map((s) => (
                 <li key={s}>{s}</li>
               ))}
@@ -423,7 +423,7 @@ export default function AthenaScan() {
             <div className="space-y-1 border-l border-border/50 pl-10 text-[10px] uppercase tracking-[0.24em]">
               <p className="text-gold">Greater</p>
               <p className="text-gold">Clarity</p>
-              <p className="mt-2 text-muted-foreground/70">Athena</p>
+              <p className="mt-2 text-muted-foreground/80">Athena</p>
             </div>
           </div>
         </div>

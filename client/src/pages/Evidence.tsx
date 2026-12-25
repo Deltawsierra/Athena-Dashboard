@@ -39,6 +39,7 @@ import StoredUrl from "@/components/StoredUrl";
 import { Divider } from "@/components/mythos/Ornament";
 import { StatusPill, Avatar } from "@/components/mythos/atoms";
 import { figure, loaded, notInHand } from "@/lib/loaded";
+import { documentTypeKey, documentTypesOf } from "@/lib/documentTypes";
 import { readScan, type ReadableTest } from "@shared/latest-scans";
 
 interface ApiDoc { id: string; title: string; description: string | null; documentType: string; fileUrl: string | null; createdAt: string; createdBy: string | null }
@@ -104,15 +105,14 @@ export default function Evidence() {
 
   const userName = (id: string | null) => users.find((u) => u.id === id)?.username ?? "—";
 
-  const byType = new Map<string, number>();
-  docs.forEach((d) => byType.set(d.documentType, (byType.get(d.documentType) ?? 0) + 1));
-  const reports = byType.get("Report") ?? 0;
+  const types = documentTypesOf(docs);
+  const reports = types.find((one) => one.key === documentTypeKey("report"))?.count ?? 0;
 
-  const [typeF, setTypeF] = useState("all");
+  const [typeF, setTypeF] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
   const view = docs.filter((d) =>
-    (typeF === "all" || d.documentType === typeF) &&
+    (typeF === null || documentTypeKey(d.documentType) === typeF) &&
     (q === "" || d.title.toLowerCase().includes(q) || (d.description ?? "").toLowerCase().includes(q)),
   );
 
@@ -148,7 +148,7 @@ export default function Evidence() {
             <StatCard label="Documents" value={figure(docsQ, (list) => list.length)} icon={Files}
               sublabel={docsQ.state === "error" ? "Could not load documents" : "On record for this org"} />
             <StatCard label="Reports" value={figure(docsQ, () => reports)} icon={FileText} sublabel="Assessment reports" />
-            <StatCard label="Document Types" value={figure(docsQ, () => byType.size)} icon={ClipboardList} sublabel="Distinct categories" />
+            <StatCard label="Document Types" value={figure(docsQ, () => types.length)} icon={ClipboardList} sublabel="Distinct categories" />
             {/* Every test, whatever its status. It said "Scans with a decision",
                 which none of them carries. */}
             <StatCard label="Tests on record" value={figure(testsQ, (list) => list.length)} icon={FileCheck2}
@@ -158,15 +158,15 @@ export default function Evidence() {
           {/* table */}
           <GlassCard hover={false} bodyClassName="p-0">
             <div className="flex flex-wrap items-center gap-2 border-b border-border/50 px-4 py-3">
-              <div className="flex flex-wrap gap-1">
-                <button onClick={() => setTypeF("all")} className={typeF === "all" ? tabOn : tabOff}>All</button>
-                {Array.from(byType.keys()).map((t) => (
-                  <button key={t} onClick={() => setTypeF(t)} className={typeF === t ? tabOn : tabOff}>{t}</button>
+              <div className="flex flex-wrap gap-1" data-testid="document-type-filters">
+                <button onClick={() => setTypeF(null)} className={typeF === null ? tabOn : tabOff}>All</button>
+                {types.map(({ key, label }) => (
+                  <button key={key} onClick={() => setTypeF(key)} className={typeF === key ? tabOn : tabOff}>{label}</button>
                 ))}
               </div>
               <label className="ml-auto flex items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground">
                 <Search className="h-3.5 w-3.5" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
               </label>
             </div>
             {empty ? (
@@ -298,7 +298,7 @@ export default function Evidence() {
                       <span className="block text-[12px] text-foreground">{d.title}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground/70">{new Date(d.createdAt).toLocaleDateString()}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground/80">{new Date(d.createdAt).toLocaleDateString()}</span>
                   </li>
                 ))}
               </ul>

@@ -47,7 +47,7 @@ const STATE_META: Record<ControlState, { label: string; cls: string; dot: string
   tested: { label: "Tested", cls: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10", dot: "bg-emerald-400" },
   failing: { label: "Finding mapped", cls: "text-sev-high border-sev-high/30 bg-sev-high/10", dot: "bg-sev-high" },
   not_run: { label: "Not Run", cls: "text-sky-400 border-sky-500/30 bg-sky-500/10", dot: "bg-sky-400" },
-  not_covered: { label: "Not Covered", cls: "text-muted-foreground/60 border-border/50", dot: "bg-muted-foreground/40" },
+  not_covered: { label: "Not Covered", cls: "text-muted-foreground/80 border-border/50", dot: "bg-muted-foreground/40" },
 };
 function StatePill({ s }: { s: ControlState }) {
   const m = STATE_META[s];
@@ -218,7 +218,7 @@ export default function Compliance() {
               </div>
               <label className="hidden items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground md:flex">
                 <Search className="h-3.5 w-3.5" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search requirements…" className="w-36 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search requirements…" className="w-36 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
               </label>
             </div>
             {!ready ? (

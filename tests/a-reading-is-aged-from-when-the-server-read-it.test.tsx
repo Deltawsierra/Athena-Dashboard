@@ -123,7 +123,7 @@ describe("a retest's Stop", () => {
     await waitFor(() => expect(screen.getByTestId("stop-report-retest-rt-1-engine").getAttribute("data-engine")).toBe("accepted"));
     expect(screen.getByTestId("stop-report-retest-rt-1-served").textContent)
       .toBe(`answer read by this console's server at ${servedAt.toLocaleTimeString()}; `);
-    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/answer received here at .+; the engine's own time is not served$/);
+    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/answer received here at .+ · The engine's answer states no time of its own\.$/);
   });
 
   it("an answer without readAt says only when this page received it, as before", async () => {
@@ -136,6 +136,6 @@ describe("a retest's Stop", () => {
     fireEvent.click(screen.getByTestId("button-stop-retest-run-rt-1"));
     await waitFor(() => expect(screen.getByTestId("stop-report-retest-rt-1-engine").getAttribute("data-engine")).toBe("accepted"));
     expect(screen.queryByTestId("stop-report-retest-rt-1-served")).toBeNull();
-    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/· answer received here at .+; the engine's own time is not served$/);
+    expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/· answer received here at .+ · The engine's answer states no time of its own\.$/);
   });
 });

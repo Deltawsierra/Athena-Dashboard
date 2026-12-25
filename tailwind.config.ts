@@ -1,5 +1,27 @@
 import type { Config } from "tailwindcss";
 
+/**
+ * An accent and its scale, from the palette (client/src/styles/athena.css). A
+ * colour named here replaces Tailwind's own of that name whole, so one named as
+ * a single value leaves `amber-400` and every other step with no rule, and an
+ * element that asks for it in the colour it inherits.
+ */
+const accentScale = (name: string) => ({
+  DEFAULT: `hsl(var(--accent-${name}) / <alpha-value>)`,
+  ...Object.fromEntries(
+    [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `hsl(var(--${name}-${step}) / <alpha-value>)`]),
+  ),
+});
+
+/**
+ * A Tailwind hue's two text steps, from the palette: its own on the dark ground,
+ * the deep ones on paper, where `emerald-400` would read at 1.5 to 1.
+ */
+const textSteps = (hue: string) => ({
+  300: `hsl(var(--text-${hue}-300) / <alpha-value>)`,
+  400: `hsl(var(--text-${hue}-400) / <alpha-value>)`,
+});
+
 export default {
   darkMode: ["class"],
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
@@ -100,8 +122,8 @@ export default {
           dim: "hsl(var(--gold-dim) / <alpha-value>)",
         },
         // The two secondary accents named in the palette.
-        violet: "hsl(var(--accent-violet) / <alpha-value>)",
-        amber: "hsl(var(--accent-amber) / <alpha-value>)",
+        violet: accentScale("violet"),
+        amber: accentScale("amber"),
         // Severity. Reserved -- these classes should only ever colour severity.
         sev: {
           critical: "hsl(var(--sev-critical) / <alpha-value>)",
@@ -111,20 +133,26 @@ export default {
           info: "hsl(var(--sev-info) / <alpha-value>)",
         },
       },
+      // Text alone: a fill, a tint or a border of the same name keeps the colour above.
+      textColor: {
+        primary: { DEFAULT: "hsl(var(--text-primary) / <alpha-value>)" },
+        destructive: { DEFAULT: "hsl(var(--text-destructive) / <alpha-value>)" },
+        sev: { critical: "hsl(var(--text-sev-critical) / <alpha-value>)" },
+        emerald: textSteps("emerald"),
+        sky: textSteps("sky"),
+        orange: textSteps("orange"),
+        teal: textSteps("teal"),
+        fuchsia: textSteps("fuchsia"),
+        indigo: textSteps("indigo"),
+        rose: textSteps("rose"),
+        slate: textSteps("slate"),
+      },
       fontFamily: {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
       },
       keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
         "pulse-glow": {
           "0%, 100%": { opacity: "1" },
           "50%": { opacity: "0.5" },
@@ -143,8 +171,6 @@ export default {
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "scan-line": "scan-line 3s linear infinite",
         "shimmer": "shimmer 2s linear infinite",

@@ -37,6 +37,7 @@ import {
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import { UnreadableLists } from "@/components/authority/parts";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { Divider, Corners } from "@/components/mythos/Ornament";
 import { SEV_LABEL, SeverityPill, StatusPill, severityFrom, type Severity, type StatusTone } from "@/components/mythos/atoms";
@@ -80,6 +81,8 @@ interface RecordFinding {
 }
 interface ClientRecordFindings {
   clientId: string; engagementId: number | null; deployments: Array<{ uuid: string; name: string }>; findings: RecordFinding[]; readAt: string;
+  /** Rows of the lists that could not be read, by the list; absent when every one was. */
+  unreadable?: Record<string, number | string>;
 }
 
 // "unrated" (no severity recorded) ranks below low and above info: it may be critical.
@@ -142,7 +145,7 @@ function Donut({ segments, center, sub }: { segments: { value: number; color: st
 }
 
 function HeatCell({ hue, count }: { hue: string; count: number }) {
-  if (count === 0) return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] text-muted-foreground/40">0</td>;
+  if (count === 0) return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] text-muted-foreground/80">0</td>;
   const alpha = 0.2 + Math.min(count, 5) / 5 * 0.55;
   return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] font-semibold text-foreground" style={{ background: `hsl(var(${hue}) / ${alpha})` }}>{count}</td>;
 }
@@ -167,13 +170,14 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
         </p>
       </div>
       <p className="px-5 pt-3 text-[11px] text-muted-foreground" data-testid="text-risks-backend-source">{RISKS_BACKEND_SOURCE}</p>
+      {record.state === "ready" && record.data.unreadable !== undefined && <div className="px-5 py-2"><UnreadableLists from={record.data} /></div>}
       {record.state === "loading" ? (
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground">{RISKS_BACKEND_READING}</p>
       ) : record.state === "error" ? (
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground" data-testid="text-risks-backend-unread">{RISKS_BACKEND_UNREAD}: {record.message}</p>
       ) : record.data.engagementId === null ? (
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground" data-testid="text-risks-backend-no-engagement">{RISKS_NO_ENGAGEMENT_AT_BACKEND}</p>
-      ) : record.data.findings.length === 0 ? (
+      ) : record.data.findings.length === 0 && record.data.unreadable !== undefined ? null : record.data.findings.length === 0 ? (
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground" data-testid="text-risks-backend-empty">{RISKS_BACKEND_EMPTY}</p>
       ) : (
         <div className="overflow-x-auto">
@@ -449,7 +453,7 @@ export default function Risks() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search findings…"
-            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/70"
+            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/80"
           />
         </label>
         {filtersActive && (

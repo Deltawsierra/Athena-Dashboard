@@ -13,8 +13,8 @@
  *   - every field the abort routes serve is read, and an answer that cannot be
  *     read is said as one that may not have stopped anything;
  *   - on the row, after a press: the press and when it was sent; the engine's
- *     answer and when this page received it (the engine's own time is not
- *     served, and is said not to be), or that it has not answered yet; and the
+ *     answer and when this page received it (with the engine's own time where
+ *     it states one, and said when it does not), or that it has not answered yet; and the
  *     scan's status as last read, with the time of that read -- and "before the
  *     press" when the read is older than the press;
  *   - a press alone never reads as stopped.
@@ -125,7 +125,7 @@ describe("on the row, the press, the engine's answer and the last report are kep
     const engine = screen.getByTestId("stop-report-scan-t-run-engine").textContent ?? "";
     expect(engine).not.toMatch(/accepted/);
     expect(engine).toMatch(/is not known/);
-    expect(engine).toMatch(/answer received here at .+; the engine's own time is not served$/);
+    expect(engine).toMatch(/answer received here at .+ · The engine's answer states no time of its own\.$/);
   });
 
   it("a retest's Stop: an accepted stop is said as accepted, beside what the engine's list last said of the run", async () => {

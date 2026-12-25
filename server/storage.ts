@@ -290,14 +290,18 @@ function defaultControlSettings(): AIControlSetting {
 /** In-memory backend. Used by tests and by ATHENA_STORAGE=memory. */
 
 /**
- * Return a copy, never the stored object.
+ * A copy, the lists and records inside it included: never the stored object,
+ * and never the caller's.
  *
  * The in-memory backend used to hand out live references, so a caller that
  * mutated a returned record rewrote the store behind everyone's back. The
- * SQLite backend cannot do that, and the two must behave alike.
+ * SQLite backend cannot do that, and the two must behave alike. So every read
+ * answers a copy, and every write stores one and answers with the row it was
+ * made from. (peekTest and peekAllTests, which a stop reads in the turn it is
+ * pressed, copy the row alone, as the SQLite store's client does.)
  */
-function copy<T>(value: T | undefined): T | undefined {
-  return value === undefined ? undefined : ({ ...(value as object) } as T);
+function copy<T>(value: T): T {
+  return structuredClone(value);
 }
 
 /**
@@ -328,11 +332,11 @@ export class MemStorage implements IStorage {
   private apiKeys = new Map<string, ApiKey>();
 
   // Users
-  async getUser(id: string) { return this.users.get(id); }
+  async getUser(id: string) { return copy(this.users.get(id)); }
   async getUserByUsername(username: string) {
-    return Array.from(this.users.values()).find((u) => u.username === username);
+    return copy(Array.from(this.users.values()).find((u) => u.username === username));
   }
-  async getAllUsers() { return Array.from(this.users.values()); }
+  async getAllUsers() { return copy(Array.from(this.users.values())); }
   async createUser(insertUser: InsertUser): Promise<User> {
     // SQLite enforces users.username UNIQUE and this backend did not, so the
     // two disagreed about a duplicate: here the second row was accepted and
@@ -355,7 +359,7 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       createdAt: new Date(),
     };
-    this.users.set(user.id, user);
+    this.users.set(user.id, copy(user));
     return user;
   }
   async updateUser(id: string, updates: Partial<InsertUser>) {
@@ -364,7 +368,7 @@ export class MemStorage implements IStorage {
     const next = { ...updates };
     if (next.password) next.password = await hashPassword(next.password);
     const updated: User = { ...user, ...next };
-    this.users.set(id, updated);
+    this.users.set(id, copy(updated));
     return updated;
   }
   async deleteUser(id: string) { return this.users.delete(id); }
@@ -389,18 +393,18 @@ export class MemStorage implements IStorage {
       if (current.password !== verified) {
         // Replaced under it: another sign-in's rehash of this same password, or a
         // change. The hash in force decides (storage-sqlite.ts).
-        return (await verifyPassword(password, current.password)).ok ? current : undefined;
+        return (await verifyPassword(password, current.password)).ok ? copy(current) : undefined;
       }
       const updated: User = { ...current, password: rehashed };
-      this.users.set(user.id, updated);
+      this.users.set(user.id, copy(updated));
       return updated;
     }
     return user;
   }
 
   // Clients
-  async getClient(id: string) { return this.clients.get(id); }
-  async getAllClients() { return Array.from(this.clients.values()); }
+  async getClient(id: string) { return copy(this.clients.get(id)); }
+  async getAllClients() { return copy(Array.from(this.clients.values())); }
   async createClient(insertClient: InsertClient): Promise<Client> {
     const client: Client = {
       status: "active",
@@ -415,14 +419,14 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       createdAt: new Date(),
     };
-    this.clients.set(client.id, client);
+    this.clients.set(client.id, copy(client));
     return client;
   }
   async updateClient(id: string, updates: Partial<InsertClient>) {
     const client = this.clients.get(id);
     if (!client) return undefined;
     const updated: Client = { ...client, ...updates };
-    this.clients.set(id, updated);
+    this.clients.set(id, copy(updated));
     return updated;
   }
   async deleteClient(id: string) {
@@ -440,10 +444,10 @@ export class MemStorage implements IStorage {
   }
 
   // Sites
-  async getSite(id: string) { return this.sites.get(id); }
-  async getAllSites() { return Array.from(this.sites.values()); }
+  async getSite(id: string) { return copy(this.sites.get(id)); }
+  async getAllSites() { return copy(Array.from(this.sites.values())); }
   async getSitesByClient(clientId: string) {
-    return Array.from(this.sites.values()).filter((s) => s.clientId === clientId);
+    return copy(Array.from(this.sites.values()).filter((s) => s.clientId === clientId));
   }
   async createSite(insertSite: InsertSite): Promise<Site> {
     const site: Site = {
@@ -454,43 +458,43 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       createdAt: new Date(),
     };
-    this.sites.set(site.id, site);
+    this.sites.set(site.id, copy(site));
     return site;
   }
   async updateSite(id: string, updates: Partial<InsertSite>) {
     const site = this.sites.get(id);
     if (!site) return undefined;
     const updated: Site = { ...site, ...updates };
-    this.sites.set(id, updated);
+    this.sites.set(id, copy(updated));
     return updated;
   }
   async deleteSite(id: string) { return this.sites.delete(id); }
 
   // Tests
-  async getTest(id: string) { return this.tests.get(id); }
+  async getTest(id: string) { return copy(this.tests.get(id)); }
   peekTest(id: string) {
     const test = this.tests.get(id);
     return test ? { ...test } : undefined;
   }
   peekAllTests() { return Array.from(this.tests.values()).map((one) => ({ ...one })); }
-  async getAllTests() { return Array.from(this.tests.values()); }
+  async getAllTests() { return copy(Array.from(this.tests.values())); }
   async getTestsByClient(clientId: string) {
-    return Array.from(this.tests.values()).filter((t) => t.clientId === clientId);
+    return copy(Array.from(this.tests.values()).filter((t) => t.clientId === clientId));
   }
   async getTestsBySite(siteId: string) {
-    return Array.from(this.tests.values()).filter((t) => t.siteId === siteId);
+    return copy(Array.from(this.tests.values()).filter((t) => t.siteId === siteId));
   }
   // Findings
   private findings = new Map<string, Finding>();
 
-  async getFinding(id: string) { return this.findings.get(id); }
+  async getFinding(id: string) { return copy(this.findings.get(id)); }
   async getFindingsByClient(clientId: string) {
-    return Array.from(this.findings.values()).filter((f) => f.clientId === clientId);
+    return copy(Array.from(this.findings.values()).filter((f) => f.clientId === clientId));
   }
   async findFindingByFingerprint(clientId: string, fingerprint: string) {
-    return Array.from(this.findings.values()).find(
+    return copy(Array.from(this.findings.values()).find(
       (f) => f.clientId === clientId && f.fingerprint === fingerprint,
-    );
+    ));
   }
   async createFinding(insert: InsertFinding): Promise<Finding> {
     const now = new Date();
@@ -507,14 +511,14 @@ export class MemStorage implements IStorage {
       firstSeenAt: now,
       lastSeenAt: now,
     } as Finding;
-    this.findings.set(finding.id, finding);
+    this.findings.set(finding.id, copy(finding));
     return finding;
   }
   async updateFinding(id: string, patch: Partial<Finding>) {
     const existing = this.findings.get(id);
     if (!existing) return undefined;
     const updated = { ...existing, ...patch, id: existing.id };
-    this.findings.set(id, updated);
+    this.findings.set(id, copy(updated));
     return updated;
   }
 
@@ -533,7 +537,7 @@ export class MemStorage implements IStorage {
     });
   }
   async getSightings(findingId: string) {
-    return this.sightings.filter((one) => one.findingId === findingId);
+    return copy(this.sightings.filter((one) => one.findingId === findingId));
   }
   async filedSeriousFindings(testId: string) {
     const ids = new Set(
@@ -557,11 +561,11 @@ export class MemStorage implements IStorage {
       throw new DuplicateRetestCheck(`a check is already filed for engine run ${check.engineRunId}`);
     }
     const row: FindingCheck = { ...check, id: randomUUID(), checkedAt: new Date() };
-    this.checks.push(row);
+    this.checks.push(copy(row));
     return row;
   }
   async getChecks(findingId: string) {
-    return this.checks.filter((one) => one.findingId === findingId);
+    return copy(this.checks.filter((one) => one.findingId === findingId));
   }
 
   private retestWatches = new Map<string, RetestWatch>();
@@ -569,23 +573,22 @@ export class MemStorage implements IStorage {
     if (this.retestWatches.has(watch.engineRunId)) {
       throw new Error(`engine run ${watch.engineRunId} is already watched`);
     }
-    this.retestWatches.set(watch.engineRunId, { ...watch });
-    return { ...watch };
+    this.retestWatches.set(watch.engineRunId, copy(watch));
+    return copy(watch);
   }
   async getRetestWatch(engineRunId: string) {
     const row = this.retestWatches.get(engineRunId);
-    return row ? { ...row } : undefined;
+    return copy(row);
   }
   async getOpenRetestWatches(unwatchedSince: Date) {
-    return Array.from(this.retestWatches.values())
+    return copy(Array.from(this.retestWatches.values())
       .filter((one) => one.state === "running"
-        || (one.state === "unwatched" && one.endedAt !== null && one.endedAt.getTime() >= unwatchedSince.getTime()))
-      .map((one) => ({ ...one }));
+        || (one.state === "unwatched" && one.endedAt !== null && one.endedAt.getTime() >= unwatchedSince.getTime())));
   }
   async updateRunningRetestWatch(engineRunId: string, patch: Partial<Omit<RetestWatch, "engineRunId" | "state">>) {
     const row = this.retestWatches.get(engineRunId);
     if (!row || row.state !== "running") return false;
-    this.retestWatches.set(engineRunId, { ...row, ...patch });
+    this.retestWatches.set(engineRunId, copy({ ...row, ...patch }));
     return true;
   }
   async endRetestWatch(engineRunId: string, end: RetestWatchEnd, filing?: RetestFiling) {
@@ -597,21 +600,20 @@ export class MemStorage implements IStorage {
       const finding = this.findings.get(filing.findingId);
       if (!finding) throw new Error(`finding ${filing.findingId} is not on record`);
       this.appendCheck(filing.check);
-      this.findings.set(finding.id, { ...finding, ...filing.findingPatch, id: finding.id });
+      this.findings.set(finding.id, copy({ ...finding, ...filing.findingPatch, id: finding.id }));
     }
-    this.retestWatches.set(engineRunId, { ...row, ...end });
+    this.retestWatches.set(engineRunId, copy({ ...row, ...end }));
     return true;
   }
   async noteRetestCheckBackend(engineRunId: string, backend: RetestCheckRecordView) {
     const row = this.retestWatches.get(engineRunId);
     if (!row || row.state !== "verdict") return false;
-    this.retestWatches.set(engineRunId, { ...row, result: { ...(row.result ?? {}), backend } });
+    this.retestWatches.set(engineRunId, copy({ ...row, result: { ...(row.result ?? {}), backend } }));
     return true;
   }
   async getRetestWatchesAskingBackend() {
-    return Array.from(this.retestWatches.values())
-      .filter((one) => one.state === "verdict" && (one.result?.backend as { state?: unknown } | undefined)?.state === "asking")
-      .map((one) => ({ ...one }));
+    return copy(Array.from(this.retestWatches.values())
+      .filter((one) => one.state === "verdict" && (one.result?.backend as { state?: unknown } | undefined)?.state === "asking"));
   }
 
   private collectWatches = new Map<string, CollectWatch>();
@@ -619,31 +621,31 @@ export class MemStorage implements IStorage {
     if (this.collectWatches.has(watch.backendScanId)) {
       throw new Error(`backend scan ${watch.backendScanId} is already watched`);
     }
-    this.collectWatches.set(watch.backendScanId, { ...watch });
-    return { ...watch };
+    this.collectWatches.set(watch.backendScanId, copy(watch));
+    return copy(watch);
   }
   async getCollectWatch(backendScanId: string) {
     const row = this.collectWatches.get(backendScanId);
-    return row ? { ...row } : undefined;
+    return copy(row);
   }
   async getCollectWatchByTest(testId: string) {
     const row = Array.from(this.collectWatches.values()).find((one) => one.testId === testId);
-    return row ? { ...row } : undefined;
+    return copy(row);
   }
   async getOpenCollectWatches() {
-    return Array.from(this.collectWatches.values()).filter((one) => one.state === "running").map((one) => ({ ...one }));
+    return copy(Array.from(this.collectWatches.values()).filter((one) => one.state === "running"));
   }
   async updateRunningCollectWatch(backendScanId: string, patch: Partial<Omit<CollectWatch, "backendScanId" | "state">>) {
     const row = this.collectWatches.get(backendScanId);
     if (!row || row.state !== "running") return false;
-    this.collectWatches.set(backendScanId, { ...row, ...patch });
+    this.collectWatches.set(backendScanId, copy({ ...row, ...patch }));
     return true;
   }
   async endCollectWatch(backendScanId: string, end: CollectWatchEnd) {
     // Synchronous from the read to the write: the check-and-set is the claim.
     const row = this.collectWatches.get(backendScanId);
     if (!row || row.state !== "running") return false;
-    this.collectWatches.set(backendScanId, { ...row, ...end });
+    this.collectWatches.set(backendScanId, copy({ ...row, ...end }));
     return true;
   }
 
@@ -671,33 +673,33 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       startedAt: new Date(),
     };
-    this.tests.set(test.id, test);
+    this.tests.set(test.id, copy(test));
     return test;
   }
   async updateTest(id: string, updates: Partial<InsertTest>) {
     const test = this.tests.get(id);
     if (!test) return undefined;
     const updated: Test = { ...test, ...updates };
-    this.tests.set(id, updated);
+    this.tests.set(id, copy(updated));
     return updated;
   }
   async updateTestWith(id: string, change: (test: Test) => Partial<InsertTest> | null) {
     // Synchronous from the read to the write: no other write of the row lands between.
     const test = this.tests.get(id);
     if (!test) return undefined;
-    const updates = change({ ...test });
-    if (updates === null) return test;
+    const updates = change(copy(test));
+    if (updates === null) return copy(test);
     const updated: Test = { ...test, ...updates };
-    this.tests.set(id, updated);
+    this.tests.set(id, copy(updated));
     return updated;
   }
   async deleteTest(id: string) { return this.tests.delete(id); }
 
   // Documents
-  async getDocument(id: string) { return this.documents.get(id); }
-  async getAllDocuments() { return Array.from(this.documents.values()); }
+  async getDocument(id: string) { return copy(this.documents.get(id)); }
+  async getAllDocuments() { return copy(Array.from(this.documents.values())); }
   async getDocumentsByClient(clientId: string) {
-    return Array.from(this.documents.values()).filter((d) => d.clientId === clientId);
+    return copy(Array.from(this.documents.values()).filter((d) => d.clientId === clientId));
   }
   async createDocument(insertDocument: InsertDocument): Promise<Document> {
     const now = new Date();
@@ -711,14 +713,14 @@ export class MemStorage implements IStorage {
       createdAt: now,
       updatedAt: now,
     };
-    this.documents.set(document.id, document);
+    this.documents.set(document.id, copy(document));
     return document;
   }
   async updateDocument(id: string, updates: Partial<InsertDocument>) {
     const document = this.documents.get(id);
     if (!document) return undefined;
     const updated: Document = { ...document, ...updates, updatedAt: new Date() };
-    this.documents.set(id, updated);
+    this.documents.set(id, copy(updated));
     return updated;
   }
   async deleteDocument(id: string) { return this.documents.delete(id); }
@@ -754,10 +756,9 @@ export class MemStorage implements IStorage {
     // come back newest first, matching SQLite's rowid tiebreak. Sorting the
     // insertion order directly returned same-millisecond ties oldest first, so
     // "newest first" meant the opposite thing in tests and in production.
-    return Array.from(this.activityLogs.values())
+    return copy(Array.from(this.activityLogs.values())
       .reverse()
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
-      .map((log) => ({ ...log }));
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()));
   }
   async getActivityLogsByEntity(entityType: string, entityId: string) {
     return (await this.getAllActivityLogs()).filter(
@@ -774,7 +775,7 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       timestamp: new Date(),
     };
-    this.activityLogs.set(log.id, log);
+    this.activityLogs.set(log.id, copy(log));
     return log;
   }
 
@@ -785,11 +786,10 @@ export class MemStorage implements IStorage {
   async getAIHealthMetrics(limit: number) {
     // Same clamp as the SQLite backend, which bounded it to 1..1000.
     const bounded = Math.min(Math.max(Number.isFinite(limit) ? limit : 50, 1), 1000);
-    return Array.from(this.aiHealthMetrics.values())
+    return copy(Array.from(this.aiHealthMetrics.values())
       .reverse()
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
-      .slice(0, bounded)
-      .map((metric) => ({ ...metric }));
+      .slice(0, bounded));
   }
   async createAIHealthMetric(insertMetric: InsertAIHealthMetric): Promise<AIHealthMetric> {
     const metric: AIHealthMetric = {
@@ -811,7 +811,7 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       timestamp: new Date(),
     };
-    this.aiHealthMetrics.set(metric.id, metric);
+    this.aiHealthMetrics.set(metric.id, copy(metric));
     return metric;
   }
   async getLatestBenchmarkReading() {
@@ -819,11 +819,11 @@ export class MemStorage implements IStorage {
       .reverse()
       .filter((metric) => metric.benchmark)
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-    return held[0]?.benchmark ?? null;
+    return copy(held[0]?.benchmark ?? null);
   }
 
   // Where this deployment talks to
-  async getConnectionSettings() { return this.connectionSettings; }
+  async getConnectionSettings() { return copy(this.connectionSettings); }
   async updateConnectionSettings(
     settings: UpdateConnectionSettings, updatedBy: string | null,
   ) {
@@ -836,15 +836,15 @@ export class MemStorage implements IStorage {
     this.connectionSettings = {
       ...base, ...settings, updatedAt: new Date(), updatedBy,
     } as ConnectionSetting;
-    return this.connectionSettings;
+    return copy(this.connectionSettings);
   }
 
   // AI control
-  async getAIControlSettings() { return this.aiControlSettings; }
+  async getAIControlSettings() { return copy(this.aiControlSettings); }
   async updateAIControlSettings(updates: Partial<InsertAIControlSetting>) {
     const base = this.aiControlSettings ?? defaultControlSettings();
-    this.aiControlSettings = { ...base, ...updates, lastModifiedAt: new Date() };
-    return this.aiControlSettings;
+    this.aiControlSettings = copy({ ...base, ...updates, lastModifiedAt: new Date() });
+    return copy(this.aiControlSettings);
   }
   async getKillSwitchState() {
     const s = this.aiControlSettings;
@@ -854,9 +854,9 @@ export class MemStorage implements IStorage {
   // Chat
   async getChatMessage(id: string) { return copy(this.chatMessages.get(id)); }
   async getAllChatMessages() {
-    return Array.from(this.chatMessages.values()).sort(
+    return copy(Array.from(this.chatMessages.values()).sort(
       (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
-    );
+    ));
   }
   async getChatMessagesByUser(userId: string) {
     return (await this.getAllChatMessages()).filter((m) => m.userId === userId);
@@ -868,14 +868,14 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       timestamp: new Date(),
     };
-    this.chatMessages.set(message.id, message);
+    this.chatMessages.set(message.id, copy(message));
     return message;
   }
   async deleteChatMessage(id: string) { return this.chatMessages.delete(id); }
 
   // Classifiers
-  async getAllClassifiers() { return Array.from(this.classifiers.values()); }
-  async getClassifier(id: string) { return this.classifiers.get(id); }
+  async getAllClassifiers() { return copy(Array.from(this.classifiers.values())); }
+  async getClassifier(id: string) { return copy(this.classifiers.get(id)); }
   async createClassifier(insertClassifier: InsertClassifier): Promise<Classifier> {
     const classifier: Classifier = {
       status: "active",
@@ -886,20 +886,20 @@ export class MemStorage implements IStorage {
       id: randomUUID(),
       createdAt: new Date(),
     };
-    this.classifiers.set(classifier.id, classifier);
+    this.classifiers.set(classifier.id, copy(classifier));
     return classifier;
   }
   async updateClassifier(id: string, updates: Partial<InsertClassifier>) {
     const classifier = this.classifiers.get(id);
     if (!classifier) return undefined;
     const updated: Classifier = { ...classifier, ...updates };
-    this.classifiers.set(id, updated);
+    this.classifiers.set(id, copy(updated));
     return updated;
   }
   async deleteClassifier(id: string) { return this.classifiers.delete(id); }
 
   // API keys
-  async getAllApiKeys() { return Array.from(this.apiKeys.values()); }
+  async getAllApiKeys() { return copy(Array.from(this.apiKeys.values())); }
   async createApiKey(input: { name: string; createdBy: string | null }): Promise<{ key: ApiKey; secret: string }> {
     const secret = generateApiKey();
     const key: ApiKey = {
@@ -912,13 +912,13 @@ export class MemStorage implements IStorage {
       lastUsedAt: null,
       revokedAt: null,
     };
-    this.apiKeys.set(key.id, key);
+    this.apiKeys.set(key.id, copy(key));
     return { key, secret };
   }
   async findActiveApiKeyByHash(keyHash: string) {
-    return Array.from(this.apiKeys.values()).find(
+    return copy(Array.from(this.apiKeys.values()).find(
       (k) => k.keyHash === keyHash && k.revokedAt == null,
-    );
+    ));
   }
   async touchApiKey(id: string) {
     const key = this.apiKeys.get(id);
@@ -927,9 +927,9 @@ export class MemStorage implements IStorage {
   async revokeApiKey(id: string) {
     const key = this.apiKeys.get(id);
     if (!key) return undefined;
-    if (key.revokedAt != null) return key;
+    if (key.revokedAt != null) return copy(key);
     const revoked: ApiKey = { ...key, revokedAt: new Date() };
-    this.apiKeys.set(id, revoked);
+    this.apiKeys.set(id, copy(revoked));
     return revoked;
   }
 }
