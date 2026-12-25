@@ -40,6 +40,7 @@ import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
+import Emergency from "@/pages/Emergency";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -128,6 +129,8 @@ function App() {
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<PublicUser | null>(null);
+  /** An emergency session: whose code it is. It has no user, and its one page has the stops. */
+  const [emergency, setEmergency] = useState<{ holder: string } | null>(null);
   /** Why the session could not be read, while it could not: then nobody is known to be signed out. */
   const [unread, setUnread] = useState<string | null>(null);
 
@@ -142,6 +145,7 @@ function App() {
     void checkAuth().then((state) => {
       if (cancelled) return;
       setUser(state.user);
+      setEmergency(state.emergency ?? null);
       setUnread(state.unread ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
@@ -158,6 +162,7 @@ function App() {
       onUnauthorized(() => {
         queryClient.clear();
         setUser(null);
+        setEmergency(null);
         setStatus("anonymous");
         setLocation("/login");
       }),
@@ -196,10 +201,17 @@ function App() {
     [setLocation],
   );
 
+  const handleEmergency = useCallback((session: { holder: string }) => {
+    queryClient.clear();
+    setUnread(null);
+    setEmergency(session);
+  }, []);
+
   const handleLogout = useCallback(async () => {
     await apiLogout();
     queryClient.clear();
     setUser(null);
+    setEmergency(null);
     setStatus("anonymous");
     setLocation("/login");
   }, [setLocation]);
@@ -215,11 +227,13 @@ function App() {
         />
       </div>
     );
+  } else if (!user && emergency !== null) {
+    content = <Emergency holder={emergency.holder} onLogout={handleLogout} />;
   } else if (!user) {
     content = (
       <>
         {unread !== null && <SessionUnread why={unread} onAgain={() => setChecks((n) => n + 1)} />}
-        <Login onAuthenticated={handleAuthenticated} />
+        <Login onAuthenticated={handleAuthenticated} onEmergency={handleEmergency} />
       </>
     );
   } else if (mustChangePassword(user)) {

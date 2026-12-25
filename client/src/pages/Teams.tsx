@@ -31,6 +31,7 @@ import { Divider } from "@/components/mythos/Ornament";
 import { Avatar, Timeline, StatusPill, type TimelineStep } from "@/components/mythos/atoms";
 import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
+import EmergencyAccountsPanel from "@/components/EmergencyAccountsPanel";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -616,6 +617,11 @@ export default function Teams() {
                   revokingId={revokeApiKey.isPending ? revokeApiKey.variables ?? null : null}
                   onDismissFresh={() => setFreshKey(null)}
                 />
+              </div>
+            )}
+            {tab === "Access & Permissions" && (
+              <div className="border-t border-border/50">
+                <EmergencyAccountsPanel />
               </div>
             )}
           </GlassCard>

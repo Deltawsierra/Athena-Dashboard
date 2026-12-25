@@ -58,7 +58,7 @@ describe("a server that can save nothing", () => {
   it("that cannot read its accounts either: the sign-in page says what still stops without this console, and who is signed in is told to stay", async () => {
     says(store({ reads: false }));
     open("the sign-in page");
-    await waitFor(() => expect(said()).toContain("Nobody can sign in until it can"));
+    await waitFor(() => expect(said()).toContain("Nobody can sign in with a password until it can; an emergency code is still taken"));
     expect(said()).toContain("mythos-failsafe");
     expect(said()).toContain("the engine's own key");
     cleanup();

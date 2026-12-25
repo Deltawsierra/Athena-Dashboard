@@ -15,6 +15,7 @@ import {
   type ConnectionSetting, type UpdateConnectionSettings,
   type SampleDataCounts,
   type ApiKey,
+  type EmergencyAccount, type EmergencyUse,
   LEDGER_SOURCE_DASHBOARD_DIRECT,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
@@ -266,6 +267,15 @@ export interface IStorage {
   touchApiKey(id: string): Promise<void>;
   /** Revoke a key: it is kept for the audit trail but never authenticates again. */
   revokeApiKey(id: string): Promise<ApiKey | undefined>;
+
+  // Emergency accounts (server/emergency.ts). The code is made and hashed there; only its hash comes here.
+  getAllEmergencyAccounts(): Promise<EmergencyAccount[]>;
+  createEmergencyAccount(input: { holder: string; codeHash: string; createdBy: string | null }): Promise<EmergencyAccount>;
+  /** Record a use: it is said on every screen until it is acknowledged. */
+  noteEmergencyUse(id: string, use: EmergencyUse): Promise<void>;
+  acknowledgeEmergencyUse(id: string, by: string | null): Promise<EmergencyAccount | undefined>;
+  /** Withdraw an account: kept for the record, its code opens nothing again. */
+  revokeEmergencyAccount(id: string): Promise<EmergencyAccount | undefined>;
 }
 
 /** How a watch ended (RetestWatch fields). */
@@ -993,6 +1003,35 @@ export class MemStorage implements IStorage {
     const revoked: ApiKey = { ...key, revokedAt: new Date() };
     this.apiKeys.set(id, copy(revoked));
     return revoked;
+  }
+
+  // Emergency accounts
+  private emergencyAccounts = new Map<string, EmergencyAccount>();
+  async getAllEmergencyAccounts() { return copy(Array.from(this.emergencyAccounts.values())); }
+  async createEmergencyAccount(input: { holder: string; codeHash: string; createdBy: string | null }) {
+    const account: EmergencyAccount = {
+      id: randomUUID(), ...input, createdAt: new Date(), lastUsedAt: null, lastUsedFrom: null, lastUseWasDrill: null,
+      lastDrillAt: null, acknowledgedAt: null, acknowledgedBy: null, revokedAt: null,
+    };
+    this.emergencyAccounts.set(account.id, copy(account));
+    return account;
+  }
+  private changeEmergencyAccount(id: string, change: Partial<EmergencyAccount>): EmergencyAccount | undefined {
+    const account = this.emergencyAccounts.get(id);
+    if (!account) return undefined;
+    const changed: EmergencyAccount = { ...account, ...change };
+    this.emergencyAccounts.set(id, copy(changed));
+    return changed;
+  }
+  async noteEmergencyUse(id: string, use: EmergencyUse) {
+    this.changeEmergencyAccount(id, { ...use, acknowledgedAt: null, acknowledgedBy: null });
+  }
+  async acknowledgeEmergencyUse(id: string, by: string | null) {
+    return this.changeEmergencyAccount(id, { acknowledgedAt: new Date(), acknowledgedBy: by });
+  }
+  async revokeEmergencyAccount(id: string) {
+    const account = this.emergencyAccounts.get(id);
+    return account?.revokedAt != null ? copy(account) : this.changeEmergencyAccount(id, { revokedAt: new Date() });
   }
 }
 

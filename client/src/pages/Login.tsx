@@ -5,14 +5,17 @@ import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
 import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
+import EmergencySignIn from "@/components/EmergencySignIn";
 import { login } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 
 interface LoginProps {
   onAuthenticated: (user: PublicUser) => void;
+  /** An emergency code opened a session that sends stops and nothing else. */
+  onEmergency?: (session: { holder: string }) => void;
 }
 
-export default function Login({ onAuthenticated }: LoginProps) {
+export default function Login({ onAuthenticated, onEmergency }: LoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -127,6 +130,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
+        {onEmergency && <EmergencySignIn onEmergency={onEmergency} />}
       </GlassCard>
     </div>
   );

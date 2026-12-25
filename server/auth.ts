@@ -6,6 +6,8 @@ import type { ApiKey, User } from "@shared/schema";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
 import { patiently } from "./store-protocol";
+import { emergencySession } from "./emergency";
+import { EMERGENCY_STOPS_ONLY } from "@shared/emergency";
 
 declare module "express-session" {
   interface SessionData {
@@ -426,7 +428,12 @@ export function isStopRequest(req: Request): boolean {
  */
 export function sessionUser(req: Request): { id: string; role: string | null } | null {
   const id = req.session?.userId;
-  if (!id) return null;
+  if (!id) {
+    // An emergency session holds no account, and sends every stop an administrator does (emergency.ts).
+    // Only stops are ever decided from here, so it gains nothing else.
+    const emergency = emergencySession(req);
+    return emergency ? { id: emergency.actor, role: "admin" } : null;
+  }
   const known = accounts.get(id);
   if (known === null) return null;
   if (known !== undefined) return known.isActive ? { id, role: known.role } : null;
@@ -547,6 +554,19 @@ export const requirePasswordChanged: RequestHandler = (req, res, next) => {
   next();
 };
 
+/**
+ * No account is behind the request: 401. An emergency session's request that is not a
+ * stop is answered 403 with a code of its own instead: a 401 sends the page to the
+ * sign-in screen, away from the kill switch it is there for.
+ */
+function refuseWithoutAccount(req: Request, res: import("express").Response): void {
+  if (emergencySession(req)) {
+    res.status(403).json({ code: EMERGENCY_STOPS_ONLY, message: "An emergency session sends stops and nothing else. Sign in as yourself for this." });
+    return;
+  }
+  res.status(401).json({ message: "Authentication required" });
+}
+
 /** Rejects the request with 401 unless a live, active account is behind it. */
 export const requireAuth: RequestHandler = (req, res, next) => {
   // A stop with a session is authorised from it. One presented with an API key
@@ -566,7 +586,7 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   loadSessionUser(req)
     .then((user) => {
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseWithoutAccount(req, res);
         return;
       }
       next();
@@ -615,7 +635,7 @@ const adminFromAccount: RequestHandler = (req, res, next) => {
   loadSessionUser(req)
     .then((user) => {
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseWithoutAccount(req, res);
         return;
       }
       // The role comes from the account as it is now, not as it was at login.
@@ -682,7 +702,7 @@ export function requireAdminUnlessStop(kindOf: (req: Request) => Promise<StopKin
         return;
       }
       if (!user) {
-        res.status(401).json({ message: "Authentication required" });
+        refuseWithoutAccount(req, res);
         return;
       }
       if (user.role !== "admin") {
@@ -715,7 +735,7 @@ export function accountNow(req: Request): Promise<User | undefined> {
  *  back to the session's own id. */
 export function actor(req: Request): { userId: string | null; ipAddress: string | null } {
   return {
-    userId: req.currentUser?.id ?? req.session?.userId ?? req.apiKeyHolder?.id ?? null,
+    userId: req.currentUser?.id ?? req.session?.userId ?? emergencySession(req)?.actor ?? req.apiKeyHolder?.id ?? null,
     ipAddress: req.ip ?? null,
   };
 }

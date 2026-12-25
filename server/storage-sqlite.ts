@@ -31,6 +31,7 @@ import type {
   ConnectionSetting, UpdateConnectionSettings,
   SampleDataCounts,
   ApiKey,
+  EmergencyAccount, EmergencyUse,
 } from "@shared/schema";
 
 /** The settings table holds one row, and this is its id. */
@@ -927,6 +928,36 @@ export class SqliteStorage implements StoreCalls {
       db.update(schema.apiKeys).set({ revokedAt: new Date() }).where(eq(schema.apiKeys.id, id)).run();
     }
     return readBack(() => this.getApiKey(id));
+  }
+
+  // Emergency accounts
+  async getAllEmergencyAccounts(): Promise<EmergencyAccount[]> {
+    return db.select().from(schema.emergencyAccounts).orderBy(desc(schema.emergencyAccounts.createdAt)).all();
+  }
+  async getEmergencyAccount(id: string): Promise<EmergencyAccount | undefined> {
+    return db.select().from(schema.emergencyAccounts).where(eq(schema.emergencyAccounts.id, id)).get();
+  }
+  async createEmergencyAccount(input: { holder: string; codeHash: string; createdBy: string | null }): Promise<EmergencyAccount> {
+    const row: EmergencyAccount = {
+      id: crypto.randomUUID(), ...input, createdAt: new Date(), lastUsedAt: null, lastUsedFrom: null, lastUseWasDrill: null,
+      lastDrillAt: null, acknowledgedAt: null, acknowledgedBy: null, revokedAt: null,
+    };
+    db.insert(schema.emergencyAccounts).values(row).run();
+    return (await readBack(() => this.getEmergencyAccount(row.id)))!;
+  }
+  async noteEmergencyUse(id: string, use: EmergencyUse): Promise<void> {
+    db.update(schema.emergencyAccounts).set({ ...use, acknowledgedAt: null, acknowledgedBy: null })
+      .where(eq(schema.emergencyAccounts.id, id)).run();
+  }
+  async acknowledgeEmergencyUse(id: string, by: string | null): Promise<EmergencyAccount | undefined> {
+    db.update(schema.emergencyAccounts).set({ acknowledgedAt: new Date(), acknowledgedBy: by })
+      .where(eq(schema.emergencyAccounts.id, id)).run();
+    return readBack(() => this.getEmergencyAccount(id));
+  }
+  async revokeEmergencyAccount(id: string): Promise<EmergencyAccount | undefined> {
+    db.update(schema.emergencyAccounts).set({ revokedAt: new Date() })
+      .where(and(eq(schema.emergencyAccounts.id, id), isNull(schema.emergencyAccounts.revokedAt))).run();
+    return readBack(() => this.getEmergencyAccount(id));
   }
 }
 

@@ -43,6 +43,7 @@ import {
 import { ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
+import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
@@ -317,6 +318,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
 
         {/* This server can keep nothing, on every screen while it cannot (its own disk or database). */}
         <StoreNotice signedIn />
+
+        {/* An emergency code was used, on every screen until an administrator acknowledges it. */}
+        <EmergencyNotices admin={isAdmin} />
 
         {/* Athena-Backend's health, on every screen: its state and every count by
             name, never "ok" unless the backend said so with every count zero. */}
