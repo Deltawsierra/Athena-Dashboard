@@ -102,7 +102,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/rule-map.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -204,6 +204,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "PUT /api/assurance/deployments/:uuid/declared-architecture": [{ body: { components: [] } }],
     "POST /api/assurance/deployments/:uuid/connectors/:connector/push": [{ body: { finding: deployment } }],
     // The reach map's reads refuse a request with no instant or no edge before it reaches the backend.
+    "GET /api/assurance/rule-map/export": [{ query: "?output=pdf" }],
     "GET /api/assurance/deployments/:uuid/edge-history": [{ query: "?at=2026-01-01T00:00:00Z" }],
     "GET /api/assurance/deployments/:uuid/edge-history/changes": [{ query: "?kind=invokes&source=a&target=b" }],
   };

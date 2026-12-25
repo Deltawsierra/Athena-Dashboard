@@ -27,6 +27,7 @@ import CVEClassifier from "@/pages/CVEClassifier";
 import Settings from "@/pages/Settings";
 import Evidence from "@/pages/Evidence";
 import AuditLogs from "@/pages/AuditLogs";
+import RuleMapPage from "@/pages/RuleMapPage";
 import Tests from "@/pages/Tests";
 import Documents from "@/pages/Documents";
 import AIHealth from "@/pages/AIHealth";
@@ -77,6 +78,7 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/classify-cve" component={CVEClassifier} />
       <Route path="/ai-health" component={AIHealth} />
       {admin && <Route path="/audit-logs" component={AuditLogs} />}
+      {admin && <Route path="/rule-map" component={RuleMapPage} />}
       <Route path="/ai-chat" component={AIChat} />
       <Route path="/classifiers" component={Classifiers} />
       {admin && <Route path="/evidence" component={Evidence} />}
