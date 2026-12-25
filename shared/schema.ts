@@ -706,12 +706,15 @@ export type CreateDocument = z.infer<typeof createDocumentSchema>;
 /**
  * What POST /api/ai-health may set. Never the engine's benchmark: a figure a
  * person typed in would read as the engine's measurement, so both columns are
- * omitted and the sampler is their only writer.
+ * omitted and the sampler is their only writer. Nor a detection accuracy or a
+ * false-positive rate, which nothing here measures: those two stay null.
  */
 export const insertAIHealthMetricSchema = createInsertSchema(aiHealthMetrics, {
   modelsLoaded: optionalStringArray,
   lastTrainingDate: optionalDate,
-}).omit({ id: true, timestamp: true, benchmark: true, benchmarkUnmeasured: true });
+}).omit({
+  id: true, timestamp: true, benchmark: true, benchmarkUnmeasured: true, detectionAccuracy: true, falsePositiveRate: true,
+});
 
 export const insertAIControlSettingSchema = createInsertSchema(aiControlSettings, {
   activeSystems: optionalStringArray,
@@ -810,8 +813,10 @@ export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
 export type ActivityLog = typeof activityLogs.$inferSelect;
-/** A reading as the sampler writes it: what the API may set, and the engine's benchmark. */
+/** A reading as the sampler writes it: what the API may set, the engine's benchmark, and the two figures that are always null. */
 export type InsertAIHealthMetric = z.infer<typeof insertAIHealthMetricSchema> & {
+  detectionAccuracy?: null;
+  falsePositiveRate?: null;
   benchmark?: BenchmarkReading | null;
   benchmarkUnmeasured?: string | null;
 };

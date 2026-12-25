@@ -832,9 +832,12 @@ export function initDatabase(): void {
  * written out where it can be read.
  *
  * It runs only when the old shape is still on disk, inside a transaction, and
- * it copies every row. What it is undoing is a schema that obliged its only
- * writer -- the installer -- to invent a detection-accuracy figure because the
- * column would not accept the truth, which was that nobody had measured one.
+ * it copies every row and every column -- the ones addMissingColumns added
+ * included, which is why it runs after it -- and puts the table's index back,
+ * which the old table takes with it. What it is undoing is a schema that
+ * obliged its only writer -- the installer -- to invent a detection-accuracy
+ * figure because the column would not accept the truth, which was that nobody
+ * had measured one.
  */
 function relaxHealthMetricColumns(handle: DatabaseType): void {
   const columns = handle
@@ -871,14 +874,17 @@ function relaxHealthMetricColumns(handle: DatabaseType): void {
       INSERT INTO ai_health_metrics_rebuilt (
         id, timestamp, cpu_usage, memory_usage, active_scans, total_scans_today,
         success_rate, average_response_time, models_loaded, last_training_date,
-        detection_accuracy, false_positive_rate
+        detection_accuracy, false_positive_rate,
+        guards_checked, guards_failing, benchmark, benchmark_unmeasured
       )
       SELECT id, timestamp, cpu_usage, memory_usage, active_scans, total_scans_today,
              success_rate, average_response_time, models_loaded, last_training_date,
-             detection_accuracy, false_positive_rate
+             detection_accuracy, false_positive_rate,
+             guards_checked, guards_failing, benchmark, benchmark_unmeasured
       FROM ai_health_metrics;
       DROP TABLE ai_health_metrics;
       ALTER TABLE ai_health_metrics_rebuilt RENAME TO ai_health_metrics;
+      CREATE INDEX IF NOT EXISTS idx_ai_health_metrics_timestamp ON ai_health_metrics(timestamp);
     `);
   })();
   console.log("[db] ai_health_metrics rebuilt: the unmeasured columns accept null");
