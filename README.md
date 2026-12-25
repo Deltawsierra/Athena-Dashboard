@@ -98,6 +98,49 @@ drill". The stops on the page are real in a drill too. After a real use, make it
 holder a new code and withdraw the old one. A code withdrawn on another dashboard
 of the same database is refused here within a minute.
 
+### Signing in through an identity provider
+
+Off until it is configured, and beside the password sign-in, never in place of it.
+It is OpenID Connect (the authorization code flow, with PKCE), so any provider that
+speaks it will do, and none is built in. Register this console there as one client,
+with the callback address `<ATHENA_PUBLIC_URL>/api/auth/oidc/callback`, and set:
+
+| Variable | What it is |
+|---|---|
+| `ATHENA_OIDC_ISSUER` | The provider's issuer address. Setting it turns this on. |
+| `ATHENA_OIDC_CLIENT_ID` | This console's id there. |
+| `ATHENA_OIDC_CLIENT_SECRET` | Its secret, where the provider gives one. |
+| `ATHENA_PUBLIC_URL` | This console's own address, as a browser reaches it. |
+| `ATHENA_OIDC_LABEL` | What the sign-in button calls the provider. Optional. |
+| `ATHENA_OIDC_SCOPE` | What is asked for beside `openid`. `profile email` when unset. |
+
+Both addresses must be https, but on this machine itself. With an https address set
+`COOKIE_SECURE=true` too. What is configured wrong is said at start-up, and leaves
+this off.
+
+- **The provider says who somebody is, and an administrator here says what they may
+  do.** Somebody the provider knows and nobody here does gets no session and no
+  account. They wait on the Teams page, under "Access & Permissions", until an
+  administrator gives them an account by name, or dismisses them. A person is their
+  issuer and subject: never an email address, which may be given to somebody else.
+- **An account that was here before is linked by its holder**, signed in to it and
+  giving its password, from the account menu. One person is one account.
+- **Every ten minutes the provider is asked whether it still vouches for a session**,
+  where it gives a refresh token. When it says no, the session holds only its stops
+  from then on, and ends eight hours after the sign-in. When it does not answer for an
+  hour, or eight hours have passed, the session holds only its stops until the person
+  signs in again. An administrator ends a session at once, stops included, by ending
+  the person's access or deactivating the account.
+- **No stop asks the provider anything.** Whoever is signed in sends every stop while
+  it is away. Whoever is not has a password, or an emergency code.
+- **What is recorded** of a sign-in is who, how, when, and a SHA-256 of the
+  provider's statement. No token, code or secret is logged, recorded or answered.
+
+What it does not do yet: Athena-Backend is still signed in to with a password there
+("Each person reaches Athena-Backend as themselves", below). SAML is not built. The
+desktop app opens no other site, so it signs in with a password. It has been tested
+against a provider of the tests' own, and not against any vendor's.
+
 ### The Stops page
 
 `/stops`, in the menu, has everything this console can stop: the kill switch, each

@@ -116,6 +116,17 @@ export function onPasswordChangeRequired(listener: UnauthorizedListener): () => 
   return () => passwordChangeListeners.delete(listener);
 }
 
+/** The code of the server's answer to a session that holds only its stops now (server/auth.ts SIGN_IN_AGAIN). */
+export const SIGN_IN_AGAIN = "sign_in_again";
+
+const signInAgainListeners = new Set<UnauthorizedListener>();
+
+/** Be told when a request comes back 403 with that code: the app shows the page that has the stops, and a way to sign in again. */
+export function onSignInAgain(listener: UnauthorizedListener): () => void {
+  signInAgainListeners.add(listener);
+  return () => signInAgainListeners.delete(listener);
+}
+
 export async function throwIfResNotOk(res: Response): Promise<void> {
   if (res.ok) return;
   if (res.status === 401) {
@@ -123,7 +134,8 @@ export async function throwIfResNotOk(res: Response): Promise<void> {
     throw new UnauthorizedError();
   }
   if (res.status === 403) {
-    const refusal = (await res.clone().json().catch(() => null)) as { error?: unknown } | null;
+    const refusal = (await res.clone().json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
+    if (refusal && refusal.code === SIGN_IN_AGAIN) signInAgainListeners.forEach((listener) => listener());
     if (refusal && refusal.error === PASSWORD_CHANGE_REQUIRED) passwordChangeListeners.forEach((listener) => listener());
   }
 

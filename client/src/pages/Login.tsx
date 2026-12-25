@@ -6,6 +6,7 @@ import GlassCard from "@/components/GlassCard";
 import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
 import EmergencySignIn from "@/components/EmergencySignIn";
+import { PROVIDER_START, signInSaid, useProviderLabel } from "@/lib/providerSignIn";
 import { login } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 
@@ -18,7 +19,8 @@ interface LoginProps {
 export default function Login({ onAuthenticated, onEmergency }: LoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => signInSaid(window.location.search) ?? "");
+  const provider = useProviderLabel();
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -130,6 +132,11 @@ export default function Login({ onAuthenticated, onEmergency }: LoginProps) {
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
+        {provider !== null && (
+          <Button asChild variant="outline" className="mt-3 w-full" data-testid="button-provider-signin">
+            <a href={PROVIDER_START}>Sign in through {provider}</a>
+          </Button>
+        )}
         {onEmergency && <EmergencySignIn onEmergency={onEmergency} />}
       </GlassCard>
     </div>

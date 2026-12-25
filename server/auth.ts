@@ -7,6 +7,7 @@ import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
 import { patiently } from "./store-protocol";
 import { emergencySession } from "./emergency";
+import { providerSays } from "./oidc";
 import { EMERGENCY_STOPS_ONLY } from "@shared/emergency";
 
 declare module "express-session" {
@@ -16,6 +17,8 @@ declare module "express-session" {
     role?: string;
     /** The password this session signed in under (passwordStamp): it holds nothing once that changes. */
     passwordStamp?: string;
+    /** Opened through the identity provider (oidc.ts), and when: what it holds beside its stops lapses (PROVIDER_SESSION_MS). */
+    provider?: { issuer: string; subject: string; signedInAt: number };
     /** Marked at sign-in to change its password when the mark could not be written to the account. */
     mustChangePassword?: boolean;
   }
@@ -71,6 +74,8 @@ async function loadSessionUser(req: Request): Promise<User | undefined> {
  *     authorised from memory (sessionUser), never here. Ending the other
  *     sessions at a change is a sweep, and a sign-in still in flight was saved
  *     after it (#65 review round 2, N1);
+ *   - opened through the identity provider, and too old, or no longer vouched for by
+ *     it: it holds nothing but its stops, the same way (whyStopsOnly);
  *   - a mark its sign-in could not write to the account is held in the session,
  *     and read as the account's own (N4).
  *
@@ -79,10 +84,39 @@ async function loadSessionUser(req: Request): Promise<User | undefined> {
  */
 export function asTheSessionHoldsIt(req: Request, user: User): User | undefined {
   if (req.session?.passwordStamp !== passwordStamp(user.password)) return undefined;
+  if (mustSignInAgain(req)) return undefined;
   return req.session.mustChangePassword === true && !user.mustChangePassword
     ? { ...user, mustChangePassword: true }
     : user;
 }
+
+/**
+ * How long a session opened through the identity provider holds its account's rights. The
+ * provider may have removed the person since, and says so only when asked: a sign-in is
+ * asking. After it the session keeps every stop, and everything else asks for a new sign-in.
+ */
+export const PROVIDER_SESSION_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Why a session opened through the provider holds only its stops now, or null when it
+ * holds its account's rights: it is `old`; the provider `refused` to vouch for it any
+ * longer; or the provider has been `silent` about it for too long (oidc.ts). From memory.
+ */
+export function whyStopsOnly(req: Request): "old" | "refused" | "silent" | null {
+  const provider = req.session?.provider;
+  if (provider === undefined) return null;
+  const said = providerSays(req.sessionID);
+  if (said === "refused") return "refused";
+  if (Date.now() - provider.signedInAt > PROVIDER_SESSION_MS) return "old";
+  return said === "silent" ? "silent" : null;
+}
+
+export function mustSignInAgain(req: Request): boolean {
+  return whyStopsOnly(req) !== null;
+}
+
+/** The code of the answer to such a session's request that is not a stop. Never a 401: that would take the page, and its kill switch, away. */
+export const SIGN_IN_AGAIN = "sign_in_again";
 
 /**
  * A short digest of a stored password hash, kept in the session at sign-in. A
@@ -566,6 +600,10 @@ export const requirePasswordChanged: RequestHandler = (req, res, next) => {
 function refuseWithoutAccount(req: Request, res: import("express").Response): void {
   if (emergencySession(req)) {
     res.status(403).json({ code: EMERGENCY_STOPS_ONLY, message: "An emergency session sends stops and nothing else. Sign in as yourself for this." });
+    return;
+  }
+  if (mustSignInAgain(req) && sessionUser(req)) {
+    res.status(403).json({ code: SIGN_IN_AGAIN, message: "This session holds only its stops now. Sign in again for this." });
     return;
   }
   res.status(401).json({ message: "Authentication required" });

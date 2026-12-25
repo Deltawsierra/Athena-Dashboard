@@ -32,6 +32,7 @@ import { Avatar, Timeline, StatusPill, type TimelineStep } from "@/components/my
 import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import EmergencyAccountsPanel from "@/components/EmergencyAccountsPanel";
+import ProviderPeoplePanel from "@/components/ProviderPeoplePanel";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -621,6 +622,7 @@ export default function Teams() {
             )}
             {tab === "Access & Permissions" && (
               <div className="border-t border-border/50">
+                <ProviderPeoplePanel />
                 <EmergencyAccountsPanel />
               </div>
             )}

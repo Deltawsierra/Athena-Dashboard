@@ -10,6 +10,7 @@ import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
 import { forgetPerson } from "./person-credential";
+import { forgetProviderSession, whenProviderRefuses } from "./oidc";
 import { whyTheStoreFailed } from "./store-health";
 
 const SESSION_COOKIE = "athena.sid";
@@ -83,8 +84,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const destroy = store.destroy.bind(store);
   store.destroy = (sid: string, callback?: (err?: unknown) => void) => {
     forgetPerson(sid);
+    forgetProviderSession(sid);
     return destroy(sid, callback);
   };
+
+  // A session the identity provider no longer vouches for reads and acts at Athena-Backend no more; and it ends,
+  // its stops with it, once it is as old as any such session gets (server/oidc.ts, auth.ts whyStopsOnly).
+  whenProviderRefuses({ refused: forgetPerson, ended: (sid) => void store.destroy(sid, () => undefined) });
 
   app.disable("x-powered-by");
 

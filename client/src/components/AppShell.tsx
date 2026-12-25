@@ -46,6 +46,7 @@ import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
+import { useProviderLabel } from "@/lib/providerSignIn";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { cn } from "@/lib/utils";
@@ -168,6 +169,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
 
 export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
   const [location] = useLocation();
+  const provider = useProviderLabel();
   const isActive = (p: string) => location === p || location.startsWith(p + "/");
   const visible = (items: NavItem[]) => items.filter((i) => !i.admin || isAdmin);
   const initials =
@@ -307,6 +309,11 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                 {isAdmin && (
                   <Link href="/settings">
                     <DropdownMenuItem>Settings</DropdownMenuItem>
+                  </Link>
+                )}
+                {provider !== null && (
+                  <Link href="/link-sign-in">
+                    <DropdownMenuItem>Sign-in through {provider}</DropdownMenuItem>
                   </Link>
                 )}
                 <DropdownMenuItem onClick={onLogout} data-testid="button-logout">
