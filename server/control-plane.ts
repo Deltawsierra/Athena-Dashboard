@@ -169,6 +169,8 @@ const NO_BODY = new Set([101, 204, 205, 304]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 /** As fetch follows them. */
 const MAX_REDIRECTS = 20;
+/** The headers that carry a credential of this server's (call). */
+const CREDENTIAL_HEADERS = ["Authorization", SERVICE_TOKEN_HEADER];
 
 /** How long a stop's connection to the addresses held is waited for before the name is looked up again. */
 const STOP_CONNECT_MS = 2_000;
@@ -178,6 +180,8 @@ interface StopRequest {
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
+  /** The body is itself a credential (a sign-in's password, a refresh's token): it is sent to no other origin. */
+  secretBody?: boolean;
 }
 
 /** The connection was never made, so nothing was sent on it. */
@@ -261,7 +265,11 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
  *
  * A redirect is followed as fetch follows one: 307 and 308 with the same method
  * and body; 301 and 302 as a GET when the request was a POST, and 303 as a GET;
- * the bearer token not to another origin; to http or https only.
+ * to http or https only. To another origin the request goes without this
+ * server's credentials: fetch held back the bearer token alone, and sent the
+ * service token's header on. A body that is a credential is not sent there at
+ * all -- or a stop refused there for want of the token would next have had the
+ * service account's password posted to the same place.
  */
 async function sendStop(target: string, init: StopRequest): Promise<Response> {
   let url = new URL(target);
@@ -287,7 +295,16 @@ async function sendStop(target: string, init: StopRequest): Promise<Response> {
     const asGet = response.status === 303 ? request.method !== "GET" && request.method !== "HEAD"
       : (response.status === 301 || response.status === 302) && request.method === "POST";
     const headers = { ...request.headers };
-    if (next.origin !== url.origin) delete headers.Authorization;
+    if (next.origin !== url.origin) {
+      const instead = `set ${URL_ENV} to the address the backend itself answers at`;
+      if (request.secretBody && !asGet) {
+        throw new Error(`it answered ${response.status}, to another address, ${next.origin}, where the service credential is not sent; ${instead}`);
+      }
+      if (CREDENTIAL_HEADERS.some((name) => name in headers)) {
+        console.warn(`[control-plane] ${url.origin} sent a stop on to another address, ${next.origin}: it goes there without this server's credentials, and may be refused; ${instead}`);
+      }
+      for (const name of CREDENTIAL_HEADERS) delete headers[name];
+    }
     if (asGet) delete headers["Content-Type"];
     request = { ...request, headers, ...(asGet ? { method: "GET", body: undefined } : {}) };
     url = next;
@@ -355,6 +372,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh }),
+        secretBody: true,
         signal: controller.signal,
       });
     } catch (cause) {
@@ -395,6 +413,7 @@ async function signIn(base: string): Promise<Tokens> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
+        secretBody: true,
         signal: controller.signal,
       });
     } catch (cause) {

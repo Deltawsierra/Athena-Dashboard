@@ -327,29 +327,3 @@ describe("the address a stop is sent to", () => {
     expect(answer.status).toBe(200);
   }, 60_000);
 });
-
-describe("a stop answered with a redirect", () => {
-  it("is sent on, as it always was: the same method, body and service token", async () => {
-    await boot();
-    const seen: Array<{ method: string; token: unknown }> = [];
-    const front = http.createServer((req, res) => {
-      seen.push({ method: req.method ?? "", token: req.headers["x-failsafe-service-token"] });
-      req.resume();
-      res.writeHead(307, { Location: `${plane.url}${req.url}` });
-      res.end();
-    });
-    await new Promise<void>((ready) => front.listen(0, "127.0.0.1", ready));
-    try {
-      process.env.ATHENA_FAILSAFE_URL = `http://${BACKEND_NAME}:${(front.address() as AddressInfo).port}`;
-      const [pause] = controlPlaneStops();
-      const answer = (await pause.press()) as { status: number };
-      expect(answer.status).toBe(200);
-      expect(seen).toEqual([{ method: "POST", token: TOKEN }]);
-      const stop = plane.seen.find((one) => /recompute\/$/.test(one.path))!;
-      expect(stop).toMatchObject({ method: "POST", by: "service token", body: '{"paused":true}' });
-    } finally {
-      front.closeAllConnections();
-      await new Promise<void>((done) => front.close(() => done()));
-    }
-  }, 60_000);
-});
