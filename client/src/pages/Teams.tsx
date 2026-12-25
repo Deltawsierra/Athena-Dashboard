@@ -620,8 +620,8 @@ export default function Teams() {
               <p className="athena-label">Approval Workflow</p>
               <span className="flex items-center gap-1 text-[11px] text-gold">View workflow <ChevronRight className="h-3 w-3" /></span>
             </div>
-            <Timeline steps={workflow} />
             <UnreadableReads reads={[["findings, so not in these counts", ["/api/assurance/findings"]]]} />
+            <Timeline steps={workflow} />
             <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-gold-dim">Human judgment turns insight into impact.</p>
           </GlassCard>
 
