@@ -95,6 +95,13 @@ describe("the chains that cite an effect, as the backend answered them", () => {
     expect(view(answer([], { effectRecorded: null })).textContent).toContain("did not say whether it holds this effect");
   });
 
+  it("a name longer than its line wraps inside the card, whatever the backend serves", () => {
+    const shown = view(answer([chain("ch-1", { workflow: "w".repeat(300), effect: "e".repeat(300) })]));
+    for (const name of ["w".repeat(300), "e".repeat(300)]) {
+      expect(within(shown).getByText(name, { exact: false }).closest(".break-all"), name.slice(0, 3)).not.toBeNull();
+    }
+  });
+
   it("what a chain names is text", () => {
     const shown = view(answer([chain(`ch"><img src=x>`, { workflow: hostileText("workflow"), effect: hostileText("effect") })]));
     expect(shown.querySelector("script, img")).toBeNull();

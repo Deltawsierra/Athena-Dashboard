@@ -72,6 +72,13 @@ describe("the approvals behind an observed effect", () => {
     expect(shown.compareDocumentPosition(binding) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("a value longer than its line wraps inside the card, whatever the backend serves", async () => {
+    const [one] = entries(await block([entry({ obligation: `approval:${"r".repeat(300)}`, destination: "d".repeat(300) })]));
+    for (const value of [APPROVAL_OPEN, `approval:${"r".repeat(300)}`, "d".repeat(300)]) {
+      expect(within(one).getByText(value).className, value.slice(0, 20)).toMatch(/\bbreak-all\b/);
+    }
+  });
+
   it("a destination or a tenant named and empty is said to be, never as not named", async () => {
     const [one] = entries(await block([entry({ destination: "", tenant: "" })]));
     expect(one.getAttribute("data-tied")).toBe("tied");

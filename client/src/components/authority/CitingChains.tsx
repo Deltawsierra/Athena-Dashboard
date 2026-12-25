@@ -30,7 +30,7 @@ function ChainRow({ chain, deployment }: { chain: CitingChain; deployment: strin
   return (
     <li className="space-y-1 rounded-md border border-border/50 bg-surface-1/40 p-2 text-[12px]" data-testid="citing-chain" data-chain-cites={chain.uuid}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-foreground">
+        <span className="break-all font-semibold text-foreground">
           {chain.workflow || "no workflow named"} <span className="font-normal text-muted-foreground">to</span>{" "}
           <code className="font-mono text-[12px]">{chain.effect || "no effect named"}</code>
         </span>{" "}

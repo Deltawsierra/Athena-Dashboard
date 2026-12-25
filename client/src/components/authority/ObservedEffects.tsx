@@ -104,9 +104,9 @@ function Missing({ from, field, testId }: { from: HoldsFields; field: string; te
 function Served({ value, from, field, testId, code = false }: { value: string | null; from: HoldsFields; field: string; testId?: string; code?: boolean }) {
   if (value === null) return <Missing from={from} field={field} testId={testId} />;
   return code ? (
-    <code data-testid={testId} className="font-mono text-[12px] text-foreground">{value}</code>
+    <code data-testid={testId} className="break-all font-mono text-[12px] text-foreground">{value}</code>
   ) : (
-    <span data-testid={testId} className="text-foreground">{value}</span>
+    <span data-testid={testId} className="break-all text-foreground">{value}</span>
   );
 }
 
