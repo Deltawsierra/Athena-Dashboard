@@ -58,7 +58,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
-import { sameAddress } from "./same-address";
+import { fetchWithin } from "./same-address";
 import { bodyOf, tooLargeWords } from "./answer-body";
 import { withoutTrailingSlashes } from "@shared/trim";
 
@@ -168,38 +168,19 @@ function prune(now = Date.now()): void {
   for (const sessionId of lapsed) held.delete(sessionId);
 }
 
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-/** As fetch follows them. */
-const MAX_REDIRECTS = 20;
-
 /**
- * Send `payload` to the backend and follow its redirects as fetch does -- 307 and
- * 308 with the POST and its body, any other as a GET without it -- but never to
- * another address (server/same-address.ts). Every payload here is a credential, and
- * fetch posted it wherever a 307 or a 308 pointed. `what`: the credential, as the
- * person is told it was not sent.
+ * Send `payload` to the backend, and to no other address, whatever it redirects to
+ * (server/same-address.ts). Every payload here is a credential, and fetch posted it
+ * wherever a 307 or a 308 pointed. `what`: the credential, as the person is told it
+ * was not sent.
  */
-async function send(base: string, path: string, payload: unknown, what: string, signal: AbortSignal): Promise<Response> {
-  let url = new URL(`${base}${path}`);
-  let request: RequestInit = {
-    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload),
-  };
-  for (let hops = 0; ; hops += 1) {
-    const response = await fetch(url, { ...request, redirect: "manual", signal });
-    const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
-    if (location === null) return response;
-    void response.body?.cancel().catch(() => undefined);
-    const next = new URL(location, url);
-    if (!sameAddress(url, next)) {
-      throw new PersonCredentialUnavailable(
-        `Athena-Backend at ${base} answered ${response.status}, to another address, ${next.origin}: ${what} was not sent there. ` +
-          `An administrator can set ${URL_ENV} to the address Athena-Backend itself answers at`,
-      );
-    }
-    if (hops + 1 > MAX_REDIRECTS) throw new Error(`redirected more than ${MAX_REDIRECTS} times`);
-    if (response.status !== 307 && response.status !== 308) request = { method: "GET", headers: { Accept: "application/json" } };
-    url = next;
-  }
+function send(base: string, path: string, payload: unknown, what: string, signal: AbortSignal): Promise<Response> {
+  const headers = { "Content-Type": "application/json", Accept: "application/json" };
+  return fetchWithin(new URL(`${base}${path}`), { method: "POST", headers, body: JSON.stringify(payload), signal }, (status, to) =>
+    new PersonCredentialUnavailable(
+      `Athena-Backend at ${base} answered ${status}, to another address, ${to.origin}: ${what} was not sent there. ` +
+        `An administrator can set ${URL_ENV} to the address Athena-Backend itself answers at`,
+    ));
 }
 
 /** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. `what`: the credential it carries, in words (send). */

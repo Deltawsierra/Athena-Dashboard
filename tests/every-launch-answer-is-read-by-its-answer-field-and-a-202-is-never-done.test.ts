@@ -1210,9 +1210,12 @@ describe("round 3 #1 (M1): a scan start that may have reached the engine is neve
       expect(engineAsked(), "nothing launched, read or stopped at the engine").toEqual([]);
     } finally {
       backendScans.launchTimeouts.launchMs = was;
-      // Released, the backend's launch goes ahead to nobody: waited for, so it lands in no later case.
+      // Released, the backend's launch goes ahead to nobody: waited for, to its last read of the run, so none of it
+      // lands in a later case. Its read once took the "running" the next case had for its own launch, which then
+      // read "completed".
       hybrid!.releaseLaunches();
-      await until(async () => calls.includes("POST /api/scan"), (sent) => sent);
+      await hybrid!.launchesDone();
+      expect(calls).toContain("POST /api/scan");
     }
   });
 
