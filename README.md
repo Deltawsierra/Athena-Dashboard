@@ -1461,6 +1461,16 @@ too, because a server that restarted has signed everybody out. A console that ha
 after five seconds says where that page is, and when the console's own page cannot be read the
 server answers with that one.
 
+`/stop` only ever engages the switch: nothing its form carries is passed on. A form sent by
+another site, or by a page on another port of the same host, is refused for the press and for the
+sign-in, by what the browser says of its sender (`Sec-Fetch-Site`, else `Origin`). A form with
+neither header, from an old browser, is judged by its session alone and so goes: a stop nobody
+needed can be lifted. So does one that carries the word only that session's own page was shown,
+for a server that hides the address behind another. No page may frame it and no cache keeps it.
+
+Wherever the switch is pressed, what the engine answered to each stop is said in the same words
+(`shared/kill-switch-said.ts`).
+
 What may still hide one: the thing has ended, no Stop can reach it (the page then says what
 does), nothing was ever read of it, or the person's role. Each such condition is listed with
 its reason in `tests/no-control-of-a-stop-hangs-under-the-success-of-a-read.test.ts`, which

@@ -44,7 +44,8 @@ describe("the change-password screen comes first and keeps the kill switch", () 
     const sent = serve((one) => {
       if (one.url === "/api/auth/check") return { status: 200, body: { authenticated: true, user: USER } };
       if (one.url === "/api/ai-control" && one.method === "PATCH") {
-        return { status: 200, body: { killSwitchEnabled: true, stops: { sent: 1, accepted: 1 }, engineRuns: { sent: 0, accepted: 0 } } };
+        return { status: 200, body: { killSwitchEnabled: true, 
+          stops: { listed: true, scans: [{ testId: "t1", runId: "r1", target: "https://one.example", stopped: true, detail: "aborting" }] }, engineRuns: { listed: true, runs: [] } } };
       }
       return undefined;
     });
@@ -53,7 +54,8 @@ describe("the change-password screen comes first and keeps the kill switch", () 
     expect(screen.queryByText("Overview")).toBeNull();
 
     await act(async () => { fireEvent.click(screen.getByTestId("button-change-password-kill-switch")); });
-    await waitFor(() => expect(screen.getByTestId("text-change-password-kill-switch").textContent).toMatch(/kill switch is engaged/));
+    await waitFor(() => expect(screen.getByTestId("text-change-password-kill-switch").textContent).toBe(
+      "The kill switch is engaged; 1 running scan was sent a stop, and the engine accepted it. The engine listed no other live run."));
     const pressed = sent.filter((one) => one.url === "/api/ai-control");
     expect(pressed).toEqual([{ method: "PATCH", url: "/api/ai-control", body: { killSwitchEnabled: true } }]);
   });

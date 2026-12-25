@@ -60,7 +60,7 @@ function CrashStops({ failsafe }: { failsafe?: () => ReactNode }) {
       <button type="button" className="w-full rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground" onClick={() => void engage()} data-testid="button-crash-kill-switch">
         {sending ? "Engaging... (press to resend)" : "Engage kill switch"}
       </button>
-      {pressed && <p role="status" className="text-sm text-foreground" data-testid="text-crash-kill-switch">{pressed.said}</p>}
+      {pressed && <p role="status" className={`text-sm ${pressed.took ? "text-foreground" : "font-medium text-destructive"}`} data-took={pressed.took} data-testid="text-crash-kill-switch">{pressed.said}</p>}
       <div className="flex flex-wrap gap-3">
         {failsafe !== undefined && (
           <button type="button" className={BUTTON} aria-expanded={open} onClick={() => setOpen(!open)} data-testid="button-crash-failsafe">

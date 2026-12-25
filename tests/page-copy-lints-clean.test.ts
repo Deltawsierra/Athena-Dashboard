@@ -52,6 +52,9 @@ import { lintMicrocopy, type Violation } from "@shared/persona-lint";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLIENT_SRC = join(ROOT, "client", "src");
+/** Page copy kept outside the client because the server writes it on a page of its own too. */
+const MARKUP = "server/stop-page.ts";
+const WORDS_ELSEWHERE = [join(ROOT, "shared", "kill-switch-said.ts"), join(ROOT, MARKUP)];
 
 /** JSX attributes whose value is code, not copy. Everything else a tag carries is read. */
 const CODE_ATTRIBUTES = new Set([
@@ -164,10 +167,13 @@ let swept: { files: string[]; strings: Array<CopyString & { file: string }>; ref
 /** Reads every client .tsx file once and lints every string it can put on screen. */
 function sweep() {
   if (swept) return swept;
-  const files = tsxFiles(CLIENT_SRC).map((full) => relative(ROOT, full).split(sep).join("/"));
+  const files = [...tsxFiles(CLIENT_SRC), ...WORDS_ELSEWHERE].map((full) => relative(ROOT, full).split(sep).join("/"));
   const strings: Array<CopyString & { file: string }> = [];
   for (const file of files) {
-    for (const copy of extractCopy(file, readFileSync(join(ROOT, file), "utf8"))) strings.push({ file, ...copy });
+    for (const copy of extractCopy(file, readFileSync(join(ROOT, file), "utf8"))) {
+      // That page is written as markup: its tags are taken out, as a browser shows it.
+      strings.push({ file, ...copy, text: file === MARKUP ? copy.text.replace(/<[^>]*>/g, " ") : copy.text });
+    }
   }
   const refused = strings
     .map((one) => ({ ...one, violations: lintMicrocopy(one.text) }))
@@ -259,6 +265,8 @@ describe("page copy: every string a client page can put on screen lints clean", 
       "client/src/components/mythos/PageHero.tsx",
       "client/src/pages/Compliance.tsx",
       "client/src/pages/Evidence.tsx",
+      "shared/kill-switch-said.ts",
+      "server/stop-page.ts",
     ]) {
       expect(files, `${known} is walked`).toContain(known);
       expect(strings.filter((one) => one.file === known).length, `${known} yields copy`).toBeGreaterThan(0);

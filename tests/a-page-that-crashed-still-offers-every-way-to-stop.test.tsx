@@ -18,7 +18,13 @@ let answer: () => Promise<Response>;
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 beforeEach(() => {
   sent = [];
-  answer = () => json(200, { killSwitchEnabled: true, stops: { sent: 2, accepted: 2 } });
+  // As the switch's route answers (server/routes.ts PATCH /api/ai-control): each stop it sent, and what the engine said of it.
+  answer = () => json(200, {
+    killSwitchEnabled: true, stops: { listed: true, scans: [
+      { testId: "t1", runId: "r1", target: "https://one.example", stopped: true, detail: "aborting" },
+      { testId: "t2", runId: "r2", target: "https://two.example", stopped: false, detail: "the engine did not answer" },
+    ] }, engineRuns: { listed: true, runs: [] },
+  });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
     sent.push({ line: `${init?.method ?? "GET"} ${url}`, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
@@ -39,7 +45,10 @@ describe("a page that crashed while it was drawn", () => {
     expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(sent, "nothing is read").toEqual([]);
     fireEvent.click(screen.getByTestId("button-crash-kill-switch"));
-    await waitFor(() => expect(screen.getByTestId("text-crash-kill-switch").textContent).toBe("The kill switch is engaged. Scan stops sent: 2; accepted by the engine: 2."));
+    await waitFor(() => expect(screen.getByTestId("text-crash-kill-switch").textContent).toBe(
+      "The kill switch is engaged; 2 running scans were sent a stop; the engine accepted 1; 1 could not be stopped (https://two.example: the engine did not answer). " +
+      "They may still be running: stop them from the scan screens, or pause the engine from the Failsafe console. The engine listed no other live run."));
+    expect(screen.getByTestId("text-crash-kill-switch").getAttribute("data-took")).toBe("false");
     expect(sent).toEqual([{ line: "PATCH /api/ai-control", body: { killSwitchEnabled: true } }]);
   });
 

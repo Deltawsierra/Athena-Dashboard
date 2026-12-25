@@ -33,7 +33,7 @@ export default function KillSwitchPress({ about }: { about: string }) {
       {pressed && (
         <p
           role="status"
-          className={pressed.engaged ? "text-sm mt-3" : "text-sm mt-3 text-destructive"}
+          className={pressed.took ? "text-sm mt-3" : "text-sm mt-3 text-destructive"}
           data-testid="text-change-password-kill-switch"
         >
           {pressed.said}
