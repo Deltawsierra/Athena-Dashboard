@@ -6,7 +6,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import type { IStorage } from "../server/storage";
-import { makeApp, recordLegacyScan, signIn, signInToBackend } from "./helpers";
+import { makeApp, recordLegacyScan, retestsAreAuthorised, signIn, signInToBackend } from "./helpers";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 /**
@@ -175,6 +175,7 @@ beforeAll(async () => {
   process.env.ATHENA_FAILSAFE_URL = hybrid.url;
   vi.resetModules();
   const app = await makeApp();
+  await retestsAreAuthorised();
   theApp = app;
   watcher = app.locals.retestWatcher;
   locals = app.locals;

@@ -1403,6 +1403,26 @@ Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-admin
 `tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
 `tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
+## A retest asks what a scan's launch asks
+
+A retest sends real requests to a customer's system, as a scan does. Before one goes to the
+engine, the client's engagement is read from Athena-Backend as the signed-in person
+(`server/retest-authority.ts`), and it goes only if the engagement is running, its testing window
+is open now, and its scope names every host the retest goes to. Otherwise nothing is sent, and the
+answer's `reason` says which it was:
+
+| `reason` | When |
+| --- | --- |
+| `engagement_not_linked` | the client has no engagement at Athena-Backend: a scan's launch makes one |
+| `engagement_not_running` | it is planned, paused, completed or cancelled |
+| `outside_testing_window` | the window is closed, not open yet, or not set |
+| `host_not_in_scope` | a host of the retest is not itself on the scope's list |
+| `backend_refused` | Athena-Backend does not show the engagement to this person |
+| `backend_unavailable` | no answer in 5 seconds, or none that can be read |
+
+The kill switch is asked again after that read and before the send. No stop asks any of it or
+waits for it.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

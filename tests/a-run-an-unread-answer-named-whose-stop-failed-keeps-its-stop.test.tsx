@@ -39,7 +39,7 @@ vi.mock("@/hooks/use-toast", () => {
 import RetestPanel from "@/components/RetestPanel";
 import AthenaScan from "@/pages/AthenaScan";
 import { queryClient } from "@/lib/queryClient";
-import { makeApp, recordLegacyScan, signIn, signInToBackend } from "./helpers";
+import { makeApp, recordLegacyScan, retestsAreAuthorised, signIn, signInToBackend } from "./helpers";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
@@ -106,6 +106,7 @@ beforeAll(async () => {
   process.env.ATHENA_FAILSAFE_URL = hybrid.url;
   vi.resetModules();
   const app = await makeApp();
+  await retestsAreAuthorised();
   agent = await signIn(app);
   await signInToBackend(agent);
   server = http.createServer(app);

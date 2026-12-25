@@ -20,6 +20,7 @@ import * as assistant from "./assistant";
 import * as settings from "./settings";
 import * as engine from "./engine";
 import * as backendScans from "./backend-scans";
+import { retestAuthority, type RetestRefusal } from "./retest-authority";
 import * as retests from "./retests";
 import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
@@ -5576,10 +5577,27 @@ export function registerRoutes(app: Express): void {
       retestsReserved.delete(key);
     }
 
+    // What Athena-Backend asks of a scan's launch, asked of a retest: the
+    // client's engagement is running, its window is open and its scope names
+    // every host this goes to (server/retest-authority.ts). Refused, or not
+    // known, nothing is sent and its slot is free at once.
+    const ticket = startTickets.get(req) ?? null;
+    let refusal: RetestRefusal | null;
+    try {
+      refusal = await retestAuthority.whyNot(client, scope);
+      // The kill switch is asked after again: it may have been pressed while that was read.
+      if (refusal === null) await markIfEngagedElsewhere(ticket);
+    } catch (cause) {
+      retestsInFlight.delete(key);
+      throw cause;
+    }
+    if (refusal !== null) {
+      retestsInFlight.delete(key);
+      return void res.status(refusal.status).json(refusal.body);
+    }
+
     // The kill switch pressed since this retest arrived, or held engaged in
     // memory: nothing is sent, and its slot is free at once.
-    const ticket = startTickets.get(req) ?? null;
-    await markIfEngagedElsewhere(ticket);
     if (ticket?.press || killSwitchMemory.engaged) {
       retestsInFlight.delete(key);
       return void res.status(503).json({
