@@ -288,8 +288,9 @@ describe("behind a flood of failed sign-ins", () => {
         await cold();
         // Under the bound for one address, each a name of its own: every one of them is hashed.
         let answered = 0;
+        const nobody = (i: number) => `flood-${round}-${i}`;
         const flood = Array.from({ length: 48 }, (_, i) => request(dashboard).post("/api/auth/login")
-          .send({ username: `flood-${round}-${i}`, password: "not-the-password" }).then(() => { answered += 1; }));
+          .send({ username: nobody(i), password: nobody(i) }).then(() => { answered += 1; }));
         const pressed = performance.now();
         const pressing = stop.press();
         await vi.waitFor(() => expect(stop.arrived(), `${stop.name} reached its stop route`).toBe(true), { timeout: 60_000, interval: 5 });

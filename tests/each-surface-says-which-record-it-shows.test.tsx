@@ -229,8 +229,9 @@ for (const [name, Screen] of [["Athena", AthenaScan], ["Penetration testing", Pe
     it("says where the scan is recorded, as soon as there is a scan to show", async () => {
       realRoutes();
       render(<QueryClientProvider client={queryClient}><Screen /></QueryClientProvider>);
-      await waitFor(() => expect(screen.getByTestId("text-engine-connected")).toBeTruthy());
-      await waitFor(() => expect(document.querySelector(`select option[value="${clientId}"]`)).toBeTruthy());
+      // Each of these comes with a real request's answer, so it is given what the scan's own is below.
+      await waitFor(() => expect(screen.getByTestId("text-engine-connected")).toBeTruthy(), { timeout: 6_000 });
+      await waitFor(() => expect(document.querySelector(`select option[value="${clientId}"]`)).toBeTruthy(), { timeout: 6_000 });
       fireEvent.change(document.querySelectorAll("select")[0], { target: { value: clientId } });
       fireEvent.change(screen.getByTestId("input-target"), { target: { value: "https://labelled.example/" } });
       fireEvent.click(screen.getByTestId("checkbox-consent"));
