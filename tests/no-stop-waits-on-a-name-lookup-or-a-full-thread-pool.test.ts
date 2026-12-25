@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import dns from "node:dns";
+import { spawn } from "node:child_process";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import { performance } from "node:perf_hooks";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
@@ -315,15 +316,122 @@ describe("the address a stop is sent to", () => {
     }
   }, 60_000);
 
+  /** Every stop by a client of its own: the control-plane client's, and each of the engine's and the failsafe console's. */
+  const byEachClient = async (): Promise<Stop[]> => [controlPlaneStops()[0], ...(await otherStops())];
+
+  const EACH = ["a deployment paused", "a scan's Stop", "a failsafe pause drafted", "a pause's signature", "the kill switch"];
   // 192.0.2.1 is set aside for documentation: no host answers there, where a packet to it is not refused outright.
-  it.each([["refuses the connection", "127.0.0.2"], ["says nothing", "192.0.2.1"]])("is looked up again when the one held %s: a backend that moved is still reached", async (_how, gone) => {
-    resolver.names.set(BACKEND_NAME, [gone]);
+  const GONE = [["refuses the connection", "127.0.0.2"], ["says nothing", "192.0.2.1"]];
+  it.each(GONE.flatMap(([how, gone]) => EACH.map((name, which) => [how, name, which, gone] as const)))(
+    "is looked up again, once, when the one held %s: what moved is still reached by %s, sent once", async (how, name, which, gone) => {
+      const names = [BACKEND_NAME, ENGINE_NAME];
+      for (const one of names) resolver.names.set(one, [gone]);
+      await boot();
+      const stop = (await byEachClient())[which];
+      expect(stop.name).toBe(name);
+      const named = /Stop|kill switch/.test(name) ? ENGINE_NAME : BACKEND_NAME;
+      for (const one of names) resolver.names.set(one, ["127.0.0.1"]);
+      resolver.asked.length = 0;
+
+      const pressed = performance.now();
+      const answer = (await stop.press()) as { status: number };
+      console.log(`[moved: the address held ${how}] ${name}: ${Math.round(performance.now() - pressed)} ms to its answer`);
+      expect(stop.arrived(), "it arrived").toBe(true);
+      expect(answer.status).toBeLessThan(300);
+      expect(resolver.asked.filter((one) => one === named), "lookups").toEqual([named]);
+      const sent = named === ENGINE_NAME ? engine.stops : plane.seen.filter((one) => one.stop && one.method === "POST").map((one) => one.path);
+      expect(new Set(sent).size, "times each was sent").toBe(sent.length);
+
+      // What that lookup found is held: the next one waits for no other.
+      resolver.hold = true;
+      resolver.asked.length = 0;
+      await cold();
+      const next = (await byEachClient())[which];
+      const answered = next.press();
+      await vi.waitFor(() => expect(next.arrived(), "the next one arrived").toBe(true), { timeout: 10_000 });
+      await answered;
+      expect(resolver.asked).toEqual([]);
+    }, 60_000,
+  );
+
+  /**
+   * `address`:`port` says nothing to a connection from now on: a process there
+   * listens with room for one, takes none, and that room is filled. (Linux drops
+   * what comes after; elsewhere it is refused, which the cases above have.)
+   */
+  async function silenced(address: string, port: number): Promise<() => void> {
+    const holds = 'const server = require("net").createServer(); server.listen({ host: process.argv[1], port: Number(process.argv[2]), backlog: 1 }, ' +
+      '() => { require("fs").writeSync(1, "up"); for (;;); });';
+    const child = spawn(process.execPath, ["-e", holds, address, String(port)], { stdio: ["ignore", "pipe", "inherit"] });
+    await new Promise<void>((up, failed) => { child.stdout.once("data", () => up()); child.once("exit", () => failed(new Error("it did not listen"))); });
+    const filling = Array.from({ length: 4 }, () => net.connect({ host: address, port }).on("error", () => undefined));
+    await vi.waitFor(() => expect(filling.some((one) => one.connecting) && filling.some((one) => !one.connecting)).toBe(true), { timeout: 10_000 });
+    return () => { for (const one of filling) one.destroy(); child.kill("SIGKILL"); };
+  }
+
+  it.runIf(process.platform === "linux").each([["a deployment paused", 0], ["a scan's Stop", 1], ["a failsafe pause drafted", 2]] as const)(
+    "is not waited on for long when the one held is silent: %s is sent to where it is now", async (name, which) => {
+      const names = [BACKEND_NAME, ENGINE_NAME];
+      for (const one of names) resolver.names.set(one, ["127.0.0.2"]);
+      await boot();
+      const stop = (await byEachClient())[which];
+      expect(stop.name).toBe(name);
+      const released = await silenced("127.0.0.2", which === 1 ? engine.port : Number(new URL(plane.url).port));
+      try {
+        for (const one of names) resolver.names.set(one, ["127.0.0.1"]);
+        const pressed = performance.now();
+        const answer = (await stop.press()) as { status: number };
+        console.log(`[moved: the address held is silent] ${name}: ${Math.round(performance.now() - pressed)} ms to its answer`);
+        expect(stop.arrived(), "it arrived").toBe(true);
+        expect(answer.status).toBeLessThan(300);
+      } finally {
+        released();
+      }
+    }, 60_000,
+  );
+
+  it("is looked up again when what answers at the one held is not the backend's https: nothing of the stop was said to it", async () => {
     await boot();
-    resolver.names.set(BACKEND_NAME, ["127.0.0.1"]);
-    await cold();
-    const [pause] = controlPlaneStops();
-    const answer = (await pause.press()) as { status: number };
-    expect(pause.arrived()).toBe(true);
-    expect(answer.status).toBe(200);
+    // Something else has the old address: it takes the connection and hangs up on the handshake.
+    const heard: Buffer[] = [];
+    const stranger = net.createServer((socket) => { socket.on("error", () => undefined); socket.once("data", (some) => { heard.push(some); socket.destroy(); }); });
+    await new Promise<void>((ready) => stranger.listen(0, "127.0.0.1", ready));
+    try {
+      const { port } = stranger.address() as AddressInfo;
+      process.env.ATHENA_FAILSAFE_URL = `https://${BACKEND_NAME}:${port}`;
+      process.env.ATHENA_ENGINE_URL = `https://${ENGINE_NAME}:${port}`;
+      for (const stop of (await byEachClient()).filter((one) => !/signature|kill/.test(one.name))) {
+        resolver.asked.length = 0;
+        heard.length = 0;
+        await stop.press();
+        expect(resolver.asked.length, `${stop.name}: looked up again`).toBe(1);
+        expect(heard.length, `${stop.name}: tried once more`).toBe(2);
+        for (const one of heard) expect(one[0], "a TLS handshake record, and no request").toBe(0x16);
+      }
+    } finally {
+      await new Promise<void>((done) => stranger.close(() => done()));
+    }
+  }, 60_000);
+
+  it("is not looked up again once a connection was made: a stop that may have been read is not sent twice", async () => {
+    await boot();
+    let read = 0;
+    const cut = http.createServer((req) => { read += 1; req.socket.destroy(); });
+    await new Promise<void>((ready) => cut.listen(0, "127.0.0.1", ready));
+    try {
+      const { port } = cut.address() as AddressInfo;
+      process.env.ATHENA_FAILSAFE_URL = `http://${BACKEND_NAME}:${port}`;
+      process.env.ATHENA_ENGINE_URL = `http://${ENGINE_NAME}:${port}`;
+      for (const stop of (await byEachClient()).filter((one) => !/signature|kill/.test(one.name))) {
+        resolver.asked.length = 0;
+        read = 0;
+        await stop.press();
+        expect(read, `${stop.name}: times sent`).toBe(1);
+        expect(resolver.asked, stop.name).toEqual([]);
+      }
+    } finally {
+      cut.closeAllConnections();
+      await new Promise<void>((done) => cut.close(() => done()));
+    }
   }, 60_000);
 });

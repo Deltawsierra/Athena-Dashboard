@@ -172,9 +172,6 @@ const MAX_REDIRECTS = 20;
 /** The headers that carry a credential of this server's (call). */
 const CREDENTIAL_HEADERS = ["Authorization", SERVICE_TOKEN_HEADER];
 
-/** How long a stop's connection to the addresses held is waited for before the name is looked up again. */
-const STOP_CONNECT_MS = 2_000;
-
 interface StopRequest {
   method: string;
   headers: Record<string, string>;
@@ -197,23 +194,10 @@ function toItsOwnHttps(from: URL, to: URL): boolean {
   return from.protocol === "http:" && to.protocol === "https:" && from.hostname === to.hostname && from.port === "" && to.port === "";
 }
 
-/** The connection was never made, so nothing was sent on it. */
-class NeverConnected extends Error {
-  constructor(readonly why: Error) {
-    super(why.message);
-  }
-}
-
-/**
- * One request on a connection of its own, answered with its headers. Rejects
- * with NeverConnected when none was made: refused, or, given `connectWithinMs`,
- * not made within it.
- */
-function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefined, connectWithinMs?: number): Promise<Response> {
+/** One request on a connection of its own, answered with its headers (dnsCache.byHeldAddress makes it). */
+function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction, connectWithinMs?: number): Promise<Response> {
   const secure = url.protocol === "https:";
   return new Promise<Response>((resolve, reject) => {
-    let connected = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const req = (secure ? https : http).request(url, {
       method: init.method,
       headers: { ...init.headers, ...(init.body !== undefined ? { "Content-Length": Buffer.byteLength(init.body) } : {}) },
@@ -244,17 +228,8 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
         reject(cause);
       }
     });
-    req.on("socket", (socket) => socket.once("connect", () => { connected = true; clearTimeout(timer); }));
-    req.on("error", (cause) => {
-      clearTimeout(timer);
-      reject(connected || init.signal.aborted ? cause : new NeverConnected(cause));
-    });
-    if (connectWithinMs !== undefined) {
-      // Judged after the loop has read what came in: a connection made while the loop was held is not given up on.
-      timer = setTimeout(() => setImmediate(() => {
-        if (!connected) req.destroy(new Error(`no connection was made within ${connectWithinMs / 1000} s`));
-      }), connectWithinMs);
-    }
+    const nothingSent = dnsCache.watchConnection(req, secure, connectWithinMs);
+    req.on("error", (cause) => reject(nothingSent() && !init.signal.aborted ? new dnsCache.NeverConnected(cause) : cause));
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });
@@ -264,17 +239,11 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
  * Send a stop -- or the service account's sign-in or refresh, which a stop may
  * wait on -- and answer as fetch would.
  *
- * SAFETY: the address comes from the cache, so no live getaddrinfo is run for
- * it, and none queues behind a sign-in flood's hashes on the thread pool.
- * fetch looks a name up each time it opens a connection and takes no `lookup`
- * of ours: behind a flood of 48 failed sign-ins a claim's revocation left only
- * once nearly all of them had been hashed.
- *
- * Only when no connection could be made to any address held, or not within
- * STOP_CONNECT_MS -- the backend has moved since they were read; nothing was
- * sent -- is the name looked up live, and the request sent once more: fetch
- * looked it up every time, and without this a stop would be refused where it
- * used to go through.
+ * SAFETY: it goes by the addresses held (dnsCache.byHeldAddress), so no live
+ * getaddrinfo is run for it, and none queues behind a sign-in flood's hashes on
+ * the thread pool. fetch looks a name up each time it opens a connection and
+ * takes no `lookup` of ours: behind a flood of 48 failed sign-ins a claim's
+ * revocation left only once nearly all of them had been hashed.
  *
  * A redirect is followed as fetch follows one: 307 and 308 with the same method
  * and body; 301 and 302 as a GET when the request was a POST, and 303 as a GET;
@@ -289,17 +258,7 @@ async function sendStop(target: string, init: StopRequest): Promise<Response> {
   let url = new URL(target);
   let request = init;
   for (let hops = 0; ; hops += 1) {
-    let response: Response;
-    try {
-      response = await sendOnce(url, request, dnsCache.lookup, STOP_CONNECT_MS);
-    } catch (cause) {
-      if (!(cause instanceof NeverConnected)) throw cause;
-      try {
-        response = await sendOnce(url, request, undefined);
-      } catch (again) {
-        throw again instanceof NeverConnected ? again.why : again;
-      }
-    }
+    const response = await dnsCache.byHeldAddress(url, (lookup, connectWithinMs) => sendOnce(url, request, lookup, connectWithinMs));
     const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
     if (location === null) return response;
     void response.body?.cancel().catch(() => undefined);

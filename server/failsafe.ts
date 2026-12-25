@@ -39,6 +39,7 @@
 
 import http from "node:http";
 import https from "node:https";
+import type { LookupFunction } from "node:net";
 import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
@@ -88,9 +89,20 @@ interface ControlPlaneResponse {
  */
 type CallInit = { method?: string; headers?: Record<string, string>; body?: string; stop?: boolean };
 
-/** One request to the control plane, answered with its headers. Rejects the way fetch did (a network error), and aborts on `signal`. */
-function send(target: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }): Promise<ControlPlaneResponse> {
+type Outgoing = { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal };
+
+/**
+ * One request to the control plane, answered with its headers. Rejects the way
+ * fetch did (a network error), and aborts on `signal`. SAFETY: it goes by the
+ * addresses held, and by one new lookup only when none of them took the
+ * connection (dnsCache.byHeldAddress): nothing had been sent.
+ */
+async function send(target: string, init: Outgoing): Promise<ControlPlaneResponse> {
   const url = new URL(target);
+  return dnsCache.byHeldAddress(url, (lookup, connectWithinMs) => sendOnce(url, init, lookup, connectWithinMs));
+}
+
+function sendOnce(url: URL, init: Outgoing, lookup: LookupFunction, connectWithinMs?: number): Promise<ControlPlaneResponse> {
   const secure = url.protocol === "https:";
   return new Promise<ControlPlaneResponse>((resolve, reject) => {
     const req = (secure ? https : http).request(url, {
@@ -100,9 +112,7 @@ function send(target: string, init: { method?: string; headers?: Record<string, 
         ...(init.body !== undefined ? { "Content-Length": Buffer.byteLength(init.body) } : {}),
       },
       signal: init.signal,
-      // SAFETY: the cached address, so a stop's call never runs a live
-      // threadpool getaddrinfo. See the note above and server/dns-cache.ts.
-      lookup: dnsCache.lookup,
+      lookup,
     }, (res) => {
       res.on("error", () => undefined);
       let reading: Promise<string> | null = null;
@@ -130,7 +140,8 @@ function send(target: string, init: { method?: string; headers?: Record<string, 
         body: { cancel: async () => { req.destroy(); } },
       });
     });
-    req.on("error", (cause) => reject(cause));
+    const nothingSent = dnsCache.watchConnection(req, secure, connectWithinMs);
+    req.on("error", (cause) => reject(nothingSent() && !init.signal?.aborted ? new dnsCache.NeverConnected(cause) : cause));
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });

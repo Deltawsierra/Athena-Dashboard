@@ -17,6 +17,7 @@
 
 import http from "http";
 import https from "https";
+import type { LookupFunction } from "net";
 import * as settings from "./settings";
 import * as dnsCache from "./dns-cache";
 import { readAcceptance, saysNothing, saysNotInForce, type StopAcceptance } from "@shared/stop-acceptance";
@@ -747,10 +748,25 @@ const TIMED_OUT = Symbol("timed out");
  * One request, answered with its headers by `deadline`. `mayReuse`: whether
  * it may go on a kept connection -- a request sent once more never does
  * (a fresh connection, closed after its answer).
+ *
+ * SAFETY: it goes by the addresses held for the engine's host, so a Stop on a
+ * cold connection never runs a live threadpool getaddrinfo behind a sign-in
+ * flood's scrypt jobs; and by one new lookup only when none of them took the
+ * connection, nothing having been sent (dnsCache.byHeldAddress). An IP literal
+ * is passed straight through; the hostname on `url` is unchanged, so TLS SNI
+ * and cert validation are untouched.
  */
 function send(
   url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean,
-  extra: Record<string, string> = {}, written?: () => void,
+  extra?: Record<string, string>, written?: () => void,
+): Promise<EngineAnswer> {
+  return dnsCache.byHeldAddress(url, (lookup, connectWithinMs) =>
+    sendOnce(url, method, payload, deadline, mayReuse, extra, written, lookup, connectWithinMs));
+}
+
+function sendOnce(
+  url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean,
+  extra: Record<string, string> | undefined, written: (() => void) | undefined, lookup: LookupFunction, connectWithinMs?: number,
 ): Promise<EngineAnswer> {
   const secure = url.protocol === "https:";
   return new Promise<EngineAnswer>((resolve, reject) => {
@@ -763,12 +779,7 @@ function send(
         ...(payload !== undefined ? { "Content-Length": Buffer.byteLength(payload) } : {}),
       },
       agent: mayReuse ? (secure ? agents.https : agents.http) : false,
-      // SAFETY: resolve the host from the cache (server/dns-cache.ts), so a
-      // Stop on a cold connection never runs a live threadpool getaddrinfo
-      // behind a sign-in flood's scrypt jobs. An IP literal is passed straight
-      // through; the hostname on `url` is unchanged, so TLS SNI and cert
-      // validation are untouched.
-      lookup: dnsCache.lookup,
+      lookup,
     }, (res) => {
       clearTimeout(timer);
       resolve(new EngineAnswer(res.statusCode ?? 0, res, req));
@@ -777,9 +788,11 @@ function send(
       timedOut = true;
       req.destroy();
     }, Math.max(0, deadline - Date.now()));
+    const nothingSent = dnsCache.watchConnection(req, secure, connectWithinMs);
     req.on("error", (cause: Error & { code?: string }) => {
       clearTimeout(timer);
       if (timedOut) reject(TIMED_OUT);
+      else if (nothingSent()) reject(new dnsCache.NeverConnected(cause));
       else if (mayReuse && req.reusedSocket && typeof cause.code === "string" && STALE_CONNECTION.has(cause.code)) reject(new StaleConnection(cause));
       else reject(cause);
     });

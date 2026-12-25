@@ -24,9 +24,13 @@
  * resolution. Every address is held, not the first alone: a connection tries
  * each in turn, as it does after a live lookup, so a name whose first address
  * does not take it still carries a stop.
+ *
+ * The one time a name is looked up on a stop's path is when no connection could
+ * be made to any address held (byHeldAddress): what it names has moved since.
  */
 
 import dns from "node:dns";
+import type { ClientRequest } from "node:http";
 import net, { type LookupFunction } from "node:net";
 
 /** How long a cached address is fresh; past it, it is still served at once while a background refresh runs. */
@@ -66,12 +70,20 @@ export function prime(hostname: string, family: Family = 0): Promise<void> {
   const k = keyOf(hostname, family);
   if (inFlight.has(k)) return Promise.resolve();
   inFlight.add(k);
-  return new Promise<void>((resolve) => {
+  return ask(hostname, family).then(() => undefined, () => undefined).finally(() => { inFlight.delete(k); });
+}
+
+/** Ask the resolver for a name's addresses, and hold what it answers. Rejects, leaving what is held, when it gives none. */
+function ask(hostname: string, family: Family): Promise<dns.LookupAddress[]> {
+  return new Promise((resolve, reject) => {
     realLookup(hostname, { family, verbatim: true, all: true }, (err, found) => {
-      inFlight.delete(k);
       const addresses = err || !Array.isArray(found) ? [] : found.filter((one) => net.isIP(one.address) !== 0);
-      if (addresses.length > 0) cache.set(k, { addresses, storedAt: Date.now() });
-      resolve();
+      if (addresses.length === 0) {
+        reject(err ?? new Error(`no address was found for ${hostname}`));
+        return;
+      }
+      cache.set(keyOf(hostname, family), { addresses, storedAt: Date.now() });
+      resolve(addresses);
     });
   });
 }
@@ -120,6 +132,109 @@ export const lookup: LookupFunction = (hostname, options, callback): void => {
   );
 };
 
+/** The names being looked up again now, each once however many requests ask. */
+const askedNow = new Map<string, Promise<dns.LookupAddress[]>>();
+
+/**
+ * A `lookup` for a request the addresses in `refused` did not take: what is
+ * held, if it has been read since; or the resolver's answer now, held for the
+ * connections after it. A hundred stops to one name that moved make one lookup.
+ */
+function lookupSince(refused: Entry | undefined): LookupFunction {
+  return (hostname, options, callback) => {
+    const family = familyOf(options);
+    const k = keyOf(hostname, family);
+    const held = cache.get(k);
+    let asked = held !== undefined && held !== refused ? Promise.resolve(held.addresses) : askedNow.get(k);
+    if (asked === undefined) {
+      asked = ask(hostname, family).finally(() => { askedNow.delete(k); });
+      askedNow.set(k, asked);
+    }
+    asked.then(
+      (found) => (options.all === true
+        ? callback(null, found.map((one) => ({ ...one })))
+        : callback(null, found[0].address, found[0].family)),
+      (cause: NodeJS.ErrnoException) => callback(cause, options.all === true ? [] : ""),
+    );
+  };
+}
+
+/** How long a connection to the addresses held is waited for before the name is looked up again. */
+const CONNECT_MS = 2_000;
+
+/** No connection was made, so nothing of the request was sent. */
+export class NeverConnected extends Error {
+  constructor(readonly why: Error) {
+    super(why.message);
+  }
+}
+
+/**
+ * Watch the connection of a request just made. Answers whether nothing of the
+ * request can have been sent: no connection was made, or, for https, none that
+ * proved to be the host's own (Node keeps a request back until the handshake is
+ * done and the certificate is checked). `connectWithinMs`: with no connection
+ * by then, the request is destroyed.
+ */
+export function watchConnection(req: ClientRequest, secure: boolean, connectWithinMs?: number): () => boolean {
+  let reached = false;
+  let sending = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settled = () => { clearTimeout(timer); };
+  req.once("socket", (socket) => {
+    const connected = () => {
+      reached = true;
+      settled();
+      if (!secure) sending = true;
+    };
+    if (!socket.connecting) {
+      // One kept open from an earlier request.
+      connected();
+      sending = true;
+      return;
+    }
+    socket.once("connect", connected);
+    if (secure) socket.once("secureConnect", () => { sending = true; });
+  });
+  req.once("close", settled);
+  if (connectWithinMs !== undefined) {
+    // Judged after the loop has read what came in: a connection made while the loop was held is not given up on.
+    timer = setTimeout(() => setImmediate(() => {
+      if (!reached) req.destroy(new Error(`no connection was made within ${connectWithinMs / 1000} s`));
+    }), connectWithinMs);
+  }
+  return () => !sending;
+}
+
+/**
+ * Make a request by the addresses held for its host. SAFETY: no name is looked
+ * up for it, so none queues behind a sign-in flood's hashes on the thread pool.
+ *
+ * Only when no connection could be made to any of them, or not within
+ * CONNECT_MS -- the host has moved since they were read; nothing was sent -- is
+ * the name looked up now, and the request made once more. Without it a stop to
+ * a host that had moved failed for as long as the old address was held.
+ *
+ * `attempt` makes the request once, with the `lookup` and the bound it is
+ * given, and rejects with NeverConnected when nothing of it was sent
+ * (watchConnection).
+ */
+export async function byHeldAddress<T>(url: URL, attempt: (lookup: LookupFunction, connectWithinMs?: number) => Promise<T>): Promise<T> {
+  // An address given as one is not a name that can have moved.
+  const named = net.isIP(url.hostname.replace(/^\[|\]$/g, "")) === 0;
+  const held = cache.get(keyOf(url.hostname, 0));
+  try {
+    try {
+      return await attempt(lookup, named ? CONNECT_MS : undefined);
+    } catch (cause) {
+      if (!named || !(cause instanceof NeverConnected)) throw cause;
+    }
+    return await attempt(lookupSince(held));
+  } catch (cause) {
+    throw cause instanceof NeverConnected ? cause.why : cause;
+  }
+}
+
 /**
  * Why a connection failed, in words. When a name has several addresses and none
  * took the connection, the error is one of several with no message of its own:
@@ -136,4 +251,5 @@ export function whyNotConnected(cause: unknown): string {
 export function _resetForTests(): void {
   cache.clear();
   inFlight.clear();
+  askedNow.clear();
 }
