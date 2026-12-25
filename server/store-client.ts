@@ -2,7 +2,7 @@ import { Worker } from "worker_threads";
 import { getTableColumns } from "drizzle-orm";
 import * as schema from "@shared/schema";
 import type { InsertTest, SampleDataCounts, Test } from "@shared/schema";
-import type { IStorage } from "./storage";
+import type { ClientRemoval, ClientSeen, IStorage } from "./storage";
 import { checkpointer, checkpointerTurns, noteStoreThread, openReport } from "./db-report";
 import { errorFromMessage, patiently, readsOnly, STORE_NOT_ANSWERED, STORE_PAGE_ROWS, withAnswerToCome, type StoreErrorMessage } from "./store-protocol";
 import { noteStoreAnswer, whyTheStoreFailed } from "./store-health";
@@ -335,12 +335,12 @@ export class StoreClient {
     return removed;
   }
 
-  async deleteClient(id: string): Promise<boolean> {
-    const { removed, testIds } = (await this.ask("deleteClientWithItsTests", [id])) as { removed: boolean; testIds: string[] };
+  async deleteClient(id: string, seen: ClientSeen): Promise<ClientRemoval> {
+    const outcome = (await this.ask("deleteClient", [id, seen])) as ClientRemoval;
     // Only the tests that went are forgotten; every other test stays in
     // memory, so a Stop still finds its run without a call.
-    this.forgetSomeTests((test) => test.clientId === id || testIds.includes(test.id));
-    return removed;
+    if (outcome.removed !== null) this.forgetSomeTests((test) => test.clientId === id || seen.tests.includes(test.id));
+    return outcome;
   }
 
   async removeSampleData(): Promise<SampleDataCounts> {

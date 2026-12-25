@@ -601,8 +601,20 @@ export class RetestWatcher {
   /** The record says this watch has ended -- another dashboard ended it. Stop reading, and forget it here. */
   private async endedElsewhere(row: RetestWatch, token: symbol): Promise<void> {
     this.done(row.engineRunId, token);
-    const recorded = await this.storage.getRetestWatch(row.engineRunId).catch(() => undefined);
-    if (recorded && ENDED.has(recorded.state)) this.known.delete(row.engineRunId);
+    const recorded = await this.storage.getRetestWatch(row.engineRunId).catch(() => null);
+    // No row: it went with its client, whose delete waits for the engine to say the run has ended.
+    if (recorded === undefined || (recorded && ENDED.has(recorded.state))) this.known.delete(row.engineRunId);
     else if (recorded) this.known.set(row.engineRunId, recorded);
+  }
+
+  /**
+   * Forget the watches of a client that has been deleted, and read them no more: each of their runs has
+   * ended (IStorage.deleteClient). One left here would be sent every kill switch's stop, and written anew.
+   */
+  forgetClient(clientId: string): void {
+    for (const [id, one] of Array.from(this.known.entries())) {
+      if (one.clientId !== clientId) continue;
+      for (const held of [this.known, this.following, this.unrecorded, this.persistedReadAt, this.deadlineMisses]) held.delete(id);
+    }
   }
 }

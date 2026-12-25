@@ -59,7 +59,8 @@ import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@share
 import { withoutTrailingSlashes } from "@shared/trim";
 import { deploymentSummary } from "./summary";
 import * as lifecycle from "./findings";
-import type { RetestFiling } from "./storage";
+import type { ClientRemoval, RetestFiling } from "./storage";
+import type { ClientHoldingsAnswer, ClientRemoved } from "@shared/client-removal";
 import type {
   AIControlSetting, BackendMirrorReading, BackendRecordSnapshot, CollectWatch, Finding, RetestWatch, Test, InsertTest,
 } from "@shared/schema";
@@ -569,6 +570,8 @@ interface ScanStop {
   testId: string;
   runId: string;
   target: string | null;
+  /** A retest's run, of that test: a client's delete stops those too. */
+  retest?: true;
   /** True only when the engine answered the stop 2xx: it accepted it, or -- with `answerUnread` -- its answer was not read. */
   stopped: boolean;
   /** The engine answered "not running": the run had already ended, and nothing was stopped. `stopped` is false. */
@@ -1677,6 +1680,41 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
     stops,
   });
   return true;
+}
+
+/**
+ * Refuse a client's delete while a run of it was sent its stop and is not known to have ended: the engine took the stop,
+ * or its answer was not read. What is left after refuseUnstoppedDelete, so each run here has its stop.
+ */
+function refuseWhileEnding(res: Response, stops: ScanStop[]): boolean {
+  const ending = stops.filter((one) => one.alreadyFinished !== true && one.unknownRun !== true);
+  if (ending.length === 0) return false;
+  const one = ending.length === 1;
+  const unread = ending.filter((each) => each.answerUnread === true).length;
+  const names = ending.map((each) => `${each.retest ? "retest run" : "scan run"} ${each.runId}${each.target ? ` (${each.target})` : ""}`).join(", ");
+  res.status(409).json({
+    message: `Nothing is deleted yet. ${one ? "A run" : `${ending.length} runs`} of this client ${one ? "was" : "were"} sent a stop and ` +
+      `${one ? "has" : "have"} not been seen to end: ${names}. Until a run has ended, its record here is what it is stopped by. ` +
+      "Delete the client again in a moment." +
+      (unread === 0 ? "" : ` The answer to ${unread} of these stops was not read (stop sent, answer unread): whether the engine took ${unread === 1 ? "it" : "them"} is not known.`) +
+      endedSentence(stops) + unknownSentence(stops),
+    reason: "still_ending",
+    stops,
+  });
+  return true;
+}
+
+/** Stop a retest of a client about to be deleted, and note what came of it where its own Stop does. */
+async function stopRetestBeforeDeleting(
+  req: Request, watcher: retests.RetestWatcher, { runId, testId, watched }: { runId: string; testId: string; watched: boolean },
+): Promise<ScanStop> {
+  const outcome = await sendStop(req, { runId, target: null, testId }, "delete", undefined, undefined, watched ? undefined : namedByUnreadAnswer);
+  noteHandleStop(runId, namedByUnreadAnswer(outcome));
+  if (watched && outcome.stopped) {
+    void (outcome.answerUnread ? watcher.stopSentUnread(runId) : watcher.stopAccepted(runId))
+      .then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });
+  }
+  return { testId, runId, target: null, retest: true, ...outcome };
 }
 
 /** How many of the runs sent a stop the engine answered it does not know, where that is an end; "" for none. */
@@ -3970,58 +4008,128 @@ export function registerRoutes(app: Express): void {
     res.json({ client: updated, engagement, days });
   }));
 
+  /** The retests of a client that may still be running, as this process holds them: read from memory, waited for by nothing. */
+  const retestsHere = (clientId: string, testIds: ReadonlySet<string>): Array<{ runId: string; testId: string; watched: boolean }> => [
+    ...watcher.running().filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true })),
+    ...openUnreadRunHandles().filter((one) => testIds.has(one.testId)).map((one) => ({ runId: one.runId, testId: one.testId, watched: false })),
+  ];
+  /** Those another dashboard on this database watches too. */
+  const retestsOnRecord = async (clientId: string) =>
+    (await storage.getOpenRetestWatches(new Date(Date.now() - retests.retestWatch.keepUnwatchedMs)))
+      .filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true }));
+  /** The retests of these tests that are being asked of the engine, or that it never answered for: no stop can name them yet. */
+  const retestsStarting = (testIds: ReadonlySet<string>): number => {
+    const unanswered = Array.from(retestsHeld.entries()).filter(([, held]) => held.runs === undefined).map(([key]) => key);
+    return new Set([...Array.from(retestsInFlight), ...Array.from(retestsReserved), ...unanswered]
+      .filter((key) => testIds.has(key.slice(0, key.lastIndexOf(":"))))).size;
+  };
+
+  /** What deleting a client takes and what stays, counted, for the page to say before anybody presses it. */
+  app.get("/api/clients/:id/holdings", asyncHandler(async (req, res) => {
+    const client = await storage.getClient(req.params.id);
+    if (!client) return notFound(res, "Client");
+    const [{ goes, activityLines }, tests, open] = await Promise.all([
+      storage.getClientHoldings(client.id), storage.getTestsByClient(client.id), retestsOnRecord(client.id),
+    ]);
+    const testIds = new Set(tests.map((one) => one.id));
+    const running = new Set([...retestsHere(client.id, testIds), ...open].map((one) => one.runId));
+    const answer: ClientHoldingsAnswer = {
+      goes, activityLines, backendEngagementId: client.backendEngagementId,
+      running: { scans: tests.filter((one) => unfinishedStopIdOf(one) !== null).length, retests: running.size + retestsStarting(testIds) },
+    };
+    res.json(answer);
+  }));
+
+  /**
+   * Delete a client, and everything here that hangs on it.
+   *
+   * SAFETY: every running scan and retest of it is sent its stop first, each as soon as its run is known,
+   * and no stop sent from anywhere waits for this. The rows go only once the engine has said that each run has
+   * ENDED: a stop it accepted is not an end, and until there is one the row is that run's Stop, and what
+   * the run finds would be filed for a client that is gone. Pressed again then, the delete goes through.
+   */
   app.delete("/api/clients/:id", asyncHandler(async (req, res) => {
     const client = await storage.getClient(req.params.id);
     if (!client) return notFound(res, "Client");
-    // Deleting a client removes its tests, sites and documents. Those rows
-    // used to disappear with no audit trace at all, so the log recorded one
-    // deletion where ten had happened. Count them before they are gone.
-    const tests = await storage.getTestsByClient(req.params.id);
-    const cascaded = {
-      tests: tests.map((t) => t.id),
-      sites: (await storage.getSitesByClient(req.params.id)).map((s) => s.id),
-      documents: (await storage.getDocumentsByClient(req.params.id)).map((d) => d.id),
-    };
-
-    // Its tests' running engine runs are stopped first; nothing is deleted
-    // while one of them could not be (stopBeforeDeleting).
+    const tests = await storage.getTestsByClient(client.id);
+    const testIds = new Set(tests.map((one) => one.id));
     const asked = new Set<string>();
-    const stops = await stopBeforeDeleting(req, tests, asked);
-    // Decision 6: each stop's record at the backend, once this answer has gone out, whichever way it goes.
-    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", asked, tests));
+    const scansStopping = stopBeforeDeleting(req, tests, asked);
+    const retestsStopping = new Map<string, Promise<ScanStop>>();
+    const stopRetests = (of: ReturnType<typeof retestsHere>) => {
+      for (const one of of) if (!retestsStopping.has(one.runId)) retestsStopping.set(one.runId, stopRetestBeforeDeleting(req, watcher, one));
+    };
+    stopRetests(retestsHere(client.id, testIds));
+    const open = await settle(retestsOnRecord(client.id));
+    if (open.ok) stopRetests(open.value);
+    const scanStops = await scansStopping;
+    const retestStops = await Promise.all(Array.from(retestsStopping.values()));
+    const stops = [...scanStops, ...retestStops];
+    // Decision 6: each scan's stop on its record at the backend, once this answer has gone out, whichever way it goes.
+    // A retest has none there: its stop is not its scan's.
+    afterAnswer(res, () => mirrorStopsToBackend(actor(req), scanStops, "delete", asked, tests));
     if (refuseUnstoppedDelete(res, "the client", stops)) return;
+    if (refuseWhileEnding(res, stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the client", tests, stops)) return;
+    const starting = retestsStarting(testIds);
+    if (!open.ok || starting > 0) {
+      return void res.status(open.ok ? 409 : 503).json({
+        message: `Nothing was deleted. ${!open.ok
+          ? `The retests on record could not be read (${open.detail}), so whether one of this client's is running is not known.`
+          : `${starting} retest${starting === 1 ? " of this client is" : "s of this client are"} being started, or may be running with no answer read.`} ` +
+          "Delete the client again in a moment.", stops,
+      });
+    }
     const withoutStop = tests.filter(unfinishedWithoutRunId).map((one) => one.id);
 
-    let success: boolean;
+    // The delete's line in the log names the rows: read before they are gone.
+    const cascaded = {
+      tests: tests.map((t) => t.id),
+      sites: (await storage.getSitesByClient(client.id)).map((s) => s.id),
+      documents: (await storage.getDocumentsByClient(client.id)).map((d) => d.id),
+    };
+    let outcome: ClientRemoval;
     try {
-      success = await storage.deleteClient(req.params.id);
+      outcome = await storage.deleteClient(client.id, {
+        tests: cascaded.tests, runsEnded: retestStops.map((one) => one.runId),
+        unwatchedSince: new Date(Date.now() - retests.retestWatch.keepUnwatchedMs),
+      });
     } catch (cause) {
       if (stops.length === 0) throw cause;
-      // The stops were accepted; that is not to be reported as a failure.
       return void res.status(500).json({
-        message: `Every running scan of this client was sent a stop, and each was stopped (the engine accepted it), had ` +
-          `already ended (the engine answered "not running"), was not known to the engine (it answered "No such scan run"), ` +
-          `or was answered 2xx with the rest of its answer unread (stop sent, answer unread), but the client could not be ` +
-          `deleted: ${causeOf(cause)}`,
+        message: `Every run of this client has ended (the engine answered "not running", or that it does not know the run), ` +
+          `but the client could not be deleted: ${causeOf(cause)}`,
         stops,
       });
     }
-    if (!success) return notFound(res, "Client");
+    if (outcome.removed === null) {
+      if (outcome.appeared === 0) return notFound(res, "Client");
+      return void res.status(409).json({
+        message: `Nothing was deleted. ${outcome.appeared} scan${outcome.appeared === 1 ? "" : "s"} or retest${outcome.appeared === 1 ? "" : "s"} of this ` +
+          "client began while this was asked for. Delete the client again to send each its stop.", stops,
+      });
+    }
+    watcher.forgetClient(client.id);
+    collectWatcher.forgetTests(testIds);
 
+    const answer: ClientRemoved = {
+      success: true, removed: outcome.removed, activityLines: outcome.activityLines, backendEngagementId: client.backendEngagementId,
+    };
     try {
       await storage.createActivityLog({
-        action: "deleted", entityType: "client", entityId: req.params.id,
+        action: "deleted", entityType: "client", entityId: client.id,
         details: {
-          cascaded,
+          cascaded, removed: outcome.removed,
           ...stopsForLog(stops),
           ...(withoutStop.length > 0 ? { deletedWithoutStop: withoutStop } : {}),
         }, ...actor(req),
       });
     } catch (cause) {
-      if (stops.length === 0) throw cause;
+      // It is deleted: that is what is answered, and that its line is missing.
+      answer.notRecorded = true;
+      console.error(logLine(`[clients] client ${client.id} was deleted, and its line in the activity log could not be written: ${causeOf(cause)}`));
     }
-    res.json(stops.length > 0 ? { success: true, stops } : { success: true });
+    res.json(stops.length > 0 ? { ...answer, stops } : answer);
 
     // The client's backend engagement outlives the client here: its authority
     // is withdrawn (moved to `completed`, a stop by the backend's own judgement,
@@ -4166,6 +4274,7 @@ export function registerRoutes(app: Express): void {
       });
     }
     if (!success) return notFound(res, "Test");
+    collectWatcher.forgetTests(new Set([test.id]));
     try {
       await storage.createActivityLog({
         action: "deleted", entityType: "test", entityId: req.params.id,
@@ -6721,6 +6830,18 @@ export function registerRoutes(app: Express): void {
   // totals with nothing to say they were written rather than found. Reading
   // is open to anyone signed in, because every screen that counts these rows
   // needs to say so; removing them is an admin's.
+
+  /** Rows earlier deletes left behind (IStorage.countLeftBehind), and their removal, which is an administrator's. */
+  const unwatchedSince = () => new Date(Date.now() - retests.retestWatch.keepUnwatchedMs);
+  app.get("/api/left-behind", asyncHandler(async (_req, res) => {
+    res.json(await storage.countLeftBehind(unwatchedSince()));
+  }));
+
+  app.delete("/api/left-behind", requireAdmin, asyncHandler(async (req, res) => {
+    const removed = await storage.removeLeftBehind(unwatchedSince());
+    await storage.createActivityLog({ action: "deleted", entityType: "left_behind", entityId: null, details: { ...removed }, ...actor(req) });
+    res.json({ removed });
+  }));
 
   app.get("/api/sample-data", asyncHandler(async (_req, res) => {
     res.json(await storage.countSampleData());

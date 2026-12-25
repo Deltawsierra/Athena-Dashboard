@@ -23,6 +23,8 @@ import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybri
  * Now:
  *   - a delete sends each unfinished engine run it would remove a stop first,
  *     and deletes only once the engine accepted it (and says so);
+ *   - a client's delete does the same, and deletes only once each run has ended
+ *     (a-client-goes-only-once-each-of-its-runs-has-ended.test.ts);
  *   - when a stop is not accepted -- refused, or the engine unreachable --
  *     the delete is refused (409) naming the run, nothing is deleted, and the
  *     scan's Stop is still there;
@@ -173,16 +175,21 @@ describe("deleting a test whose engine run is running", () => {
 });
 
 describe("deleting a client cascades to its running scans the same way", () => {
-  it("stops each, then deletes", async () => {
+  it("stops each and deletes nothing yet, then deletes once each has ended", async () => {
     const clientId = await engagement("Cascade");
     const one = await runningScan(clientId);
     const two = await runningScan(clientId);
     engine.calls.length = 0;
     const del = await admin.delete(`/api/clients/${clientId}`);
-    expect(del.status).toBe(200);
+    expect([del.status, del.body.reason]).toEqual([409, "still_ending"]);
     expect(aborts().sort()).toEqual([`POST /api/scans/${one.runId}/abort`, `POST /api/scans/${two.runId}/abort`].sort());
     expect((del.body.stops as Array<{ testId: string; stopped: boolean }>).map((s) => [s.testId, s.stopped]).sort())
       .toEqual([[one.testId, true], [two.testId, true]].sort());
+    expect((await admin.get(`/api/clients/${clientId}`)).status).toBe(200);
+    await recordState(one.testId, two.testId);
+    engine.calls.length = 0;
+    expect((await admin.delete(`/api/clients/${clientId}`)).status).toBe(200);
+    expect(aborts()).toEqual([]);
     expect((await admin.get(`/api/clients/${clientId}`)).status).toBe(404);
   });
 

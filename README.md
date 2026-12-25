@@ -1474,6 +1474,27 @@ reads the source and refuses any other;
 `tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx` fails each page's reads one at
 a time and presses each control.
 
+## What deleting a client takes, and what stays
+
+`DELETE /api/clients/:id` takes everything this console holds that hangs on the client, in one
+step: its sites, documents, scans and tests, its findings with every record of a run that looked
+for one and every retest verdict, the records of its retests, and the copies of its scans' records
+read from Athena-Backend. The Deletion page counts them first
+(`GET /api/clients/:id/holdings`), and says afterwards what went.
+
+- **Every run has to have ended.** Each running scan and retest of the client is sent its stop
+  first. Nothing is deleted until the engine has said that each has ended: a stop it accepted is
+  not an end, and until there is one the run's row is what it is stopped by. The first press is
+  then answered 409 (`still_ending`), and one made once they have ended deletes. No stop waits for
+  a delete.
+- **What stays.** The activity log's lines about it, every stop in force or still owed, and its
+  engagement at Athena-Backend, which is marked `completed`. Athena-Backend, the scan engine and
+  Achilles keep their own records: this console asks none of them to remove any. So does a copy of
+  this console's database, and SQLite gives deleted rows' space back to its file before anything is
+  written over it.
+- **What earlier deletes left.** Findings used to stay behind. The page names how many rows have
+  no client or scan any more, and an administrator removes them there (`/api/left-behind`).
+
 ## A write comes from this console's own pages
 
 A browser sends the session's cookie with whatever a page on another port of the same host asks
