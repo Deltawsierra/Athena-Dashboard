@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
 import ts from "typescript";
-import { MOST_GROWTH, growthOf } from "./helpers/pattern-growth";
+import { LENGTH, MOST_GROWTH, growthOf, type Cost } from "./helpers/pattern-growth";
 
 /**
  * SAFETY: a pattern holds the event loop every Stop is answered on for as long
@@ -133,6 +133,23 @@ describe("no pattern the server runs costs more than its text", () => {
     ["a path with one part open", "^\\/api\\/(scans|retests)\\/[^/]+\\/abort$", "i"],
   ])("%s holds", (_what, source, flags) => {
     expect(growthOf(source, flags).growth).toBeLessThanOrEqual(MOST_GROWTH);
+  }, 60_000);
+
+  it("a machine busy through one round of readings is not a finding, and a slow pattern is one however busy it is", () => {
+    // What a reading costs, and 60 ms more while something else runs: through every reading of the first texts.
+    const read = (cost: (times: number) => number): Cost => {
+      let readings = 0;
+      return (_pattern, text) => { readings += 1; return cost(text.length / LENGTH) + (readings <= 5 ? 60 : 0); };
+    };
+    expect(growthOf("[\\u0000-\\u001f]", "g", read((times) => 2 * times)).growth).toBeCloseTo(4, 1);
+    expect(growthOf("\\/+$", "", read((times) => 2 * times * times)).growth).toBeGreaterThan(15);
+    expect(growthOf("\\/+$", "", () => Infinity).growth).toBe(Infinity);
+  });
+
+  it("a pattern that can match nothing is read to the end of its text, a character past the plane's edge among it", () => {
+    for (const [source, flags] of [["x*", ""], ["(?=a)", ""], ["\\u{1f600}*", "u"], ["$", "m"]]) {
+      expect(growthOf(source, flags).growth, source).toBeLessThanOrEqual(MOST_GROWTH);
+    }
   }, 60_000);
 
   it("every pattern in server/ and shared/ holds", () => {
