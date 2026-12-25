@@ -115,7 +115,7 @@ describe("while the read of the chains that cite an effect is taken and never an
     const { sent } = await held();
     expect(button("button-stop-t-run").disabled).toBe(false);
     fireEvent.click(button("button-stop-t-run"));
-    await waitFor(() => expect(sent).toEqual(["POST /api/scans/t-run/abort"]));
+    await waitFor(() => expect(sent).toEqual(["POST /api/scans/t-run/abort"]), { timeout: 1_000 });
     expect(screen.getByTestId("read-loading"), "the read is hanging still").toBeTruthy();
   });
 
@@ -125,7 +125,7 @@ describe("while the read of the chains that cite an effect is taken and never an
     fireEvent.click(button("button-draft-stand_down"));
     fireEvent.change(screen.getByTestId("input-reason"), { target: { value: "going wrong" } });
     fireEvent.click(button("button-confirm-draft"));
-    await waitFor(() => expect(sent).toContain("POST /api/failsafe/commands"));
+    await waitFor(() => expect(sent).toContain("POST /api/failsafe/commands"), { timeout: 1_000 });
   });
 });
 

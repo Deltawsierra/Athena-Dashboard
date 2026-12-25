@@ -159,7 +159,7 @@ describe("a change to a test or a finding refreshes the findings summary", () =>
     expect(queryClient.getQueryState(["/api/findings/summary"])?.isInvalidated).toBe(false);
 
     state = "completed";
-    await waitFor(() => expect(screen.getByTestId("text-state").textContent).toMatch(/completed/), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByTestId("text-state").textContent).toMatch(/completed/));
     await waitFor(() => expect(queryClient.getQueryState(["/api/findings/summary"])?.isInvalidated).toBe(true));
   });
   }
