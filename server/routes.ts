@@ -2426,6 +2426,11 @@ function hasChanges(data: object): boolean {
   return Object.values(data).some((value) => value !== undefined);
 }
 
+/**
+ * The origins besides this server's own whose pages may call the API with a
+ * person's cookies: none. The browser and the desktop window both load the app
+ * from this server (electron-main.cjs), so neither is another origin.
+ */
 const ALLOWED_ORIGINS = new Set<string>([]);
 
 /**
@@ -3435,7 +3440,7 @@ export function registerRoutes(app: Express): void {
     }, retestSlots.pollMs);
     (timer as { unref?: () => void }).unref?.();
   };
-  // Allow the packaged Electron renderer (app://athena) to call the API with cookies.
+  // Another origin's page is told it may call the API only when it is on ALLOWED_ORIGINS, which names none.
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -8004,10 +8009,12 @@ export function registerRoutes(app: Express): void {
   // ONE PAGE per request (Athena-Backend #241): the first with no parameter, a later
   // one with `?before=<the next of the page before>`. This server adds the filter
   // (`recorded_as=observed_effect`) itself, on every page, and sends the backend
-  // nothing else. `before` is checked here first -- given once, not empty, no longer
-  // than a cursor is -- and any other parameter is refused here, as the backend
-  // refuses it: `?offset=100` is never answered with the first page again. A page the
-  // backend refuses is its 400, passed on with its code and its words, and asked once.
+  // nothing else. `before` is checked here first for its shape alone -- given once, not
+  // empty, no longer than a cursor is -- and any other parameter is refused here, as the
+  // backend refuses it: `?offset=100` is never answered with the first page again.
+  // Whether a cursor of that shape was issued, and for this read, is the backend's to
+  // say: it issued it, and this server keeps none. A page the backend refuses is its
+  // 400, passed on with its code and its words, and asked once.
   app.get("/api/assurance/deployments/:uuid/chain-outcomes", asyncHandler(async (req, res) => {
     const others = Object.keys(req.query).filter((name) => name !== "before").length;
     if (others > 0) {
@@ -8185,6 +8192,12 @@ export function registerRoutes(app: Express): void {
   // backend's three parts, each item of a kind it takes; a body of any other shape is
   // refused here and nothing is sent. Never a stop, and never under a read's deadline:
   // the backend call is bounded by its own timeout.
+  //
+  // The reason's own rule (one printable line of at most REASON_MOST characters;
+  // shared/scope-declaration.ts reasonProblem) is the form's to check and the backend's
+  // to decide. This route bounds its size only, and more loosely: four UTF-16 units for
+  // each character allowed, where a character is at most two, so no reason the backend
+  // would take is refused here, and one it would not is refused in its own code.
   //
   // A refusal is passed on with the backend's status and its code alone -- never its
   // detail, so nothing a person typed comes back from here. A 401 is never passed on (it
@@ -8665,10 +8678,10 @@ export function registerRoutes(app: Express): void {
   // ==== COMPLIANCE ====
   //
   // "Compliance mapping" is the third of the six advertised deliverables, and
-  // the one with the most room to mislead. The engine's scanners bear on 21 of
+  // the one with the most room to mislead. The engine's scanners bear on 35 of
   // ASVS 4.0.3's 286 requirements. A screen that rendered 286 rows and left
-  // 265 of them looking satisfied would tell a customer something false about
-  // the great majority of the standard -- and convincingly, because the 21 are
+  // 251 of them looking satisfied would tell a customer something false about
+  // the great majority of the standard -- and convincingly, because the 35 are
   // real. So the four states are kept apart all the way to the page, and the
   // untested ones are counted out loud.
 

@@ -18,10 +18,12 @@
  *     the backend's own judgement (safety/stops.py: an engagement moved off
  *     running), so it presents the service token too.
  *
- * Every call is bounded: the control plane's TIMEOUT_MS, except a launch,
- * which may take `launchTimeouts.launchMs` -- the backend resolves the target,
- * runs its preflight against the engine and sends the launch inside that one
- * call. A launch is not a stop path.
+ * Every call's wait for an answer is bounded: the control plane's TIMEOUT_MS,
+ * except a launch, which may wait `launchTimeouts.launchMs` -- the backend
+ * resolves the target, runs its preflight against the engine and sends the
+ * launch inside that one call. The bound ends when the answer's headers are in
+ * (server/control-plane.ts call); a body read here, as text or as JSON, is read
+ * to MAX_BODY characters and let go (textWithin). A launch is not a stop path.
  *
  * Every answer is read by its own field, never guessed from a shape
  * (shared/idempotency.ts, the PR-A contract): a 202 is `status: "pending"`
@@ -46,7 +48,7 @@ import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { coverageOf } from "@shared/scan-coverage";
 import type { RetestCheckView } from "@shared/backend-record";
 
-/** How long a launch may take, headers and body. Tests shorten it. Not a stop path. */
+/** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
 export const launchTimeouts = { launchMs: 25_000 };
 
 /** The most of an answer body, in characters, that is read (a refusal, a record). What follows it is let go unread. */
@@ -652,8 +654,8 @@ function nextPathOf(page: Record<string, unknown>): string | null {
  * Every scan the backend lists for the person, following each page's `next`
  * (DRF pagination) up to MAX_LIST_PAGES: a list read WHOLE, or refused -- never
  * a first page read as the whole, and never an unreadable list read as an empty
- * one. Bounded: the control plane's TIMEOUT_MS per page and, when served under
- * the read deadline (server/read-deadline.ts), cancelled with it. A read, on no
+ * one. Bounded: the control plane's TIMEOUT_MS for each page to begin and, when served
+ * under the read deadline (server/read-deadline.ts), cancelled with it. A read, on no
  * stop's path. `listScans` (above) stays the first-page read the launch route
  * adopts a lost answer from.
  */
@@ -776,8 +778,8 @@ export type RetestCheckCollectAnswer =
  * (`POST /api/assurance/findings/<uuid>/retest-checks/collect/`, athena-backend
  * #189). The body names the retest run (`run_id`) and the scan run the retested
  * twin was listed under (`twin_run_id`); the backend reads the engine itself,
- * with its own key, and decides identity itself. Bounded by the control plane's
- * TIMEOUT_MS. Reads, and writes nothing here. A 401 is the person's sign-in
+ * with its own key, and decides identity itself. Its wait for an answer is bounded by the
+ * control plane's TIMEOUT_MS. Reads, and writes nothing here. A 401 is the person's sign-in
  * (ControlPlaneSignInRequired); a 403 the backend's refusal of this person
  * (ControlPlaneRefused); every other answer is returned as what it said.
  *

@@ -44,7 +44,11 @@ const URL_ENV = "ATHENA_FAILSAFE_URL";
 const USER_ENV = "ATHENA_FAILSAFE_USER";
 const PASSWORD_ENV = "ATHENA_FAILSAFE_PASSWORD";
 
-/** How long any single call to the control plane may take. */
+/**
+ * How long any single call to the control plane may wait for its answer's
+ * status and headers (call), and how long a sign-in or a refresh may take whole
+ * (signIn, refreshTokens). `call` hands its answer back with the body unread.
+ */
 const TIMEOUT_MS = 15_000;
 
 /** The most of the control plane's error body we will quote back. */
@@ -284,10 +288,13 @@ async function signIn(base: string): Promise<Tokens> {
 export type CallInit = RequestInit & {
   stop?: boolean;
   /**
-   * How long this one call may take, headers and body, in place of TIMEOUT_MS:
-   * a scan launch (server/backend-scans.ts), which the backend answers only
-   * after its own target resolution, preflight and engine launch. Never set on
-   * a stop, and never longer than a launch needs; every call stays bounded.
+   * How long this one call may wait for its answer to begin (its status and
+   * headers), in place of TIMEOUT_MS: a scan launch (server/backend-scans.ts),
+   * which the backend answers only after its own target resolution, preflight
+   * and engine launch. Never set on a stop, and never longer than a launch
+   * needs. As with TIMEOUT_MS, the bound ends once the headers are in: the body
+   * is the caller's to read, under the read deadline when it is a read served
+   * under one (readSignalFor).
    */
   timeoutMs?: number;
 };
@@ -364,7 +371,7 @@ export async function call(path: string, init: CallInit = {}, retryAuth = true):
     ? (presented !== null ? cachedAccess : await accessToken(base))
     : await personAccess();
   const controller = new AbortController();
-  // A stop is bounded by TIMEOUT_MS as it always was: a longer bound is only ever a launch's.
+  // Until the headers are in. A stop is bounded by TIMEOUT_MS as it always was: a longer bound is only ever a launch's.
   const timer = setTimeout(() => controller.abort(), !stop && timeoutMs !== undefined ? timeoutMs : TIMEOUT_MS);
   let response: Response;
   try {
