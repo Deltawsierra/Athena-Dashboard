@@ -3,7 +3,7 @@
  *
  * The other pages read this desktop app's own store; this one reads the Django
  * backend that is the source of truth for the assurance graph — the deployments
- * under assurance and their six-state decision (Phase 0.5), the findings graded
+ * under assurance and their seven-state decision (Phase 0.5), the findings graded
  * by how strongly each is known (evidence classification, Phase 0.3), the assets
  * each deployment is built from (Phase 1.1), the providers it depends on and
  * their declared profiles (Phase 1.5), and the Unknowns Register (Phase 0.4):
@@ -64,6 +64,7 @@ import PageHero from "@/components/mythos/PageHero";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
 import { ServedRate } from "@/components/Rate";
+import { NOT_KNOWN_RATE } from "@/lib/rate";
 import type { RatioBasis } from "@shared/ratio-basis";
 import { moveSaid, type ClaimMoveAnswer, type MoveSaid } from "@/lib/claimMove";
 import { Divider } from "@/components/mythos/Ornament";
@@ -640,7 +641,7 @@ interface ExecutiveSummary {
 // Operational / continuous-assurance roll-up (commercial spine): where a deployment
 // sits in the continuous-assurance loop, tying the existing signals — evidence
 // freshness/staleness, the change backlog needing reassessment, remediation
-// velocity, and the six-state decision — under one ordinal readiness band. Every
+// velocity, and the seven-state decision — under one ordinal readiness band. Every
 // value is a real count, a TRUE ratio of real counts (null when there is no basis
 // to compute, NEVER a fake 0%), or an ordinal band. The readiness band is weakest-
 // wins and never green-by-default; a resolved remediation is a PROCESS claim.
@@ -1365,10 +1366,12 @@ interface ProviderMutations {
 }
 
 /**
- * The provider registry with its admin editing controls. Reads render for
- * everyone; the create/edit/delete affordances render only for an admin, and
- * even then the control plane is the real gate — a non-admin who forged a
- * request is refused there. Forms close on a resolved write and stay open on a
+ * The provider registry with its admin editing controls: a provider is added and
+ * edited here, and its declared facts added, edited and removed. A provider
+ * itself is not deleted from here: this console has no route for it. Reads
+ * render for everyone; the editing controls render only for an admin, and even
+ * then the control plane is the real gate — a non-admin who forged a request is
+ * refused there. Forms close on a resolved write and stay open on a
  * rejected one (the mutation surfaces the backend's reason in a toast), so an
  * operator never loses what they typed to a refusal.
  */
@@ -3428,7 +3431,8 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
 }
 
 // A dimension's exposure band, worn honestly as an ORDINAL signal, never a
-// quantity: elevated leads in red, moderate in amber, low in muted. A dimension
+// quantity: elevated in the high-severity tone, moderate in amber, low in the
+// medium-severity tone, each with its word beside "exposure". A dimension
 // with no active findings has no band — it reads as "no active exposure", never
 // "safe". Anything unrecognised falls back to muted.
 function ExposureBandChip({ band }: { band: string | null }) {
@@ -3842,7 +3846,7 @@ export function AssuranceReceiptPanel({ deploymentUuid }: { deploymentUuid: stri
       </p>
       <SignatureStatus signed={data.signed} reason={data.unsignedReason} />
 
-      {/* Version + result. The six-state decision reuses the page's decision
+      {/* Version + result. The seven-state decision reuses the page's decision
           chip, carried faithfully (a needs-more-evidence result reads as that). */}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
         <span
@@ -4469,16 +4473,16 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
 /**
  * Executive summary (commercial spine) for one deployment: the assurance graph
  * rolled up for a leadership reader — asset coverage, evidence distribution,
- * finding posture by severity, remediation velocity, the six-state decision, an
+ * finding posture by severity, remediation velocity, the seven-state decision, an
  * ordinal risk posture and assurance-maturity band, and a headline from each
  * sibling assessment. Self-fetching (mounted only inside an expanded deployment).
  * HONEST by construction: every value is a real count, a TRUE ratio of real counts
- * (shown as "—" when there is no basis to compute, NEVER a fake 0%), or an ordinal
+ * (shown as "not known" when there is no basis to compute, NEVER a fake 0%), or an ordinal
  * band. There is NO invented dollar/ROI figure anywhere — the backend emits none,
  * and none is added here. A resolved remediation is a PROCESS claim, never
  * security closure; nothing here says the system is secure.
  */
-function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
+export function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
   const { data, isLoading, isError, error } = useQuery<ExecutiveSummary>({
     queryKey: [`/api/assurance/deployments/${deploymentUuid}/executive-summary`],
   });
@@ -4519,10 +4523,10 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
       {/* Honest framing: value is posture, coverage and counts — never money. */}
       <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
         Value here is <span className="text-foreground">posture, coverage and counts</span> — never a
-        dollar figure. A ratio with no basis to compute reads as &quot;—&quot;, never a 0%.
+        dollar figure. A ratio with no basis to compute reads as &ldquo;{NOT_KNOWN_RATE}&rdquo;, never a 0%.
       </p>
 
-      {/* The headline row: the six-state decision, posture, and maturity band. */}
+      {/* The headline row: the seven-state decision, posture, and maturity band. */}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
         <span className="inline-flex items-center gap-1.5">
           <span className="text-muted-foreground">decision:</span>
@@ -4543,7 +4547,7 @@ function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: string }) {
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {/* Asset coverage: how much of the graph is classified vs unknown/shadow.
-            Ratios shown as "—" when null, never a fake 0%. */}
+            Ratios shown as "not known" when null, never a fake 0%. */}
         <div className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
           <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Asset coverage
@@ -4721,10 +4725,10 @@ function ReadinessChip({ readiness }: { readiness: string }) {
  * The Operational / continuous-assurance roll-up (commercial spine) for one
  * deployment: where it sits in the continuous-assurance loop — evidence
  * freshness/staleness, the change backlog needing reassessment, remediation
- * velocity, the six-state decision, and an ordinal readiness band. Self-fetching
+ * velocity, the seven-state decision, and an ordinal readiness band. Self-fetching
  * (mounted only inside an expanded deployment). HONEST by construction and never
  * green-by-default: the readiness band is weakest-wins (an unassessed or empty
- * deployment reads `stale`, shown plainly), every ratio is shown as "—" when there
+ * deployment reads `stale`, shown plainly), every ratio is shown as "not known" when there
  * is no basis to compute it (NEVER a fake 0%), the decision is None-safe (null reads
  * "Not assessed", never "ready"), and a resolved remediation is a PROCESS claim
  * (a human marked the work done), never a security closure.
@@ -4768,15 +4772,15 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
       {heading}
 
       {/* Honest framing: the band is weakest-wins, and a ratio with no basis reads
-          as "—", never a 0%. An unassessed deployment lands honestly in stale. */}
+          as "not known", never a 0%. An unassessed deployment lands honestly in stale. */}
       <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
         Where this deployment sits in the continuous-assurance loop. The readiness band is{" "}
         <span className="text-foreground">weakest-wins</span> — the softest of evidence freshness,
         change backlog and open remediation sets the floor — and a ratio with no basis to compute
-        reads as &quot;—&quot;, never a 0%.
+        reads as &ldquo;{NOT_KNOWN_RATE}&rdquo;, never a 0%.
       </p>
 
-      {/* The headline row: the ordinal readiness band and the six-state decision. */}
+      {/* The headline row: the ordinal readiness band and the seven-state decision. */}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
         <span className="inline-flex items-center gap-1.5">
           <span className="text-muted-foreground">readiness:</span>
@@ -4793,7 +4797,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {/* Evidence freshness: how much evidence is within its TTL vs stale. The
-            ratio is "—" when there are no findings to age, never a fake 100%. The
+            ratio is "not known" when there are no findings to age, never a fake 100%. The
             stale count is surfaced, never hidden — a stale finding is a retest due. */}
         <div className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
           <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -4824,7 +4828,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
         </div>
 
         {/* Change backlog: what changed since the last scan and so needs a fresh
-            look. Recurring is steady state, not backlog. Ratio "—" when null. */}
+            look. Recurring is steady state, not backlog. Ratio "not known" when null. */}
         <div className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
           <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Change backlog
@@ -6122,6 +6126,8 @@ interface ClaimEvent {
   toStatus: string;
   toStatusLabel: string;
   actor: string | null;
+  /** Whose step it is, as the backend says it: "machine", or "account" and whether it was removed since. */
+  attribution?: { kind: string; accountRemoved: boolean | null } | null;
   note: string;
   createdAt: string | null;
 }
@@ -6384,8 +6390,18 @@ function ClaimStatusChip({ status, label }: { status: string; label?: string }) 
   );
 }
 
+/**
+ * Whose step in a claim's history it is. "machine" only where the backend says so
+ * in `attribution`: a step with no actor and no such word (an older backend, an
+ * account whose name was not kept) has none on record.
+ */
+function claimEventActor({ actor, attribution }: ClaimEvent): string {
+  if (actor !== null) return attribution?.accountRemoved === true ? `${actor} (account removed)` : actor;
+  return attribution?.kind === "machine" ? "machine" : "actor not recorded";
+}
+
 /** One claim's attributed event ledger, self-fetching when the claim is expanded. */
-function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
+export function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
   const { data, isLoading, isError, error } = useQuery<ClaimEvent[]>({
     queryKey: [`/api/assurance/claims/${claimUuid}/events`],
   });
@@ -6410,7 +6426,7 @@ function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
             {e.fromStatusLabel ? `${e.fromStatusLabel} → ` : ""}
             {e.toStatusLabel}
           </span>
-          <span className="ml-1">· {e.actor ?? "machine"}</span>
+          <span className="ml-1">· <span data-testid="claim-event-actor">{claimEventActor(e)}</span></span>
           {e.note && <span className="ml-1 text-muted-foreground/80">— {e.note}</span>}
         </li>
       ))}
@@ -6713,7 +6729,7 @@ interface DecisionSupport {
 }
 
 /**
- * A deployment's six-state decision WITH why (SPINE Stage 1C): the finding-based
+ * A deployment's seven-state decision WITH why (SPINE Stage 1C): the finding-based
  * signal, the claim cap, and exactly which current claims support or undermine
  * it. A READY decision is shown to stand only while its supporting claims stay
  * current; an unassessed deployment reads "Not assessed", never ready. Self-fetching.
@@ -7414,6 +7430,42 @@ function CheckRows({ rows, tone }: { rows: CoverageCheckRow[]; tone: string }) {
   );
 }
 
+/** The components behind the panel's counts, each list under the words it is drawn with. */
+const COVERAGE_ENTITY_LISTS = [
+  { list: "neverObserved", heading: "Declared, never observed" },
+  { list: "declaredButUnassessed", heading: "Declared, never assessed" },
+  { list: "highRiskUnassessed", heading: "High risk, never assessed" },
+  { list: "unassessed", heading: "All components never assessed" },
+] as const;
+
+/**
+ * The components a manifest names as not observed or not assessed. A list with
+ * nothing in it draws nothing and is not said to be clear: rows of it that could
+ * not be read are said by the panel's UnreadableLists.
+ */
+function CoverageEntities({ manifest }: { manifest: CoverageManifest }) {
+  return (
+    <>
+      {COVERAGE_ENTITY_LISTS.filter(({ list }) => manifest[list].length > 0).map(({ list, heading }) => (
+        <div key={list} className="mt-2" data-testid={`coverage-entities-${list}`}>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-400">
+            {heading} ({manifest[list].length})
+          </p>
+          <ul className="mt-0.5 space-y-0.5">
+            {manifest[list].map((row, i) => (
+              <li key={i} className="text-[11px] text-muted-foreground">
+                <span className="text-foreground">{row.name || "name not served"}</span> ·{" "}
+                {row.kindLabel || row.kind || "kind not served"}
+                {row.identifier ? <span className="ml-1 font-mono text-[10px]">{row.identifier}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /**
  * What was assessed and what was not, on both axes.
  *
@@ -7486,6 +7538,7 @@ export function CoverageManifestPanel({ deploymentUuid }: { deploymentUuid: stri
           </span>
         )}
       </div>
+      <CoverageEntities manifest={data} />
 
       {/* The check axis. */}
       <div className="mt-3 rounded border border-border/60 p-2">
@@ -7777,6 +7830,14 @@ export function DeclaredArchitecturePanel({ deploymentUuid, admin }: { deploymen
                 value={r.providerName}
                 onChange={(e) => setRows((p) => p.map((row, j) => (j === i ? { ...row, providerName: e.target.value } : row)))}
               />
+              <input
+                className={cn(fieldInput, "w-48")}
+                placeholder="Note (optional)"
+                aria-label={`Note for component ${i + 1}`}
+                maxLength={2000}
+                value={r.note}
+                onChange={(e) => setRows((p) => p.map((row, j) => (j === i ? { ...row, note: e.target.value } : row)))}
+              />
               <button
                 className="text-muted-foreground hover:text-sev-high"
                 aria-label="Remove component"
@@ -7820,6 +7881,7 @@ export function DeclaredArchitecturePanel({ deploymentUuid, admin }: { deploymen
               <span className="text-foreground">{c.name}</span> · {c.kindLabel}
               {c.providerName ? ` · ${c.providerName}` : ""}
               {c.identifier ? <span className="ml-1 font-mono text-[10px]">{c.identifier}</span> : null}
+              {c.note ? <span className="block text-[11px]">Note: {c.note}</span> : null}
             </li>
           ))}
         </ul>
@@ -8047,8 +8109,9 @@ function whenLabel(iso: string | null): string {
  * is assigned to, and the full attributed audit trail of moves. Open to any
  * signed-in operator (a read), rendered on demand next to the transition/assign
  * controls. Honest by construction: a workflow `resolved` is labelled as the
- * ticket being closed, never as the finding being securely fixed; a missing
- * actor or timestamp reads as a dash, never an invented value.
+ * ticket being closed, never as the finding being securely fixed. Only a person
+ * makes a move, so one served with no actor (their account was removed since)
+ * reads "actor not recorded", and a missing timestamp reads as a dash.
  */
 export function RemediationDetailView({ findingUuid }: { findingUuid: string }) {
   const { data, isLoading, isError, error } = useQuery<RemediationDetail>({
@@ -8099,7 +8162,7 @@ export function RemediationDetailView({ findingUuid }: { findingUuid: string }) 
                 ) : null}
                 {REMEDIATION_LABEL[ev.toState] || ev.toState}
               </span>
-              <span className="text-muted-foreground">· {ev.actor ? ev.actor : "system"}</span>
+              <span className="text-muted-foreground">· {ev.actor ? ev.actor : "actor not recorded"}</span>
               <span className="text-muted-foreground/80">· {whenLabel(ev.createdAt)}</span>
               {ev.note && <span className="w-full text-muted-foreground/90">“{ev.note}”</span>}
             </li>
@@ -8327,7 +8390,10 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
     mutationFn: async ({ uuid, status: next }: { uuid: string; status: string }) =>
       (await apiRequest("PATCH", `/api/assurance/unknowns/${uuid}`, { status: next })).json(),
     onSuccess: () => {
+      // The computed panels are read from the same record, so they are out of date
+      // with the list, as after every other change here.
       queryClient.invalidateQueries({ queryKey: ["/api/assurance/unknowns"] });
+      invalidateAssuranceComputed();
       toast({ title: "Unknown updated" });
     },
     onError: (error: Error) =>
@@ -8823,7 +8889,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
 
                         {/* ---- Continuous assurance (SPINE Phases 1–3) ----
                             The falsifiable claims register and how it caps the
-                            six-state decision, the minimal revalidation plan a
+                            seven-state decision, the minimal revalidation plan a
                             change forces, the outstanding retest obligations, the
                             invalidation engine, and the narrow operational-risk
                             register. Honest by construction: an unassessed decision
@@ -8985,7 +9051,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
           ) : (
             /* ===================== LIST VIEW ===================== */
             <>
-              {/* Deployments + six-state decision. */}
+              {/* Deployments + seven-state decision. */}
               <GlassCard>
                 <div className="mb-4 flex items-center gap-2">
                   <Boxes className="h-4 w-4 text-primary" />
@@ -9095,8 +9161,8 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
               </GlassCard>
 
               {/* The provider registry and each vendor's declared profile (Phase 1.5),
-                  with the admin create/edit/delete controls for those declared
-                  facts (Phase 1.7). Reads render for everyone; writes are
+                  with the admin controls to add, edit and remove those declared
+                  facts (Phase 1.7), and to add or edit a provider, never delete one. Reads render for everyone; writes are
                   admin-only here and on the control plane. */}
               <ProvidersRegistry providers={providers} admin={admin} m={providerMutations} />
 

@@ -114,13 +114,14 @@ export function StatusPill({ tone, children }: { tone: StatusTone; children: Rea
   );
 }
 
-/* --- deployment decision pill (six-state) ------------------------------ */
+/* --- deployment decision pill (seven-state) ---------------------------- */
 // The Mythos shared decision vocabulary. `null` is a real state — a deployment
 // with no assessment yet has no decision, and an absent decision is never Ready.
 export type Decision =
   | "ready"
   | "ready_restricted"
   | "needs_more_evidence"
+  | "audit_incomplete"
   | "needs_remediation"
   | "not_recommended"
   | "paused"
@@ -129,6 +130,7 @@ const DECISION_LABEL: Record<string, string> = {
   ready: "Ready",
   ready_restricted: "Ready · restricted",
   needs_more_evidence: "More evidence",
+  audit_incomplete: "Audit incomplete",
   needs_remediation: "Remediation",
   not_recommended: "Not recommended",
   paused: "Paused",
@@ -137,14 +139,22 @@ const DECISION_CLASS: Record<string, string> = {
   ready: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
   ready_restricted: "text-sky-400 border-sky-500/30 bg-sky-500/10",
   needs_more_evidence: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+  audit_incomplete: "text-amber-400 border-amber-500/30 bg-amber-500/10",
   needs_remediation: "text-orange-400 border-orange-500/30 bg-orange-500/10",
   not_recommended: "text-sev-high border-sev-high/40 bg-sev-high/10",
   paused: "text-muted-foreground border-border/60 bg-surface-1/50",
   unassessed: "text-muted-foreground border-border/60 bg-surface-1/50",
 };
 export function DecisionPill({ decision, label }: { decision: Decision; label?: string }) {
-  const key = decision ?? "unassessed";
-  const text = label || DECISION_LABEL[key ?? ""] || "Not assessed";
+  const key = decision || "unassessed";
+  // A decision this console has no word for is still a decision: its own word
+  // (the backend's label where one is served), said to be unknown here, in the
+  // neutral tone. "Not assessed" is kept for a deployment that has none.
+  const text = !decision
+    ? label || "Not assessed"
+    : DECISION_LABEL[decision]
+      ? label || DECISION_LABEL[decision]
+      : `${label || decision} (not known here)`;
   return (
     <span
       className={cn(
