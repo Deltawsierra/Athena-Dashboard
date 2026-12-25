@@ -589,13 +589,16 @@ function ReadingAsServed({ row }: { row: ChainOutcomeRow }) {
   }
 }
 
+/** What the screen draws on each effect's card of the chains that cite it (./CitingChains.tsx), given the effect's id. */
+export type Citing = (outcomeId: string | null) => ReactNode;
+
 /**
  * One row. `recorded`: it was read under the filter, so it was RECORDED AS an observed
  * effect whatever it reads as now. Such a row that is not an observed effect in force
  * (the backend names another kind of evidence for it and serves no reading: its
  * signature no longer checks) is drawn as that, in the backend's own word for it.
  */
-export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcomeRow; recorded?: boolean }) {
+export function ObservedEffectCard({ row, recorded = false, citing }: { row: ChainOutcomeRow; recorded?: boolean; citing?: Citing }) {
   const inForce = isObservedEffect(row);
   return (
     <li
@@ -642,6 +645,7 @@ export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcom
       ) : (
         <ReadingAsServed row={row} />
       )}
+      {citing?.(row.outcomeId)}
     </li>
   );
 }
@@ -704,7 +708,7 @@ function Refusal({ code, error }: { code: string | null; error: string | null })
 }
 
 /** A backend that does not page: the newest outcomes it gave, of every kind, as this section always drew them. */
-function NotPagedView({ data }: { data: ChainOutcomes }) {
+function NotPagedView({ data, citing }: { data: ChainOutcomes; citing?: Citing }) {
   const effects = data.outcomes.filter(isObservedEffect);
   const reported = data.outcomes.filter((row) => row.effect.served !== "not_reported").length;
   // Rows that say neither what kind of evidence they are nor carry a reading: any could be an observed effect.
@@ -756,7 +760,7 @@ function NotPagedView({ data }: { data: ChainOutcomes }) {
       ) : (
         <ul className="space-y-3">
           {effects.map((row, i) => (
-            <ObservedEffectCard key={`${row.uuid}-${i}`} row={row} />
+            <ObservedEffectCard key={`${row.uuid}-${i}`} row={row} citing={citing} />
           ))}
         </ul>
       )}
@@ -772,7 +776,7 @@ function NotPagedView({ data }: { data: ChainOutcomes }) {
  * the number of rows on the screen.
  */
 export function ObservedEffectsView({
-  data, later = [], after = { state: "none" }, actions = {},
+  data, later = [], after = { state: "none" }, actions = {}, citing,
 }: {
   /** The first page. */
   data: ChainOutcomes;
@@ -780,8 +784,9 @@ export function ObservedEffectsView({
   later?: ChainOutcomes[];
   after?: NextPage;
   actions?: WalkActions;
+  citing?: Citing;
 }) {
-  if (!servesPages(data)) return <NotPagedView data={data} />;
+  if (!servesPages(data)) return <NotPagedView data={data} citing={citing} />;
   const pages = [data, ...later];
   const last = pages[pages.length - 1];
   const rows = pages.flatMap((page) => page.outcomes);
@@ -822,7 +827,7 @@ export function ObservedEffectsView({
       ) : (
         <ul className="space-y-3">
           {pages.map((page, at) => page.outcomes.map((row, i) => (
-            <ObservedEffectCard key={`${at}-${row.uuid}-${i}`} row={row} recorded />
+            <ObservedEffectCard key={`${at}-${row.uuid}-${i}`} row={row} recorded citing={citing} />
           )))}
         </ul>
       )}
@@ -934,7 +939,7 @@ interface Walk { deployment: string; round: number; asked: AskedPage[] }
  * button is pressed: the list of pages asked for grows by one per press and by nothing
  * else, and no read here is made again by itself.
  */
-export function ObservedEffectsSection({ deployment }: { deployment: string }) {
+export function ObservedEffectsSection({ deployment, citing }: { deployment: string; citing?: Citing }) {
   const path = `/api/assurance/deployments/${encodeURIComponent(deployment)}/chain-outcomes`;
   const [held, setWalk] = useState<Walk>({ deployment, round: 0, asked: [] });
   // Another deployment's walk is not this one's: it starts from its own first page.
@@ -1012,5 +1017,5 @@ export function ObservedEffectsSection({ deployment }: { deployment: string }) {
     }),
     fromFirst: () => setWalk({ deployment, round: walk.round + 1, asked: [] }),
   };
-  return <ObservedEffectsView data={source.data} later={later} after={after} actions={actions} />;
+  return <ObservedEffectsView data={source.data} later={later} after={after} actions={actions} citing={citing} />;
 }

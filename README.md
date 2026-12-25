@@ -984,6 +984,22 @@ own route, `GET /api/assurance/deployments/<uuid>/chain-outcomes[?before=<next>]
   says this backend does not page, so more may exist than are shown. It is never sent
   `before`.
 
+**The chains that cite an effect.** A chain names the effect it cites, and the chain list
+stops at the newest hundred, so each effect's card offers "Show the chains that cite this
+effect" (`client/src/components/authority/CitingChains.tsx`). A press asks Athena-Backend
+once, by the effect's own id
+(`GET /api/assurance/deployments/<uuid>/chain-outcomes/<outcome_id>/citing-chains`, through
+`server/citing-chains.ts`), and lists the newest hundred with the whole counts, each with
+its verdict, whether it is in force and a link to it on the reach map.
+
+- **Two or more in force** cite one observation, which proves one chain: the card says none
+  of them is proven by it.
+- **None is said only when the backend counts none.** A failed read says whether any chain
+  cites the effect is not known. A backend that does not route the read answers its own page
+  and is said not to serve it, apart from its JSON 404 for a deployment you cannot read.
+- **One at a time.** Opening another effect's chains closes the first and cancels its read,
+  so the section never holds more than one connection. Nothing polls.
+
 Each read is one GET: the first with the chains screen, beside the chains' own read and
 never before it, a later one on a press of the section's own button. Each is cancelled
 when the screen is left and cut at the read deadline like every other read. The section's

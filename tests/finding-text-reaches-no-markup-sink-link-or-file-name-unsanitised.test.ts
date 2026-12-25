@@ -121,6 +121,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
     text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}`}",
     why: "the app's own route; the deployment rides only as an encoded query value",
   },
+  {
+    file: "client/src/components/authority/CitingChains.tsx",
+    text: "href={`/authority/reach?deployment=${encodeURIComponent(deployment)}&chain=${encodeURIComponent(chain.uuid)}`}",
+    why: "the app's own reach map; the deployment and the chain ride only as encoded query values",
+  },
   { file: "client/src/pages/Economics.tsx", text: "href={downloadUrl(target, doc)}", why: "the app's own report route with &download=1, handed to the receipt panel" },
   {
     file: "client/src/pages/Engagements.tsx",

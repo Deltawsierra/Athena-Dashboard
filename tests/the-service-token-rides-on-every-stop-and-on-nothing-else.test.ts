@@ -102,7 +102,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -181,6 +181,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
   const commandOf = Object.fromEntries(ACTIONS.map((action) => [action, p.command(action)]));
   const param: Record<string, string> = {
     uuid: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
+    outcome: "0123456789abcdef0123456789abcdef",
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
   const forms: Record<string, Array<{ params?: Record<string, string>; query?: string; body?: unknown }>> = {
