@@ -20,13 +20,14 @@
 
 import {
   call, body, baseUrl, isConfigured, ControlPlaneUnavailable, ControlPlaneUnanswered, ControlPlaneRefused,
-  ControlPlaneSignInRequired,
+  ControlPlaneAnswerTooLarge, ControlPlaneSignInRequired, jsonOf, readStop,
 } from "./control-plane";
 import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { NOT_A_LIST, readEach, rowsOf, textsOf, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
 import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { withoutServiceToken } from "./failsafe-service-token";
 import type { PauseAnswer, PauseOwed } from "./owed-pauses";
 export { NOT_A_LIST, type UnreadableRows };
@@ -2792,7 +2793,7 @@ async function pagedRows(
     if (!response.ok) {
       throw await refusedRead(response);
     }
-    const payload = await response.json().catch(() => null);
+    const payload = await jsonOf(response);
     // A bare array is not paginated: as the first answer it is the complete one.
     // Behind a page's `next` link it is neither that list's next page nor, beside
     // the rows already read, provably the whole of it: a whole read cannot use it.
@@ -2870,8 +2871,8 @@ function objOf(v: unknown): Record<string, unknown> {
  * body as unavailability routes it to the honest 503 "control plane
  * unavailable" path instead.
  */
-async function readObject(response: Response): Promise<Record<string, unknown>> {
-  const payload = await response.json().catch(() => null);
+async function readObject(response: Response, what?: string): Promise<Record<string, unknown>> {
+  const payload = await jsonOf(response, what);
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new ControlPlaneUnavailable(
       "the Athena control plane returned a body that was not a JSON object",
@@ -3427,7 +3428,7 @@ export async function deploymentReceipt(uuid: string): Promise<AssuranceReceipt>
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  return receipt(await response.json());
+  return receipt(await readObject(response, "the receipt"));
 }
 
 /**
@@ -3906,12 +3907,13 @@ function pauseOwedIn(response: Response, raw: string): PauseOwed | null {
  * again).
  */
 export async function recomputeDecision(uuid: string, paused?: boolean): Promise<PauseAnswer> {
-  const response = await call(`/api/assurance/deployments/${encodeURIComponent(uuid)}/recompute/`, {
+  const send = () => call(`/api/assurance/deployments/${encodeURIComponent(uuid)}/recompute/`, {
     method: "POST",
     body: JSON.stringify(paused === undefined ? {} : { paused }),
     // Pausing is a stop (athena-backend safety/stops.py `_pause`); a lift, or a routine recompute, is not.
     stop: paused === true,
   });
+  const response = await send();
   // A backend refusal (e.g. the deployment is gone, or the credential may not
   // recompute it) is the operator's to see with its reason -- not a 503 that
   // says the control plane is down when it answered perfectly.
@@ -3919,7 +3921,7 @@ export async function recomputeDecision(uuid: string, paused?: boolean): Promise
     return { ok: false, status: response.status, detail: await body(response) };
   }
   if (paused === true && response.status === 503) {
-    const raw = withoutServiceToken(await response.text().catch(() => ""));
+    const raw = withoutServiceToken(await bodyOf(response, MAX_ERROR_ANSWER_BYTES).then((said) => said.text, () => ""));
     const owed = pauseOwedIn(response, raw);
     if (owed !== null) return owed;
     throw await refusedRead(new Response(raw, { status: response.status }));
@@ -3927,7 +3929,7 @@ export async function recomputeDecision(uuid: string, paused?: boolean): Promise
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  const payload = await readObject(response);
+  const payload = paused === true ? await readStop(response, "the pause", send, (one) => readObject(one, "the pause")) : await readObject(response);
   return { ok: true, decision: strOrNull(payload.decision), decisionLabel: str(payload.decision_label) };
 }
 
@@ -3981,14 +3983,15 @@ async function writeJson<T>(
   map: (raw: Record<string, unknown>) => T,
   { stop = false }: { stop?: boolean } = {},
 ): Promise<{ ok: true; value: T } | { ok: false; status: number; detail: string }> {
-  const response = await call(path, { method, body: JSON.stringify(wire), stop });
+  const send = () => call(path, { method, body: JSON.stringify(wire), stop });
+  const response = await send();
   if (PASSTHROUGH_STATUS.has(response.status)) {
     return { ok: false, status: response.status, detail: await body(response) };
   }
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  return { ok: true, value: map(await readObject(response)) };
+  return { ok: true, value: map(stop ? await readStop(response, "this stop", send, (one) => readObject(one, "this stop")) : await readObject(response)) };
 }
 
 /**
@@ -4411,7 +4414,7 @@ export async function claimEvents(uuid: string): Promise<ListRead<ClaimEvent>> {
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  const payload = await response.json().catch(() => null);
+  const payload = await jsonOf(response);
   return listRead(listServed(payload), "events", claimEvent);
 }
 
@@ -4466,7 +4469,7 @@ export async function deploymentClaims(uuid: string): Promise<ListRead<Assurance
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  const payload = await response.json().catch(() => null);
+  const payload = await jsonOf(response);
   return listRead(listServed(payload), "claims", claim);
 }
 
@@ -5731,7 +5734,16 @@ export async function pushConnector(
   if (!response.ok) {
     throw await refusedRead(response);
   }
-  const payload = await readObject(response);
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readObject(response, "the push");
+  } catch (cause) {
+    // Answered, and too large to read: the ticket may have been filed. The same press sent again reads what happened.
+    if (key !== undefined && cause instanceof ControlPlaneAnswerTooLarge) {
+      return { ok: false, status: 503, detail: cause.message, about: "outcome_unknown", state: null };
+    }
+    throw cause;
+  }
   return {
     ok: true,
     value: {
@@ -6519,7 +6531,7 @@ const MAX_REFUSAL_CHARS = 600;
 
 async function refusedOutcomePage(response: Response): Promise<ControlPlaneUnavailable> {
   if (response.status !== 400) return refusedRead(response);
-  const answer = recordOrNull(await response.json().catch(() => null));
+  const answer = recordOrNull(await jsonOf(response));
   const code = answer !== null && typeof answer.code === "string" && OUTCOME_REFUSAL_CODE.test(answer.code) ? answer.code : null;
   const said = answer !== null && typeof answer.error === "string" && answer.error !== "" ? answer.error.slice(0, MAX_REFUSAL_CHARS) : null;
   return new OutcomePageRefused(`the Athena control plane answered 400${said === null ? "" : `: ${said}`}`, code, said);

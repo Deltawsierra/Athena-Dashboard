@@ -34,6 +34,7 @@ import http from "node:http";
 import https from "node:https";
 import type { Express } from "express";
 import * as dnsCache from "./dns-cache";
+import { withoutTrailingSlashes } from "@shared/trim";
 import {
   interpretHealth,
   notConfigured,
@@ -60,7 +61,7 @@ export const backendHealthTiming = {
 
 function baseUrl(): string | null {
   const raw = (process.env[FAILSAFE_URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 interface Taken {

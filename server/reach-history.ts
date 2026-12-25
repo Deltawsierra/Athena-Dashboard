@@ -30,7 +30,7 @@ import type { Request, Response } from "express";
 
 import { asyncHandler } from "./auth";
 import { HISTORY_MAX_OFFSET, historyOffset } from "./assurance";
-import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
+import { body, call, jsonOf, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
 import { rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import {
   BACKEND_REFUSED_PARAMETER, CHAIN_NOT_FOUND, INVALID_AT, INVALID_EDGE, MAX_EDGE_TARGET_CHARS, REACH_NOT_SERVED, isInstant,
@@ -219,7 +219,7 @@ async function readReach(path: string, onNotFound: (message: string) => Error): 
     }
     throw new ControlPlaneUnavailable(message);
   }
-  const payload = await response.json().catch(() => null);
+  const payload = await jsonOf(response, "this read");
   const read = object(payload);
   if (!read) throw new ControlPlaneUnavailable("the Athena control plane returned a body that was not a JSON object");
   return read;

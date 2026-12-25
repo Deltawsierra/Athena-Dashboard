@@ -41,5 +41,6 @@
   "tests/a-scans-stop-reads-no-such-scan-run-as-the-retest-stop-does.test.ts",
   "tests/a-scans-stop-that-did-not-take-is-recorded-after-its-answer.test.ts",
   "tests/no-stop-waits-on-a-name-lookup-or-a-full-thread-pool.test.ts",
-  "tests/an-owed-pause-is-sent-again-until-an-answer-says-it-is-in-force.test.ts"
+  "tests/an-owed-pause-is-sent-again-until-an-answer-says-it-is-in-force.test.ts",
+  "tests/a-stop-and-the-kill-switch-go-at-once-whatever-paths-other-requests-carry.test.ts"
 ]
