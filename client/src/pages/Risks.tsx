@@ -527,7 +527,6 @@ export default function Risks() {
           {/* Outside the register's own card, which is read-only and holds no control. */}
           {ready && (
             <ExportFindings
-              about="The Risk Register below, as filtered."
               findings={listed}
               engagement={clients.find((c) => c.id === clientId)?.name ?? clientId}
               filter={filterWords}

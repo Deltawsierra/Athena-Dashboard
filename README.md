@@ -582,11 +582,8 @@ every row.
   the backend's record by this dashboard yet, and its panel says nothing of the
   backend for it -- not "recorded", not "not in the record".
 - **Where it is shown.** The retest panel, under the verdict, reading the run
-  again while the backend is asked; the run-by-run list of
-  `client/src/pages/Findings.tsx`, beside each check a watch filed (no route
-  draws that page: `/findings` is the Risks page); and the Risks page's Backend
-  record section, whose
-  "Retest checks" column lists the backend finding's own `retest_checks` (the
+  again while the backend is asked; and the Risks page's Backend record section,
+  whose "Retest checks" column lists the backend finding's own `retest_checks` (the
   serializer's latest ten, newest first: the verdict word, whether the record
   knows it, the run's state -- `aborted` for a run stopped after its check was
   recorded -- and when the engine checked) under the same label, "None
@@ -770,8 +767,8 @@ the backend's population to its own.
   row where it came from.
 
 - **The findings on screen, in a file.** "Export these findings (CSV)", on the Risks
-  page above its own register and in `client/src/pages/Findings.tsx`, saves the rows on screen
-  with the filter in force, named in the file's name. It is made in the page from the rows
+  page (`/findings`) above its own register, saves the rows on screen with the filter in
+  force, named in the file's name. It is made in the page from the rows
   in hand and asks the server for nothing. A finding's text was written by the target, so
   every cell goes through one rule (`shared/inert-csv.ts`): text that a spreadsheet could
   read as a formula has `'[text] ` put before it, wherever a cell could start under a

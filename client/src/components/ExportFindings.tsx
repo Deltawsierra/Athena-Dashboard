@@ -1,5 +1,5 @@
 /**
- * "Export these findings (CSV)": the findings on screen, as they stand, in a file.
+ * "Export these findings (CSV)": the Risk Register on screen, as it stands, in a file.
  *
  * Made in the page from the rows it already holds (GET /api/findings gives every one of
  * an engagement's, uncut), so it adds no read, no wait and no poll. A value a spreadsheet
@@ -14,8 +14,8 @@ import { saveCsv } from "@/lib/csvFile";
 import { isSampleMode } from "@/sample";
 
 /**
- * A finding as the findings read gives it. The read gives every row whole; a page that
- * types fewer of its fields hands on the same rows, so those are optional here.
+ * A finding as the findings read gives it. The read gives every row whole; the page types
+ * fewer of its fields and hands on the same rows, so those are optional here.
  */
 export interface ExportedFinding {
   id: string;
@@ -57,15 +57,13 @@ function cells(finding: ExportedFinding, engagement: string): string[] {
 }
 
 export default function ExportFindings({
-  findings, engagement, filter, about,
+  findings, engagement, filter,
 }: {
   /** The rows on screen, in the order they are drawn. */
   findings: readonly ExportedFinding[];
   engagement: string;
   /** The filter in force, in words: part of the file's name. */
   filter: string;
-  /** Which list on the page this is of, where the page holds more than one. */
-  about?: string;
 }) {
   const { toast } = useToast();
   const none = findings.length === 0;
@@ -88,7 +86,7 @@ export default function ExportFindings({
         {none ? "No findings on screen to export" : "Export these findings (CSV)"}
       </Button>
       <p className="text-[12px] text-muted-foreground" data-testid="text-export-findings">
-        {about ? `${about} ` : ""}Values that a spreadsheet could read as a formula are marked as text. The last column counts the marks in each row.
+        The Risk Register below, as filtered. Values that a spreadsheet could read as a formula are marked as text. The last column counts the marks in each row.
       </p>
     </div>
   );

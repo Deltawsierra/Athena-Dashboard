@@ -8,36 +8,14 @@
  * and the file through the one place a file is saved (lib/appFile.ts saveBlob), so its
  * name is a name and its Blob URL outlives the click.
  *
- * On both pages that list an engagement's findings: the Risks page, which `/findings`
- * draws, and pages/Findings.tsx.
+ * On the Risks page, which `/findings` draws, above its own register: the page holds the
+ * backend's findings too, so which list the file is of is said.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
-
-/* The Findings page picks its engagement and its filter with the shell's Radix select, which only a pointer drives: here, a native select. */
-vi.mock("@/components/ui/select", async () => {
-  const React = await import("react");
-  const Picked = React.createContext<{ value: string; onValueChange: (value: string) => void }>({ value: "", onValueChange: () => undefined });
-  return {
-    Select: ({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) =>
-      React.createElement(Picked.Provider, { value: { value, onValueChange } }, children),
-    SelectTrigger: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => React.createElement("div", props, children),
-    SelectValue: ({ placeholder }: { placeholder?: string }) => React.createElement("span", null, placeholder ?? ""),
-    SelectContent: ({ children }: { children: ReactNode }) => {
-      const picked = React.useContext(Picked);
-      return React.createElement(
-        "select", { value: picked.value, onChange: (event: { target: { value: string } }) => picked.onValueChange(event.target.value) },
-        React.createElement("option", { value: "" }, "none"), children,
-      );
-    },
-    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => React.createElement("option", { value }, children),
-  };
-});
 
 import { Toaster } from "@/components/ui/toaster";
-import Findings from "@/pages/Findings";
 import Risks from "@/pages/Risks";
 import { strictRows, withoutMarks } from "./helpers/lenient-csv";
 
@@ -75,8 +53,10 @@ const CLIENT = { id: "c1", name: "Acme / North", company: "Acme", email: "a@a.te
 
 interface Saved { name: string; type: string; text: () => Promise<string> }
 
+const button = () => screen.getByTestId("button-export-findings") as HTMLButtonElement;
+
 /** The page over these findings; every file it saves and every request it makes. */
-function mount(page: ReactElement, rows: unknown[] = ROWS) {
+async function risksPage(rows: unknown[] = ROWS) {
   const saved: Saved[] = [];
   const asked: string[] = [];
   const view = { findings: rows, counts: { open: 2, acknowledged: 0, accepted: 0, fixed: 1 } };
@@ -100,22 +80,12 @@ function mount(page: ReactElement, rows: unknown[] = ROWS) {
     saved.push({ name: this.download, type: blob.type, text: () => new Promise((done) => { const reader = new FileReader(); reader.onload = () => done(new TextDecoder("utf-8", { ignoreBOM: true }).decode(reader.result as ArrayBuffer)); reader.readAsArrayBuffer(blob); }) });
   });
   vi.stubGlobal("fetch", vi.fn(async (url: string) => { asked.push(`fetch ${url}`); return new Response("{}", { status: 200 }); }));
-  render(<QueryClientProvider client={client}>{page}<Toaster /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><Risks /><Toaster /></QueryClientProvider>);
+  await waitFor(() => expect(button().disabled).toBe(rows.length === 0));
   return { saved, asked };
 }
-const button = () => screen.getByTestId("button-export-findings") as HTMLButtonElement;
-async function findingsPage(rows?: unknown[]) {
-  const mounted = mount(<Findings />, rows);
-  await waitFor(() => expect(document.querySelectorAll("select")[0].querySelector('option[value="c1"]')).not.toBeNull());
-  fireEvent.change(document.querySelectorAll("select")[0], { target: { value: "c1" } });
-  await screen.findByTestId("button-export-findings");
-  return mounted;
-}
-async function risksPage(rows?: unknown[]) {
-  const mounted = mount(<Risks />, rows);
-  await waitFor(() => expect(button().disabled).toBe((rows ?? ROWS).length === 0));
-  return mounted;
-}
+/** The file's rows by their finding's id, below its columns: the register is drawn worst first. */
+const byId = (rows: string[][]) => new Map(rows.slice(1).map((row) => [row[1], row]));
 const COLUMNS = [
   "Engagement", "Finding id", "Type", "Severity", "Message", "Target", "Endpoint", "Header", "Status", "Owner", "Note", "Times seen", "First seen", "Last seen",
   "Fixed at", "Run that proved it fixed", "Last retest verdict", "Last retest at", "Text marks added",
@@ -123,39 +93,42 @@ const COLUMNS = [
 
 describe("Export these findings (CSV)", () => {
   it("saves every finding on screen, each column as recorded and \"not recorded\" where nothing is", async () => {
-    const { saved } = await findingsPage();
+    const { saved } = await risksPage();
     fireEvent.click(button());
     expect(saved).toHaveLength(1);
     expect(saved[0].type).toMatch(/^text\/csv/);
-    const [columns, first, second] = strictRows(await saved[0].text());
-    expect(columns).toEqual(COLUMNS);
-    expect(first).toEqual([
+    const rows = strictRows(await saved[0].text());
+    expect(rows[0]).toEqual(COLUMNS);
+    // In the order the register draws them: worst first.
+    expect(rows.slice(1).map((row) => row[1])).toEqual(["f-1", "f-3", "f-2"]);
+    expect(byId(rows).get("f-1")).toEqual([
       "Acme / North", "f-1", "sql_injection", "High", "a quoted parameter reached the query", "https://acme.example/login", "/login", "not recorded", "open", "alex",
       "with the platform team", "3", "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "not recorded", "not recorded", "not recorded", "not recorded", "0",
     ]);
     // The last retest is the latest by its own time, and the run that proved it fixed is beside when.
-    expect(second).toEqual([
+    expect(byId(rows).get("f-2")).toEqual([
       "Acme / North", "f-2", "xss", "not recorded", "not recorded", "not recorded", "not recorded", "not recorded", "fixed", "not recorded", "not recorded", "1",
       "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "2026-11-05T09:00:00.000Z", "run-77", "closed", "2026-11-05T09:00:00.000Z", "0",
     ]);
   });
 
   it("a value a spreadsheet could read as a formula is marked as text, counted, and reads back as recorded", async () => {
-    const { saved } = await findingsPage();
+    const { saved } = await risksPage();
     fireEvent.click(button());
-    const row = strictRows(await saved[0].text())[3];
+    const row = byId(strictRows(await saved[0].text())).get("f-3")!;
     expect(row[4]).toBe(`'[text] =HYPERLINK("http://outside-host.example/","open")`);
     expect(row[5]).toBe("x;'[text] =1+1;y");
     expect([row[7], row[10]].map(withoutMarks)).toEqual(["@SUM(1)", "-2+3"]);
     expect(row[9]).toBe("name not known (u-gone)");
     expect(row[18]).toBe("4");
+    // The page holds the backend's findings too: which list this is of is said.
     expect(screen.getByTestId("text-export-findings").textContent).toBe(
-      "Values that a spreadsheet could read as a formula are marked as text. The last column counts the marks in each row.",
+      "The Risk Register below, as filtered. Values that a spreadsheet could read as a formula are marked as text. The last column counts the marks in each row.",
     );
   });
 
   it("asks the server for nothing: the file is made from the rows in hand", async () => {
-    const { saved, asked } = await findingsPage();
+    const { saved, asked } = await risksPage();
     const before = asked.length;
     fireEvent.click(button());
     expect(saved).toHaveLength(1);
@@ -163,37 +136,21 @@ describe("Export these findings (CSV)", () => {
     expect(asked.slice(before)).toEqual([]);
   });
 
-  it("the filter chosen is the rows saved, and is named in the file's name", async () => {
-    const { saved } = await findingsPage();
-    fireEvent.click(button());
-    expect(saved[0].name).toMatch(/^findings Acme _ North everything \d{4}-\d{2}-\d{2}\.csv$/);
-    fireEvent.change(document.querySelectorAll("select")[1], { target: { value: "fixed" } });
-    fireEvent.click(button());
-    expect(saved[1].name).toMatch(/^findings Acme _ North fixed \d{4}-\d{2}-\d{2}\.csv$/);
-    expect(strictRows(await saved[1].text()).slice(1).map((row) => row[1])).toEqual(["f-2"]);
-  });
-
-  it("the Risks page, which /findings draws, exports its register with its own filters named", async () => {
+  it("the filters chosen are the rows saved, and are named in the file's name", async () => {
     const { saved, asked } = await risksPage();
     const before = asked.length;
     fireEvent.click(button());
-    const rows = strictRows(await saved[0].text());
-    expect(rows[0]).toEqual(COLUMNS);
-    expect(rows.slice(1).map((row) => row[1]).sort()).toEqual(["f-1", "f-2", "f-3"]);
-    expect(rows.find((row) => row[1] === "f-2")![15]).toBe("run-77");
-    expect(saved[0].name).toMatch(/^findings Acme _ North everything /);
-    // The page holds the backend's findings too: which list this is of is said.
-    expect(screen.getByTestId("text-export-findings").textContent).toMatch(/^The Risk Register below, as filtered\. Values that/);
+    expect(saved[0].name).toMatch(/^findings Acme _ North everything \d{4}-\d{2}-\d{2}\.csv$/);
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "fixed" } });
     fireEvent.change(screen.getByPlaceholderText("Search findings…"), { target: { value: "xss" } });
     fireEvent.click(button());
+    expect(saved[1].name).toMatch(/^findings Acme _ North status fixed, search xss \d{4}-\d{2}-\d{2}\.csv$/);
     expect(strictRows(await saved[1].text()).slice(1).map((row) => row[1])).toEqual(["f-2"]);
-    expect(saved[1].name).toMatch(/^findings Acme _ North status fixed, search xss /);
     expect(asked.slice(before)).toEqual([]);
   });
 
   it("with nothing on screen the button says so, and saves nothing", async () => {
-    const { saved } = await findingsPage([]);
+    const { saved } = await risksPage([]);
     expect(button().disabled).toBe(true);
     expect(button().textContent).toBe("No findings on screen to export");
     fireEvent.click(button());
@@ -201,7 +158,7 @@ describe("Export these findings (CSV)", () => {
   });
 
   it("a browser that refuses the save is said, never as saved", async () => {
-    await findingsPage();
+    await risksPage();
     vi.spyOn(URL, "createObjectURL").mockImplementation(() => { throw new Error("the browser refused the file"); });
     fireEvent.click(button());
     expect((await screen.findByText("Not exported")).parentElement?.textContent).toContain("the browser refused the file");
@@ -209,7 +166,7 @@ describe("Export these findings (CSV)", () => {
 
   it("in a sample build the file says it is a sample, in its name and on every row", async () => {
     vi.stubEnv("VITE_MYTHOS_SAMPLE_MODE", "1");
-    const { saved } = await findingsPage();
+    const { saved } = await risksPage();
     fireEvent.click(button());
     expect(saved[0].name).toMatch(/^SAMPLE findings /);
     const rows = strictRows(await saved[0].text());

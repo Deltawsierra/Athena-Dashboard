@@ -341,7 +341,7 @@ describe("a retest of a scan this dashboard recorded directly from the engine", 
     // Nothing reached the backend for it.
     expect(hybrid.retestCheckCollects().length).toBe(sentBefore);
     expect(hybrid.seen.filter((one) => one.path.includes("legacy") || one.body.includes("legacy"))).toEqual([]);
-    // The finding's check, as the Findings page reads it, says where the recording stands.
+    // The finding's check, as GET /api/findings serves it, says where the recording stands.
     const page = await admin.get(`/api/findings?clientId=${clientId}`);
     expect(page.status).toBe(200);
     expect(page.body.findings[0].checks[0]).toMatchObject({ verdict: "still_open", engineRunId: "rt-legacy", backend: { state: "not_in_record", reason: "dashboard_direct" } });

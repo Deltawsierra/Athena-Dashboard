@@ -25,11 +25,6 @@
  *   - `long` -- appended to each screen's main free-text field (a message, a
  *     title, a details line, a description);
  *   - `url`  -- a URL the target supplied: the finding's endpoint or location.
- *
- * The Findings page picks its engagement with the shell's Radix select, which
- * opens in jsdom but stalls on an item's selection. A test file that mounts it
- * stands the select in with a native one (its own vi.mock of
- * "@/components/ui/select"); the page's code is unchanged.
  */
 import type { ComponentType, ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -42,7 +37,6 @@ import { memoryLocation } from "wouter/memory-location";
 import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Tests from "@/pages/Tests";
-import Findings from "@/pages/Findings";
 import Risks from "@/pages/Risks";
 import Overview from "@/pages/Overview";
 import Assurance from "@/pages/Assurance";
@@ -165,32 +159,6 @@ export function mountOverview(p: Planted) {
     [["/api/findings/summary"], summarizeFindings({ clients: [CLIENT], sites: [], findings: findings as never })],
     ...COMMON_SEED,
   ]);
-}
-
-/* ---- a finding's life: the Findings page, its evidence of a fix and its checks --- */
-
-export async function mountFindings(p: Planted) {
-  const finding = {
-    id: "f1", clientId: "c1", siteId: null, type: "reflected_xss", severity: "high", message: `${p.text}${p.long}`,
-    target: SCAN_TARGET, endpoint: p.url, header: null, status: "fixed", ownerId: null, ownerName: null, statusNote: p.text,
-    timesSeen: 1, firstSeenAt: NOW, lastSeenAt: NOW, fixedAt: NOW, fixedByRunId: p.text, fixedVerdict: p.text, reopenedAt: null,
-    source: "dashboard-direct",
-    sightings: [{ id: "s1", runId: p.text, seen: true, observedAt: NOW }],
-    checks: [{ id: "k1", verdict: p.text, detail: p.text, runId: p.text, checkedAt: NOW, filedVia: null, requestedAt: null, backend: null }],
-  };
-  vi.stubGlobal("fetch", recordingFetch((url) => {
-    if (url.endsWith("/api/clients")) return [CLIENT];
-    if (url.endsWith("/api/users/assignable")) return [];
-    if (url.includes("/api/findings?clientId=c1")) return { findings: [finding], counts: { open: 0, acknowledged: 0, accepted: 0, fixed: 1 } };
-    return {};
-  }));
-  const mounted = render(<QueryClientProvider client={appQueryClient}><Findings /></QueryClientProvider>);
-  await screen.findByTestId("select-findings-client");
-  const picker = screen.getAllByTestId("native-select")[0] as HTMLSelectElement;
-  await waitFor(() => { if (!Array.from(picker.options).some((one) => one.value === "c1")) throw new Error("no c1 yet"); });
-  fireEvent.change(picker, { target: { value: "c1" } });
-  await screen.findByTestId("finding-f1", {}, { timeout: 10_000 });
-  return mounted;
 }
 
 /* ---- a scan's own decisions, with their retest (RetestPanel) --------------------- */
