@@ -9,6 +9,10 @@
  * It is deliberately almost invisible. Background that competes with the
  * foreground is a background that makes the numbers harder to read, and the
  * numbers are what somebody is buying.
+ *
+ * It says nothing about the estate: it is the same ground whatever the readings
+ * are, so its colour is never taken for one. A state is said in words on the
+ * screen that read it.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +33,6 @@ const fragmentShader = /* glsl */ `
 
   uniform float uTime;
   uniform vec2  uResolution;
-  uniform float uAlert;   // 0 = calm, 1 = something needs attention
   varying vec2  vUv;
 
   // Cheap value noise. Not the prettiest, but it costs three sines and this
@@ -62,10 +65,8 @@ const fragmentShader = /* glsl */ `
 
     vec3 calm  = vec3(0.031, 0.078, 0.114);
     vec3 lift  = vec3(0.043, 0.180, 0.216);
-    vec3 alarm = vec3(0.180, 0.035, 0.070);
 
     vec3 base = mix(calm, lift, smoothstep(0.35, 0.85, drift));
-    base = mix(base, alarm, uAlert * 0.5 * smoothstep(0.3, 0.9, drift));
 
     // A grid, well under the threshold where it reads as a pattern. It exists
     // to give the eye a sense of a surface rather than a void.
@@ -82,7 +83,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-function Field({ alert }: { alert: number }) {
+function Field() {
   const material = useRef<THREE.ShaderMaterial>(null);
   const { size, viewport } = useThree();
 
@@ -90,7 +91,6 @@ function Field({ alert }: { alert: number }) {
     () => ({
       uTime: { value: 0 },
       uResolution: { value: new THREE.Vector2(1, 1) },
-      uAlert: { value: 0 },
     }),
     [],
   );
@@ -100,9 +100,6 @@ function Field({ alert }: { alert: number }) {
     const u = material.current.uniforms;
     u.uTime.value += delta;
     u.uResolution.value.set(size.width, size.height);
-    // Eased rather than snapped: the ground turning red instantly is
-    // startling, and startling the operator is not the same as informing them.
-    u.uAlert.value += (alert - u.uAlert.value) * Math.min(1, delta * 1.5);
   });
 
   return (
@@ -117,11 +114,6 @@ function Field({ alert }: { alert: number }) {
       />
     </mesh>
   );
-}
-
-export interface AmbientFieldProps {
-  /** True when something in the estate is critical. Warms the ground. */
-  alert?: boolean;
 }
 
 /**
@@ -146,7 +138,7 @@ function useIsDark(): boolean {
   return dark;
 }
 
-export default function AmbientField({ alert = false }: AmbientFieldProps) {
+export default function AmbientField() {
   // Under reduced motion the field is drawn once and then left still: the
   // shader's slow drift is motion, and someone who asked for less of it gets a
   // static ground instead of a per-frame render loop running behind every page.
@@ -186,7 +178,7 @@ export default function AmbientField({ alert = false }: AmbientFieldProps) {
         // complexity than the shader costs to run.
         camera={{ position: [0, 0, 1] }}
       >
-        <Field alert={alert ? 1 : 0} />
+        <Field />
       </Canvas>
     </div>
   );

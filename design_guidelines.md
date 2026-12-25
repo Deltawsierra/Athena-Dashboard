@@ -39,41 +39,17 @@ The platform features **completely different** visual themes with distinct color
 
 ---
 
-## 3D Holographic Background System
+## Background
 
-**HolographicBackground Component**: Full-screen fixed background layer that provides immersive depth
+**AmbientField** (`client/src/components/three/AmbientField.tsx`): one full-screen
+WebGL quad behind every page, drawn by `App.tsx`.
 
-### Visual Layers (Back to Front):
-1. **Base Image Layer**: Theme-specific generated 3D holographic backgrounds
-   - Dark mode: Deep space, neon grids, holographic rings
-   - Light mode: Clean, bright, minimal holographic elements
-   - Opacity: 0.3-0.4 to avoid overwhelming content
-
-2. **Gradient Overlay**: `bg-gradient-to-b from-background/95 via-background/80 to-background/95`
-   - Ensures content readability
-   - Creates depth perception
-
-3. **Radial Gradients**: Subtle colored light sources
-   - Primary color at top
-   - Purple accent at bottom
-   - Creates atmospheric glow
-
-4. **Animated Glowing Orbs**: Pulsing, scaling light effects
-   - 2 orbs positioned strategically
-   - Cyan and magenta colors
-   - 4s pulse animation with stagger
-
-5. **Grid Overlay**: SVG pattern providing tech aesthetic
-   - 50x50 grid pattern
-   - Primary color with 30% opacity
-   - Perspective depth effect
-
-### Implementation Notes:
-- Always use the `HolographicBackground` component
-- Component placed at root level in App.tsx
-- Fixed positioning with `-z-10` (always behind content)
-- Smooth theme transitions via MutationObserver
-- Never apply `bg-background` to page containers (let holographic bg show through)
+- A slow drifting gradient with a faint grid and a vignette, almost invisible by design
+- Dark theme only: in the light theme nothing is drawn and the page background shows
+- Fixed, at `z-index: -1`, and takes no pointer events
+- Drawn once and then left still when the system asks for reduced motion
+- Decorative: a machine with no WebGL loses the gradient and keeps the app
+- The same ground whatever the readings are: a state is said in words on the screen that read it
 
 ---
 
@@ -129,12 +105,9 @@ bg-gradient-to-r from-primary via-blue-500 to-purple bg-clip-text text-transpare
 - Toggles between light and dark modes
 - Smooth icon transition
 
-### 3. HolographicBackground
-- Full-screen fixed background component
-- Dual theme support with different images
-- Layered effects: image, gradients, glowing orbs, grid
-- Z-index: -10 (always behind content)
-- Smooth 1s theme transitions
+### 3. AmbientField
+- Full-screen fixed background, drawn once at the app root (see Background above)
+- Z-index: -1 (always behind content)
 
 ### 4. Glassmorphism Cards (GlassCard)
 - Foundational component for all data displays
@@ -294,7 +267,7 @@ Use **Lucide React** icons exclusively:
 
 ## Best Practices
 
-1. **Always use HolographicBackground** component at app root
+1. **Leave the background to AmbientField**, drawn once at the app root
 2. **Never add bg-background** to page containers
 3. **Use GlassCard** for all primary content containers
 4. **Consistent spacing** with predefined values (4, 6, 8)

@@ -177,12 +177,17 @@ describe("text handed to a Radix component, through the app's own wrappers", () 
 
   it("every component of every Radix package the app depends on is registered once its wrappers are loaded", async () => {
     const ui = path.join(ROOT, "client", "src", "components", "ui");
+    const wrapped = new Set<string>();
     for (const file of fs.readdirSync(ui).filter((name) => name.endsWith(".tsx"))) {
       await import(/* @vite-ignore */ path.join(ui, file));
+      for (const [, name] of fs.readFileSync(path.join(ui, file), "utf8").matchAll(/from\s+["'](@radix-ui\/[\w-]+)["']/g)) wrapped.add(name);
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { dependencies: Record<string, string> };
     const radix = Object.keys(pkg.dependencies).filter((name) => name.startsWith("@radix-ui/"));
-    expect(radix.length).toBeGreaterThan(20);
+    // Both ways: a package no wrapper imports is registered nowhere, and one a
+    // wrapper imports that package.json does not name is installed by luck.
+    expect(wrapped.size).toBeGreaterThan(5);
+    expect(radix.sort()).toEqual([...wrapped].sort());
     const missing: string[] = [];
     for (const name of radix) {
       const library = (await import(/* @vite-ignore */ name)) as Record<string, unknown>;
