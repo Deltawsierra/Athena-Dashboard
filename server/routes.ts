@@ -40,6 +40,7 @@ import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
 import { UNREADABLE_ROWS_HEADER, unreadableHeaderValue, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
+import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
 import { BAD_CURSOR } from "@shared/observed-effect";
 import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@shared/scope-declaration";
 import { deploymentSummary } from "./summary";
@@ -1872,7 +1873,7 @@ const updateUserSchema = z
     email: z.string().email().max(254).nullable(),
     role: z.enum(USER_ROLES),
     isActive: z.boolean(),
-    password: z.string().min(8).max(256),
+    password: z.string().min(MIN_PASSWORD_LENGTH, TOO_SHORT).max(256),
   })
   .partial()
   .strict();

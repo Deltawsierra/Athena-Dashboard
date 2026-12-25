@@ -1,6 +1,7 @@
 import { sqliteTable, text, integer, customType } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "./password-rules";
 
 /**
  * Athena data model.
@@ -631,9 +632,10 @@ const optionalDate = z.coerce.date().nullable().optional();
 const optionalStringArray = z.array(z.string()).nullable().optional();
 const optionalJson = z.unknown().nullable().optional();
 
+/** The password's other rules are the server's (server/password.ts newPasswordRefusal). */
 export const insertUserSchema = createInsertSchema(users, {
   username: z.string().min(1).max(64),
-  password: z.string().min(8).max(256),
+  password: z.string().min(MIN_PASSWORD_LENGTH, TOO_SHORT).max(256),
   role: z.enum(USER_ROLES).default("user"),
   email: z.string().email().max(254).nullable().optional(),
 }).omit({ id: true, createdAt: true });
