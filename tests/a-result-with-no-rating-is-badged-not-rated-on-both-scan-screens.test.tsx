@@ -169,9 +169,9 @@ describe("Athena: a result with no rating", () => {
     await startAScan("completed");
     const [badge] = await badges();
     expect(badge.textContent).toBe("Not rated");
-    expect(badge.getAttribute("style")).toMatch(/--muted-foreground/);
+    expect(badge.className).toMatch(/\btext-muted-foreground\b/);
     // The row's border too: a severity colour that does not exist ("--sev-unrated") drew none (round 5).
-    expect(badge.closest("li")!.getAttribute("style")).toMatch(/--muted-foreground/);
+    expect(badge.closest("li")!.className).toMatch(/\bborder-muted-foreground\b/);
     expect(screen.getByTestId("text-risk-band").textContent).toBe("Not rated");
     expect(screen.getByTestId("list-findings").textContent).not.toMatch(/Info/);
   });
@@ -192,7 +192,7 @@ describe("Athena: a result with no rating", () => {
       render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
       await startAScan(end);
       await waitFor(() => expect(screen.getByTestId("text-risk-band").textContent).toBe("Not rated"));
-      expect(screen.getByTestId("text-risk-band").getAttribute("style")).toMatch(/--muted-foreground/);
+      expect(screen.getByTestId("text-risk-band").className).toMatch(/\btext-muted-foreground\b/);
       expect(screen.getByTestId("text-risk-basis").textContent).toBe(
         "Findings were recorded with no severity, so no band is derived from them.",
       );
@@ -210,8 +210,8 @@ describe("Penetration testing: a result with no rating", () => {
     await startAScan("completed");
     const [badge] = await badges();
     expect(badge.textContent).toBe("not rated");
-    expect(badge.getAttribute("style")).toMatch(/--muted-foreground/);
-    expect(badge.closest("li")!.getAttribute("style")).toMatch(/--muted-foreground/);
+    expect(badge.className).toMatch(/\btext-muted-foreground\b/);
+    expect(badge.closest("li")!.className).toMatch(/\bborder-muted-foreground\b/);
     expect(screen.getByTestId("text-count-total").textContent).toBe("1");
   });
 });

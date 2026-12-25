@@ -40,6 +40,29 @@ export function Chip({ tone, children, testId }: { tone: Tone; children: ReactNo
   );
 }
 
+const VERDICTS: Record<string, { label: string; hop: string; tone: Tone }> = {
+  proven: { label: "Proven", hop: "Proven hop", tone: "positive" },
+  unproven: { label: "Unproven", hop: "Unproven hop", tone: "caution" },
+  broken: { label: "Broken", hop: "Broken hop", tone: "critical" },
+};
+
+/** A chain's or a hop's verdict. Outside proven/unproven/broken it is not read as any of them. */
+export function VerdictChip({ verdict, hop = false, testId }: { verdict: string; hop?: boolean; testId?: string }) {
+  const known = VERDICTS[verdict];
+  if (!known) {
+    return (
+      <Chip tone="neutral" testId={testId}>
+        {verdict ? `verdict not recognised here: ${verdict}` : "no verdict served"}
+      </Chip>
+    );
+  }
+  return (
+    <Chip tone={known.tone} testId={testId}>
+      {hop ? known.hop : known.label}
+    </Chip>
+  );
+}
+
 /** Something the backend did not serve, or served as absent: said in words, muted. */
 export function Absent({ children, testId }: { children: ReactNode; testId?: string }) {
   return (

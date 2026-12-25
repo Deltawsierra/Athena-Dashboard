@@ -1,10 +1,10 @@
 // Electron server entry point. Bundled to CommonJS by build-electron-server.cjs,
 // so it must not import Vite or anything that depends on import.meta.
 import "./boot-uv"; // Must be first: raises UV_THREADPOOL_SIZE before any libuv threadpool use.
-import express from "express";
 import { createServer } from "http";
 import path from "path";
 import { createApp, errorHandler } from "./app";
+import { serveBuiltClient } from "./built-client";
 import { initializeDefaultData, flagLegacyDefaultPasswords } from "./init-data";
 import { startSampling } from "./health";
 import { startBackendHealthPolling } from "./backend-health";
@@ -12,18 +12,6 @@ import { warmUp as warmFailsafe, primeNow as primeFailsafeHost } from "./failsaf
 import { loadServiceToken } from "./failsafe-service-token";
 import * as settings from "./settings";
 import { primeNow as primeEngineHost } from "./engine";
-
-function serveStatic(app: express.Application): void {
-  // The bundle lives in dist/, the client build in dist/public.
-  const distPath = path.resolve(__dirname, "public");
-
-  app.use(express.static(distPath));
-
-  // Client-side routing: any non-API path serves index.html.
-  app.get("*", (_req, res) => {
-    res.sendFile(path.join(distPath, "index.html"));
-  });
-}
 
 (async () => {
   const app = createApp({ deferErrorHandler: true });
@@ -43,7 +31,8 @@ function serveStatic(app: express.Application): void {
   startBackendHealthPolling();
 
   const server = createServer(app);
-  serveStatic(app);
+  // The bundle lives in dist/, the client build in dist/public.
+  serveBuiltClient(app, path.resolve(__dirname, "public"));
   app.use(errorHandler);
 
   // SAFETY: close the boot race BEFORE the server accepts its first request --

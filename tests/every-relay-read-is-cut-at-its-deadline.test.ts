@@ -28,6 +28,8 @@ import { ASSISTANT_RELAY_READS, ENGINE_RELAY_READS } from "../server/routes";
  */
 
 const UUID = "00000000-0000-4000-8000-0000000000aa";
+/** An observed effect's id: the read that takes one refuses any other shape before anything reaches the backend. */
+const OUTCOME = "0123456789abcdef0123456789abcdef";
 let app: Express;
 let admin: Awaited<ReturnType<typeof signIn>>;
 let backend: StallingBackend;
@@ -43,7 +45,7 @@ function getRoutes(express: Express, prefix: string): string[] {
     .filter((layer) => layer.route && layer.route.methods.get)
     .flatMap((layer) => (Array.isArray(layer.route!.path) ? layer.route!.path : [layer.route!.path]))
     .filter((path) => path.startsWith(prefix))
-    .map((path) => path.replace(/:[A-Za-z]+/g, (name) => (name === ":pack" ? "posture" : UUID)))
+    .map((path) => path.replace(/:[A-Za-z]+/g, (name) => (name === ":pack" ? "posture" : name === ":outcome" ? OUTCOME : UUID)))
     .map((path) => `${path}${REQUIRED_QUERY.find(([ending]) => path.endsWith(ending))?.[1] ?? ""}`);
 }
 
@@ -107,8 +109,9 @@ describe("every relay read has one total deadline", () => {
 
   it("every assurance read whose body the backend stalls is answered 504 at the deadline, and its backend read cancelled", async () => {
     // Every assurance read but the status check, which reads only the answer's
-    // status line and never its body (so a stalled body cannot hold it).
-    const paths = getRoutes(app, "/api/assurance").filter((path) => path !== "/api/assurance/status");
+    // status line and never its body (so a stalled body cannot hold it); and the
+    // pauses still owed, which this server answers from its memory and asks nobody.
+    const paths = getRoutes(app, "/api/assurance").filter((path) => path !== "/api/assurance/status" && path !== "/api/assurance/owed-pauses");
     expect(paths.length).toBeGreaterThan(40);
     // All at once, through a browser-like pool on a listening server.
     const login = await request(app).post("/api/auth/login").send({ username: "admin", password: TEST_ADMIN_PASSWORD });

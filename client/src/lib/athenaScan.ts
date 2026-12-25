@@ -47,11 +47,6 @@ export const RESULT_LEVEL_LABEL: Record<ResultLevel, string> = {
   unrated: "Not rated",
 };
 
-/** The colour a result's badge is drawn in: its severity's, or muted when it is not rated. */
-export function levelTone(level: ResultLevel): string {
-  return level === "unrated" ? "--muted-foreground" : `--sev-${level}`;
-}
-
 /** The four verbs of the pitch, used in the hero rail. */
 export const SCAN_STAGES = ["Scan", "Analyze", "Evidence", "Deploy"] as const;
 
@@ -73,11 +68,11 @@ export function bandFromCounts(counts: SeverityCounts): RiskBand {
   return "Clear";
 }
 
-/** The tone token for a risk band, so the pill's colour tracks the reading. */
-export const RISK_BAND_TONE: Record<RiskBand, string> = {
-  Critical: "sev-critical",
-  Elevated: "sev-high",
-  Moderate: "sev-medium",
-  Low: "sev-low",
-  Clear: "primary",
+/** The text class of a risk band, so its colour tracks the reading. */
+export const RISK_BAND_TEXT: Record<RiskBand, string> = {
+  Critical: "text-sev-critical",
+  Elevated: "text-sev-high",
+  Moderate: "text-sev-medium",
+  Low: "text-sev-low",
+  Clear: "text-primary",
 };

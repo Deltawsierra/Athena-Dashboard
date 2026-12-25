@@ -30,6 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, keptStops, mayStillBeRunning } from "@/lib/queryClient";
 import { isKeyBug, useKeyedPress } from "@/lib/keyedPress";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import { SEVERITY_TEXT } from "@/lib/severityTone";
 import { isAdmin } from "@/utils/auth";
 import { retestCheckRecordLine } from "@/lib/backendRecordCopy";
 import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
@@ -173,7 +174,8 @@ interface DecisionsView {
 /** How each verdict is said and shown. Unknown words are treated as unproven. */
 function verdictStyle(verdict: string): {
   label: string;
-  colour: string;
+  /** The text class its icon and its word are drawn in. */
+  tone: string;
   icon: typeof ShieldCheck;
   meaning: string;
 } {
@@ -181,7 +183,7 @@ function verdictStyle(verdict: string): {
     case "closed":
       return {
         label: "Closed",
-        colour: "hsl(var(--primary))",
+        tone: "text-primary",
         icon: ShieldCheck,
         meaning:
           "The engine went back to the target, did not find it, and the detector " +
@@ -190,14 +192,14 @@ function verdictStyle(verdict: string): {
     case "still_open":
       return {
         label: "Still open",
-        colour: "hsl(var(--sev-critical))",
+        tone: "text-sev-critical",
         icon: ShieldX,
         meaning: "The engine went back to the target and found it again.",
       };
     default:
       return {
         label: verdict === "inconclusive" ? "Inconclusive" : verdict,
-        colour: "hsl(var(--gold))",
+        tone: "text-gold",
         icon: AlertTriangle,
         meaning:
           "Not proof of a fix. The finding's absence is explainable by something " +
@@ -239,14 +241,13 @@ function VerdictView({ twinId, result }: { twinId: number; result: RetestResult 
   return (
     <div className="mt-3 flex items-start gap-2 border-t border-border/60 pt-3" data-testid={`verdict-${twinId}`}>
       {opposed ? (
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "hsl(var(--gold))" }} />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
       ) : (
-        <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: style.colour }} />
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.tone}`} />
       )}
       <div className="min-w-0 space-y-1">
         <div
-          className="athena-label"
-          style={{ color: opposed ? "hsl(var(--gold))" : style.colour }}
+          className={`athena-label ${opposed ? "text-gold" : style.tone}`}
           data-testid={`text-verdict-${twinId}`}
           data-disagree={opposed ? "" : undefined}
         >
@@ -393,7 +394,7 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
   const unnamed = runId === null && isOpen(view);
   const clearable = stoppable && view.unreadAnswer === true && isAdmin(session?.user ?? null);
   const ended = ["stopped", "already_finished", "not_known", "cleared"].includes(view.phase);
-  const colour = view.phase === "running" ? "hsl(var(--primary))" : ended ? "hsl(var(--muted-foreground))" : "hsl(var(--gold))";
+  const tone = view.phase === "running" ? "text-primary" : ended ? "text-muted-foreground" : "text-gold";
 
   return (
     <div
@@ -402,7 +403,7 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
       data-run-id={runId ?? undefined}
     >
       <div className="min-w-0 space-y-1">
-        <div className="athena-label flex items-center gap-2" style={{ color: colour }} data-testid={`text-retest-phase-${twinId}`}>
+        <div className={`athena-label flex items-center gap-2 ${tone}`} data-testid={`text-retest-phase-${twinId}`}>
           {view.phase === "running" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {PHASE_LABEL[view.phase]}
         </div>
@@ -627,8 +628,7 @@ export default function RetestPanel({ testId }: { testId: string }) {
                     </span>
                     {/* Its rating as every reader reads it (any case, trimmed), or "not rated" -- never a bare word, never nothing. */}
                     <span
-                      className="athena-label"
-                      style={{ color: `hsl(var(${ratingOf(twin.severity) ? `--sev-${ratingOf(twin.severity)}` : "--muted-foreground"}))` }}
+                      className={`athena-label ${SEVERITY_TEXT[ratingOf(twin.severity) ?? "unrated"]}`}
                     >
                       {ratingOf(twin.severity) ?? "not rated"}
                     </span>

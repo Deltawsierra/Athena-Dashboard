@@ -40,6 +40,7 @@ import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
+import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
 import { useRecordAdoption } from "@/hooks/useRecordAdoption";
 import type { PublicUser } from "@shared/schema";
@@ -215,7 +216,7 @@ function App() {
             Framer Motion animation (page reveals, the custom cursor, hovers).
             Transform/scale motion is dropped for those users while opacity
             still fades, so nothing is left stuck invisible. */}
-        <MotionConfig reducedMotion="user">
+        <MotionConfig reducedMotion="user" nonce={styleNonce}>
         <TooltipProvider>
           <SmoothScroll>
             {/* The ambient layer is decorative, so a machine that cannot give

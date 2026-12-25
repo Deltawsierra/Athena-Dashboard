@@ -83,6 +83,8 @@ describe("a version 5 record's reading", () => {
           findings: [],
         },
       },
+      // The approvals behind it, as served: here, none stood behind it (tests/each-approval-behind-an-effect-says-who-it-was-tied-to.test.tsx).
+      recipients: [],
     });
   });
 

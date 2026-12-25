@@ -315,11 +315,11 @@ describe("a launch", () => {
 });
 
 describe("an answer longer than this client reads", () => {
-  it("is let go once the most it reads is in, and is no record", async () => {
+  it("is let go once the most it reads is in, and is said to be too large to read", async () => {
     const detail = backend.settings.detail;
     backend.settings.detail = () => ({ floodMiB: 64 });
     try {
-      await expect(asAlice(() => client.readScan(SCAN))).rejects.toThrow(/something that is not a scan record/);
+      await expect(asAlice(() => client.readScan(SCAN))).rejects.toThrow(/larger than the 4 MiB this dashboard reads of one answer/);
       await vi.waitFor(() => expect(backend.flood.ended).not.toBeNull(), { timeout: 10_000 });
       expect(backend.flood.ended).toBe("let go");
     } finally {
@@ -380,7 +380,7 @@ describe("the person and the engagements", () => {
     expect(backend.seen, "nothing was sent for a narrowing").toEqual([]);
 
     expect((await asAlice(() => client.getEngagement(made.id))).id).toBe(made.id);
-    expect((await asAlice(() => client.listEngagements())).map((one) => one.id)).toContain(made.id);
+    expect((await asAlice(() => client.listEngagements())).rows.map((one) => one.id)).toContain(made.id);
     await expect(asAlice(() => client.getEngagement(999))).rejects.toMatchObject({ status: 404 });
   });
 
@@ -414,7 +414,7 @@ describe("the record", () => {
     expect(client.recordResults(client.readRecord({ uuid: SCAN, status: "pending", engine_response: null })!)).toBeNull();
 
     const rows = await asAlice(() => client.listScans());
-    expect(rows).toEqual([{ uuid: SCAN, targetUrl: "https://k.example/", status: "completed", createdAt: "2026-10-22T09:00:00Z", engineRunId: "run-1" }]);
+    expect(rows).toEqual({ unreadable: {}, rows: [{ uuid: SCAN, targetUrl: "https://k.example/", status: "completed", createdAt: "2026-10-22T09:00:00Z", engineRunId: "run-1" }] });
   });
 
   it("reads each of collect's four answers as its own", async () => {

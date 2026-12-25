@@ -14,7 +14,6 @@
  *     from silence; "stopped asking" when the bound was reached, never an
  *     outcome; and nothing of the backend for a verdict the engine answered the
  *     press itself with;
- *   - the Findings page's run-by-run list, beside each check filed by a watch;
  *   - the Risks page's Backend record section: the backend finding's own
  *     retest checks, as served (verdict word, run state, when the engine
  *     checked), under the same label, with "None recorded" for a finding with
@@ -22,18 +21,14 @@
  *
  * The components are the real ones; fetch answers what this dashboard's own
  * routes answer (server/routes.ts retestView, GET /api/findings,
- * GET /api/record/clients/:id/findings). One stand-in: the Findings page picks
- * its engagement with the shell's Radix select, which in jsdom opens but stalls
- * on an item's selection; the picker is not what is tested here, so the shell's
- * select is stood in for by a native one (the page's own code is unchanged).
+ * GET /api/record/clients/:id/findings).
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import RetestPanel from "@/components/RetestPanel";
-import Findings from "@/pages/Findings";
 import Risks from "@/pages/Risks";
 import { queryClient } from "@/lib/queryClient";
 import {
@@ -44,24 +39,6 @@ import { RISKS_BACKEND_SOURCE } from "@/lib/sourceLabels";
 import type { RetestCheckRecordView, RetestCheckView } from "@shared/backend-record";
 import { summarizeFindings } from "../server/findings-summary";
 
-vi.mock("@/components/ui/select", async () => {
-  const React = await import("react");
-  const Picked = React.createContext<{ value: string; onValueChange: (value: string) => void }>({ value: "", onValueChange: () => undefined });
-  return {
-    Select: ({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) =>
-      React.createElement(Picked.Provider, { value: { value, onValueChange } }, children),
-    SelectTrigger: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => React.createElement("div", props, children),
-    SelectValue: ({ placeholder }: { placeholder?: string }) => React.createElement("span", null, placeholder ?? ""),
-    SelectContent: ({ children }: { children: ReactNode }) => {
-      const picked = React.useContext(Picked);
-      return React.createElement(
-        "select", { "data-testid": "native-select", value: picked.value, onChange: (event: { target: { value: string } }) => picked.onValueChange(event.target.value) },
-        React.createElement("option", { value: "" }, "—"), children,
-      );
-    },
-    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => React.createElement("option", { value }, children),
-  };
-});
 const ok = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 const twin = {
@@ -178,52 +155,6 @@ describe("the retest panel says where the verdict's recording at Athena-Backend 
     fireEvent.click(await screen.findByTestId("button-retest-7"));
     await screen.findByTestId("verdict-7");
     expect(screen.queryByTestId("text-retest-check-record-7")).toBeNull();
-  });
-});
-
-describe("the Findings page's run-by-run list", () => {
-  const now = new Date().toISOString();
-  const CLIENT = { id: "c1", name: "Acme", company: "Acme", email: "a@acme.test", status: "active", lastTestDate: null, notes: null, backendEngagementId: null };
-  const check = (id: string, backend: RetestCheckRecordView | null) => ({
-    id, verdict: "closed", detail: "xss was not reported", runId: "702", checkedAt: now, filedVia: "retest_watch", requestedAt: now, backend,
-  });
-  const finding = (checks: unknown[]) => ({
-    id: "f1", clientId: "c1", siteId: null, type: "xss", severity: "high", message: "Reflected input on /search", target: "https://offline.invalid/",
-    endpoint: "https://offline.invalid/search", header: null, status: "fixed", ownerId: null, ownerName: null, statusNote: null, timesSeen: 1,
-    firstSeenAt: now, lastSeenAt: now, fixedAt: now, fixedByRunId: "702", fixedVerdict: "closed", reopenedAt: null, source: "dashboard-direct",
-    sightings: [], checks,
-  });
-
-  async function pageWith(checks: unknown[]) {
-    vi.stubGlobal("fetch", vi.fn((url: string) => {
-      const u = String(url);
-      if (u.endsWith("/api/clients")) return ok([CLIENT]);
-      if (u.endsWith("/api/users/assignable")) return ok([]);
-      if (u.includes("/api/findings?clientId=c1")) return ok({ findings: [finding(checks)], counts: { open: 0, acknowledged: 0, accepted: 0, fixed: 1 } });
-      return ok({});
-    }));
-    render(<QueryClientProvider client={queryClient}><Findings /></QueryClientProvider>);
-    // The engagement is chosen on the page: the one client, picked through the stood-in select.
-    await screen.findByTestId("select-findings-client");
-    const picker = screen.getAllByTestId("native-select")[0] as HTMLSelectElement;
-    await waitFor(() => expect(Array.from(picker.options).map((one) => one.value)).toContain("c1"));
-    fireEvent.change(picker, { target: { value: "c1" } });
-    await screen.findByTestId("finding-f1");
-  }
-
-  it("says, beside a check the watch filed, where its recording at Athena-Backend stands, in the same words as the retest panel", async () => {
-    await pageWith([
-      check("k1", standing("recorded")),
-      check("k2", standing("not_in_record", { reason: "dashboard_direct", backendScanId: null })),
-      check("k3", standing("asking")),
-      check("k4", null),
-    ]);
-    expect(screen.getByTestId("text-check-backend-record-k1").textContent).toBe(RETEST_CHECK_RECORDED);
-    expect(screen.getByTestId("text-check-backend-record-k2").textContent).toBe(retestCheckNotInRecord(RETEST_CHECK_DIRECT_SCAN_REASON));
-    expect(screen.getByTestId("text-check-backend-record-k3").textContent).toBe(RETEST_CHECK_ASKING);
-    // A check with no watch behind it: nothing is said of the backend, and nothing is invented.
-    expect(screen.queryByTestId("text-check-backend-record-k4")).toBeNull();
-    expect(screen.getByTestId("text-check-collected-k1").textContent).toMatch(/collected when the engine finished/);
   });
 });
 

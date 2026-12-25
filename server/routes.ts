@@ -1,5 +1,7 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
+import { Readable } from "node:stream";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
 import { patiently } from "./store-protocol";
@@ -21,8 +23,10 @@ import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
 import * as failsafe from "./failsafe";
 import * as assurance from "./assurance";
+import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
+import { citingChainsHandler } from "./citing-chains";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
@@ -38,12 +42,13 @@ import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailabl
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
-import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
 import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
 import { BAD_CURSOR } from "@shared/observed-effect";
 import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@shared/scope-declaration";
+import { withoutTrailingSlashes } from "@shared/trim";
 import { deploymentSummary } from "./summary";
 import * as lifecycle from "./findings";
 import type { RetestFiling } from "./storage";
@@ -298,12 +303,13 @@ const ADOPT_WITHIN_MS = 10 * 60_000;
  * list is read once, as the person, for a scan of this target, under this
  * engagement, made in the last ADOPT_WITHIN_MS and recorded by no row here; its
  * detail is read for the run it names. Null when none fits, or the backend
- * cannot be read: the caller then says the outcome is not known.
+ * cannot be read: the caller then says the outcome is not known. (A row of the
+ * list that could not be read is never taken for the one.)
  */
 async function adoptLostLaunch(target: string, engagementId: number): Promise<backendScans.LaunchAnswer | null> {
   let rows: backendScans.BackendScanListRow[];
   try {
-    rows = await backendScans.listScans();
+    ({ rows } = await backendScans.listScans());
   } catch {
     return null;
   }
@@ -561,6 +567,8 @@ interface ScanStop {
   alreadyFinished?: boolean;
   /** Stop sent, answer unread: the 2xx was read and the rest of the answer was not. Never counted as accepted. */
   answerUnread?: boolean;
+  /** With `answerUnread`: the answer was too large to read, twice (StopOutcome.outcomeUnknown). */
+  outcomeUnknown?: boolean;
   /** The engine answered "No such scan run" (StopOutcome.unknownRun). `stopped` is false. */
   unknownRun?: boolean;
   /** With `unknownRun`: no end, the run may still be running (StopOutcome.namedOnly). */
@@ -690,6 +698,12 @@ interface StopOutcome {
    */
   answerUnread?: boolean;
   /**
+   * With `answerUnread`: the rest of the answer was larger than this dashboard
+   * reads, and the stop sent once more did not settle it (engine.abortRun): what
+   * came of the stop is not known, so no delete takes its run to have ended.
+   */
+  outcomeUnknown?: boolean;
+  /**
    * The engine answered 404 "No such scan run": it does not know the run --
    * it has ended and been forgotten, or never ran. `stopped` is false: nothing
    * was stopped, and it is said as that, never as a stop taken or refused.
@@ -771,6 +785,12 @@ function outcomeOf(outcome: engine.AbortOutcome): StopOutcome {
   if (outcome.unknownRun) return { stopped: false, unknownRun: true, detail: UNKNOWN_RUN };
   if (outcome.notInForce) return { stopped: false, notInForce: true, detail: notInForceDetail(outcome.notInForce.why), ...acceptance };
   if (!outcome.accepted) return { stopped: false, detail: "the engine did not accept the stop; the scan may still be running" };
+  if (outcome.answerTooLarge !== undefined) {
+    return {
+      stopped: true, answerUnread: true, outcomeUnknown: true, ...acceptance,
+      detail: `${outcome.answerTooLarge}. Whether the run is stopping, had ended, or is still going is not known`,
+    };
+  }
   if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD, ...acceptance };
   return { stopped: true, detail: "", ...acceptance };
 }
@@ -1556,9 +1576,11 @@ function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: u
  * Whether a delete's stop leaves its run not running: the engine took it, the
  * run had already ended, or the engine does not know the run where that is
  * definite (scanStopOutcome: never for a row this dashboard's key could not
- * read, and never for an id only an unread answer named).
+ * read, and never for an id only an unread answer named). Never a stop whose
+ * outcome is unknown: its run may still be going.
  */
-const endedForDelete = (stop: ScanStop): boolean => notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true);
+const endedForDelete = (stop: ScanStop): boolean => stop.outcomeUnknown !== true
+  && (notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true));
 
 /** Refuse a delete while any of its runs could not be stopped: nothing is deleted, and the stops are reported. */
 function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): boolean {
@@ -1568,11 +1590,11 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
-        `may still be running${one.notInForce ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
+        `may still be running${one.notInForce || one.outcomeUnknown ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
-      unreadSentence(stops) + endedSentence(stops) + unknownSentence(stops),
+      unreadSentence(stops.filter((one) => !failed.includes(one))) + endedSentence(stops) + unknownSentence(stops),
     stops,
   });
   return true;
@@ -2380,7 +2402,7 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   // control route arrives here as "/ai-control", not "/api/ai-control".
   // Comparing the full path silently exempted nothing, which would have left
   // no way to switch the kill switch back off.
-  const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, "") || req.path;
+  const fullPath = withoutTrailingSlashes(`${req.baseUrl}${req.path}`) || req.path;
   if (killSwitchExempt.has(fullPath)) {
     next();
     return;
@@ -4785,7 +4807,7 @@ export function registerRoutes(app: Express): void {
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
         : stopOutcome.notInForce
         ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: stopOutcome.detail } : {}), ...accepted, readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5190,7 +5212,7 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
     if (!relayed.ok) {
-      const text = await relayed.text().catch(() => "");
+      const text = await bodyOf(relayed, MAX_ERROR_ANSWER_BYTES).then((read) => read.text, () => "");
       let object: Record<string, unknown> | null = null;
       try {
         const parsed = JSON.parse(text) as unknown;
@@ -5211,8 +5233,13 @@ export function registerRoutes(app: Express): void {
     res.setHeader("Content-Type", relayed.headers.get("content-type") ?? "application/pdf");
     const disposition = relayed.headers.get("content-disposition");
     if (disposition) res.setHeader("Content-Disposition", disposition);
-    // The report is read whole and sent: the read deadline bounds headers and body alike.
-    res.end(Buffer.from(await relayed.arrayBuffer()));
+    // The report's bytes, passed on as they come and never held whole, however long it is: the read deadline bounds
+    // headers and body alike, and one cut off closes the browser's connection, so half a report is never a whole one.
+    if (relayed.body === null) return void res.end();
+    const report = Readable.fromWeb(relayed.body as import("node:stream/web").ReadableStream<Uint8Array>);
+    report.on("error", () => res.destroy());
+    res.on("close", () => { if (!res.writableFinished) report.destroy(); });
+    report.pipe(res);
   }
 
   // ==== THE RECORD: Athena-Backend's, read as the person ====
@@ -5251,7 +5278,7 @@ export function registerRoutes(app: Express): void {
   app.get("/api/record/engagements", asyncHandler(async (_req, res) => {
     // The engagements first: with none readable there is no record to show,
     // and the page is told why rather than shown an empty one.
-    let engagements: backendScans.BackendEngagement[];
+    let engagements: ListRead<backendScans.BackendEngagement>;
     try {
       engagements = await backendScans.listEngagements();
     } catch (cause) {
@@ -5267,12 +5294,12 @@ export function registerRoutes(app: Express): void {
     const testByScan = await testsByBackendScan();
     res.json({
       readAt: new Date().toISOString(),
-      engagements: engagements.map((one) => {
+      engagements: engagements.rows.map((one) => {
         const client = clientByEngagement.get(one.id);
         return { ...one, client: client ? { id: client.id, name: client.name, company: client.company } : null };
       }),
       scans: scansRead.ok
-        ? scansRead.value.map((row) => {
+        ? scansRead.value.rows.map((row) => {
           const test = testByScan.get(row.uuid);
           return { ...row, test: test ? testPointerOf(test) : null };
         })
@@ -5280,7 +5307,12 @@ export function registerRoutes(app: Express): void {
       scansUnread: scansRead.ok ? null : unreadBecause(scansRead.detail),
       deployments: deploymentsRead.ok ? deploymentsRead.value.rows : null,
       deploymentsUnread: deploymentsRead.ok ? null : unreadBecause(deploymentsRead.detail),
-      ...(deploymentsRead.ok ? withUnreadable(deploymentsRead.value.unreadable) : {}),
+      // The rows of each list that could not be read: counted, never left out unsaid.
+      ...withUnreadable({
+        ...engagements.unreadable,
+        ...(scansRead.ok ? scansRead.value.unreadable : {}),
+        ...(deploymentsRead.ok ? deploymentsRead.value.unreadable : {}),
+      }),
     });
   }));
 
@@ -5856,7 +5888,7 @@ export function registerRoutes(app: Express): void {
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
         : stopOutcome.notInForce
         ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: stopOutcome.detail } : {}), ...accepted, readAt });
     // After the stop and its answer, the whole of it: a write that failed
     // unsends nothing, and a slow one holds no answer.
     await gone;
@@ -6738,7 +6770,7 @@ export function registerRoutes(app: Express): void {
     if (value !== null) res.setHeader(UNREADABLE_ROWS_HEADER, value);
   };
   /** A bare assurance list: the array it always was, and its unreadable rows counted in the header. */
-  const sendList = (res: Response, read: assurance.ListRead<unknown>): void => {
+  const sendList = (res: Response, read: ListRead<unknown>): void => {
     sendUnreadableRows(res, read.unreadable);
     res.json(read.rows);
   };
@@ -7523,10 +7555,42 @@ export function registerRoutes(app: Express): void {
   // `paused` is forwarded only when the caller names it. Absent, the backend keeps
   // whatever pause its locked row holds; defaulting it to false here lifted a
   // pause an operator committed after this page loaded, on the next Recompute.
-  const recomputeSchema = z.object({ paused: z.boolean().optional() });
+  // `reason`: why a pause is lifted, or anything else a caller says of it. Kept in the log here; the backend's route takes none.
+  const recomputeSchema = z.object({ paused: z.boolean().optional(), reason: z.string().trim().min(1).max(500).optional() });
+
+  /** A row of what became of a press the backend answered as owed. Never awaited: no pause waits on the log. */
+  const recordPause = async (action: "pause_owed" | "pause_in_force" | "pause_not_in_force" | "pause_refused", owed: OwedPauseView, who: Who): Promise<void> => {
+    const { deploymentUuid, firstPressedAt, timesSent, presses, decision, lastAnswer } = owed;
+    try {
+      await storage.createActivityLog({
+        action, entityType: "assurance_deployment", entityId: deploymentUuid, ...who,
+        details: { paused: action === "pause_in_force", decision, firstPressedAt, timesSent, presses, answer: lastAnswer },
+      });
+    } catch (cause) {
+      console.error(logLine(`[pause] ${action} of deployment ${deploymentUuid} could not be logged: ${causeOf(cause)}`));
+    }
+  };
+
+  /** The pauses the backend could not save yet, each sent again until an answer says it is in force. */
+  const owedPauses = new OwedPauses({
+    send: (deploymentUuid) => assurance.recomputeDecision(deploymentUuid, true),
+    ended: (view, who) => {
+      // A lift is logged by its own request.
+      if (view.state === "lifted" || view.state === "owed") return;
+      void recordPause(view.state === "paused" ? "pause_in_force" : view.state === "refused" ? "pause_refused" : "pause_not_in_force", view, who);
+    },
+  });
+
+  // From memory: how each stands now, for every page of the console. It waits on nothing.
+  app.get("/api/assurance/owed-pauses", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ readAt: new Date().toISOString(), pauses: owedPauses.list() });
+  });
 
   app.post("/api/assurance/deployments/:uuid/recompute", requireAdmin, asyncHandler(async (req, res) => {
-    const { paused } = recomputeSchema.parse(req.body ?? {});
+    const { paused, reason } = recomputeSchema.parse(req.body ?? {});
+    const pressedAt = new Date();
+    const who = actor(req);
     let result;
     try {
       result = await assurance.recomputeDecision(req.params.uuid, paused);
@@ -7534,6 +7598,19 @@ export function registerRoutes(app: Express): void {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
     }
+    if ("owed" in result) {
+      // Not saved: sent again from here on, and said to be neither paused nor given up.
+      const owed = owedPauses.owe(req.params.uuid, pressedAt, who, result);
+      void recordPause("pause_owed", owed, who);
+      if (result.retryAfterMs !== null) res.setHeader("Retry-After", String(Math.ceil(result.retryAfterMs / 1_000)));
+      return void res.status(503).json({
+        error: `Not paused yet, sending again. The backend says: ${result.detail}`,
+        reason: "pause_owed", paused: false, owed: true, decision: result.decision,
+        deploymentUuid: owed.deploymentUuid, firstPressedAt: owed.firstPressedAt, timesSent: owed.timesSent,
+      });
+    }
+    if (paused === true) owedPauses.answered(req.params.uuid, pressedAt, result);
+    if (paused === false && result.ok) owedPauses.lifted(req.params.uuid);
     if (!result.ok) {
       // The backend's own refusal (a deployment that is gone, a credential that
       // may not recompute it), verbatim, so the operator sees why.
@@ -7543,7 +7620,7 @@ export function registerRoutes(app: Express): void {
       action: "recomputed",
       entityType: "assurance_deployment",
       entityId: req.params.uuid,
-      details: { decision: result.decision, paused: paused ?? null },
+      details: { decision: result.decision, paused: paused ?? null, ...(reason !== undefined ? { reason } : {}) },
       ...actor(req),
     });
     res.json({ decision: result.decision, decisionLabel: result.decisionLabel });
@@ -8103,6 +8180,11 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // The recorded chains that cite one observed effect, by the effect's own id
+  // (server/citing-chains.ts): a GET, as the person, under the read deadline; a backend
+  // that does not serve it is said so. Read only when a person asks for one effect's.
+  app.get("/api/assurance/deployments/:uuid/chain-outcomes/:outcome/citing-chains", citingChainsHandler(assuranceUnavailable));
 
   // The histories behind those screens (athena-backend assurance/history_reads.py):
   // every version of each approval, every tool contract recorded and every binding to

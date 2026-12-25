@@ -14,37 +14,22 @@
  * Each chain lists the reconciliation receipts read back into its produces hop,
  * with whether each verifies and binds and the backend's words for why not, and
  * says when one that cannot be compared holds back the effect's proof. Beside the
- * chains, each observed effect's record (./ObservedEffects.tsx), read on its own.
+ * chains, each observed effect's record (./ObservedEffects.tsx), read on its own, and on
+ * a press the chains that cite it (./CitingChains.tsx), one effect's at a time.
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Waypoints } from "lucide-react";
 import { RECONCILIATION_CANNOT_COMPARE } from "@shared/observed-effect";
-import { Absent, Chip, Count, Digest, Fact, NotInHand, Section, ToolName, UnreadableRows, When, served, unreadableIn, type Tone } from "./parts";
+import { Absent, Chip, Count, Digest, Fact, NotInHand, Section, ToolName, UnreadableRows, VerdictChip, When, served, unreadableIn, type Tone } from "./parts";
 import type { AuthorityChain, AuthorityChains, ChainHop, ChainNode, ConsequentialEffect } from "./types";
-import { ObservedEffectsSection } from "./ObservedEffects";
+import { CitingChainsControl } from "./CitingChains";
+import { ObservedEffectsSection, ObservedEffectsView } from "./ObservedEffects";
+import { SamplePanelLabel } from "@/sample";
+import type { CitingChains } from "@shared/citing-chains";
+import type { ChainOutcomes } from "@shared/observed-effect";
 
-const VERDICTS: Record<string, { label: string; hop: string; tone: Tone }> = {
-  proven: { label: "Proven", hop: "Proven hop", tone: "positive" },
-  unproven: { label: "Unproven", hop: "Unproven hop", tone: "caution" },
-  broken: { label: "Broken", hop: "Broken hop", tone: "critical" },
-};
-
-/** A chain's or a hop's verdict. Outside proven/unproven/broken it is not read as any of them. */
-export function VerdictChip({ verdict, hop = false, testId }: { verdict: string; hop?: boolean; testId?: string }) {
-  const known = VERDICTS[verdict];
-  if (!known) {
-    return (
-      <Chip tone="neutral" testId={testId}>
-        {verdict ? `verdict not recognised here: ${verdict}` : "no verdict served"}
-      </Chip>
-    );
-  }
-  return (
-    <Chip tone={known.tone} testId={testId}>
-      {hop ? known.hop : known.label}
-    </Chip>
-  );
-}
+export { VerdictChip } from "./parts";
 
 const RELATIONS: Record<string, string> = {
   authenticated_as: "signed in as",
@@ -424,11 +409,59 @@ export default function AuthorityChainsScreen({ deployment }: { deployment: stri
   const source = served(
     useQuery<AuthorityChains>({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/authority-chains`] }),
   );
+  // Which effect's citing chains are open: one at a time, so their reads never hold more than one connection.
+  const [open, setOpen] = useState<string | null>(null);
   // The observed effects are read beside the chains, never before them: neither waits on the other.
   return (
     <div className="space-y-4">
       {source.state !== "ready" ? <NotInHand source={source} what="the authority chains" /> : <AuthorityChainsView data={source.data} />}
-      <ObservedEffectsSection deployment={deployment} />
+      <ObservedEffectsSection
+        deployment={deployment}
+        citing={(outcomeId) => (
+          <CitingChainsControl
+            deployment={deployment}
+            outcomeId={outcomeId}
+            open={outcomeId !== null && open === outcomeId}
+            onToggle={() => setOpen(open === outcomeId ? null : outcomeId)}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
+// ---- the sample screen ----
+
+export interface SampleEffects {
+  deployment: string;
+  page: ChainOutcomes;
+  citing: CitingChains;
+}
+
+/** The sample: one observed effect and the chains that cite it, drawn by the views a real read is drawn by. Nothing is read. */
+export function AuthorityChainsSampleScreen({ figures }: { figures: SampleEffects }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-4" data-testid="effects-sample">
+      <p className="text-[13px] text-muted-foreground" data-testid="sample-effects-scope">
+        The sample holds one observed effect and the chains that cite it. The list of recorded chains has no sample, and the
+        reach map draws its one sample path for either chain.
+      </p>
+      <ObservedEffectsView
+        data={figures.page}
+        citing={(outcomeId) => (
+          <>
+            <SamplePanelLabel />
+            <CitingChainsControl
+              deployment={figures.deployment}
+              outcomeId={outcomeId}
+              open={open}
+              onToggle={() => setOpen(!open)}
+              sample={figures.citing}
+            />
+          </>
+        )}
+      />
     </div>
   );
 }

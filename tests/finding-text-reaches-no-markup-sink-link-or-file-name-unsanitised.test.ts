@@ -17,9 +17,11 @@
  *     HREF_ALLOWED below, exact, with why it is the app's own address -- a URL
  *     from a finding is TargetUrl's text with a copy button, never a link;
  *   - a saved file's name (`.download = ...`) that is not safeFileName(...);
- *   - a CSV export (a "text/csv" or ".csv" string): none exists today, and one
- *     must come with a neutraliser for cells that start with = + - @, a tab or
- *     a carriage return, and its own test, when it is added.
+ *   - a CSV export (a "text/csv" or ".csv" string) anywhere but the one file that
+ *     may write one, CSV_WRITER below, which makes its text by the one rule for a
+ *     CSV (shared/inert-csv.ts, held by
+ *     tests/an-exported-cell-starts-no-formula-and-reads-back-exactly.test.ts) and
+ *     nothing else: no other file of the client reads that rule either.
  * An HREF_ALLOWED entry that no longer matches fails too.
  *
  * Every renderer of finding text is driven with the hostile payload (script
@@ -112,6 +114,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
   { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },
   {
+    file: "client/src/components/OwedPauses.tsx",
+    text: "href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`}",
+    why: "the app's own assurance screen; the deployment rides only as an encoded query value",
+  },
+  {
     file: "client/src/components/authority/RecoveryRecords.tsx",
     text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}&finding=${encodeURIComponent(incident.finding)}`}",
     why: "the app's own route; the finding's id rides only as an encoded query value",
@@ -120,6 +127,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
     file: "client/src/components/authority/RecoveryRecords.tsx",
     text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}`}",
     why: "the app's own route; the deployment rides only as an encoded query value",
+  },
+  {
+    file: "client/src/components/authority/CitingChains.tsx",
+    text: "href={`/authority/reach?deployment=${encodeURIComponent(deployment)}&chain=${encodeURIComponent(chain.uuid)}`}",
+    why: "the app's own reach map; the deployment and the chain ride only as encoded query values",
   },
   { file: "client/src/pages/Economics.tsx", text: "href={downloadUrl(target, doc)}", why: "the app's own report route with &download=1, handed to the receipt panel" },
   {
@@ -146,6 +158,9 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/economics/ReceiptDownload.tsx", text: "link.href = url", why: "a Blob URL this page made from the receipt's bytes" },
   { file: "client/src/pages/Assurance.tsx", text: "a.href = url", why: "a Blob URL this page made from a JSON export (three exports, one text)" },
 ];
+
+/** The one file that may write a CSV, and its two mentions of one, exactly. */
+const CSV_WRITER = { file: "client/src/lib/csvFile.ts", texts: ['"text/csv;charset=utf-8"', "`${name}.csv`"] };
 
 const MARKUP_ATTRIBUTES = new Set(["dangerouslySetInnerHTML", "srcDoc", "srcdoc"]);
 const MARKUP_PROPERTIES = new Set(["innerHTML", "outerHTML", "srcdoc"]);
@@ -210,7 +225,9 @@ function inventory(file: string, where: string): Hit[] {
         && (ts.isStringLiteralLike(node.arguments[0]) || ts.isTemplateExpression(node.arguments[0]))) hit(node, "string timer");
     }
     if (ts.isNewExpression(node) && node.expression.getText() === "Function") hit(node, "new Function");
-    if (ts.isStringLiteralLike(node) && (/text\/csv/i.test(node.text) || /\.csv\b/i.test(node.text))) hit(node, "csv export");
+    const csv = (text: string) => /text\/csv/i.test(text) || /\.csv\b/i.test(text);
+    if (ts.isStringLiteralLike(node) && csv(node.text)) hit(node, "csv export");
+    if (ts.isTemplateExpression(node) && csv([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("\n"))) hit(node, "csv export");
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -224,9 +241,22 @@ describe("finding text reaches no markup sink, no link of its own, and no file n
     expect(hits.filter((one) => one.rule === "href").length).toBeGreaterThanOrEqual(HREF_ALLOWED.length);
   });
 
-  it("has no markup or script sink, no window.open, no framing src and no CSV export", () => {
-    const sinks = hits.filter((one) => one.rule !== "href" && one.rule !== "file name not through safeFileName");
+  it("has no markup or script sink, no window.open and no framing src", () => {
+    const sinks = hits.filter((one) => !["href", "file name not through safeFileName", "csv export"].includes(one.rule));
     expect(sinks.map((one) => `${one.file}:${one.line}: ${one.rule}: ${one.text.slice(0, 160)}`)).toEqual([]);
+  });
+
+  it("writes a CSV in one file alone, whose whole text is made by the one rule for a CSV", () => {
+    expect(hits.filter((one) => one.rule === "csv export").map((one) => `${one.file}: ${one.text}`)).toEqual(
+      CSV_WRITER.texts.map((text) => `${CSV_WRITER.file}: ${text}`),
+    );
+    const writer = readFileSync(join(ROOT, CSV_WRITER.file), "utf8");
+    // Every Blob it makes holds inertCsv's answer and nothing else, and it is saved through saveBlob.
+    expect(writer.match(/new Blob\(/g)).toHaveLength(1);
+    expect(writer).toContain("saveBlob(new Blob([inertCsv(columns, rows)], {");
+    const readers = sourceFiles(CLIENT_SRC).filter((file) => !/settings/i.test(relative(CLIENT_SRC, file)))
+      .filter((file) => /@shared\/inert-csv/.test(readFileSync(file, "utf8"))).map((file) => relative(ROOT, file).split(sep).join("/"));
+    expect(readers).toEqual([CSV_WRITER.file]);
   });
 
   it("names every saved file through safeFileName", () => {

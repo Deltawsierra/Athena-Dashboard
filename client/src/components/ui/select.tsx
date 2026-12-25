@@ -4,6 +4,7 @@ import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
+import { styleNonce } from "@/lib/styleNonce"
 import { cn } from "@/lib/utils"
 import { drawsTargetText } from "@/lib/hiddenChars"
 
@@ -89,6 +90,7 @@ const SelectContent = React.forwardRef<
     >
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
+        nonce={styleNonce}
         className={cn(
           "p-1",
           position === "popper" &&

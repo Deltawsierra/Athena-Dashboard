@@ -102,7 +102,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -181,6 +181,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
   const commandOf = Object.fromEntries(ACTIONS.map((action) => [action, p.command(action)]));
   const param: Record<string, string> = {
     uuid: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
+    outcome: "0123456789abcdef0123456789abcdef",
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
   const forms: Record<string, Array<{ params?: Record<string, string>; query?: string; body?: unknown }>> = {
@@ -493,10 +494,11 @@ describe("every read the client makes, in every form, goes as the signed-in pers
   it("every URL the client's reads become, sent through this server: what reached the control plane went as the signed-in person, without the service token, but for the stop lane's own reads", async () => {
     plane = await controlPlaneStandIn({ serviceToken: TOKEN });
     const p = plane;
-    const { admin } = await boot(p, TOKEN);
-    captureLogs();
+    // The source is read first: one synchronous pass over it, which would hold up the sign-in's own requests past their limit.
     const { found } = sweepClientReads();
     const urls = await urlsOf(found);
+    const { admin } = await boot(p, TOKEN);
+    captureLogs();
     const pathOf = (url: string) => url.split("?")[0];
     const wrong: string[] = [];
     const stopReads = new Set<string>();

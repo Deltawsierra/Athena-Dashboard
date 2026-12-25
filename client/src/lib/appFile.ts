@@ -12,12 +12,14 @@
  * stored in the app's data, is text with a copy button (components/StoredUrl.tsx,
  * components/TargetUrl.tsx), never a one-click open.
  *
- * Every file the app saves from a Blob URL -- these, and the JSON the pages
- * build (the AI-BOM's export, the assurance receipt's view, the incident pack,
- * the signed Financial Exposure Receipt) -- has that URL revoked here, by
+ * Every file the app saves from a Blob URL -- these, the CSV of the findings on
+ * screen (lib/csvFile.ts), and the JSON the pages build (the AI-BOM's export, the
+ * assurance receipt's view, the incident pack, the signed Financial Exposure
+ * Receipt) -- has that URL revoked here, by
  * revokeBlobUrlLater, and nowhere else.
  */
 import { throwIfResNotOk } from "@/lib/queryClient";
+import { withoutTrailing } from "@shared/trim";
 
 /**
  * The path of `stored` when it names a file on this app's own origin -- a path
@@ -61,6 +63,9 @@ export function fileNameOf(path: string, fallback: string): string {
 /** The longest file name a save is given: long enough to read, short of every file system's limit. */
 export const FILE_NAME_MAX = 120;
 
+/** White space or a dot: what Windows drops from the end of a file name. */
+const blankOrDot = (character: string): boolean => /[\s.]/.test(character);
+
 /**
  * A name a saved file may be given, from text that may have come from a target,
  * an engine or a finding (a deployment's name, a finding's id, a document's
@@ -89,13 +94,13 @@ export function safeFileName(name: string, fallback = "download"): string {
     .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (found) => (found.length === 2 ? found : ""))
     .replace(/[<>:"/\\|?*]/g, "_")
     .replace(/\s+/g, " ")
-    .replace(/^[\s.\-=+@]+/, "")
-    .replace(/[\s.]+$/, "");
+    .replace(/^[\s.\-=+@]+/, "");
+  clean = withoutTrailing(clean, blankOrDot);
   if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(clean)) clean = `_${clean}`;
   if (clean.length > FILE_NAME_MAX) {
     const dot = clean.lastIndexOf(".");
     const extension = dot > 0 && clean.length - dot <= 9 ? clean.slice(dot) : "";
-    clean = clean.slice(0, FILE_NAME_MAX - extension.length).replace(/[\s.]+$/, "") + extension;
+    clean = withoutTrailing(clean.slice(0, FILE_NAME_MAX - extension.length), blankOrDot) + extension;
   }
   if (clean === "") return fallback === "download" ? "download" : safeFileName(fallback, "download");
   return clean;
@@ -114,6 +119,22 @@ export function revokeBlobUrlLater(url: string): void {
   setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_KEPT_MS);
 }
 
+/** Save a Blob as `fileName`, cleaned (safeFileName). Throws where the browser refuses it. */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  try {
+    // Never put on the page: a detached link's click starts the download in Chromium.
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = safeFileName(fileName);
+    link.click();
+  } finally {
+    // Later, not now: the download the click starts reads the Blob URL after
+    // this returns, and a URL revoked at once can leave the save failed or empty.
+    revokeBlobUrlLater(url);
+  }
+}
+
 /**
  * Read `path` from this app's origin with the session's cookie and save it as
  * `fileName`. A refusal is thrown with the server's sentence (a 401 also sends
@@ -127,17 +148,5 @@ export async function saveAppFile(path: string, fileName: string): Promise<void>
   if (/^text\/html\b/i.test(response.headers.get("Content-Type") ?? "")) {
     throw new Error("This app holds no file at that address.");
   }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  try {
-    // Never put on the page: a detached link's click starts the download in Chromium.
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = safeFileName(fileName);
-    link.click();
-  } finally {
-    // Later, not now: the download the click starts reads the Blob URL after
-    // this returns, and a URL revoked at once can leave the save failed or empty.
-    revokeBlobUrlLater(url);
-  }
+  saveBlob(await response.blob(), fileName);
 }

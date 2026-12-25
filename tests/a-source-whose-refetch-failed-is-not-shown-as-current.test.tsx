@@ -94,7 +94,7 @@ const FAILSAFE_STATUS = { configured: true, reachable: true, authorized: true, u
 const FAILSAFE_SEED = (): Array<[unknown[], unknown]> => [
   [["/api/failsafe/status"], FAILSAFE_STATUS],
   [[...failsafeStateKey("athena-1")], {
-    engineId: "athena-1", engineState: "running", engineStateAvailable: true,
+    engineId: "athena-1", engineState: "running", engineStateAvailable: true, engineHold: { said: "not_held", waiting: [] },
     awaitingSignatures: [], ready: [], recent: [],
   }],
   [["/api/failsafe/audit"], [{ uuid: "e1", event: "command_drafted", actor: "alice", timestamp: new Date().toISOString() }]],

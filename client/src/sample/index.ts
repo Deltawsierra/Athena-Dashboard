@@ -13,6 +13,7 @@ import { OVERVIEW_SAMPLE } from "./overview";
 import { SETTINGS_SAMPLE } from "./settings";
 import { SHELL_SAMPLE } from "./shell";
 import { REACH_SAMPLE } from "./reach";
+import { EFFECTS_SAMPLE } from "./effects";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 export { SAMPLE_LABEL, SampleModeBanner, SamplePanelLabel } from "./labels";
@@ -41,4 +42,8 @@ export function shellSample() {
 
 export function reachSample() {
   return guarded("reach map", REACH_SAMPLE);
+}
+
+export function effectsSample() {
+  return guarded("observed effects", EFFECTS_SAMPLE);
 }

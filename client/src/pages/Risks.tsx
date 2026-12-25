@@ -37,6 +37,7 @@ import {
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import ExportFindings from "@/components/ExportFindings";
 import { UnreadableLists } from "@/components/authority/parts";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { Divider, Corners } from "@/components/mythos/Ornament";
@@ -91,7 +92,7 @@ const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low", "unrated", "
 // which were counted in none of them.
 const SEV_COLS = ["Critical", "High", "Medium", "Low", "Not rated"] as const;
 const SEV_HUE = ["--sev-critical", "--sev-high", "--sev-medium", "--sev-low", "--muted-foreground"];
-const CAT_COLORS = ["hsl(var(--gold))", "hsl(var(--sev-high))", "hsl(var(--sev-medium))", "hsl(210 80% 60%)", "hsl(var(--accent-violet))", "hsl(0 0% 55%)"];
+const CAT_COLORS = ["hsl(var(--gold))", "hsl(var(--sev-high))", "hsl(var(--sev-medium))", "hsl(var(--category-4))", "hsl(var(--accent-violet))", "hsl(var(--category-6))"];
 
 /** A finding's severity, read as every reader reads it (any case, trimmed); "unrated" when it has none, never info. */
 function normSev(s: string | null): Severity {
@@ -128,7 +129,7 @@ function Donut({ segments, center, sub }: { segments: { value: number; color: st
   return (
     <div className="relative h-[150px] w-[150px] shrink-0">
       <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(40 20% 30% / 0.25)" strokeWidth="14" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(var(--track) / 0.25)" strokeWidth="14" />
         {segments.map((s, i) => {
           const len = (s.value / total) * c;
           const el = <circle key={i} cx="70" cy="70" r={r} fill="none" stroke={s.color} strokeWidth="14" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} />;
@@ -375,8 +376,13 @@ export default function Risks() {
   });
 
   // register, worst first (filtered)
-  const register = [...view]
-    .sort((a, b) => SEV_ORDER.indexOf(normSev(a.severity)) - SEV_ORDER.indexOf(normSev(b.severity)))
+  const listed = [...view].sort((a, b) => SEV_ORDER.indexOf(normSev(a.severity)) - SEV_ORDER.indexOf(normSev(b.severity)));
+  /** The filters in force, in words, for the name of an exported file. */
+  const filterWords = [
+    sevF === "all" ? null : `severity ${sevF}`, statusF === "all" ? null : `status ${statusF}`,
+    catF === "all" ? null : `category ${catF}`, q === "" ? null : `search ${q}`,
+  ].filter(Boolean).join(", ") || "everything";
+  const register = listed
     .map((f, i) => ({
       n: i + 1, sev: normSev(f.severity), finding: f.message || humanize(f.type),
       category: humanize(f.type), system: f.target || f.endpoint || "—",
@@ -404,9 +410,9 @@ export default function Risks() {
     )
     : "—";
   const remediation = [
-    { label: "Fixed", value: counts.fixed ?? 0, cls: "bg-emerald-400", color: "hsl(150 60% 55%)" },
-    { label: "Acknowledged", value: counts.acknowledged ?? 0, cls: "bg-sky-400", color: "hsl(205 80% 60%)" },
-    { label: "Open", value: counts.open ?? 0, cls: "bg-muted-foreground/50", color: "hsl(40 10% 45%)" },
+    { label: "Fixed", value: counts.fixed ?? 0, color: "hsl(var(--standing-fixed))" },
+    { label: "Acknowledged", value: counts.acknowledged ?? 0, color: "hsl(var(--standing-acknowledged))" },
+    { label: "Open", value: counts.open ?? 0, color: "hsl(var(--standing-open))" },
   ];
 
   const empty = ready && view.length === 0;
@@ -431,8 +437,8 @@ export default function Risks() {
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Total Open Risks" value={count((v) => (v.counts.open ?? 0) + (v.counts.acknowledged ?? 0))} icon={AlertTriangle}
           sublabel={source.state === "error" ? "Not in hand" : "Open or in review, this engagement"} />
-        <StatCard label="Critical Risks" value={count(() => crit)} icon={Flame} accent="var(--sev-critical)" />
-        <StatCard label="High Risks" value={count(() => high)} icon={TriangleAlert} accent="var(--sev-high)" />
+        <StatCard label="Critical Risks" value={count(() => crit)} icon={Flame} accent="critical" />
+        <StatCard label="High Risks" value={count(() => high)} icon={TriangleAlert} accent="high" />
         <StatCard label="Acknowledged" value={count((v) => v.counts.acknowledged ?? 0)} icon={ShieldCheck} sublabel="in review" />
         <StatCard label="Fixed" value={count((v) => v.counts.fixed ?? 0)} icon={CheckCircle2} sublabel="remediated & verified" />
       </div>
@@ -498,7 +504,7 @@ export default function Risks() {
               <Corners />
               <p className="athena-label mb-3">Open Risks by Category</p>
               <div className="flex items-center gap-4">
-                <Donut segments={donut.length ? donut : [{ value: 1, color: "hsl(40 20% 30% / 0.4)" }]} center={String(count(() => open.length))} sub="Open Risks" />
+                <Donut segments={donut.length ? donut : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={String(count(() => open.length))} sub="Open Risks" />
                 <ul className="flex-1 space-y-1.5">
                   {!ready ? (
                     <li className="text-[12px] text-muted-foreground">{unavailable}</li>
@@ -517,6 +523,15 @@ export default function Risks() {
           </div>
 
           {clientId !== "" && !noEngagement ? <BackendRecordSection record={record$} /> : null}
+
+          {/* Outside the register's own card, which is read-only and holds no control. */}
+          {ready && (
+            <ExportFindings
+              findings={listed}
+              engagement={clients.find((c) => c.id === clientId)?.name ?? clientId}
+              filter={filterWords}
+            />
+          )}
 
           <GlassCard hover={false} bodyClassName="p-0">
             <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
@@ -627,11 +642,11 @@ export default function Risks() {
               <p className="athena-label">Remediation Progress</p>
             </div>
             <div className="flex items-center gap-4">
-              <Donut segments={ready && remediation.some((r) => r.value) ? remediation : [{ value: 1, color: "hsl(40 20% 30% / 0.4)" }]} center={fixedPct} sub="Remediated" />
+              <Donut segments={ready && remediation.some((r) => r.value) ? remediation : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={fixedPct} sub="Remediated" />
               <ul className="flex-1 space-y-1.5">
                 {remediation.map((r) => (
                   <li key={r.label} className="flex items-center gap-2 text-[12px]">
-                    <span className={cn("h-2 w-2 rounded-full", r.cls)} />
+                    <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />
                     <span className="font-semibold text-foreground">{count(() => r.value)}</span>
                     <span className="text-muted-foreground">{r.label}</span>
                   </li>

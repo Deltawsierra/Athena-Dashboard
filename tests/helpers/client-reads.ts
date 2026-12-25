@@ -40,6 +40,13 @@ export const SAMPLE = "x1";
  */
 export const INSTANT_PARAMETERS = new Set(["at"]);
 export const SAMPLE_INSTANT = "2026-01-01T00:00:00Z";
+/**
+ * An observed effect's id is 32 lowercase hex digits, and the read that takes one in its
+ * path refuses "x1" as it should: that segment is sampled as an id of that shape.
+ */
+export const SAMPLE_OUTCOME = "0123456789abcdef0123456789abcdef";
+const sampledPath = (part: Value): Value =>
+  typeof part === "string" ? part.replace(`/chain-outcomes/${SAMPLE}/`, `/chain-outcomes/${SAMPLE_OUTCOME}/`) : part;
 const sampledAs = (name: string, value: string | number) =>
   INSTANT_PARAMETERS.has(name) && value === SAMPLE ? SAMPLE_INSTANT : value;
 /** One query, its options the first argument. */
@@ -463,7 +470,7 @@ export async function urlsOf(found: FoundKey[]): Promise<Array<{ where: string; 
     for (const key of found) {
       for (const variant of key.variants) {
         requested.length = 0;
-        await getQueryFn({ on401: "throw" })({ queryKey: variant, meta: undefined, signal: new AbortController().signal } as never);
+        await getQueryFn({ on401: "throw" })({ queryKey: variant.map(sampledPath), meta: undefined, signal: new AbortController().signal } as never);
         urls.push({ where: key.where, form: key.form, url: requested[0] });
       }
     }

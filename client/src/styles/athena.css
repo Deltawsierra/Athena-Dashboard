@@ -84,6 +84,7 @@
   --text-primary: 38 74% 23%;
   --text-destructive: var(--destructive);
   --text-sev-critical: var(--sev-critical);
+  --text-sev-info: 36 12% 34%;
   --text-emerald-300: 163 88% 15%;
   --text-emerald-400: 163 90% 18%;
   --text-sky-300: 202 82% 21%;
@@ -135,6 +136,15 @@
   --sev-low: 205 72% 32%;
   --sev-info: 36 12% 36%;
 
+  /* A ring's unfilled part; the fourth and sixth category of a ring; and where a
+     finding stands, in a ring and in its legend. Fills, never text. */
+  --track: 40 20% 30%;
+  --category-4: 210 80% 60%;
+  --category-6: 0 0% 55%;
+  --standing-fixed: 150 60% 55%;
+  --standing-acknowledged: 205 80% 60%;
+  --standing-open: 40 10% 45%;
+
   --chart-1: 38 72% 36%;
   --chart-2: 32 88% 40%;
   --chart-3: 348 78% 46%;
@@ -184,6 +194,7 @@
   --text-primary: 44 82% 60%;
   --text-destructive: 0 84% 67%;
   --text-sev-critical: 352 84% 68%;
+  --text-sev-info: 38 12% 57%;
   --text-emerald-300: 156.2 71.6% 66.9%;
   --text-emerald-400: 158.1 64.4% 51.6%;
   --text-sky-300: 199.4 95.5% 73.9%;
@@ -234,6 +245,15 @@
   --sev-medium: 34 92% 55%;
   --sev-low: 205 75% 58%;
   --sev-info: 38 12% 55%;
+
+  /* A ring's unfilled part; the fourth and sixth category of a ring; and where a
+     finding stands, in a ring and in its legend. Fills, never text. */
+  --track: 40 20% 30%;
+  --category-4: 210 80% 60%;
+  --category-6: 0 0% 55%;
+  --standing-fixed: 150 60% 55%;
+  --standing-acknowledged: 205 80% 60%;
+  --standing-open: 40 10% 45%;
 
   --chart-1: 44 80% 56%;
   --chart-2: 34 92% 58%;

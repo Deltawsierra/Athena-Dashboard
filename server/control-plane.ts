@@ -49,10 +49,12 @@ import https from "node:https";
 import type { LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf, stopSentAgain, tooLargeWords, type AnswerBody } from "./answer-body";
 import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { currentReadSignal } from "./read-deadline";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const URL_ENV = "ATHENA_FAILSAFE_URL";
 const USER_ENV = "ATHENA_FAILSAFE_USER";
@@ -81,6 +83,13 @@ export class ControlPlaneUnavailable extends Error {}
  * token -- which is raised before the request is sent.
  */
 export class ControlPlaneUnanswered extends ControlPlaneUnavailable {}
+
+/** Athena-Backend's answer to `what` was larger than this dashboard reads (server/answer-body.ts): none of it was used. */
+export class ControlPlaneAnswerTooLarge extends ControlPlaneUnavailable {
+  constructor(what: string) {
+    super(tooLargeWords("Athena-Backend", what));
+  }
+}
 
 /**
  * A call that goes as the signed-in person, who has no credential the backend
@@ -131,7 +140,7 @@ function personFailure(cause: unknown): unknown {
 /** The configured backend base URL with any trailing slash removed, or null. */
 export function baseUrl(): string | null {
   const raw = (process.env[URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {
@@ -155,13 +164,49 @@ let tokenInFlight: Promise<string> | null = null;
 /** Bumped by _resetForTests: a token obtained for an earlier generation is not cached. */
 let generation = 0;
 
-/** Quote at most the first `MAX_ERROR_BODY` bytes of a response body. */
+/** Quote at most the first `MAX_ERROR_BODY` characters of a response body: no more than MAX_ERROR_ANSWER_BYTES of it is read. */
 export async function body(response: Response): Promise<string> {
   try {
-    return withoutServiceToken(await response.text()).slice(0, MAX_ERROR_BODY);
+    return withoutServiceToken((await bodyOf(response, MAX_ERROR_ANSWER_BYTES)).text).slice(0, MAX_ERROR_BODY);
   } catch {
     return "";
   }
+}
+
+/**
+ * An answer's body as JSON; null when it is not JSON, or did not arrive whole.
+ * One too large to read is ControlPlaneAnswerTooLarge, never null: `what` it was
+ * the answer to is said with it.
+ */
+export async function jsonOf(response: Response, what = "this request"): Promise<unknown> {
+  let read: AnswerBody;
+  try {
+    read = await bodyOf(response);
+  } catch {
+    return null;
+  }
+  if (read.cut) throw new ControlPlaneAnswerTooLarge(what);
+  try {
+    return JSON.parse(read.text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SAFETY: what a stop's 2xx says, read by `read` -- or, when it was too large to
+ * read, what the same stop sent once more says (server/answer-body.ts
+ * stopSentAgain). When neither tells, what came of the stop is unknown and said
+ * as that: ControlPlaneUnavailable, never a stop taken and never one refused.
+ */
+export async function readStop<T>(first: Response, what: string, again: () => Promise<Response>, read: (response: Response) => Promise<T>): Promise<T> {
+  const { said } = await stopSentAgain(first, {
+    read, again,
+    tooLarge: (cause) => cause instanceof ControlPlaneAnswerTooLarge,
+    unknown: (why) => new ControlPlaneUnavailable(`${tooLargeWords("Athena-Backend", what)}: ${why}. ` +
+      "Whether this stop is in force is not known: read the state again, or send the stop again"),
+  });
+  return said;
 }
 
 /** Answers that carry no body: a Response made with one for them is refused. */
@@ -169,34 +214,35 @@ const NO_BODY = new Set([101, 204, 205, 304]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 /** As fetch follows them. */
 const MAX_REDIRECTS = 20;
-
-/** How long a stop's connection to the addresses held is waited for before the name is looked up again. */
-const STOP_CONNECT_MS = 2_000;
+/** The headers that carry a credential of this server's (call). */
+const CREDENTIAL_HEADERS = ["Authorization", SERVICE_TOKEN_HEADER];
 
 interface StopRequest {
   method: string;
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
-}
-
-/** The connection was never made, so nothing was sent on it. */
-class NeverConnected extends Error {
-  constructor(readonly why: Error) {
-    super(why.message);
-  }
+  /** The body is itself a credential (a sign-in's password, a refresh's token): it is sent to no other origin. */
+  secretBody?: boolean;
 }
 
 /**
- * One request on a connection of its own, answered with its headers. Rejects
- * with NeverConnected when none was made: refused, or, given `connectWithinMs`,
- * not made within it.
+ * Whether a redirect only moves the caller from a host's http to the same
+ * host's https, each on its standard port.
+ *
+ * SAFETY: a backend configured by its http address that sends its callers to
+ * https has always taken a stop there by the service token, and must go on
+ * doing so. It gives nothing away: that host was sent the same credentials a
+ * moment ago, unencrypted, and here its certificate is checked.
  */
-function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefined, connectWithinMs?: number): Promise<Response> {
+function toItsOwnHttps(from: URL, to: URL): boolean {
+  return from.protocol === "http:" && to.protocol === "https:" && from.hostname === to.hostname && from.port === "" && to.port === "";
+}
+
+/** One request on a connection of its own, answered with its headers (dnsCache.byHeldAddress makes it). */
+function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction, connectWithinMs?: number): Promise<Response> {
   const secure = url.protocol === "https:";
   return new Promise<Response>((resolve, reject) => {
-    let connected = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const req = (secure ? https : http).request(url, {
       method: init.method,
       headers: { ...init.headers, ...(init.body !== undefined ? { "Content-Length": Buffer.byteLength(init.body) } : {}) },
@@ -227,17 +273,8 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
         reject(cause);
       }
     });
-    req.on("socket", (socket) => socket.once("connect", () => { connected = true; clearTimeout(timer); }));
-    req.on("error", (cause) => {
-      clearTimeout(timer);
-      reject(connected || init.signal.aborted ? cause : new NeverConnected(cause));
-    });
-    if (connectWithinMs !== undefined) {
-      // Judged after the loop has read what came in: a connection made while the loop was held is not given up on.
-      timer = setTimeout(() => setImmediate(() => {
-        if (!connected) req.destroy(new Error(`no connection was made within ${connectWithinMs / 1000} s`));
-      }), connectWithinMs);
-    }
+    const nothingSent = dnsCache.watchConnection(req, secure, connectWithinMs);
+    req.on("error", (cause) => reject(nothingSent() && !init.signal.aborted ? new dnsCache.NeverConnected(cause) : cause));
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });
@@ -247,37 +284,26 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
  * Send a stop -- or the service account's sign-in or refresh, which a stop may
  * wait on -- and answer as fetch would.
  *
- * SAFETY: the address comes from the cache, so no live getaddrinfo is run for
- * it, and none queues behind a sign-in flood's hashes on the thread pool.
- * fetch looks a name up each time it opens a connection and takes no `lookup`
- * of ours: behind a flood of 48 failed sign-ins a claim's revocation left only
- * once nearly all of them had been hashed.
- *
- * Only when no connection could be made to any address held, or not within
- * STOP_CONNECT_MS -- the backend has moved since they were read; nothing was
- * sent -- is the name looked up live, and the request sent once more: fetch
- * looked it up every time, and without this a stop would be refused where it
- * used to go through.
+ * SAFETY: it goes by the addresses held (dnsCache.byHeldAddress), so no live
+ * getaddrinfo is run for it, and none queues behind a sign-in flood's hashes on
+ * the thread pool. fetch looks a name up each time it opens a connection and
+ * takes no `lookup` of ours: behind a flood of 48 failed sign-ins a claim's
+ * revocation left only once nearly all of them had been hashed.
  *
  * A redirect is followed as fetch follows one: 307 and 308 with the same method
  * and body; 301 and 302 as a GET when the request was a POST, and 303 as a GET;
- * the bearer token not to another origin; to http or https only.
+ * to http or https only. To another origin the request goes without this
+ * server's credentials: fetch held back the bearer token alone, and sent the
+ * service token's header on. A body that is a credential is not sent there at
+ * all -- or a stop refused there for want of the token would next have had the
+ * service account's password posted to the same place. A host's own https is
+ * not another address (toItsOwnHttps).
  */
 async function sendStop(target: string, init: StopRequest): Promise<Response> {
   let url = new URL(target);
   let request = init;
   for (let hops = 0; ; hops += 1) {
-    let response: Response;
-    try {
-      response = await sendOnce(url, request, dnsCache.lookup, STOP_CONNECT_MS);
-    } catch (cause) {
-      if (!(cause instanceof NeverConnected)) throw cause;
-      try {
-        response = await sendOnce(url, request, undefined);
-      } catch (again) {
-        throw again instanceof NeverConnected ? again.why : again;
-      }
-    }
+    const response = await dnsCache.byHeldAddress(url, (lookup, connectWithinMs) => sendOnce(url, request, lookup, connectWithinMs));
     const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
     if (location === null) return response;
     void response.body?.cancel().catch(() => undefined);
@@ -287,7 +313,16 @@ async function sendStop(target: string, init: StopRequest): Promise<Response> {
     const asGet = response.status === 303 ? request.method !== "GET" && request.method !== "HEAD"
       : (response.status === 301 || response.status === 302) && request.method === "POST";
     const headers = { ...request.headers };
-    if (next.origin !== url.origin) delete headers.Authorization;
+    if (next.origin !== url.origin && !toItsOwnHttps(url, next)) {
+      const instead = `set ${URL_ENV} to the address the backend itself answers at`;
+      if (request.secretBody && !asGet) {
+        throw new Error(`it answered ${response.status}, to another address, ${next.origin}, where the service credential is not sent; ${instead}`);
+      }
+      if (CREDENTIAL_HEADERS.some((name) => name in headers)) {
+        console.warn(`[control-plane] ${url.origin} sent a stop on to another address, ${next.origin}: it goes there without this server's credentials, and may be refused; ${instead}`);
+      }
+      for (const name of CREDENTIAL_HEADERS) delete headers[name];
+    }
     if (asGet) delete headers["Content-Type"];
     request = { ...request, headers, ...(asGet ? { method: "GET", body: undefined } : {}) };
     url = next;
@@ -355,6 +390,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh }),
+        secretBody: true,
         signal: controller.signal,
       });
     } catch (cause) {
@@ -364,7 +400,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
     if (!response.ok) {
       throw new ControlPlaneUnavailable(`the Athena control plane answered ${response.status} to the refresh: ${await body(response)}`);
     }
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const payload = (await jsonOf(response, "the refresh")) as Record<string, unknown> | null;
     const access = payload && typeof payload.access === "string" && payload.access ? payload.access : null;
     if (!access) {
       throw new ControlPlaneUnavailable("the Athena control plane's refresh returned no access token");
@@ -395,6 +431,7 @@ async function signIn(base: string): Promise<Tokens> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
+        secretBody: true,
         signal: controller.signal,
       });
     } catch (cause) {
@@ -411,7 +448,7 @@ async function signIn(base: string): Promise<Tokens> {
         `the Athena control plane answered ${response.status} when obtaining a token: ${await body(response)}`,
       );
     }
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const payload = (await jsonOf(response, "the sign-in")) as Record<string, unknown> | null;
     const access = payload && typeof payload.access === "string" ? payload.access : null;
     if (!access) {
       throw new ControlPlaneUnavailable("the Athena control plane returned no access token");

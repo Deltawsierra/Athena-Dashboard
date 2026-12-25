@@ -72,7 +72,7 @@ import SampleDataNotice from "@/components/SampleDataNotice";
 import mythosGlyph from "@assets/mythos/mark-glyph.webp";
 import PageHero from "@/components/mythos/PageHero";
 import { Divider, RingFrame } from "@/components/mythos/Ornament";
-import StatCard from "@/components/mythos/StatCard";
+import StatCard, { type Accent } from "@/components/mythos/StatCard";
 import {
   BACKEND_FINDINGS_COUNT_UNREAD, BACKEND_FINDINGS_LABEL, BACKEND_FINDINGS_UNREAD, ENGINE_LIST_UNREAD, ENGINE_LIVE_LABEL,
   ENGINE_NOT_CONFIGURED, OVERVIEW_RECORD_SOURCES, OVERVIEW_SOURCES, OWN_FINDINGS_LABEL, OWN_FINDINGS_SUBLABEL, OWN_FINDINGS_UNREAD,
@@ -101,7 +101,7 @@ export interface OverviewMetric {
   value: string | number;
   sublabel?: string;
   icon: LucideIcon;
-  accent?: string;
+  accent?: Accent;
   delta?: { value: string; direction: "up" | "down"; good?: boolean; note?: string };
 }
 
@@ -307,7 +307,7 @@ function useLiveOverview(): OverviewModel {
               : "")
           : summary.state === "error" ? "Could not load findings" : "Across every engagement",
       icon: AlertTriangle,
-      accent: "var(--sev-high)",
+      accent: "high",
     },
     {
       key: "decisions",
@@ -345,7 +345,7 @@ function useLiveOverview(): OverviewModel {
   })();
   const ownFindings: OverviewMetric = {
     key: "own-findings", label: OWN_FINDINGS_LABEL, value: figure(summary, (s) => s.open.total),
-    sublabel: summary.state === "error" ? `${OWN_FINDINGS_UNREAD}: ${summary.message}` : OWN_FINDINGS_SUBLABEL, icon: AlertTriangle, accent: "var(--sev-high)",
+    sublabel: summary.state === "error" ? `${OWN_FINDINGS_UNREAD}: ${summary.message}` : OWN_FINDINGS_SUBLABEL, icon: AlertTriangle, accent: "high",
   };
   const engineLive: OverviewMetric = (() => {
     if (engineRuns.state !== "ready") {
@@ -603,7 +603,7 @@ function RiskRing({ pct, label }: { pct: number; label: string }) {
   return (
     <div className="relative mx-auto" style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(40 20% 30% / 0.35)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(var(--track) / 0.35)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
