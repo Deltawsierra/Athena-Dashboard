@@ -8690,6 +8690,13 @@ export function registerRoutes(app: Express): void {
     });
   }));
 
+  /**
+   * A person's say on a finding of this dashboard's own ledger: open, acknowledged or
+   * accepted, who owns it, and a note. No screen calls it since the page that did went
+   * (28465e8). It is kept because an API key may: a key reaches every route its maker
+   * may use, and this is the one that sets any of these. What it sets is still read: the
+   * Risks page shows it and exports it.
+   */
   const findingPatchSchema = z.object({
     // `fixed` is deliberately absent. A caller who sends it gets the sentence
     // below rather than a silent rejection, because the reason is the point.
