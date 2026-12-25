@@ -7530,7 +7530,8 @@ export function registerRoutes(app: Express): void {
   // `paused` is forwarded only when the caller names it. Absent, the backend keeps
   // whatever pause its locked row holds; defaulting it to false here lifted a
   // pause an operator committed after this page loaded, on the next Recompute.
-  const recomputeSchema = z.object({ paused: z.boolean().optional() });
+  // `reason`: why a pause is lifted, or anything else a caller says of it. Kept in the log here; the backend's route takes none.
+  const recomputeSchema = z.object({ paused: z.boolean().optional(), reason: z.string().trim().min(1).max(500).optional() });
 
   /** A row of what became of a press the backend answered as owed. Never awaited: no pause waits on the log. */
   const recordPause = async (action: "pause_owed" | "pause_in_force" | "pause_not_in_force" | "pause_refused", owed: OwedPauseView, who: Who): Promise<void> => {
@@ -7562,7 +7563,7 @@ export function registerRoutes(app: Express): void {
   });
 
   app.post("/api/assurance/deployments/:uuid/recompute", requireAdmin, asyncHandler(async (req, res) => {
-    const { paused } = recomputeSchema.parse(req.body ?? {});
+    const { paused, reason } = recomputeSchema.parse(req.body ?? {});
     const pressedAt = new Date();
     const who = actor(req);
     let result;
@@ -7594,7 +7595,7 @@ export function registerRoutes(app: Express): void {
       action: "recomputed",
       entityType: "assurance_deployment",
       entityId: req.params.uuid,
-      details: { decision: result.decision, paused: paused ?? null },
+      details: { decision: result.decision, paused: paused ?? null, ...(reason !== undefined ? { reason } : {}) },
       ...actor(req),
     });
     res.json({ decision: result.decision, decisionLabel: result.decisionLabel });

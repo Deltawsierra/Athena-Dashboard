@@ -32,6 +32,7 @@ const PAUSED: Said = { status: 200, body: { decision: "paused", decision_label: 
 async function backendStandIn() {
   const sent: Array<{ deployment: string; paused: unknown; at: number; token: unknown; connection: number | undefined }> = [];
   const says = new Map<string, Said[]>();
+  const bodies: unknown[] = [];
   const lifts = { answer: { status: 200, body: { decision: "ready", decision_label: "Ready" } } as Exclude<Said, string> };
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -44,6 +45,7 @@ async function backendStandIn() {
         return;
       }
       const { paused } = JSON.parse(raw) as { paused?: unknown };
+      bodies.push(JSON.parse(raw));
       sent.push({ deployment, paused, at: performance.now(), token: req.headers["x-failsafe-service-token"], connection: req.socket.remotePort });
       const answers = says.get(deployment) ?? [PAUSED];
       const answer = paused === false ? lifts.answer : answers.length > 1 ? answers.shift()! : answers[0];
@@ -55,7 +57,7 @@ async function backendStandIn() {
   });
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   return {
-    sent, says, lifts, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    sent, says, lifts, bodies, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     of: (deployment: string) => sent.filter((one) => one.deployment === deployment),
     close: async () => { server.closeAllConnections(); await new Promise<void>((done) => server.close(() => done())); },
   };
@@ -215,6 +217,21 @@ describe("a pause the backend answers as owed", () => {
     const after = pauses();
     await new Promise((r) => setTimeout(r, 1_500));
     expect(pauses()).toBe(after);
+  });
+});
+
+describe("a lift", () => {
+  it("keeps the reason given for it in this console's log, and sends the backend's route what it takes", async () => {
+    await signInToBackend(admin);
+    const deployment = deploymentSaying(PAUSED);
+    const lift = (reason?: unknown) => admin.post(`/api/assurance/deployments/${deployment}/recompute`).send({ paused: false, reason });
+    expect((await lift("The fix is in.")).status).toBe(200);
+    expect((await logged(deployment)).at(-1)).toMatchObject({ action: "recomputed", details: { paused: false, reason: "The fix is in." } });
+    expect(backend.bodies.at(-1)).toEqual({ paused: false });
+    // Without one, as every caller of the route has lifted until now.
+    expect((await lift()).status).toBe(200);
+    expect((await logged(deployment)).at(-1)!.details).not.toHaveProperty("reason");
+    for (const none of ["", "   ", 7]) expect((await lift(none)).status, JSON.stringify(none)).toBe(400);
   });
 });
 

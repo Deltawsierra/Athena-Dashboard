@@ -83,6 +83,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
+import DeploymentPause from "@/components/DeploymentPause";
 import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
@@ -8824,6 +8825,18 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                         </button>
                       )}
                     </div>
+
+                    {/* Its pause, beside the decision a pause sets. */}
+                    {!isCollapsed && (
+                      <DeploymentPause
+                        uuid={d.uuid}
+                        name={d.name}
+                        decision={d.decision}
+                        readAt={deploymentsQ.dataUpdatedAt}
+                        admin={admin}
+                        onChanged={() => invalidateAssuranceComputed(d.uuid)}
+                      />
+                    )}
 
                     {!isCollapsed && (
                       <div className="mt-4 space-y-5">
