@@ -129,6 +129,7 @@ jobs:
           tests/a-redirect-to-another-address-is-given-none-of-this-servers-credentials.test.ts
           tests/a-failsafe-stop-goes-on-no-connection-the-control-plane-is-closing.test.ts
           tests/an-owed-pause-is-sent-again-until-an-answer-says-it-is-in-force.test.ts
+          tests/an-owed-pause-outlives-the-console-that-was-asked-for-it.test.ts
           tests/a-stop-is-mirrored-to-the-backend-record-after-its-answer.test.ts
           tests/two-writes-to-a-scan-row-never-drop-each-others-findings.test.ts
           tests/a-test-row-is-changed-from-the-row-as-it-lands-on-both-storage-backends.test.ts
