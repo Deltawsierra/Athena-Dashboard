@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, apiFetch, throwIfResNotOk } from "@/lib/queryClient";
 import type { AIControlSetting } from "@shared/schema";
-import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
+import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS } from "@shared/ai-systems";
 import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
 
@@ -762,8 +762,8 @@ export default function AIControlPanel() {
                     <Input
                       id="max-tests"
                       type="number"
-                      min={1}
-                      max={20}
+                      min={MIN_CONCURRENT_TESTS}
+                      max={MAX_CONCURRENT_TESTS}
                       value={settings?.maxConcurrentTests ?? ""}
                       onChange={(e) => handleUpdateMaxTests(parseInt(e.target.value))}
                       disabled={!known || isEmergency || updateMutation.isPending}

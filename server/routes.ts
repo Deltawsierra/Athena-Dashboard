@@ -28,7 +28,7 @@ import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
-import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, systemOfScan } from "@shared/ai-systems";
+import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
 import { isEngineInternal } from "@shared/engine-internal";
 import {
   ADOPTION_KEYS, BACKEND_RECORD_KEYS, NOT_KNOWN_KEY, NOT_KNOWN_STATUS, backendEngagementIdOf, backendScanIdOf, engineRunIdOf, engineStopIdOf,
@@ -1843,7 +1843,7 @@ function editOnto(row: Test, edit: Partial<InsertTest>): Partial<InsertTest> {
  */
 const updateAIControlSettingSchema = insertAIControlSettingSchema
   .omit({ overrideMode: true, autoShutdownThreshold: true })
-  .extend({ maxConcurrentTests: z.number().int().min(1).max(1000) })
+  .extend({ maxConcurrentTests: z.number().int().min(MIN_CONCURRENT_TESTS).max(MAX_CONCURRENT_TESTS) })
   .partial();
 
 const UNENFORCED_AI_CONTROL_FIELDS = ["overrideMode", "autoShutdownThreshold"] as const;
