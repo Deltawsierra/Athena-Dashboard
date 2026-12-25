@@ -111,7 +111,21 @@ async function boot({ serviceToken = true, backend = BACKEND_NAME, engineAt = EN
   await (await import("../server/engine")).primeNow();
 }
 
+/**
+ * The timers the consoles of a case start. Every console here lives in this one
+ * process, and each looks its engine's name up again in the background every
+ * 30 s: without this, one started for an earlier case did so in the middle of a
+ * later one, and was counted as a lookup of the stop that case presses.
+ */
+const timers: ReturnType<typeof setInterval>[] = [];
+
 beforeEach(() => {
+  const start = globalThis.setInterval;
+  vi.spyOn(globalThis, "setInterval").mockImplementation(((...of: Parameters<typeof setInterval>) => {
+    const timer = start(...of);
+    timers.push(timer);
+    return timer;
+  }) as typeof setInterval);
   resolver.names.clear();
   resolver.names.set(BACKEND_NAME, ["127.0.0.1"]);
   resolver.names.set(ENGINE_NAME, ["127.0.0.1"]);
@@ -119,6 +133,8 @@ beforeEach(() => {
   resolver.asked.length = 0;
 });
 afterEach(async () => {
+  vi.mocked(globalThis.setInterval).mockRestore();
+  for (const timer of timers.splice(0)) clearInterval(timer);
   dashboard?.closeAllConnections();
   await new Promise<void>((done) => dashboard.close(() => done()));
   await plane?.close();
