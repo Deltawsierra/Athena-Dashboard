@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { noStopCanBeSent } from "@/lib/engineRuns";
+import { alikeWords, whichOnes, type Deletable, type WhichOne } from "@/lib/whichOne";
 import type { Client, Test, Document } from "@shared/schema";
 import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
@@ -24,9 +25,31 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** The words that tell one item from another of its kind: the same on its row and in the confirmation. */
+function Which({ type, which, confirming = false }: { type: Deletable; which: WhichOne; confirming?: boolean }) {
+  const alike = alikeWords(type, which.alike);
+  return (
+    <>
+      <ul className="text-sm text-muted-foreground">
+        {which.lines.map(([label, value]) => (
+          <li key={label} className="[overflow-wrap:anywhere]" data-testid="which-one">
+            {label} <span className="text-foreground">{value}</span>
+          </li>
+        ))}
+      </ul>
+      {alike !== null && (
+        <p className="mt-1 text-sm text-amber-400" data-testid="reads-alike">
+          {alike}{confirming ? " Check the id before deleting." : ""}
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function DeletionManagement() {
   const { toast } = useToast();
-  const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
+  // What was picked is kept as it read when it was: a list read again behind the confirmation changes none of its words.
+  const [deleteTarget, setDeleteTarget] = useState<{ type: Deletable; id: string; which: WhichOne } | null>(null);
 
   const clientsQ = useQuery<Client[]>({ queryKey: ["/api/clients"] });
   const testsQ = useQuery<Test[]>({ queryKey: ["/api/tests"] });
@@ -87,17 +110,15 @@ export default function DeletionManagement() {
     },
   });
 
-  const handleDelete = (type: string, id: string, name: string) => {
-    setDeleteTarget({ type, id, name });
-  };
-
   const confirmDelete = () => {
     if (deleteTarget) {
       deleteMutation.mutate({ type: deleteTarget.type, id: deleteTarget.id, force: noStopScans.length > 0 });
     }
   };
 
-  const categories = [
+  const categories: Array<{
+    title: string; icon: typeof Users; type: Deletable; items: Array<Client | Test | Document>; query: typeof clientsQ | typeof testsQ | typeof documentsQ; color: string;
+  }> = [
     {
       title: "Clients",
       icon: Users,
@@ -105,8 +126,6 @@ export default function DeletionManagement() {
       items: clients,
       query: clientsQ,
       color: "text-primary",
-      getName: (item: any) => item.name,
-      getDescription: (item: any) => item.company,
     },
     {
       title: "Tests",
@@ -115,8 +134,6 @@ export default function DeletionManagement() {
       items: tests,
       query: testsQ,
       color: "text-violet-400",
-      getName: (item: any) => item.testType,
-      getDescription: (item: any) => item.status,
     },
     {
       title: "Documents",
@@ -125,8 +142,6 @@ export default function DeletionManagement() {
       items: documents,
       query: documentsQ,
       color: "text-primary",
-      getName: (item: any) => item.title,
-      getDescription: (item: any) => item.documentType,
     },
   ];
 
@@ -181,6 +196,7 @@ export default function DeletionManagement() {
         <div className="grid gap-6 md:grid-cols-3">
           {categories.map((category, index) => {
             const Icon = category.icon;
+            const which = whichOnes(category.type, category.items, clientsQ.data ?? null);
             return (
               <AnimatedContainer key={category.type} direction="up" delay={0.2 + index * 0.1}>
                 <GlassCard>
@@ -202,7 +218,9 @@ export default function DeletionManagement() {
                           No {category.title.toLowerCase()} to delete
                         </p>
                       ) : (
-                        category.items.map((item: any) => (
+                        category.items.map((item) => {
+                          const one = which.get(item.id)!;
+                          return (
                           <motion.div
                             key={item.id}
                             initial={{ opacity: 0, x: -10 }}
@@ -211,23 +229,21 @@ export default function DeletionManagement() {
                             data-testid={`item-${category.type}-${item.id}`}
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium break-words">{category.getName(item)}</p>
-                              <p className="text-sm text-muted-foreground break-words">
-                                {category.getDescription(item)}
-                              </p>
+                              <p className="font-medium break-words">{one.name}</p>
+                              <Which type={category.type} which={one} />
                             </div>
                             <Button
                               variant="destructive"
                               size="icon"
-                              onClick={() =>
-                                handleDelete(category.type, item.id, category.getName(item))
-                              }
+                              aria-label={`Delete ${one.name}, id ${one.id}`}
+                              onClick={() => setDeleteTarget({ type: category.type, id: item.id, which: one })}
                               data-testid={`button-delete-${category.type}-${item.id}`}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
                           </motion.div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </CardContent>
@@ -285,9 +301,18 @@ export default function DeletionManagement() {
                 <AlertTriangle className="w-5 h-5" />
                 Confirm Permanent Deletion
               </AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to permanently delete <strong>{deleteTarget?.name}</strong>?
-                This action cannot be undone and all associated data will be lost.
+              <AlertDialogDescription asChild>
+                <div>
+                <p>
+                  Are you sure you want to permanently delete <strong>{deleteTarget?.which.name}</strong>?
+                  This action cannot be undone and all associated data will be lost.
+                </p>
+                {deleteTarget !== null && (
+                  <div className="my-3 rounded-lg border p-3" data-testid="deleting-which">
+                    <p className="font-medium break-words text-foreground">{deleteTarget.which.name}</p>
+                    <Which type={deleteTarget.type} which={deleteTarget.which} confirming />
+                  </div>
+                )}
                 {noStopScans.length > 0 && (
                   <span className="mt-2 block text-destructive" data-testid="text-delete-no-stop">
                     {noStopScans.length === 1 ? "A scan" : `${noStopScans.length} scans`} this deletes (
@@ -300,6 +325,7 @@ export default function DeletionManagement() {
                     {noStopScans.length === 1 ? "it" : "them"}.
                   </span>
                 )}
+                </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
