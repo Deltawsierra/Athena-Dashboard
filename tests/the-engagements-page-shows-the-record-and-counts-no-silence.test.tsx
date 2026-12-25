@@ -180,14 +180,17 @@ async function signSessionIn(): Promise<void> {
   expect(signedIn.status).toBe(200);
 }
 
-/** Every request the screen sends goes to the real routes, as the signed-in admin. */
-function realRoutes(): string[] {
+/** Every request the screen sends goes to the real routes, as the signed-in admin; `answers` holds each one's answer, by request. */
+function realRoutes(answers = new Map<string, Promise<Response>>()): string[] {
   const outbound = globalThis.fetch;
   const sent: string[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (!String(url).startsWith("/")) return outbound(url, init);
-    sent.push(`${init?.method ?? "GET"} ${url}`);
-    return outbound(`${base}${url}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), Cookie: session } });
+    const request = `${init?.method ?? "GET"} ${url}`;
+    sent.push(request);
+    const answer = outbound(`${base}${url}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), Cookie: session } });
+    answers.set(request, answer);
+    return answer;
   });
   return sent;
 }
@@ -385,11 +388,17 @@ describe("the record's links", () => {
     const synced = await agent.post("/api/record/adopt");
     const adopted = (synced.body.adopted as Array<{ testId: string; backendScanId: string }>).find((one) => one.backendScanId === scan.uuid);
     expect(adopted).toBeDefined();
-    const sent = realRoutes();
+    const answers = new Map<string, Promise<Response>>();
+    const sent = realRoutes(answers);
     window.history.pushState({}, "", `/athena?test=${adopted!.testId}`);
     render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
+    // The page asks for the scan the link names as soon as it is drawn: one that never opens it fails here.
+    const read = `GET /api/scans/${adopted!.testId}`;
+    await waitFor(() => expect(sent).toContain(read));
+    // What it draws waits on the server's answer, which reads the engine and the backend first. The
+    // answer is waited for itself, however long a busy machine takes (the test's own limit bounds it).
+    expect((await answers.get(read)!).status).toBe(200);
     await waitFor(() => expect(screen.getByTestId("text-state").textContent).toMatch(/running/i));
-    expect(sent).toContain(`GET /api/scans/${adopted!.testId}`);
     expect(sent.filter((one) => one.startsWith("POST /api/scans") && !one.endsWith("/abort"))).toEqual([]);
   });
 });
