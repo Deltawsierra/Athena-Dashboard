@@ -265,7 +265,7 @@ describe("the Engagements page reads the record as the person", () => {
 
     // The client it is linked to, its status word and its window, from the record.
     expect(within(card).getByTestId("text-engagement-client").textContent).toContain(clientName);
-    expect(within(card).getByTestId("text-engagement-window").textContent).toMatch(/^\d+ days remaining$/);
+    expect(within(card).getByTestId("text-engagement-window").textContent).toMatch(/^\d+ days remaining, until \d.*\d/);
     expect(within(card).getByTestId("text-engagement-scope").textContent).toContain("acme.example");
 
     // Counts from the rows: four scans, by the backend's status words; one verdict label.

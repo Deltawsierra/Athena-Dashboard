@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
+import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
 import { login } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
@@ -77,6 +78,8 @@ export default function Login({ onAuthenticated }: LoginProps) {
           <div className="athena-meander w-32 mx-auto mb-3" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">Cybersecurity Intelligence Platform</p>
         </div>
+
+        <StoreNotice signedIn={false} className="mb-6 rounded-lg border px-3" />
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (

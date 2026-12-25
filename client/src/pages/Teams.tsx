@@ -456,7 +456,7 @@ export default function Teams() {
       <Divider variant="laurel" className="mt-5" />
 
       {/* stats -- live from the user directory */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard label="Total Members" value={tally(users.length)} icon={Users}
           sublabel={usersFailed ? "Could not load team members" : `Across ${roles.length} role${roles.length === 1 ? "" : "s"}`} />
         <StatCard label="Active Members" value={tally(active)} icon={UserCheck} sublabel="Can sign in and act" />
@@ -464,7 +464,7 @@ export default function Teams() {
         <StatCard label="Inactive" value={tally(users.length - active)} icon={UserCog} sublabel="Access suspended" />
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 min-[1504px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <GlassCard hover={false} bodyClassName="p-0">
             <div className="flex flex-wrap items-center gap-3 border-b border-border/50 px-4 py-3">

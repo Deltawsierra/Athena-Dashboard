@@ -19,10 +19,11 @@ import { cn } from "@/lib/utils";
 /** How long an end that needs nobody is still said. */
 const SAID_MS = 60_000;
 
-/** A time of day, as this browser writes it; the words when there is none to write. */
+/** A time as this browser writes it, with its day when that is not today; the words when there is none to write. */
 export function timeOf(iso: string | null): string {
-  const at = iso === null ? Number.NaN : Date.parse(iso);
-  return Number.isNaN(at) ? "a time not given" : new Date(at).toLocaleTimeString();
+  const at = new Date(iso ?? Number.NaN);
+  if (Number.isNaN(at.getTime())) return "a time not given";
+  return at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString() : at.toLocaleString();
 }
 
 /** Its name, when a page has read the deployments; else what it is known by. */

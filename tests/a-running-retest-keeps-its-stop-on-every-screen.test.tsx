@@ -153,7 +153,7 @@ describe("the retest panel", () => {
       return ok({});
     }));
     render(<QueryClientProvider client={queryClient}><RetestPanel testId="t1" /></QueryClientProvider>);
-    const note = await screen.findByTestId("text-verdict-despite-stop-7", {}, { timeout: 5_000 });
+    const note = await screen.findByTestId("text-verdict-despite-stop-7");
     expect(note.textContent).toMatch(/Completed despite a stop request/);
   });
 });

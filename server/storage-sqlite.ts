@@ -1,13 +1,15 @@
 import { db, sqlite } from "./db-sqlite";
 import * as schema from "@shared/schema";
-import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
 import crypto from "crypto";
 import { randomUUID } from "crypto";
 import { isDeepStrictEqual } from "util";
 import { DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
 import { ratingOf } from "@shared/latest-scans";
 import { flagFromColumn } from "@shared/kill-switch-flag";
-import { DuplicateBackendScan, DuplicateRetestCheck, type CollectWatchEnd, type IStorage, type RetestFiling, type RetestWatchEnd } from "./storage";
+import {
+  DuplicateBackendScan, DuplicateRetestCheck, joinedOwedPause, type CollectWatchEnd, type IStorage, type OwedPauseNote, type RetestFiling, type RetestWatchEnd,
+} from "./storage";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { backendScanIdOf } from "@shared/engine-record";
 import { hashPassword, verifyPassword, dummyVerify } from "./password";
@@ -19,7 +21,7 @@ import type {
   Site, InsertSite,
   Test, InsertTest, NewTest,
   Finding, InsertFinding,
-  FindingSighting, FindingCheck, RetestWatch, CollectWatch,
+  FindingSighting, FindingCheck, RetestWatch, CollectWatch, OwedPauseRow,
   Document, InsertDocument,
   ActivityLog, InsertActivityLog,
   AIHealthMetric, InsertAIHealthMetric, BenchmarkReading,
@@ -149,12 +151,19 @@ export class SqliteStorage implements StoreCalls {
       // the old password stood again, and this sign-in's session held the
       // account's current stamp. A sign-in whose hash was replaced under it
       // verified a password the account no longer has, and is refused.
-      const written = db
-        .update(schema.users)
-        .set({ password: rehashed })
-        .where(and(eq(schema.users.id, user.id), eq(schema.users.password, user.password)))
-        .run();
-      if (written.changes === 0) {
+      let written = 0;
+      try {
+        written = db
+          .update(schema.users)
+          .set({ password: rehashed })
+          .where(and(eq(schema.users.id, user.id), eq(schema.users.password, user.password)))
+          .run().changes;
+      } catch (cause) {
+        // SAFETY: a full disk keeps the hash that is there, and refuses nobody whose password is right against it (read
+        // below): the next sign-in rehashes. A lock is waited out, as every write's is (withBusyRetry).
+        if (isBusy(cause)) throw cause;
+      }
+      if (written === 0) {
         // Replaced under it: by another sign-in's rehash of this same password
         // (the password is still the account's), or by a change (it is not). The
         // hash in force decides, as a sign-in would (#65 review round 4, F3).
@@ -493,6 +502,34 @@ export class SqliteStorage implements StoreCalls {
     return db.update(schema.collectWatches).set(end)
       .where(and(eq(schema.collectWatches.backendScanId, backendScanId), eq(schema.collectWatches.state, "running")))
       .run().changes === 1;
+  }
+
+  async saveOwedPause(row: OwedPauseRow): Promise<OwedPauseRow> {
+    // One IMMEDIATE transaction: a press another console kept a moment ago is joined, never written over.
+    const run = sqlite.transaction((): OwedPauseRow => {
+      const kept = this.owedPause(row.deploymentUuid);
+      const saved = kept === undefined ? row : joinedOwedPause(kept, row);
+      db.insert(schema.owedPauses).values(saved).onConflictDoUpdate({ target: schema.owedPauses.deploymentUuid, set: saved }).run();
+      return saved;
+    });
+    return run.immediate();
+  }
+  async getOwedPauses(): Promise<OwedPauseRow[]> {
+    return db.select().from(schema.owedPauses).where(eq(schema.owedPauses.state, "owed")).all();
+  }
+  async noteOwedPause(deploymentUuid: string, note: OwedPauseNote): Promise<OwedPauseRow | undefined> {
+    db.update(schema.owedPauses).set({ ...note, timesSent: sql`max(${schema.owedPauses.timesSent}, ${note.timesSent})` })
+      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"))).run();
+    return this.owedPause(deploymentUuid);
+  }
+  async endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean> {
+    // The claim: the UPDATE that moves it off `owed` takes the write lock; a second console on this file finds it ended.
+    return db.update(schema.owedPauses).set({ state, endedAt: at })
+      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"), lte(schema.owedPauses.firstPressedAt, at)))
+      .run().changes === 1;
+  }
+  private owedPause(deploymentUuid: string): OwedPauseRow | undefined {
+    return db.select().from(schema.owedPauses).where(eq(schema.owedPauses.deploymentUuid, deploymentUuid)).get();
   }
 
   async updateFinding(id: string, patch: Partial<Finding>): Promise<Finding | undefined> {

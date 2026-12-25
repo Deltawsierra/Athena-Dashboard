@@ -42,7 +42,9 @@ let exits: ReturnType<typeof vi.spyOn>;
 
 function get(url: string, host?: string): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
-    const req = http.get(`${base}${url}`, { headers: host ? { Host: host } : {} }, (res) => {
+    // A connection of its own: the server runs in this process, and a bundling that holds the loop past the server's
+    // keep-alive time has it close a kept one just as the next request is written to it.
+    const req = http.get(`${base}${url}`, { agent: false, headers: host ? { Host: host } : {} }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk) => { body += chunk; });

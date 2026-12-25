@@ -119,6 +119,27 @@ worker ("Timeout calling onTaskUpdate") with every test passed. The lock holds 2
 which guards against the re-entry; `tests/a-state-pseudo-class-is-matched-without-re-entering-the-matcher.test.tsx`
 fails if it returns.
 
+The server never waits for what it writes to its output, and no output can end
+it. A terminal held with Ctrl-S, a pipe nobody reads, a log file on a full disk or
+a reader that has ended costs lines, never a request or a stop: 256 KiB of each
+stream is kept, what does not fit is dropped, and `[output] N lines were not
+written here` says how many once there is room (`server/output.ts`). A stream that
+is held keeps one thread of the pool, so leave `UV_THREADPOOL_SIZE` well above 2 if
+you set it (this server's own is 16). The desktop app runs the server in its own
+process, so the same holds of what it was started with.
+
+A full disk keeps nobody from a Stop. When the database takes no more writes, the
+server goes on: accounts are read and passwords checked as ever, sessions are in
+memory, and every Stop, pause and kill switch is sent. Nothing else is kept: the
+log says `[store] Nothing is being saved` and why, every page and the sign-in page
+say the same, and `GET /health` answers `{"status":"degraded","store":{...}}`. It
+still answers 200, because a server started again for it would lose the sessions
+and a kill switch engaged since. A server started on a full disk opens the database
+for itself alone, which needs no file beside it, and as usual again within about ten
+seconds of there being room. Where the accounts cannot be read at all, nobody signs
+in, and the answer names what still stops without the console: the `mythos-failsafe`
+CLI, and the engine's own key.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |
@@ -142,6 +163,8 @@ fails if it returns.
 | `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
+| `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
+| `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads that one list. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
 Database location, in order: `ATHENA_DB_PATH`, then `ATHENA_USER_DATA/athena.db`,
@@ -173,7 +196,8 @@ every affected panel carries the label "Sample data — not from your
 environment". The sample figures live only in `client/src/sample/`; pages reach
 them through `@/sample`, whose accessors refuse when sample mode is off. Of the
 authority screens, the reach map and the chains screen (one observed effect and
-the chains that cite it) draw their sample in place of a deployment's records.
+the chains that cite it) draw their sample in place of a deployment's records, and
+the Re-approvals screen draws three sample entries.
 
 ### Seeded sample rows (demo installs only)
 
@@ -302,9 +326,10 @@ interval, until an answer says the deployment is paused, the backend refuses it,
 or a person lifts it (`server/owed-pauses.ts`). The press is answered 503 with
 `reason: "pause_owed"`, never as paused; every page says "Not paused yet, sending
 again" with how often it was sent and since when
-(`GET /api/assurance/owed-pauses`). It is kept in memory: a server that is
-stopped sends it no more, and the press stays in the activity log as
-`pause_owed` with no `pause_in_force` after it.
+(`GET /api/assurance/owed-pauses`). It is kept in the store (`owed_pauses`), so a
+server that restarts goes on sending it, as the press it was: one `pause_owed` row
+in the activity log, and one for what became of it. No press and no send waits for
+the store.
 
 Tests: `tests/a-stop-presents-the-service-token-and-waits-on-no-sign-in.test.ts`
 (a pause, a stand-down, a pause's signature and a deployment pause each reach
@@ -1346,6 +1371,37 @@ starts again. Tests:
 (against answers the engine sent at 79ba4af,
 `tests/fixtures/engine-idempotency/`) and
 `tests/a-press-keeps-its-key-only-while-its-outcome-is-unknown.test.ts`.
+
+### Re-approvals: the approvals a stop cancelled
+
+A pause, a stand-down or a terminate cancels every approval granted before it, and a resume
+revives none. `/authority/reapprovals` lists what a stop cancelled, as the action gate
+(Achilles) serves it at `GET /action-gate/reapprovals`, for each approver to sign again. It
+approves nothing and offers no way to. An administrator reads it; it needs no deployment and
+no sign-in to Athena-Backend.
+
+- **Straight from the gate** (`server/action-gate.ts`, `GET /api/action-gate/reapprovals`),
+  with the gate's `reviewer` key: one GET, on a connection of its own and never more than one,
+  5 s in all, 1 MB at most, no redirect and no retry. Presses made while a read is open share
+  it. It is read on opening and on "Read again"; nothing polls and nothing is stored.
+- **On no stop's path.** No file a stop goes through imports it, and a pause, a scan's Stop
+  and the kill switch each go at once while the gate never answers, or while its name is
+  never looked up. The Failsafe console links to the list and reads nothing of it.
+- **Not known is never none.** "The gate lists no approval" is said only when the gate's
+  `total` is 0. An entry the gate could not read in full is listed as not known, and counted
+  over the total, which can be more than the 500 it sends. Rows it could not read (no
+  total), a key it refused, a gate that does not serve the list, one that could not be
+  reached, one that did not answer in time and an answer longer than is read each have their
+  own words. Late is not down: with several readers at once a gate can take longer than 5 s,
+  and the screen says to read it again.
+- **What it cannot show.** A cancelled approval stays listed after it is signed again, until
+  it expires, is spent or is revoked. One nobody had presented to the gate before the stop is
+  cancelled too, and is not listed. A gate that keeps its rows in memory lists nothing from
+  before it last started, and says so.
+
+Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-administrator.test.ts`,
+`tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
+`tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
 ## Known gaps
 

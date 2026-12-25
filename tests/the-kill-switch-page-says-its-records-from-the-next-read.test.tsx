@@ -114,7 +114,7 @@ describe("the AI Control page says what the kill switch's records came to, from 
       { ...ENGAGED, killSwitchRecordsBeingWritten: 1 },
       { ...ENGAGED, writeFailures: ["the record of the stop sent to run r9 could not be written: disk full"] },
     ]);
-    await waitFor(() => expect(text("text-kill-switch-write-failures")).toMatch(/run r9 could not be written: disk full/), { timeout: 5_000 });
+    await waitFor(() => expect(text("text-kill-switch-write-failures")).toMatch(/run r9 could not be written: disk full/));
     expect(text("text-kill-switch-records-being-written")).toBeNull();
     const reads = page.reads();
     expect(reads).toBeGreaterThanOrEqual(2);

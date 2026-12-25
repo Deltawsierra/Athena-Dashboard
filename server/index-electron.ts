@@ -1,6 +1,7 @@
 // Electron server entry point. Bundled to CommonJS by build-electron-server.cjs,
 // so it must not import Vite or anything that depends on import.meta.
 import "./boot-uv"; // Must be first: raises UV_THREADPOOL_SIZE before any libuv threadpool use.
+import "./boot-output"; // Second: nothing written after it is waited for on the event loop.
 import { createServer } from "http";
 import path from "path";
 import { createApp, errorHandler } from "./app";
@@ -9,6 +10,7 @@ import { initializeDefaultData, flagLegacyDefaultPasswords } from "./init-data";
 import { startSampling } from "./health";
 import { startBackendHealthPolling } from "./backend-health";
 import { warmUp as warmFailsafe, primeNow as primeFailsafeHost } from "./failsafe";
+import { loadActionGate } from "./action-gate";
 import { loadServiceToken } from "./failsafe-service-token";
 import * as settings from "./settings";
 import { primeNow as primeEngineHost } from "./engine";
@@ -22,6 +24,7 @@ import { primeNow as primeEngineHost } from "./engine";
   // The failsafe service token every stop presents, read from the environment
   // once, now: a stop sent with it waits on no sign-in.
   loadServiceToken();
+  loadActionGate();
   // The control plane's service token, and the actions of the commands it
   // lists, obtained now: the first signature relay waits on neither.
   warmFailsafe();

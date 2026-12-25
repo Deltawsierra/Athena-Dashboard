@@ -286,7 +286,7 @@ export default function CVEClassifier() {
                     </span>
                   )}
                   {model.digest && (
-                    <span className="athena-mono text-xs text-muted-foreground truncate">
+                    <span className="athena-mono text-xs text-muted-foreground truncate" title={model.digest}>
                       {model.digest}
                     </span>
                   )}

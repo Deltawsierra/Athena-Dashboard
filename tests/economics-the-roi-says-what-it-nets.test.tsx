@@ -115,6 +115,44 @@ describe("each figure's kind", () => {
     expect(within(el).getByTestId("roi-investment").querySelector('[data-kind="remediation_expense"]')).not.toBeNull();
   });
 
+  it("in the document's v3 says a planned expense is not one that was spent, in the figure and in the pair; v2 reads as before", async () => {
+    const answer = edited((roi) => {
+      roi.schema = "mythos.economics.roi/v3";
+      for (const one of roi.measures) if (one.kind === "remediation_expense") one.kind = "planned_expense";
+      for (const pair of roi.side_by_side) pair.kinds = pair.kinds.map((kind: string) => (kind === "remediation_expense" ? "planned_expense" : kind));
+    });
+    const paired = (JSON.parse(answer.body as string).side_by_side as Array<{ kinds: string[] }>).filter((pair) => pair.kinds.includes("planned_expense")).length;
+    expect(paired).toBeGreaterThan(0);
+    const el = await view(NEW, answer);
+    const kind = within(el).getByTestId("roi-investment").querySelector('[data-kind="planned_expense"]');
+    expect(kind?.textContent).toContain("(planned expense, not spent)");
+    expect(kind?.querySelector('[data-mark="estimate"]')).not.toBeNull();
+    const pairs = within(el).getByTestId("roi-side-by-side").textContent ?? "";
+    expect(pairs.split("(planned expense, not spent)")).toHaveLength(paired + 1);
+    expect(el.textContent).not.toContain("planned_expense");
+    // The amounts are the document's own under either version.
+    const figures = (served(NEW, "roi") as any).figures.first_year_investment;
+    expect(renderedAmounts(within(el).getByTestId("roi-investment"))).toEqual([figures.base, figures.low, figures.high]);
+  });
+
+  it("this console does not know is said not to be recognised, and never shown raw", async () => {
+    // "constructor" is a word every plain object answers to.
+    for (const word of ["escrowed_expense", "constructor", HOSTILE]) {
+      const el = await view(NEW, edited((roi) => {
+        for (const one of roi.measures) if (one.kind === "remediation_expense") one.kind = word;
+        for (const pair of roi.side_by_side) pair.kinds = [word, null];
+      }));
+      const kind = within(el).getByTestId("roi-investment").querySelector('[data-kind="not-recognised"]');
+      expect(kind?.textContent, word).toContain("(a kind this console does not recognise)");
+      const pair = within(el).getByTestId("roi-side-by-side").querySelector("[data-side-by-side]")?.textContent ?? "";
+      expect(pair, word).toContain("(a kind this console does not recognise) beside");
+      expect(pair, word).toContain("(kind not served)");
+      expect(el.textContent, word).not.toContain(word);
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("from a backend that serves no kinds, is said not to be served, and nothing is guessed", async () => {
     const el = await view(OLD);
     expect(el.querySelectorAll("[data-kind]")).toHaveLength(0);

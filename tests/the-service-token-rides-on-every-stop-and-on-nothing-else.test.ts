@@ -474,6 +474,7 @@ const STOP_LANE_READS = new Map<string, string>([
 const OWN_FETCHES = new Map<string, string>([
   ["client/src/lib/queryClient.ts", "the app's query function, which every keyed read goes through, and apiFetch, which every press goes through"],
   ["client/src/components/BackendHealthStrip.tsx", "the backend health strip's polled read of /api/backend-health, under its own deadline and backoff"],
+  ["client/src/components/StoreNotice.tsx", "the notice that nothing is being saved: a polled read of /health, which the sign-in page makes too, with no session and no database"],
   ["client/src/components/economics/ReceiptDownload.tsx", "a receipt's bytes, read on a press and checked against their digest before they are saved; nothing caches them"],
   ["client/src/lib/appFile.ts", "a file from this app's origin, saved on a press; nothing caches it"],
   ["client/src/utils/auth.ts", "the session itself: its check, its sign-in, a password change and its sign-out"],

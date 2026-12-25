@@ -10,7 +10,7 @@ import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
 import { forgetPerson } from "./person-credential";
-import { STORE_NOT_ANSWERED } from "./store-protocol";
+import { whyTheStoreFailed } from "./store-health";
 
 const SESSION_COOKIE = "athena.sid";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -175,12 +175,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  // A store call the store did not answer (store-client.ts): in time, or at all. Said as it is, in a plain sentence --
-  // "the store did not answer in time; nothing was read" -- never as a fault of the server.
-  if (err && typeof err === "object" && (err as { code?: unknown }).code === STORE_NOT_ANSWERED) {
+  // A store call the store did not answer in time, or at all, or failed for its disk or its file (store-client.ts). Said
+  // as it is, in a plain sentence -- "the store did not answer in time; nothing was read" -- never as a fault of the server.
+  const why = whyTheStoreFailed(err);
+  if (why !== null) {
     console.error(`[store] ${(err as Error).message}`);
     const said = (err as { said?: unknown }).said;
-    res.status(503).json({ message: typeof said === "string" ? said : "the store did not answer in time; nothing was read" });
+    res.status(503).json({ message: typeof said === "string" ? said : `this server's store failed: ${why}` });
     return;
   }
 

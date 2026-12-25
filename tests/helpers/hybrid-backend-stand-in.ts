@@ -403,6 +403,8 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
     holdRetestCheckCollects: false,
   };
   const heldLaunches: Array<() => void> = [];
+  /** Launches taken and not yet done with the engine, the held ones among them. */
+  let launchesUnderWay = 0;
   const heldScansLists: Array<() => void> = [];
   const heldCollects: Array<() => void> = [];
   const heldStops: Array<() => void> = [];
@@ -1072,12 +1074,13 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
           if (controls.preflightRefusal !== null) {
             return record(409, { error: `This engine is not the deployment that was approved: ${controls.preflightRefusal}`, assurance: { verdict: "refused" } });
           }
+          launchesUnderWay += 1;
           if (controls.holdLaunches) {
             // Held past the dashboard's deadline, the launch still goes ahead once released, as the backend's does
             // for a caller that has gone: the engine is asked, the row records, and the key's answer is kept for a replay.
             await new Promise<void>((release) => { heldLaunches.push(release); held.push(res); });
           }
-          const answered = await launch(who, body, engagement);
+          const answered = await launch(who, body, engagement).finally(() => { launchesUnderWay -= 1; });
           if (controls.answerDelayMs > 0) await new Promise((r) => setTimeout(r, controls.answerDelayMs));
           if (res.destroyed) {
             // The dashboard gave up waiting: the answer is recorded for a replay all the same, and noted as answered.
@@ -1244,6 +1247,10 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
     releaseLaunches(): void {
       controls.holdLaunches = false;
       heldLaunches.splice(0).forEach((release) => release());
+    },
+    /** Until every launch taken, a released one with nobody waiting for it too, has asked the engine all it will. */
+    async launchesDone(): Promise<void> {
+      while (launchesUnderWay > 0) await new Promise((r) => setTimeout(r, 5));
     },
     holdCollects(): void { controls.holdCollects = true; },
     releaseCollects(): void {

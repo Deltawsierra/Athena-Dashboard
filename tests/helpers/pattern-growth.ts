@@ -11,8 +11,11 @@ import vm from "node:vm";
  * starts over at each place in the text costs sixteen: past MOST_GROWTH it is
  * one that does not hold.
  *
- * The cost is this process's own CPU time, the least of several runs, so a busy
- * machine does not change what is found; and a pattern that never ends is ended.
+ * The cost is this thread's own CPU time, the least of several runs, and a cost past
+ * the bound is read in three rounds before it is a finding: a busy machine can disturb
+ * a round, and does not make a pattern slow. A slow one is slow in every round. Nothing
+ * is made for a match, so clearing up after sixteen thousand of them is not read as the
+ * pattern's cost. A pattern that never ends is ended.
  */
 
 /** The shorter text's length, in characters. */
@@ -21,6 +24,8 @@ export const LENGTH = 4_000;
 export const MOST_GROWTH = 8;
 /** The longer text's cost, in ms of CPU, below which there is nothing to measure: a pattern that starts over at each place costs over ten times this. */
 const LEAST_MS = 3;
+/** How many rounds of readings a cost past the bound is taken from. */
+const ROUNDS = 3;
 /** How long one run may take before it is ended. */
 const ENDS_MS = 1_500;
 
@@ -160,25 +165,39 @@ export function textsFrom(pattern: Part): { fronts: string[]; again: string[] } 
 const sandbox = vm.createContext({});
 const script = new vm.Script("run()");
 
-/** What running `pattern` over the whole of `text` costs, in ms of this process's CPU; Infinity when it was ended. */
-function costOf(pattern: RegExp, text: string): number {
+/** What running a pattern over a text costs, in ms. */
+export type Cost = (pattern: RegExp, text: string) => number;
+
+/** The CPU time spent so far: this thread's own where this Node says it, for the collector's threads are the process's too. */
+const spentSo = (since?: NodeJS.CpuUsage): NodeJS.CpuUsage => {
+  const own = (process as { threadCpuUsage?: typeof process.cpuUsage }).threadCpuUsage;
+  return (own ?? process.cpuUsage).call(process, since);
+};
+
+/** What running `pattern` over the whole of `text` costs, in ms of CPU; Infinity when it was ended. */
+function cpuOf(pattern: RegExp, text: string): number {
   sandbox.run = () => {
     let found = 0;
-    for (const one of text.matchAll(pattern)) found += one.length;
+    pattern.lastIndex = 0;
+    for (let last = 0; pattern.test(text); last = pattern.lastIndex) {
+      found += 1;
+      // A match of nothing moves on by one whole character, as matchAll does.
+      if (pattern.lastIndex === last) pattern.lastIndex += (text.codePointAt(last) ?? 0) > 0xffff ? 2 : 1;
+    }
     return found;
   };
-  const before = process.cpuUsage();
+  const before = spentSo();
   try {
     script.runInContext(sandbox, { timeout: ENDS_MS });
   } catch (cause) {
     if ((cause as { code?: string }).code === "ERR_SCRIPT_EXECUTION_TIMEOUT") return Infinity;
     throw cause;
   }
-  const spent = process.cpuUsage(before);
+  const spent = spentSo(before);
   return (spent.user + spent.system) / 1000;
 }
 
-const leastCost = (pattern: RegExp, text: string, runs: number): number => {
+const leastCost = (pattern: RegExp, text: string, runs: number, costOf: Cost): number => {
   let least = Infinity;
   for (let i = 0; i < runs; i += 1) least = Math.min(least, costOf(pattern, text));
   return least;
@@ -192,7 +211,7 @@ export interface Growth {
 }
 
 /** The worst growth of any text made from the pattern. Stops at the first past MOST_GROWTH. */
-export function growthOf(source: string, flags = ""): Growth {
+export function growthOf(source: string, flags = "", costOf: Cost = cpuOf): Growth {
   const pattern = new RegExp(source, `${flags.replace(/[gy]/g, "")}g`);
   const { fronts, again } = textsFrom(partsOf(source, flags));
   const text = (front: string, one: string, length: number) => front + one.repeat(Math.max(1, Math.floor((length - front.length - 1) / one.length))) + "\u0001";
@@ -202,10 +221,16 @@ export function growthOf(source: string, flags = ""): Growth {
     for (const one of again) {
       const long = text(front, one, LENGTH * 4);
       if (costOf(pattern, long) < LEAST_MS) continue;
-      const ms = leastCost(pattern, long, 3);
-      if (ms === Infinity) return { growth: Infinity, ms };
-      if (ms < LEAST_MS) continue;
-      const growth = ms / Math.max(leastCost(pattern, text(front, one, LENGTH), 5), 0.05);
+      const short = text(front, one, LENGTH);
+      let ms = Infinity, shorter = Infinity, growth = 0;
+      for (let round = 0; round < ROUNDS; round += 1) {
+        ms = Math.min(ms, leastCost(pattern, long, 3, costOf));
+        if (ms === Infinity) return { growth: Infinity, ms };
+        shorter = Math.min(shorter, leastCost(pattern, short, 5, costOf));
+        growth = ms < LEAST_MS ? 0 : ms / Math.max(shorter, 0.05);
+        if (growth <= MOST_GROWTH) break;
+      }
+      if (growth === 0) continue;
       if (growth > worst.growth) worst = { growth, ms };
       if (growth > MOST_GROWTH) return worst;
     }

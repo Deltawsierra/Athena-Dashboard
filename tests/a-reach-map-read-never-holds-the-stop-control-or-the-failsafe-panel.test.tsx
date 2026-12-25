@@ -134,7 +134,7 @@ describe("a reach map read that hangs, fails or answers nonsense never delays or
       expect(state.reachReads).toBeGreaterThan(0);
       expect(button("button-stop-t-run").disabled).toBe(false);
       fireEvent.click(button("button-stop-t-run"));
-      await waitFor(() => expect(posts).toEqual(["POST /api/scans/t-run/abort"]));
+      await waitFor(() => expect(posts).toEqual(["POST /api/scans/t-run/abort"]), { timeout: 1_000 });
       if (mode === "hangs") expect(state.reachSettled).toBe(0);
     });
 
@@ -149,7 +149,7 @@ describe("a reach map read that hangs, fails or answers nonsense never delays or
       fireEvent.change(screen.getByTestId("input-reason"), { target: { value: "going wrong" } });
       expect(button("button-confirm-draft").disabled).toBe(false);
       fireEvent.click(button("button-confirm-draft"));
-      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"));
+      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"), { timeout: 1_000 });
       if (mode === "hangs") expect(state.reachSettled).toBe(0);
     });
 

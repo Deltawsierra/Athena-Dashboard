@@ -364,6 +364,31 @@ export const collectWatches = sqliteTable("collect_watches", {
 });
 
 /**
+ * A deployment's pause that Athena-Backend could not save yet, sent again by this
+ * console until an answer says it is in force (server/owed-pauses.ts). On the
+ * record so that a console that restarts goes on sending it. One row a deployment:
+ * the pause owed now, or the last that was. Written in the background only: no
+ * press waits for it, and a pause whose row could not be written is sent all the
+ * same.
+ */
+export const owedPauses = sqliteTable("owed_pauses", {
+  deploymentUuid: text("deployment_uuid").primaryKey(),
+  /** owed | paused | not_in_force | refused | lifted: `owed` until an end is claimed (IStorage.endOwedPause). */
+  state: text("state").notNull(),
+  firstPressedAt: timestamp("first_pressed_at").notNull(),
+  presses: integer("presses").notNull(),
+  timesSent: integer("times_sent").notNull(),
+  lastSentAt: timestamp("last_sent_at").notNull(),
+  /** What the last answer said, or why none came; and the decision it named. */
+  lastAnswer: text("last_answer"),
+  decision: text("decision"),
+  /** Who pressed it first. */
+  userId: text("user_id"),
+  ipAddress: text("ip_address"),
+  endedAt: timestamp("ended_at"),
+});
+
+/**
  * What a scan's row keeps of its Athena-Backend record once collected
  * (`findings.backend`), for the list screens: the backend's status word, its
  * verdict and label (null for a run that did not finish: never "clean" from
@@ -797,6 +822,7 @@ export type FindingSighting = typeof findingSightings.$inferSelect;
 export type FindingCheck = typeof findingChecks.$inferSelect;
 export type RetestWatch = typeof retestWatches.$inferSelect;
 export type CollectWatch = typeof collectWatches.$inferSelect;
+export type OwedPauseRow = typeof owedPauses.$inferSelect;
 export type Finding = typeof findings.$inferSelect;
 
 /**

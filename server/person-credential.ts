@@ -42,6 +42,10 @@
  * refresh token is revoked at the backend (POST /api/token/revoke/), in the
  * background, so signing out never waits on the backend either.
  *
+ * Redirects: a sign-in, a renewal or a revocation is a credential, and goes to the
+ * backend's own address or nowhere (send): one the backend sends on to another
+ * address is not made there, and the person is told.
+ *
  * SAFETY: none of this is on a stop's path. A stop -- a failsafe pause,
  * stand-down or terminate, a signature on one, a resume or release withdrawn,
  * the stop lane's reads, a deployment paused, a claim revoked or contradicted --
@@ -54,6 +58,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
+import { fetchWithin } from "./same-address";
 import { bodyOf, tooLargeWords } from "./answer-body";
 import { withoutTrailingSlashes } from "@shared/trim";
 
@@ -163,17 +168,29 @@ function prune(now = Date.now()): void {
   for (const sessionId of lapsed) held.delete(sessionId);
 }
 
-/** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. */
-async function post(base: string, path: string, payload: unknown): Promise<{ status: number; body: Record<string, unknown> | null; text: string }> {
+/**
+ * Send `payload` to the backend, and to no other address, whatever it redirects to
+ * (server/same-address.ts). Every payload here is a credential, and fetch posted it
+ * wherever a 307 or a 308 pointed. `what`: the credential, as the person is told it
+ * was not sent.
+ */
+function send(base: string, path: string, payload: unknown, what: string, signal: AbortSignal): Promise<Response> {
+  const headers = { "Content-Type": "application/json", Accept: "application/json" };
+  return fetchWithin(new URL(`${base}${path}`), { method: "POST", headers, body: JSON.stringify(payload), signal }, (status, to) =>
+    new PersonCredentialUnavailable(
+      `Athena-Backend at ${base} answered ${status}, to another address, ${to.origin}: ${what} was not sent there. ` +
+        `An administrator can set ${URL_ENV} to the address Athena-Backend itself answers at`,
+    ));
+}
+
+/** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. `what`: the credential it carries, in words (send). */
+async function post(
+  base: string, path: string, payload: unknown, what: string,
+): Promise<{ status: number; body: Record<string, unknown> | null; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${base}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+    const response = await send(base, path, payload, what, controller.signal);
     const { text, cut } = await bodyOf(response);
     if (cut) throw new PersonCredentialUnavailable(tooLargeWords("Athena-Backend", "your sign-in"));
     let body: Record<string, unknown> | null = null;
@@ -217,7 +234,7 @@ async function revoke(refresh: string): Promise<void> {
   const base = baseUrl();
   if (!base) return;
   try {
-    const answer = await post(base, REVOKE_PATH, { refresh });
+    const answer = await post(base, REVOKE_PATH, { refresh }, "the token");
     if (answer.status === 404) {
       console.warn(`[person] Athena-Backend has no ${REVOKE_PATH} route: a signed-out person's refresh token lapses at its own expiry, held by nobody`);
     } else if (answer.status >= 300) {
@@ -268,7 +285,7 @@ export function signInPerson(sessionId: string, username: string, password: stri
     if (previous.pending === null) revokeInBackground(previous.refresh);
   }
   const attached = () => held.get(sessionId) === one;
-  one.pending = post(base, "/api/token/", { username, password }).then(
+  one.pending = post(base, "/api/token/", { username, password }, "your password").then(
     (answer) => {
       const tokens = answer.status === 200 ? tokensOf(answer, null) : null;
       if (!attached()) {
@@ -351,7 +368,7 @@ export async function renewPersonToken(rejected: string | null): Promise<string>
   const spent = one.refresh;
   const attached = () => held.get(sessionId) === one;
   let unreachable: PersonCredentialUnavailable | null = null;
-  one.pending = post(base, "/api/token/refresh/", { refresh: spent }).then(
+  one.pending = post(base, "/api/token/refresh/", { refresh: spent }, "your sign-in").then(
     (answer) => {
       const tokens = answer.status === 200 ? tokensOf(answer, spent) : null;
       if (!attached()) {

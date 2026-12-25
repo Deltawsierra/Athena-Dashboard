@@ -141,7 +141,7 @@ export default function Evidence() {
       {/* Seeded demo rows are real rows, so they are counted here; this says how many. */}
       <SampleDataNotice counts={["documents", "clients", "tests"]} className="mt-5" />
 
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 min-[1424px]:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-5">
           {/* stats -- live from the document store */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -296,7 +296,7 @@ export default function Evidence() {
                     <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-[12px] text-foreground">{d.title}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>
+                      <span className="block break-words text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>
                     </span>
                     <span className="shrink-0 text-[11px] text-muted-foreground/80">{new Date(d.createdAt).toLocaleDateString()}</span>
                   </li>

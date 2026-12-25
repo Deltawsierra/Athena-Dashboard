@@ -250,7 +250,7 @@ describe("a scope read that hangs, fails or answers nonsense never delays or dis
       expect(state.scopeReads).toBe(1);
       expect(button("button-stop-t-run").disabled).toBe(false);
       fireEvent.click(button("button-stop-t-run"));
-      await waitFor(() => expect(posts).toEqual(["POST /api/scans/t-run/abort"]));
+      await waitFor(() => expect(posts).toEqual(["POST /api/scans/t-run/abort"]), { timeout: 1_000 });
       // A hung read is hanging still: the Stop went without it.
       if (mode === "hangs") expect(state.scopeSettled).toBe(0);
     });
@@ -268,7 +268,7 @@ describe("a scope read that hangs, fails or answers nonsense never delays or dis
       fireEvent.change(screen.getByTestId("input-reason"), { target: { value: "going wrong" } });
       expect(button("button-confirm-draft").disabled).toBe(false);
       fireEvent.click(button("button-confirm-draft"));
-      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"));
+      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"), { timeout: 1_000 });
       if (mode === "hangs") expect(state.scopeSettled).toBe(0);
     });
 

@@ -12,7 +12,7 @@
  *       -> GET .../scenarios/<s>/events/   the scenario's events, each with its template
  *   GET /api/economics/roi?deployment=&scenario=
  *       -> GET .../scenarios/<s>/roi/      the remediation option's economics
- *          (mythos.economics.roi/v1; Athena-Backend #160, step 13)
+ *          (mythos.economics.roi/v1 to v3; Athena-Backend #160, step 13)
  *   GET /api/economics/scenarios?deployment=[&page=][&page_size=]
  *       -> GET .../deployments/<d>/economics/scenarios/[?page=&page_size=]
  *          the deployment's scenario versions, a page at a time (25 unless the

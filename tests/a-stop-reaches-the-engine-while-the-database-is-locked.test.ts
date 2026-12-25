@@ -4,9 +4,9 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import request from "supertest";
-import Database from "better-sqlite3";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
+import { holdTheWriteLock } from "./helpers/hold-the-write-lock";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
 const madeDirs: string[] = [];
@@ -119,16 +119,6 @@ async function boot(watches: number) {
   watcher.resume();
   await sleep(300);
   return { agent, watcher, dbPath, testId: test.id };
-}
-
-function holdTheWriteLock(dbPath: string) {
-  const lock = new Database(dbPath);
-  lock.pragma("busy_timeout = 0");
-  lock.exec("BEGIN IMMEDIATE");
-  return () => {
-    lock.exec("ROLLBACK");
-    lock.close();
-  };
 }
 
 for (const watches of [3, 20]) {

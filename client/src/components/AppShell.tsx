@@ -44,6 +44,7 @@ import { ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import OwedPauses from "./OwedPauses";
+import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { cn } from "@/lib/utils";
 import athenaStatue from "@assets/mythos/athena-statue.webp";
@@ -297,7 +298,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel className="truncate">{username}</DropdownMenuLabel>
+                <DropdownMenuLabel className="truncate" title={username}>{username}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* Admins only, as in the rail: the route is registered for nobody else. */}
                 {isAdmin && (
@@ -313,6 +314,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
             </DropdownMenu>
           </div>
         </header>
+
+        {/* This server can keep nothing, on every screen while it cannot (its own disk or database). */}
+        <StoreNotice signedIn />
 
         {/* Athena-Backend's health, on every screen: its state and every count by
             name, never "ok" unless the backend said so with every count zero. */}
