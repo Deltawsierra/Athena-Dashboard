@@ -89,7 +89,16 @@ interface ControlPlaneResponse {
  */
 type CallInit = { method?: string; headers?: Record<string, string>; body?: string; stop?: boolean };
 
-type Outgoing = { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal };
+type Outgoing = {
+  method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal;
+  /**
+   * SAFETY: on a connection of its own, never one kept open from a read. The
+   * control plane closes a kept one when it has been quiet for a while, and what
+   * is written on it meanwhile is reset unread: a pause drafted then was lost.
+   * For a stop, and for the sign-in or refresh one may wait on.
+   */
+  ownConnection?: true;
+};
 
 /**
  * One request to the control plane, answered with its headers. Rejects the way
@@ -113,6 +122,7 @@ function sendOnce(url: URL, init: Outgoing, lookup: LookupFunction, connectWithi
       },
       signal: init.signal,
       lookup,
+      ...(init.ownConnection ? { agent: false } : {}),
     }, (res) => {
       res.on("error", () => undefined);
       let reading: Promise<string> | null = null;
@@ -453,6 +463,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh }),
+      ownConnection: true,
       signal: controller.signal,
     });
   } catch (cause) {
@@ -491,6 +502,7 @@ async function signIn(base: string): Promise<Tokens> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
+      ownConnection: true,
       signal: controller.signal,
     });
   } catch (cause) {
@@ -759,6 +771,8 @@ async function call(path: string, init: CallInit = {}, retryAuth = true, signal?
         ...(init.headers ?? {}),
         ...(presented !== null ? { [SERVICE_TOKEN_HEADER]: presented } : {}),
       },
+      // The stop lane's reads are polled, and one that fails is read again: they keep the kept connection.
+      ...(init.stop && init.method !== undefined && init.method !== "GET" ? { ownConnection: true as const } : {}),
       signal: controller.signal,
     });
   } catch (cause) {
