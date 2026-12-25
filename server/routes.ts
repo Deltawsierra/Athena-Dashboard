@@ -965,14 +965,41 @@ async function mirrorStopToBackend(
   // row marked `stop: "backend"` -- the key could never read the run -- it is
   // not: the backend's own stop is what reaches it, so the mirror goes.
   if (outcome.unknownRun === true && !stoppedOnlyAtBackend(test.findings)) return;
-  const pressed = via === "stop" ? "the scan's own Stop on the Athena dashboard"
-    : via === "kill_switch" ? "the Athena dashboard's kill switch"
-      : "the scan's deletion on the Athena dashboard, which stops its run first";
   const answered = acceptedStop(outcome) ? "the engine accepted the stop"
     : outcome.answerUnread ? "the engine answered the stop 2xx and the rest of its answer was not read"
       : outcome.notInForce ? outcome.detail
       : `the engine did not accept the stop (${outcome.detail})`;
-  await askBackendToStop(who, test, backendScanId, `${pressed}: ${answered}`, via);
+  await askBackendToStop(who, test, backendScanId, `${STOPPED_BY[via]}: ${answered}`, via);
+}
+
+/** What sent a scan its stop, as the backend's record of it says. */
+const STOPPED_BY = {
+  stop: "the scan's own Stop on the Athena dashboard",
+  kill_switch: "the Athena dashboard's kill switch",
+  delete: "the scan's deletion on the Athena dashboard, which stops its run first",
+} as const;
+
+/**
+ * Of these scans, whose stops were just sent to the engine, ask Athena-Backend for
+ * its own of each this dashboard's key could never read (`stop: "backend"`), in
+ * the same turn. `asked` takes each: asked once, and not mirrored again after.
+ *
+ * SAFETY: such a run is reached, as far as is known, only by the backend's own
+ * stop, and a second way to stop waits for no first: asked after the engine had
+ * answered, it was held back by an engine that never did for as long as this
+ * waits for one. It holds nothing either: called after the engine's stops are on
+ * their way, awaited by nothing, and its records are written only once
+ * `mayRecord` has settled.
+ */
+function askWhereOnlyTheBackendCan(
+  who: Who, tests: Array<{ id: string; findings: unknown }>, asked: Set<string>, via: keyof typeof STOPPED_BY, mayRecord?: Promise<unknown>,
+): void {
+  for (const test of tests) {
+    const backendScanId = stoppedOnlyAtBackend(test.findings) ? backendScanIdOf(test.findings) : null;
+    if (backendScanId === null || asked.has(test.id)) continue;
+    asked.add(test.id);
+    void askBackendToStop(who, test, backendScanId, `${STOPPED_BY[via]}, sent to the engine at the same moment`, via, mayRecord);
+  }
 }
 
 /**
@@ -980,16 +1007,18 @@ async function mirrorStopToBackend(
  * said on the row and in the log, and answer with it. Never throws. The
  * reading keeps what the backend said of the run's stop -- carried out, or
  * still owed -- apart from whether it took the request: a stop it owes is not
- * one that has happened.
+ * one that has happened. Its records wait for `mayRecord`, when it is given; the
+ * answer does not.
  */
 async function askBackendToStop(
   who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "backend_stop",
+  mayRecord?: Promise<unknown>,
 ): Promise<BackendMirrorReading> {
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
   const reading: BackendMirrorReading = {
     at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail, stop: mirror.stop ?? null,
   };
-  void recordBackendStop(who, test, backendScanId, reason, via, mirror, reading);
+  void Promise.resolve(mayRecord).then(() => recordBackendStop(who, test, backendScanId, reason, via, mirror, reading));
   return reading;
 }
 
@@ -1029,11 +1058,15 @@ async function recordBackendStop(
 /**
  * Mirror the stops the kill switch or a delete sent, one row each, after every
  * stop's answer went out (afterAnswer). `rows` are the tests as the route held
- * them -- a delete's rows are gone from storage by then. Never awaited by
- * them; never throws.
+ * them -- a delete's rows are gone from storage by then. Not those the backend
+ * was `asked` about as they were sent (askWhereOnlyTheBackendCan). Never awaited
+ * by them; never throws.
  */
-function mirrorStopsToBackend(who: Who, stops: ScanStop[], via: "kill_switch" | "delete", rows: Array<{ id: string; findings: unknown }> = []): void {
+function mirrorStopsToBackend(
+  who: Who, stops: ScanStop[], via: "kill_switch" | "delete", asked: ReadonlySet<string>, rows: Array<{ id: string; findings: unknown }> = [],
+): void {
   for (const stop of stops) {
+    if (asked.has(stop.testId)) continue;
     void (async () => {
       const test = rows.find((one) => one.id === stop.testId) ?? storage.peekTest(stop.testId) ?? (await patiently(storage.getTest(stop.testId)));
       if (test) await mirrorStopToBackend(who, test, stop, via);
@@ -1395,6 +1428,8 @@ function stopEverythingRunning(
 ): {
   swept: Promise<{ stops: RecordedStops; engineRuns: EngineSweep; records: KillSwitchRecord[] }>;
   storeMayWrite: Promise<void>;
+  /** The scans whose own stop the backend was asked for as this sent theirs (askWhereOnlyTheBackendCan). */
+  askedAtBackend: ReadonlySet<string>;
 } {
   // This press's own store work waits for its stops to leave, but for at most STOPS_LEAVE_WAIT_MS from now.
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1459,7 +1494,8 @@ function stopEverythingRunning(
   const stopScan = async ({ test, runId }: { test: Test; runId: string }): Promise<ScanStop> => {
     const recorded = test.findings as Record<string, unknown>;
     const target = typeof recorded.target === "string" ? recorded.target : null;
-    const outcome = await sendAbort(runId);
+    // As the scan's own Stop reads it: "No such scan run" is no end for a run this key could never read (scanStopOutcome).
+    const outcome = scanStopOutcome(test.findings, await sendAbort(runId));
     records.push(() => writeStopRecord(who, { runId, target, testId: test.id }, "kill_switch", outcome));
     return { testId: test.id, runId, target, ...outcome };
   };
@@ -1472,6 +1508,12 @@ function stopEverythingRunning(
   // or STOPS_LEAVE_WAIT_MS after the press -- waited out however long the store takes (patiently): a read refused
   // for its time would leave a scan only the database records without its stop.
   const engineRead = settle(engine.activeRuns());
+  const askedAtBackend = new Set<string>();
+  // What the backend answers is recorded when the flag may be: once every stop sent has left.
+  let mayBeWritten!: () => void;
+  const recordsMayBeWritten = new Promise<void>((settle) => { mayBeWritten = settle; });
+  const askBackend = (tests: Test[]) => askWhereOnlyTheBackendCan(who, runningScansOf(tests).map((one) => one.test), askedAtBackend, "kill_switch", recordsMayBeWritten);
+  askBackend(peeked ?? []);
   const rowsRead = stopsLeftOrWaitOver().then(() => settle(new Promise<Test[]>((read) => read(patiently(storage.getAllTests())))));
 
   // Each run the engine lists that no stop named yet, as soon as the list is in.
@@ -1498,13 +1540,15 @@ function stopEverythingRunning(
   // and never only once it failed. Each is claimed against the stops already
   // sent, so a run the memory list or the engine's list reached first is not
   // sent a second stop, and the engine's sweep skips what this sent.
-  const rowStopsSent: Promise<{ answered: Promise<ScanStop[]> }> = rowsRead.then((rows) => ({
-    answered: rows.ok ? Promise.all(runningScansOf(rows.value).filter((one) => claim(one.runId)).map(stopScan)) : Promise.resolve([]),
-  }));
+  const rowStopsSent: Promise<{ answered: Promise<ScanStop[]> }> = rowsRead.then((rows) => {
+    const answered = rows.ok ? Promise.all(runningScansOf(rows.value).filter((one) => claim(one.runId)).map(stopScan)) : Promise.resolve([]);
+    if (rows.ok) askBackend(rows.value);
+    return { answered };
+  });
   const rowStops: Promise<ScanStop[]> = rowStopsSent.then((sent) => sent.answered);
   // The flag's write: once the database's scans were sent their stops, and every stop sent by then has left --
   // or STOPS_LEAVE_WAIT_MS after the press.
-  const storeMayWrite = rowStopsSent.then(stopsLeftOrWaitOver, stopsLeftOrWaitOver).then(() => clearTimeout(leaveTimer));
+  const storeMayWrite = rowStopsSent.then(stopsLeftOrWaitOver, stopsLeftOrWaitOver).then(() => { clearTimeout(leaveTimer); mayBeWritten(); });
 
   const answered = (async () => {
     // Every stop has been sent; wait for their answers.
@@ -1583,7 +1627,7 @@ function stopEverythingRunning(
       };
     return { stops, engineRuns, records };
   })();
-  return { swept: answered, storeMayWrite };
+  return { swept: answered, storeMayWrite, askedAtBackend };
 }
 
 /**
@@ -1593,14 +1637,18 @@ function stopEverythingRunning(
  * told the engine nothing. The run went on against the customer's system,
  * and with the row went its Stop (the abort route answered 404) and the kill
  * switch's view of it. So each run is sent a stop first, and a row is deleted
- * only once the engine has accepted its stop.
+ * only once the engine has accepted its stop. `asked` takes those the backend was
+ * asked to stop itself as theirs were sent: what it says of them deletes nothing.
  */
-function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: unknown; status: string }>): Promise<ScanStop[]> {
-  return Promise.all(tests.flatMap((test) => {
-    // By any id a stop can address exactly, blank-looking ones included.
+function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: unknown; status: string }>, asked: Set<string>): Promise<ScanStop[]> {
+  // By any id a stop can address exactly, blank-looking ones included.
+  const running = tests.flatMap((test) => {
     const runId = unfinishedStopIdOf(test);
-    return runId === null ? [] : [stopScan(req, test, runId, "delete")];
-  }));
+    return runId === null ? [] : [{ test, runId }];
+  });
+  const stops = Promise.all(running.map(({ test, runId }) => stopScan(req, test, runId, "delete")));
+  askWhereOnlyTheBackendCan(actor(req), running.map((one) => one.test), asked, "delete");
+  return stops;
 }
 
 /**
@@ -3937,9 +3985,10 @@ export function registerRoutes(app: Express): void {
 
     // Its tests' running engine runs are stopped first; nothing is deleted
     // while one of them could not be (stopBeforeDeleting).
-    const stops = await stopBeforeDeleting(req, tests);
+    const asked = new Set<string>();
+    const stops = await stopBeforeDeleting(req, tests, asked);
     // Decision 6: each stop's record at the backend, once this answer has gone out, whichever way it goes.
-    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", tests));
+    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", asked, tests));
     if (refuseUnstoppedDelete(res, "the client", stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the client", tests, stops)) return;
     const withoutStop = tests.filter(unfinishedWithoutRunId).map((one) => one.id);
@@ -4095,9 +4144,10 @@ export function registerRoutes(app: Express): void {
     if (!test) return notFound(res, "Test");
     // A running engine scan is stopped first, and deleted only once the engine
     // accepted the stop (stopBeforeDeleting): its row is its Stop.
-    const stops = await stopBeforeDeleting(req, [test]);
+    const asked = new Set<string>();
+    const stops = await stopBeforeDeleting(req, [test], asked);
     // Decision 6: the stop's record at the backend, once this answer has gone out, whichever way it goes.
-    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", [test]));
+    afterAnswer(res, () => mirrorStopsToBackend(actor(req), stops, "delete", asked, [test]));
     if (refuseUnstoppedDelete(res, "the test", stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the test", [test], stops)) return;
     const withoutStop = unfinishedWithoutRunId(test);
@@ -4757,20 +4807,16 @@ export function registerRoutes(app: Express): void {
         .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
     };
 
-    // SAFETY: a run this dashboard's key could never read is, as far as is known, reached only by Athena-Backend's own
-    // stop. That is asked for in this same turn, after the engine's is on its way: a second way to stop waits for no
-    // first, and an engine that never answers held it back for as long as this waits for one. It holds nothing here
-    // either: this route answers as the engine did, and what the backend said is on the row (askBackendToStop).
-    const onlyAtBackend = stoppedOnlyAtBackend(test.findings) ? backendScanIdOf(test.findings) : null;
+    // SAFETY: a run only the backend's own stop is known to reach has that asked for in this same turn, after the engine's
+    // is on its way. This route answers as the engine did, and what the backend said is on the row.
+    const asked = new Set<string>();
     const mirror = (stopped: StopOutcome): void => {
-      if (onlyAtBackend === null) void mirrorStopToBackend(who, test, stopped, "stop");
+      if (!asked.has(test.id)) void mirrorStopToBackend(who, test, stopped, "stop");
     };
     let outcome: engine.AbortOutcome;
     try {
       const sent = engine.abortRun(runId);
-      if (onlyAtBackend !== null) {
-        void askBackendToStop(who, test, onlyAtBackend, "the scan's own Stop on the Athena dashboard, sent to the engine at the same moment", "stop");
-      }
+      askWhereOnlyTheBackendCan(who, [test], asked, "stop");
       outcome = await sent;
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
@@ -6471,7 +6517,8 @@ export function registerRoutes(app: Express): void {
       // awaited by it.
       const stopped = stops.scans ?? [];
       const whoPressed = actor(req);
-      afterAnswer(res, () => mirrorStopsToBackend(whoPressed, stopped, "kill_switch"));
+      const asked = sweep.askedAtBackend;
+      afterAnswer(res, () => mirrorStopsToBackend(whoPressed, stopped, "kill_switch", asked));
     }
 
     // The other fields, now that every stop is answered.

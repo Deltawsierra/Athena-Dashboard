@@ -182,3 +182,96 @@ describe("the backend's own Stop, asked for by itself", () => {
     expect((await atBackend(randomUUID())).status).toBe(404);
   });
 });
+
+describe("the kill switch and a delete, over scans only the backend can stop", () => {
+  /** Only this scan is recorded as running: a switch stops every one there is. */
+  const alone = async () => { for (const one of await storage.getAllTests()) await storage.deleteTest(one.id); };
+  const off = () => admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+
+  it("the kill switch asks the backend for each while the engine has answered none, and once; any other is told after, as before", async () => {
+    await alone();
+    engine.held = true;
+    const [first, second, other] = [await aScan(), await aScan(), await aScan(false)];
+    let answered = false;
+    const pressed = admin.patch("/api/ai-control").send({ killSwitchEnabled: true }).then((answer) => { answered = true; return answer; });
+    try {
+      await vi.waitFor(() => expect(paths(backend).sort()).toEqual([first.stop, second.stop].sort()));
+      expect(paths(engine).sort(), "each sent to the engine too").toEqual([first.abort, second.abort, other.abort].sort());
+      await vi.waitFor(async () => expect(await onRow(first.id)).toMatchObject({ mirrored: true, stop: { state: "delivered" } }));
+      expect(answered, "the engine still holds its answers").toBe(false);
+      engine.answer = TAKEN;
+      engine.letGo();
+      expect((await pressed).status).toBe(200);
+      await vi.waitFor(() => expect(paths(backend).slice().sort()).toEqual([first.stop, second.stop, other.stop].sort()));
+      const reasons = Object.fromEntries(backend.seen.map((one) => [one.path, (JSON.parse(one.body) as { reason: string }).reason]));
+      expect(reasons[first.stop]).toBe("the Athena dashboard's kill switch, sent to the engine at the same moment");
+      expect(reasons[other.stop]).toBe("the Athena dashboard's kill switch: the engine accepted the stop");
+    } finally {
+      engine.letGo();
+      await pressed;
+      await off();
+    }
+  });
+
+  it("the kill switch is answered as the engine answers, while the backend never does", async () => {
+    await alone();
+    backend.held = true;
+    engine.answer = TAKEN;
+    const scan = await aScan();
+    try {
+      const answer = await admin.patch("/api/ai-control").send({ killSwitchEnabled: true });
+      expect(answer.status).toBe(200);
+      expect(answer.body.stops.scans).toEqual([expect.objectContaining({ testId: scan.id, stopped: true })]);
+      expect(paths(backend)).toEqual([scan.stop]);
+    } finally {
+      backend.letGo();
+      await off();
+    }
+  });
+
+  it("the kill switch reads the engine's \"No such scan run\" as the Stop and a delete do: no end, for a run this key could never read", async () => {
+    await alone();
+    const scan = await aScan();
+    try {
+      const [said] = (await admin.patch("/api/ai-control").send({ killSwitchEnabled: true })).body.stops.scans;
+      expect(said).toMatchObject({ testId: scan.id, stopped: false, detail: expect.stringMatching(/that is no end and it may still be running/) });
+      expect(said).not.toHaveProperty("unknownRun");
+      await vi.waitFor(async () => expect((await storage.getActivityLogsByEntity("test", scan.id)).map((one) => one.action)).toContain("abort_failed"));
+    } finally {
+      await off();
+    }
+  });
+
+  it("a scan another dashboard recorded, read from the database only, is asked for as its stop is sent", async () => {
+    await alone();
+    engine.held = true;
+    const scan = await aScan();
+    // This process holds no list of the tests, as one that has not read them yet.
+    const peeked = vi.spyOn(storage, "peekAllTests").mockReturnValue(null as never);
+    const pressed = admin.patch("/api/ai-control").send({ killSwitchEnabled: true }).then((answer) => answer);
+    try {
+      await vi.waitFor(() => expect(paths(backend)).toEqual([scan.stop]));
+      expect(paths(engine)).toEqual([scan.abort]);
+    } finally {
+      peeked.mockRestore();
+      engine.letGo();
+      await pressed;
+      await off();
+    }
+  });
+
+  it.each([["the scan", (scan: { id: string }) => `/api/tests/${scan.id}`], ["its client", () => `/api/clients/${clientId}`]])("a delete of %s asks the backend while the engine has not answered, once, and deletes nothing the engine did not take", async (_what, where) => {
+    await alone();
+    engine.held = true;
+    const scan = await aScan();
+    const pressed = admin.delete(where(scan)).then((answer) => answer);
+    await vi.waitFor(() => expect(paths(backend)).toEqual([scan.stop]));
+    expect(paths(engine)).toEqual([scan.abort]);
+    engine.letGo();
+    // The engine does not know the run to this key. That the backend was asked is no word that it has ended.
+    expect((await pressed).status).toBeGreaterThanOrEqual(400);
+    expect(await storage.getTest(scan.id)).toBeDefined();
+    await vi.waitFor(async () => expect(await onRow(scan.id)).toMatchObject({ stop: { state: "delivered" } }));
+    expect(paths(backend), "asked once").toHaveLength(1);
+  });
+});
