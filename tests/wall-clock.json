@@ -45,5 +45,6 @@
   "tests/an-owed-pause-is-sent-again-until-an-answer-says-it-is-in-force.test.ts",
   "tests/a-stop-and-the-kill-switch-go-at-once-whatever-paths-other-requests-carry.test.ts",
   "tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx",
-  "tests/a-retest-asks-what-a-scan-s-launch-asks.test.ts"
+  "tests/a-retest-asks-what-a-scan-s-launch-asks.test.ts",
+  "tests/a-body-before-the-key-check-never-holds-a-stop.test.ts"
 ]
