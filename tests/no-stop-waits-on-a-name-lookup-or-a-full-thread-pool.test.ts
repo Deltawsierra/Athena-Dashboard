@@ -369,7 +369,8 @@ describe("the address a stop is sent to", () => {
       const answered = next.press();
       await vi.waitFor(() => expect(next.arrived(), "the next one arrived").toBe(true), { timeout: 10_000 });
       await answered;
-      expect(resolver.asked).toEqual([]);
+      // Its own name, as above: a read in the background may still find the other one moved.
+      expect(resolver.asked.filter((one) => one === named), "lookups for the next one").toEqual([]);
     }, 60_000,
   );
 
