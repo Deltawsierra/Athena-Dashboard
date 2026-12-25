@@ -8,6 +8,7 @@ import Database from "better-sqlite3";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
 import { prelude, storeInATestWorker } from "./helpers/store-in-a-test-worker";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
+import { holdTheWriteLock } from "./helpers/hold-the-write-lock";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
 const madeDirs: string[] = [];
@@ -106,16 +107,6 @@ async function boot(runId: string) {
   return { agent, watcher, dbPath, testId: test.id, clientId: client.id, storage };
 }
 
-function holdTheWriteLock(dbPath: string) {
-  const lock = new Database(dbPath);
-  lock.pragma("busy_timeout = 0");
-  lock.exec("BEGIN IMMEDIATE");
-  return () => {
-    lock.exec("ROLLBACK");
-    lock.close();
-  };
-}
-
 describe("a flood of writes waiting on a held lock", () => {
   it("delays no Stop: with 200 writes waiting, a scan's Stop reaches the engine within 100 ms", async () => {
     const { agent, watcher, dbPath, testId, storage } = await boot("flood-run");
@@ -192,7 +183,8 @@ describe("a busy database never makes a write twice", () => {
     } finally {
       putBack();
     }
-  });
+    // No bound on the app: the store's thread compiles the server's modules before its first answer.
+  }, 30_000);
 });
 
 describe("the kill switch's flag under a held lock", () => {
