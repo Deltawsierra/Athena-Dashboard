@@ -1,5 +1,7 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
+import { Readable } from "node:stream";
+import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
 import { patiently } from "./store-protocol";
@@ -562,6 +564,8 @@ interface ScanStop {
   alreadyFinished?: boolean;
   /** Stop sent, answer unread: the 2xx was read and the rest of the answer was not. Never counted as accepted. */
   answerUnread?: boolean;
+  /** With `answerUnread`: the answer was too large to read, twice (StopOutcome.outcomeUnknown). */
+  outcomeUnknown?: boolean;
   /** The engine answered "No such scan run" (StopOutcome.unknownRun). `stopped` is false. */
   unknownRun?: boolean;
   /** With `unknownRun`: no end, the run may still be running (StopOutcome.namedOnly). */
@@ -691,6 +695,12 @@ interface StopOutcome {
    */
   answerUnread?: boolean;
   /**
+   * With `answerUnread`: the rest of the answer was larger than this dashboard
+   * reads, and the stop sent once more did not settle it (engine.abortRun): what
+   * came of the stop is not known, so no delete takes its run to have ended.
+   */
+  outcomeUnknown?: boolean;
+  /**
    * The engine answered 404 "No such scan run": it does not know the run --
    * it has ended and been forgotten, or never ran. `stopped` is false: nothing
    * was stopped, and it is said as that, never as a stop taken or refused.
@@ -772,6 +782,12 @@ function outcomeOf(outcome: engine.AbortOutcome): StopOutcome {
   if (outcome.unknownRun) return { stopped: false, unknownRun: true, detail: UNKNOWN_RUN };
   if (outcome.notInForce) return { stopped: false, notInForce: true, detail: notInForceDetail(outcome.notInForce.why), ...acceptance };
   if (!outcome.accepted) return { stopped: false, detail: "the engine did not accept the stop; the scan may still be running" };
+  if (outcome.answerTooLarge !== undefined) {
+    return {
+      stopped: true, answerUnread: true, outcomeUnknown: true, ...acceptance,
+      detail: `${outcome.answerTooLarge}. Whether the run is stopping, had ended, or is still going is not known`,
+    };
+  }
   if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD, ...acceptance };
   return { stopped: true, detail: "", ...acceptance };
 }
@@ -1557,9 +1573,11 @@ function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: u
  * Whether a delete's stop leaves its run not running: the engine took it, the
  * run had already ended, or the engine does not know the run where that is
  * definite (scanStopOutcome: never for a row this dashboard's key could not
- * read, and never for an id only an unread answer named).
+ * read, and never for an id only an unread answer named). Never a stop whose
+ * outcome is unknown: its run may still be going.
  */
-const endedForDelete = (stop: ScanStop): boolean => notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true);
+const endedForDelete = (stop: ScanStop): boolean => stop.outcomeUnknown !== true
+  && (notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true));
 
 /** Refuse a delete while any of its runs could not be stopped: nothing is deleted, and the stops are reported. */
 function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): boolean {
@@ -1569,11 +1587,11 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
-        `may still be running${one.notInForce ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
+        `may still be running${one.notInForce || one.outcomeUnknown ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
-      unreadSentence(stops) + endedSentence(stops) + unknownSentence(stops),
+      unreadSentence(stops.filter((one) => !failed.includes(one))) + endedSentence(stops) + unknownSentence(stops),
     stops,
   });
   return true;
@@ -4786,7 +4804,7 @@ export function registerRoutes(app: Express): void {
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
         : stopOutcome.notInForce
         ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: stopOutcome.detail } : {}), ...accepted, readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5191,7 +5209,7 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
     if (!relayed.ok) {
-      const text = await relayed.text().catch(() => "");
+      const text = await bodyOf(relayed, MAX_ERROR_ANSWER_BYTES).then((read) => read.text, () => "");
       let object: Record<string, unknown> | null = null;
       try {
         const parsed = JSON.parse(text) as unknown;
@@ -5212,8 +5230,13 @@ export function registerRoutes(app: Express): void {
     res.setHeader("Content-Type", relayed.headers.get("content-type") ?? "application/pdf");
     const disposition = relayed.headers.get("content-disposition");
     if (disposition) res.setHeader("Content-Disposition", disposition);
-    // The report is read whole and sent: the read deadline bounds headers and body alike.
-    res.end(Buffer.from(await relayed.arrayBuffer()));
+    // The report's bytes, passed on as they come and never held whole, however long it is: the read deadline bounds
+    // headers and body alike, and one cut off closes the browser's connection, so half a report is never a whole one.
+    if (relayed.body === null) return void res.end();
+    const report = Readable.fromWeb(relayed.body as import("node:stream/web").ReadableStream<Uint8Array>);
+    report.on("error", () => res.destroy());
+    res.on("close", () => { if (!res.writableFinished) report.destroy(); });
+    report.pipe(res);
   }
 
   // ==== THE RECORD: Athena-Backend's, read as the person ====
@@ -5857,7 +5880,7 @@ export function registerRoutes(app: Express): void {
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
         : stopOutcome.notInForce
         ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: stopOutcome.detail } : {}), ...accepted, readAt });
     // After the stop and its answer, the whole of it: a write that failed
     // unsends nothing, and a slow one holds no answer.
     await gone;

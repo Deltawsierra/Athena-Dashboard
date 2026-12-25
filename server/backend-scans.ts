@@ -40,8 +40,9 @@
  * client holds the address and every credential.
  */
 
+import { bodyOf, tooLargeWords, type AnswerBody } from "./answer-body";
 import {
-  call, body, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable,
+  call, body, ControlPlaneAnswerTooLarge, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable,
 } from "./control-plane";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf } from "@shared/idempotency";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
@@ -50,9 +51,6 @@ import type { RetestCheckView } from "@shared/backend-record";
 
 /** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
 export const launchTimeouts = { launchMs: 25_000 };
-
-/** The most of an answer body, in characters, that is read (a refusal, a record). What follows it is let go unread. */
-const MAX_BODY = 4 * 1024 * 1024;
 
 /** The backend's role words (athena-backend accounts/models.py CustomUser.Roles). */
 export const BACKEND_ROLES = ["admin", "analyst", "viewer"] as const;
@@ -73,33 +71,33 @@ function numberOf(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
-/**
- * The answer's body, as text, bounded; "" when it cannot be read. Read a piece
- * at a time and let go at MAX_BODY: reading it whole and cutting it after held
- * all of it in memory first, however long it was.
- */
-async function textWithin(response: Response): Promise<string> {
+/** The answer's body, as text, up to the limit every answer is read to (server/answer-body.ts); "" when it cannot be read, or was read already. */
+async function textWithin(response: Response): Promise<AnswerBody> {
   try {
-    // Throws, and so reads "", for a body already read.
-    const reader = response.body?.getReader();
-    if (reader === undefined) return "";
-    const decoder = new TextDecoder();
-    let text = "";
-    while (text.length < MAX_BODY) {
-      const next = await reader.read();
-      if (next.done) return (text + decoder.decode()).slice(0, MAX_BODY);
-      text += decoder.decode(next.value, { stream: true });
-    }
-    void reader.cancel().catch(() => undefined);
-    return text.slice(0, MAX_BODY);
+    return await bodyOf(response);
   } catch {
-    return "";
+    return { text: "", cut: false };
   }
 }
 
-/** The answer's body as a JSON object, or null when it is not one. */
+/** A read's answer as JSON; null when it is not. One too large to read is said as that (ControlPlaneAnswerTooLarge), never as something it is not. */
+async function jsonRead(response: Response, what: string): Promise<unknown> {
+  const { text, cut } = await textWithin(response);
+  if (cut) throw new ControlPlaneAnswerTooLarge(what);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The answer's body as a JSON object, or null when it is not one, with its text
+ * for whoever quotes it: for one too large to read, that it was.
+ */
 async function jsonObject(response: Response): Promise<{ object: Record<string, unknown> | null; text: string }> {
-  const text = await textWithin(response);
+  const { text, cut } = await textWithin(response);
+  if (cut) return { object: null, text: tooLargeWords("Athena-Backend", "this request") };
   try {
     return { object: objectOf(JSON.parse(text) as unknown), text };
   } catch {
@@ -167,7 +165,7 @@ export interface BackendPerson {
 export async function whoAmI(): Promise<BackendPerson> {
   const response = await call("/api/accounts/users/me/");
   if (!response.ok) throw await refused(response, "the person's own account");
-  const { object } = await jsonObject(response);
+  const object = objectOf(await jsonRead(response, "the account read"));
   if (object === null) throw new ControlPlaneUnavailable("Athena-Backend answered the account read with something that is not a record");
   const role = textOf(object.role);
   return {
@@ -236,13 +234,7 @@ export function readEngagement(raw: unknown): BackendEngagement | null {
 export async function listEngagements(): Promise<BackendEngagement[]> {
   const response = await call("/api/pentest/engagements/");
   if (!response.ok) throw await refused(response, "the engagements list");
-  const text = await textWithin(response);
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(text) as unknown;
-  } catch {
-    parsed = null;
-  }
+  const parsed = await jsonRead(response, "the engagements list");
   const rows = Array.isArray(parsed) ? parsed : Array.isArray(objectOf(parsed)?.results) ? (objectOf(parsed)!.results as unknown[]) : null;
   if (rows === null) throw new ControlPlaneUnavailable("Athena-Backend answered the engagements list with something that is not a list");
   return rows.map(readEngagement).filter((one): one is BackendEngagement => one !== null);
@@ -252,8 +244,7 @@ export async function listEngagements(): Promise<BackendEngagement[]> {
 export async function getEngagement(id: number): Promise<BackendEngagement> {
   const response = await call(`/api/pentest/engagements/${encodeURIComponent(String(id))}/`);
   if (!response.ok) throw await refused(response, `engagement #${id}`);
-  const { object } = await jsonObject(response);
-  const engagement = readEngagement(object);
+  const engagement = readEngagement(objectOf(await jsonRead(response, `the read of engagement #${id}`)));
   if (engagement === null) throw new ControlPlaneUnavailable(`Athena-Backend answered the read of engagement #${id} with something that is not an engagement`);
   return engagement;
 }
@@ -281,8 +272,7 @@ export async function createEngagement(input: NewEngagement): Promise<BackendEng
     }),
   });
   if (!response.ok) throw await refused(response, "creating the client's engagement");
-  const { object } = await jsonObject(response);
-  const engagement = readEngagement(object);
+  const engagement = readEngagement(objectOf(await jsonRead(response, "the engagement's creation")));
   if (engagement === null) throw new ControlPlaneUnavailable("Athena-Backend answered the engagement's creation with something that is not an engagement");
   return engagement;
 }
@@ -540,8 +530,7 @@ export function recordCoverage(record: BackendScanRecord): Record<string, unknow
 export async function readScan(uuid: string): Promise<BackendScanRecord> {
   const response = await call(`/api/pentest/scans/${encodeURIComponent(uuid)}/`);
   if (!response.ok) throw await refused(response, `the record of scan ${uuid}`);
-  const { object } = await jsonObject(response);
-  const record = readRecord(object);
+  const record = readRecord(objectOf(await jsonRead(response, `the read of scan ${uuid}`)));
   if (record === null) throw new ControlPlaneUnavailable(`Athena-Backend answered the read of scan ${uuid} with something that is not a scan record`);
   return record;
 }
@@ -558,13 +547,7 @@ export interface BackendScanListRow {
 export async function listScans(): Promise<BackendScanListRow[]> {
   const response = await call("/api/pentest/scans/");
   if (!response.ok) throw await refused(response, "the scans list");
-  const text = await textWithin(response);
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(text) as unknown;
-  } catch {
-    parsed = null;
-  }
+  const parsed = await jsonRead(response, "the scans list");
   const rows = Array.isArray(parsed) ? parsed : Array.isArray(objectOf(parsed)?.results) ? (objectOf(parsed)!.results as unknown[]) : null;
   if (rows === null) throw new ControlPlaneUnavailable("Athena-Backend answered the scans list with something that is not a list");
   const out: BackendScanListRow[] = [];
@@ -675,13 +658,7 @@ export async function listScanRows(): Promise<BackendScanRow[]> {
     }
     const response = await call(path);
     if (!response.ok) throw await refused(response, "the scans list");
-    const text = await textWithin(response);
-    let parsed: unknown = null;
-    try {
-      parsed = JSON.parse(text) as unknown;
-    } catch {
-      parsed = null;
-    }
+    const parsed = await jsonRead(response, "the scans list");
     if (Array.isArray(parsed)) {
       // A bare list is not paginated: as the first answer it is the whole list;
       // behind a page's next link it is neither that list's next page nor the whole.

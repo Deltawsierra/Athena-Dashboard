@@ -54,6 +54,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
+import { bodyOf, tooLargeWords } from "./answer-body";
 import { withoutTrailingSlashes } from "@shared/trim";
 
 /** The backend's address: the same variable the control-plane clients read (server/control-plane.ts). */
@@ -173,7 +174,8 @@ async function post(base: string, path: string, payload: unknown): Promise<{ sta
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-    const text = await response.text();
+    const { text, cut } = await bodyOf(response);
+    if (cut) throw new PersonCredentialUnavailable(tooLargeWords("Athena-Backend", "your sign-in"));
     let body: Record<string, unknown> | null = null;
     try {
       const parsed = JSON.parse(text) as unknown;
@@ -183,6 +185,7 @@ async function post(base: string, path: string, payload: unknown): Promise<{ sta
     }
     return { status: response.status, body, text };
   } catch (cause) {
+    if (cause instanceof PersonCredentialUnavailable) throw cause;
     const why = cause instanceof Error ? cause.message : String(cause);
     throw new PersonCredentialUnavailable(`Athena-Backend could not be reached at ${base}: ${why}`);
   } finally {
