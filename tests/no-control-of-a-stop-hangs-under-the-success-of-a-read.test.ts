@@ -176,9 +176,11 @@ function controlsIn(files: Record<string, string>): Control[] {
   const trees = Object.entries(files).map(([file, code]) => ({ file, tree: ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX) }));
   const components = trees.flatMap(({ file, tree }) => Array.from(componentsOf(tree), ([name, node]) => ({ file, tree, name, node, text: node.getText() })));
   const named = new Set(components.map((one) => one.name));
-  /** The functions of a file, outside its components, that send a stop. */
-  const outer = new Map(trees.map(({ file, tree }) => [file, new Set(tree.statements.flatMap((one) =>
-    ts.isFunctionDeclaration(one) && one.name && !/^[A-Z]/.test(one.name.text) && SENDS.some((sent) => sent.test(one.getText())) ? [one.name.text] : []))]));
+  /** The functions outside the components that send a stop: a file's own, and those of the library files, wherever they are used. */
+  const senders = new Map(trees.map(({ file, tree }) => [file, tree.statements.flatMap((one) =>
+    ts.isFunctionDeclaration(one) && one.name && !/^[A-Z]/.test(one.name.text) && SENDS.some((sent) => sent.test(one.getText())) ? [one.name.text] : [])]));
+  const shared = Array.from(senders).flatMap(([file, names]) => (file.endsWith(".ts") ? names : []));
+  const outer = new Map(trees.map(({ file }) => [file, new Set([...shared, ...senders.get(file)!])]));
   /** The components that hold a control; the props by which one is handed the sending of a stop, and those by which it is told how a read went. */
   const holders = new Set<string>(), props = new Map<string, Set<string>>(), told = new Map<string, Set<string>>();
   const known = () => holders.size + [props, told].reduce((n, map) => n + Array.from(map.values()).reduce((m, one) => m + one.size, 0), 0);
@@ -248,7 +250,7 @@ function clientFiles(dir = CLIENT): Record<string, string> {
     const full = path.join(dir, one.name);
     if (one.isDirectory()) Object.assign(files, clientFiles(full));
     // The settings page and its sample are not read by this sweep.
-    else if (one.name.endsWith(".tsx") && !/settings/i.test(one.name)) files[path.relative(CLIENT, full).split(path.sep).join("/")] = fs.readFileSync(full, "utf8");
+    else if (/\.tsx?$/.test(one.name) && !/settings/i.test(one.name)) files[path.relative(CLIENT, full).split(path.sep).join("/")] = fs.readFileSync(full, "utf8");
   }
   return files;
 }
@@ -291,7 +293,7 @@ describe("no control of a stop hangs under the success of a read", () => {
     // One pass over the client's source: seconds, more on a loaded machine.
     const found = controlsIn(clientFiles());
     // The sweep found them: the pages and parts that hold a control of a stop, each at least once.
-    for (const holder of ["DeploymentPause", "RunningScans", "RetestStatusPanel", "AthenaScan", "PentestScan", "Tests", "ApiKeysPanel", "ClaimMove", "CommandConsole", "FailsafeConsole", "AIControlPanel", "KillSwitchPress", "Assurance"]) {
+    for (const holder of ["DeploymentPause", "RunningScans", "RetestStatusPanel", "AthenaScan", "PentestScan", "Tests", "ApiKeysPanel", "ClaimMove", "CommandConsole", "FailsafeConsole", "AIControlPanel", "KillSwitchPress", "CrashStops", "Assurance"]) {
       expect(found.some((one) => one.what.startsWith(`${holder}:`)), holder).toBe(true);
     }
     expect(refused(found)).toEqual([]);

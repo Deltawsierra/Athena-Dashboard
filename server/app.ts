@@ -6,6 +6,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { registerRoutes } from "./routes";
+import { registerStopPage } from "./stop-page";
 import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
@@ -108,6 +109,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false }));
+  // The kill switch on a page of this server's own, for a console whose files do not load (server/stop-page.ts).
+  // Before the request log, which so names a press there as what it is.
+  registerStopPage(app);
 
   // Request log for API calls: method, path, status, duration. No bodies.
   // The same duration feeds the health sample, so the average response time on

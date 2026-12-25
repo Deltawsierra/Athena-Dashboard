@@ -1422,6 +1422,16 @@ the page knows which thing they act on. What could not be read is said beside th
   this browser holds, and this server decides: it takes the press from an administrator, and
   answers anyone else with a refusal, which is shown with its reason.
 
+**When the console itself does not draw.** A page that crashes is replaced by a screen of plain
+elements with the kill switch, the Failsafe console by itself, and a link to `/stop`
+(`client/src/components/ErrorBoundary.tsx`). `/stop` is a page the server writes by itself
+(`server/stop-page.ts`): a form, no script, and none of the console's files, for a bundle an
+update broke or a file that is gone. A press there is handed on as the switch's own request, so
+its guards and its order are the same, and a refused one is said as refused. It signs a person in
+too, because a server that restarted has signed everybody out. A console that has not started
+after five seconds says where that page is, and when the console's own page cannot be read the
+server answers with that one.
+
 What may still hide one: the thing has ended, no Stop can reach it (the page then says what
 does), nothing was ever read of it, or the person's role. Each such condition is listed with
 its reason in `tests/no-control-of-a-stop-hangs-under-the-success-of-a-read.test.ts`, which
