@@ -28,6 +28,7 @@ const BUILT: Record<string, { source: string; flags?: string }> = {
   "server/economics.ts `^[1-9][0-9]{0,${MAX_QUERY_DIGITS - 1}}$`": { source: "^[1-9][0-9]{0,8}$" },
   "server/password.ts `^[0-9a-f]{${SALT_BYTES * 2}}$`": { source: "^[0-9a-f]{32}$", flags: "i" },
   "server/password.ts `^[0-9a-f]{${KEY_LENGTH * 2}}$`": { source: "^[0-9a-f]{128}$", flags: "i" },
+  "server/store-health.ts `^${STORE_NOT_ANSWERED}$`": { source: "^STORE_NOT_ANSWERED$" },
   "shared/persona-lint.ts `(?:^|[^\\\\w-])${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\").replace(/ /g, \"\\\\s+\")}(?![\\\\w-])`": {
     source: "(?:^|[^\\w-])sit\\s+back\\s+and\\s+relax(?![\\w-])", flags: "i",
   },
