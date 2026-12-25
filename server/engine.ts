@@ -649,7 +649,8 @@ function headers(withKey: boolean): Record<string, string> {
  * Idempotency-Key on a start (shared/idempotency.ts), and nothing else. A stop
  * never carries one.
  */
-type CallInit = { method?: string; body?: string; headers?: Record<string, string> };
+/** `bodyStays`: what the body is, in words, when it is for the engine's own address alone. Never set for a stop, which is sent on. */
+type CallInit = { method?: string; body?: string; headers?: Record<string, string>; bodyStays?: string };
 
 /**
  * Ask the engine. Within `timeoutMs` for the headers of its answer, over the
@@ -665,7 +666,8 @@ type CallInit = { method?: string; body?: string; headers?: Record<string, strin
  * To another address than the engine's own (server/same-address.ts) the request
  * goes without the operator key, which fetch sent on: the key was given to the
  * address configured, not to whatever that one points at. One refused there for
- * want of it is said to be that (EngineRefused), a Stop's among them.
+ * want of it is said to be that (EngineRefused), a Stop's among them. A body that
+ * is for the engine alone (`bodyStays`) is not sent there at all.
  *
  * `written`, when given, is called once a request of this call has been
  * written whole to its connection (the request's `finish`): from then on its
@@ -736,6 +738,13 @@ function call(path: string, init?: CallInit, timeoutMs: number = engineTimeouts.
       if (answer.status === 303 ? method !== "HEAD" : (answer.status === 301 || answer.status === 302) && method === "POST") {
         method = "GET";
         payload = undefined;
+      }
+      if (payload !== undefined && init?.bodyStays !== undefined && !sameAddress(url, next)) {
+        // The engine's own address did not take it, and nothing else was asked to: nothing was started.
+        throw new EngineRefused(
+          `the engine at ${base} answered ${answer.status}, to another address, ${next.origin}: ${init.bodyStays} was not sent there; ${SET_ITS_OWN_ADDRESS}`,
+          answer.status,
+        );
       }
       if (withoutKeyAt !== null || !sameAddress(url, next)) {
         withoutKeyAt = next.origin;
@@ -1047,6 +1056,7 @@ function keyAnswerOf(status: number, whole: string): EngineOutcomeUnknown | Engi
 export async function startScan(request: ScanRequest, key?: string): Promise<EngineScan> {
   const response = await call("/api/scan", {
     method: "POST",
+    bodyStays: "this scan, with any logins for its target,",
     // The press's Idempotency-Key, as the route passed it on (server/idempotency.ts):
     // the same press sent again is answered from the engine's record of the first.
     ...(key !== undefined ? { headers: { [IDEMPOTENCY_HEADER]: key } } : {}),

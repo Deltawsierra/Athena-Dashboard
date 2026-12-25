@@ -22,6 +22,7 @@
 
 import * as settings from "./settings";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf, tooLargeWords } from "./answer-body";
+import { fetchWithin } from "./same-address";
 import { withoutTrailingSlashes } from "@shared/trim";
 
 const ASSISTANT_URL = settings.FIELDS.assistantUrl.env;
@@ -126,7 +127,9 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    return await fetch(`${base}${path}`, {
+    // The conversation, and the summary of this deployment that goes with it, are for the endpoint configured and for
+    // nobody it points to: fetch posted them wherever a 307 or a 308 did.
+    return await fetchWithin(new URL(`${base}${path}`), {
       ...init,
       headers: {
         "Content-Type": "application/json",
@@ -134,8 +137,12 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
         ...(init?.headers ?? {}),
       },
       signal: controller.signal,
-    });
+    }, (status, to) => new AssistantUnavailable(
+      `the assistant's endpoint at ${base} answered ${status}, to another address, ${to.origin}: nothing of the conversation was sent there. ` +
+        `Set the endpoint, on the Settings screen or in ${ASSISTANT_URL}, to the address the assistant itself answers at`,
+    ));
   } catch (cause) {
+    if (cause instanceof AssistantUnavailable) throw cause;
     const why = cause instanceof Error ? cause.message : String(cause);
     throw new AssistantUnavailable(`could not reach the assistant: ${why}`);
   } finally {
