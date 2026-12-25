@@ -427,6 +427,13 @@ describe("the record", () => {
     expect(await asAlice(() => client.collectScan(SCAN))).toEqual({ answer: "conflict", detail: "the scan is completed, not pending" });
     backend.settings.collect = () => ({ status: 503, body: { detail: "the engine could not be reached" } });
     expect(await asAlice(() => client.collectScan(SCAN))).toEqual({ answer: "unavailable", status: 503, detail: "the engine could not be reached" });
+    // A refusal is said in the backend's words: its body was read once for its fields, and then again for them, when there was nothing left to read.
+    for (const [status, words] of [[403, "only an admin may collect this scan"], [404, "no scan of yours has this id"]] as const) {
+      backend.settings.collect = () => ({ status, body: { detail: words } });
+      const refusal = await asAlice(() => client.collectScan(SCAN)).then(() => null, (cause: Error) => cause);
+      expect(refusal, String(status)).toBeInstanceOf(plane.ControlPlaneRefused);
+      expect(refusal!.message).toContain(words);
+    }
     expect(backend.seen.filter((one) => one.path.endsWith("/collect/")).every((one) => one.account === "alice" && one.serviceToken === null)).toBe(true);
   });
 

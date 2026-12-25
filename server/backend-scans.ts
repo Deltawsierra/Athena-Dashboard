@@ -178,9 +178,16 @@ export async function whoAmI(): Promise<BackendPerson> {
   };
 }
 
-/** A refusal of a read or a write that is not a launch, in the control plane's terms (as server/assurance.ts reads one). */
-async function refused(response: Response, what: string): Promise<ControlPlaneUnavailable> {
-  const { object, text } = await jsonObject(response);
+/**
+ * A refusal of a read or a write that is not a launch, in the control plane's
+ * terms (as server/assurance.ts reads one). `read`: its body, when the caller
+ * has read it already. A body is read once: asked for again it is empty, and the
+ * backend's own words were lost.
+ */
+async function refused(
+  response: Response, what: string, read?: Awaited<ReturnType<typeof jsonObject>>,
+): Promise<ControlPlaneUnavailable> {
+  const { object, text } = read ?? await jsonObject(response);
   const words = refusalWords(object, text);
   const message = `Athena-Backend answered ${response.status} to ${what}: ${words}`;
   if (response.status === 403 || response.status === 404) return new ControlPlaneRefused(message, response.status);
@@ -725,7 +732,7 @@ export async function collectScan(uuid: string): Promise<CollectAnswer> {
     return { answer: "collected", record };
   }
   if (response.status === 409) return { answer: "conflict", detail: refusalWords(object, text) };
-  if (response.status === 403 || response.status === 404 || response.status === 401) throw await refused(response, `collecting scan ${uuid}`);
+  if (response.status === 403 || response.status === 404 || response.status === 401) throw await refused(response, `collecting scan ${uuid}`, { object, text });
   return { answer: "unavailable", status: response.status, detail: refusalWords(object, text) };
 }
 
@@ -817,7 +824,7 @@ export async function collectRetestCheck(findingUuid: string, body: { runId: str
       : refusalWords(object, text);
     return { answer: "not_in_record", status: response.status, detail, candidates };
   }
-  if (response.status === 401 || response.status === 403) throw await refused(response, `recording retest check ${body.runId}`);
+  if (response.status === 401 || response.status === 403) throw await refused(response, `recording retest check ${body.runId}`, { object, text });
   return { answer: "unavailable", status: response.status, detail: refusalWords(object, text) };
 }
 
