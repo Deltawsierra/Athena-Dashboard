@@ -9,6 +9,9 @@
  *     and what was counted under it -- and, where the binding's bound is larger than an
  *     approval's, the backend's named finding in its own words;
  *   - which stage of execution it shows, in the core's word and the core's words;
+ *   - the approvals behind it (`approval_recipients`), above its binding: each tied to a
+ *     recipient, with the destination and the tenant it names, or not tied, an older
+ *     approval that names neither. A word not known here is never read as tied;
  *   - what is keyed: a version 5 record names its action, its answer and its targets by
  *     keyed references only the holder of the engine's key can compute. Each is labelled
  *     "keyed" with the backend's words for what it can check ("keyed: not checkable
@@ -56,12 +59,16 @@ import {
   BINDING_BOUND_OVER_APPROVAL,
   EXECUTION_BASIS_WORDS,
   EXECUTION_STATES,
+  LAST_VERSION_WITHOUT_RECIPIENTS,
+  RECIPIENT_BOUND,
+  RECIPIENT_UNBOUND,
   WITHHELD_PLAIN_DIGEST,
   approvalMismatchWords,
   effectVersionOf,
   executionStandingWords,
   isObservedEffect,
   servesPages,
+  type ApprovalRecipient,
   type BindingApproval,
   type BindingFinding,
   type ChainOutcomeRow,
@@ -407,6 +414,91 @@ function FindingsView({ reading }: { reading: EffectReading }) {
   );
 }
 
+// ---- the approvals behind it ----
+
+/** Whether an approval was tied to a recipient, as the record signs it; anything it could not have signed is not read. */
+function tiedOf(entry: ApprovalRecipient): "tied" | "untied" | "not-read" {
+  if (entry.recipient === RECIPIENT_BOUND && entry.destination !== null && entry.tenant !== null) return "tied";
+  if (entry.recipient === RECIPIENT_UNBOUND && entry.destination === null && entry.tenant === null && !entry.unreadableFields) return "untied";
+  return "not-read";
+}
+
+/** A destination or a tenant the approval names: an empty one is named, and empty. */
+function Named({ value, testId }: { value: string; testId: string }) {
+  return value === "" ? <Absent testId={testId}>named, and empty</Absent> : <span data-testid={testId} className="break-all text-foreground">{value}</span>;
+}
+
+function RecipientRow({ entry }: { entry: ApprovalRecipient }) {
+  const tied = tiedOf(entry);
+  const known = entry.recipient === RECIPIENT_BOUND || entry.recipient === RECIPIENT_UNBOUND;
+  return (
+    <li className="space-y-0.5 rounded-md border border-border/40 p-1.5" data-testid="approval-recipient" data-tied={tied}>
+      <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+        <span className="text-muted-foreground">approval</span>
+        {entry.approval === "" ? <Absent>no id named</Absent> : <Served value={entry.approval} from={entry} field="approval" code />}
+        <span className="text-muted-foreground">for</span>
+        <Served value={entry.obligation} from={entry} field="obligation" />
+      </div>
+      {tied === "tied" && (
+        <>
+          <Chip tone="neutral">tied to a recipient</Chip>
+          <Fact label="Destination"><Named value={entry.destination ?? ""} testId="recipient-destination" /></Fact>
+          <Fact label="Tenant"><Named value={entry.tenant ?? ""} testId="recipient-tenant" /></Fact>
+        </>
+      )}
+      {tied === "untied" && <Chip tone="caution">not tied to a recipient: an older approval that names no destination and no tenant</Chip>}
+      {tied === "not-read" && (
+        <p className="text-[12px] text-amber-400">
+          {entry.recipient === null ? (
+            <>Its recipient: <Missing from={entry} field="recipient" /></>
+          ) : known ? (
+            `could not be read: served as "${entry.recipient}", with a destination and a tenant that do not go with it`
+          ) : (
+            `not recognised here: ${entry.recipient}`
+          )}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Why a row names no approvals, or null when it serves a list of them. */
+function noRecipientsWords(row: ChainOutcomeRow): string | null {
+  if (row.recipients === undefined) return "Not reported by this backend.";
+  if (row.recipients !== null) return null;
+  if (!isObservedEffect(row)) return "Not known: the backend names these only while the record is an observed effect in force.";
+  if (row.effect.served !== "reading") {
+    return "Not known: the backend holds no evidence document for this record that matches its signed digest.";
+  }
+  const version = effectVersionOf(row.effect.reading.schema);
+  return version !== null && version <= LAST_VERSION_WITHOUT_RECIPIENTS
+    ? "Not recorded: this version of the record has no place for it."
+    : "Not known: the backend served none for this record and did not say why.";
+}
+
+/** The approvals behind an effect: who each was tied to, or in words why none is shown. */
+function RecipientsView({ row }: { row: ChainOutcomeRow }) {
+  const recipients = row.recipients ?? [];
+  const none = noRecipientsWords(row);
+  return (
+    <div className="space-y-1 text-[12px]" data-testid="effect-recipients">
+      <span className="text-muted-foreground">Approvals behind this action</span>
+      {none !== null ? (
+        <p><Absent>{none}</Absent></p>
+      ) : recipients.length === 0 && unreadableIn(row, "recipients") === 0 ? (
+        <p><Absent>The permit rested on no approval.</Absent></p>
+      ) : (
+        <ul className="space-y-1">
+          {recipients.map((entry, i) => (
+            <RecipientRow key={`${entry.approval ?? ""}-${i}`} entry={entry} />
+          ))}
+        </ul>
+      )}
+      <UnreadableRows from={row} list="recipients" label="approvals" />
+    </div>
+  );
+}
+
 // ---- one record ----
 
 /** A field's name here as a reader says it: "toolBindingReading" is "tool binding reading". */
@@ -540,6 +632,7 @@ export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcom
           <When iso={row.recordedAt} />
         </Fact>
       </div>
+      <RecipientsView row={row} />
       {recorded && !inForce && row.effect.served === "none" ? (
         <p className="text-[12px] text-amber-400" data-testid="effect-recorded-reading-null">
           This row was recorded as an observed effect. Athena-Backend serves its reading as null and reads its evidence as{" "}

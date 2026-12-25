@@ -234,6 +234,29 @@ export type EffectReadingAsServed =
   | { served: "unreadable" }
   | { served: "reading"; reading: EffectReading };
 
+/** An approval tied to a recipient, and one that is not (Mythos-Core observed_effect RECIPIENT_BOUND, RECIPIENT_UNBOUND). */
+export const RECIPIENT_BOUND = "bound";
+export const RECIPIENT_UNBOUND = "unbound";
+/** The last version of the record with no place for its approvals' recipients: version 4 first signs them. */
+export const LAST_VERSION_WITHOUT_RECIPIENTS = 3;
+
+/**
+ * One approval behind an observed effect, as the record signs it
+ * (`approval_recipients`, athena-backend assurance/serializers.py): `bound`, with the
+ * destination and the tenant the approval names (either may be named and empty), or
+ * `unbound`, an older approval that names neither. Any other word is carried as served.
+ */
+export interface ApprovalRecipient {
+  /** What the approval was asked for. */
+  obligation: string | null;
+  /** The approval's id; empty when the record names none. */
+  approval: string | null;
+  recipient: string | null;
+  destination: string | null;
+  tenant: string | null;
+  unreadableFields?: string[];
+}
+
 /** The evidence kind of an observed effect's row (athena-backend assurance/composition.py EVIDENCE_OBSERVED_EFFECT). */
 export const EVIDENCE_OBSERVED_EFFECT = "observed_effect";
 
@@ -252,6 +275,13 @@ export interface ChainOutcomeRow {
   observedAt: string | null;
   recordedAt: string | null;
   effect: EffectReadingAsServed;
+  /**
+   * The approvals behind it, each with whether it was tied to a recipient; [] when the
+   * permit rested on none. null: the backend served null (a version with no place for
+   * them, or no evidence document in force). Absent: not served.
+   */
+  recipients?: ApprovalRecipient[] | null;
+  unreadable?: UnreadableRows;
 }
 
 /**

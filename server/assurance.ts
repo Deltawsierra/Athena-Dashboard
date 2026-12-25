@@ -43,7 +43,7 @@ import {
   type ScopeEvidenceChoice, type ScopeWorkflowChoice,
 } from "@shared/scope-declaration";
 import {
-  KEYED_REFERENCE, MAX_CURSOR_CHARS, RECORDED_AS_OBSERVED_EFFECT, WITHHELD_PREFIX, type BindingApproval, type BindingFinding, type ChainOutcomeRow, type ChainOutcomes,
+  KEYED_REFERENCE, MAX_CURSOR_CHARS, RECORDED_AS_OBSERVED_EFFECT, WITHHELD_PREFIX, type ApprovalRecipient, type BindingApproval, type BindingFinding, type ChainOutcomeRow, type ChainOutcomes,
   type EffectExecution, type EffectReading, type EffectReadingAsServed, type EffectReference, type KeyedUnder,
   type ReconciliationReceipt, type ToolBinding, type WindowCount,
 } from "@shared/observed-effect";
@@ -6413,7 +6413,25 @@ function effectReadingAsServed(row: Record<string, unknown>): EffectReadingAsSer
   return held === null ? { served: "unreadable" } : { served: "reading", reading: effectReading(held) };
 }
 
+/** One approval behind an effect, as the record signs it: every word as served, and none read as another. */
+function approvalRecipient(raw: Record<string, unknown>): ApprovalRecipient {
+  const bad: string[] = [];
+  return {
+    obligation: textIn(raw, "obligation", "obligation", bad),
+    approval: textIn(raw, "approval", "approval", bad),
+    recipient: textIn(raw, "recipient", "recipient", bad),
+    destination: textIn(raw, "destination", "destination", bad),
+    tenant: textIn(raw, "tenant", "tenant", bad),
+    ...withUnreadableFields(bad),
+  };
+}
+
 function chainOutcomeRow(raw: Record<string, unknown>): ChainOutcomeRow {
+  const unreadable: UnreadableRows = {};
+  // Absent (a backend that serves none), null (it has none to serve for this record) and [] (none stood behind it) stay three.
+  const recipients = raw.approval_recipients === undefined || raw.approval_recipients === null
+    ? raw.approval_recipients
+    : rowsOf(raw.approval_recipients, unreadable, "recipients").map(approvalRecipient);
   return {
     uuid: str(raw.uuid),
     outcomeId: strOrNull(raw.outcome_id),
@@ -6428,6 +6446,8 @@ function chainOutcomeRow(raw: Record<string, unknown>): ChainOutcomeRow {
     observedAt: strOrNull(raw.observed_at),
     recordedAt: strOrNull(raw.recorded_at),
     effect: effectReadingAsServed(raw),
+    ...(recipients === undefined ? {} : { recipients }),
+    ...withUnreadable(unreadable),
   };
 }
 

@@ -929,6 +929,13 @@ screen draws it under "Observed effects" (`client/src/components/authority/Obser
   the binding's bound is larger than an approval's, the backend's finding
   (`binding_bound_over_approval`) is shown in its own words, on the record and beside the
   approval.
+- **The approvals behind it** (`approval_recipients`, version 4 on): each tied to a
+  recipient, with the destination and the tenant the approval names, or not tied, an
+  older approval that names neither. A permit that rested on no approval, a version of
+  the record with no place for them, a record with no evidence in force and a backend
+  that serves none are each said as that. A word this console does not know is shown as
+  served and never read as tied
+  (`tests/each-approval-behind-an-effect-says-who-it-was-tied-to.test.tsx`).
 - **The execution word,** as the core says it: the state (`accepted`), its basis and the
   core's words ("accepted, as signed"). A word the core does not have is drawn as served
   and read as none of its words.
