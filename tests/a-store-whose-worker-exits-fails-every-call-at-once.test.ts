@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import dc from "diagnostics_channel";
 import type { IncomingMessage } from "http";
+import type { Worker } from "worker_threads";
 import {
   aDashboard, answerOf, aroundAHeldStore, close, until, type Around,
 } from "./helpers/a-dashboard-on-a-held-store";
@@ -175,13 +176,18 @@ describe("the store's worker thread ends with calls in flight", () => {
       store.holdFor(HELD_MS);
       const read = dash.storage.getAllClients().then(() => "answered", () => "refused");
       await until(() => holding, (one) => one, 5_000);
+      // Its 'exit', which the close waits for: on Windows CI it came up to 2,695 ms after the thread said it was exiting.
+      const { worker } = (dash.storage as unknown as { thread: { worker: Worker } }).thread;
+      const gone = new Promise<number>((at) => worker.once("exit", () => at(Date.now())));
       // The close goes to the thread, which its disk holds: it cannot answer it.
       const closing = (dash.storage as unknown as { close(): Promise<void> }).close().then(() => Date.now());
       const exited = await store.endTheStoreThread();
       const closedAt = await closing;
-      console.log(`[the thread ends while it closes] the close was over ${closedAt - exited} ms after the thread said it was exiting`);
+      const goneAt = await gone;
+      console.log(`[the thread ends while it closes] the thread was gone ${goneAt - exited} ms after it said it was exiting, ` +
+        `and the close was over ${closedAt - goneAt} ms after that`);
       expect(await read).toBe("refused");
-      expect(closedAt - exited, "the close waited for its own time, not the thread's end").toBeLessThan(1_000);
+      expect(closedAt - goneAt, "the close waited for its own time, not the thread's end").toBeLessThan(1_000);
     } finally {
       store.holdFor(0);
       store.onHeld = null;
