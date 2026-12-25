@@ -767,6 +767,18 @@ the backend's population to its own.
   one sum; the Tests page filters its rows by source and says of an adopted
   row where it came from.
 
+- **The findings on screen, in a file.** "Export these findings (CSV)", on the Risks
+  page above its own register and in `client/src/pages/Findings.tsx`, saves the rows on screen
+  with the filter in force, named in the file's name. It is made in the page from the rows
+  in hand and asks the server for nothing. A finding's text was written by the target, so
+  every cell goes through one rule (`shared/inert-csv.ts`): text that a spreadsheet could
+  read as a formula has `'[text] ` put before it, wherever a cell could start under a
+  comma, a semicolon, a tab or a bar; a last column counts the marks in each row. To read
+  a value back, remove each mark, and where it stands twice keep one. A value past 32,000
+  characters is cut and says so. The rule is held against a model of a spreadsheet that
+  splits by its own separator, not against every program. Only `client/src/lib/csvFile.ts`
+  may write a CSV.
+
 Tests: `tests/the-record-is-read-as-the-person-and-never-as-empty.test.ts`,
 `tests/backend-launched-scans-are-adopted-into-the-record-index.test.ts`,
 `tests/the-engagements-page-shows-the-record-and-counts-no-silence.test.tsx`,

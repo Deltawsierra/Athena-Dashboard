@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import ExportFindings from "@/components/ExportFindings";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import TargetUrl from "@/components/TargetUrl";
@@ -184,6 +185,12 @@ export default function Findings() {
                 the run that proved it.
               </p>
             </GlassCard>
+
+            <ExportFindings
+              findings={shown}
+              engagement={clients.find((one) => one.id === clientId)?.name ?? clientId}
+              filter={filter === "all" ? "everything" : filter}
+            />
 
             {shown.length === 0 && (
               <p className="text-sm text-muted-foreground" data-testid="text-no-findings">

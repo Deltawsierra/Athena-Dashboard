@@ -37,6 +37,7 @@ import {
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import ExportFindings from "@/components/ExportFindings";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { Divider, Corners } from "@/components/mythos/Ornament";
 import { SEV_LABEL, SeverityPill, StatusPill, severityFrom, type Severity, type StatusTone } from "@/components/mythos/atoms";
@@ -371,8 +372,13 @@ export default function Risks() {
   });
 
   // register, worst first (filtered)
-  const register = [...view]
-    .sort((a, b) => SEV_ORDER.indexOf(normSev(a.severity)) - SEV_ORDER.indexOf(normSev(b.severity)))
+  const listed = [...view].sort((a, b) => SEV_ORDER.indexOf(normSev(a.severity)) - SEV_ORDER.indexOf(normSev(b.severity)));
+  /** The filters in force, in words, for the name of an exported file. */
+  const filterWords = [
+    sevF === "all" ? null : `severity ${sevF}`, statusF === "all" ? null : `status ${statusF}`,
+    catF === "all" ? null : `category ${catF}`, q === "" ? null : `search ${q}`,
+  ].filter(Boolean).join(", ") || "everything";
+  const register = listed
     .map((f, i) => ({
       n: i + 1, sev: normSev(f.severity), finding: f.message || humanize(f.type),
       category: humanize(f.type), system: f.target || f.endpoint || "—",
@@ -513,6 +519,16 @@ export default function Risks() {
           </div>
 
           {clientId !== "" && !noEngagement ? <BackendRecordSection record={record$} /> : null}
+
+          {/* Outside the register's own card, which is read-only and holds no control. */}
+          {ready && (
+            <ExportFindings
+              about="The Risk Register below, as filtered."
+              findings={listed}
+              engagement={clients.find((c) => c.id === clientId)?.name ?? clientId}
+              filter={filterWords}
+            />
+          )}
 
           <GlassCard hover={false} bodyClassName="p-0">
             <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
