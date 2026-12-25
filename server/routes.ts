@@ -21,6 +21,7 @@ import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
 import * as failsafe from "./failsafe";
 import * as assurance from "./assurance";
+import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { registerBackendHealthRoutes } from "./backend-health";
@@ -7531,8 +7532,39 @@ export function registerRoutes(app: Express): void {
   // pause an operator committed after this page loaded, on the next Recompute.
   const recomputeSchema = z.object({ paused: z.boolean().optional() });
 
+  /** A row of what became of a press the backend answered as owed. Never awaited: no pause waits on the log. */
+  const recordPause = async (action: "pause_owed" | "pause_in_force" | "pause_not_in_force" | "pause_refused", owed: OwedPauseView, who: Who): Promise<void> => {
+    const { deploymentUuid, firstPressedAt, timesSent, presses, decision, lastAnswer } = owed;
+    try {
+      await storage.createActivityLog({
+        action, entityType: "assurance_deployment", entityId: deploymentUuid, ...who,
+        details: { paused: action === "pause_in_force", decision, firstPressedAt, timesSent, presses, answer: lastAnswer },
+      });
+    } catch (cause) {
+      console.error(logLine(`[pause] ${action} of deployment ${deploymentUuid} could not be logged: ${causeOf(cause)}`));
+    }
+  };
+
+  /** The pauses the backend could not save yet, each sent again until an answer says it is in force. */
+  const owedPauses = new OwedPauses({
+    send: (deploymentUuid) => assurance.recomputeDecision(deploymentUuid, true),
+    ended: (view, who) => {
+      // A lift is logged by its own request.
+      if (view.state === "lifted" || view.state === "owed") return;
+      void recordPause(view.state === "paused" ? "pause_in_force" : view.state === "refused" ? "pause_refused" : "pause_not_in_force", view, who);
+    },
+  });
+
+  // From memory: how each stands now, for every page of the console. It waits on nothing.
+  app.get("/api/assurance/owed-pauses", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ readAt: new Date().toISOString(), pauses: owedPauses.list() });
+  });
+
   app.post("/api/assurance/deployments/:uuid/recompute", requireAdmin, asyncHandler(async (req, res) => {
     const { paused } = recomputeSchema.parse(req.body ?? {});
+    const pressedAt = new Date();
+    const who = actor(req);
     let result;
     try {
       result = await assurance.recomputeDecision(req.params.uuid, paused);
@@ -7540,6 +7572,19 @@ export function registerRoutes(app: Express): void {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
     }
+    if ("owed" in result) {
+      // Not saved: sent again from here on, and said to be neither paused nor given up.
+      const owed = owedPauses.owe(req.params.uuid, pressedAt, who, result);
+      void recordPause("pause_owed", owed, who);
+      if (result.retryAfterMs !== null) res.setHeader("Retry-After", String(Math.ceil(result.retryAfterMs / 1_000)));
+      return void res.status(503).json({
+        error: `Not paused yet, sending again. The backend says: ${result.detail}`,
+        reason: "pause_owed", paused: false, owed: true, decision: result.decision,
+        deploymentUuid: owed.deploymentUuid, firstPressedAt: owed.firstPressedAt, timesSent: owed.timesSent,
+      });
+    }
+    if (paused === true) owedPauses.answered(req.params.uuid, pressedAt, result);
+    if (paused === false && result.ok) owedPauses.lifted(req.params.uuid);
     if (!result.ok) {
       // The backend's own refusal (a deployment that is gone, a credential that
       // may not recompute it), verbatim, so the operator sees why.

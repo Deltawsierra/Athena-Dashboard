@@ -27,6 +27,8 @@ import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from 
 import { NOT_A_LIST, readEach, rowsOf, textsOf, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
 import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
+import { withoutServiceToken } from "./failsafe-service-token";
+import type { PauseAnswer, PauseOwed } from "./owed-pauses";
 export { NOT_A_LIST, type UnreadableRows };
 import { runIdFrom } from "@shared/engine-record";
 import type { RetestCheckView } from "@shared/backend-record";
@@ -3869,18 +3871,41 @@ export async function metadataLogging(uuid: string): Promise<AssuranceMetadataLo
 
 // ==== Writes ====
 
+/** How long a `Retry-After` asks to wait, in ms; null when it was not sent or is not one. */
+function retryAfterMs(response: Response): number | null {
+  const said = response.headers.get("retry-after")?.trim() ?? "";
+  if (/^\d{1,6}$/.test(said)) return Number(said) * 1_000;
+  const at = said === "" ? Number.NaN : Date.parse(said);
+  return Number.isNaN(at) ? null : Math.max(0, at - Date.now());
+}
+
+/**
+ * A pause the backend did not save and says is owed (athena-backend
+ * assurance/views.py `_pause_owed`), or null for any other 503: one that does not
+ * say all of it -- `code`, not paused, and owed -- is read as it always was.
+ */
+function pauseOwedIn(response: Response, raw: string): PauseOwed | null {
+  let said: Record<string, unknown> | null;
+  try {
+    said = JSON.parse(raw) as Record<string, unknown> | null;
+  } catch {
+    return null;
+  }
+  if (said === null || typeof said !== "object" || said.code !== "pause_owed" || said.paused !== false || said.owed !== true) return null;
+  return {
+    ok: false, owed: true, status: 503, retryAfterMs: retryAfterMs(response), decision: strOrNull(said.decision),
+    detail: strOrNull(said.detail)?.slice(0, 1_000) ?? "Not paused. The backend did not save the pause, and says it is owed.",
+  };
+}
+
 /**
  * Recompute a deployment's six-state decision from its live findings. The
  * `paused` flag mirrors the operator failsafe state and, when true, overrides
- * the decision to "Deployment paused". Returns the new decision.
+ * the decision to "Deployment paused". Returns the new decision; or, for a pause
+ * the backend could not save yet, that it is owed (server/owed-pauses.ts sends it
+ * again).
  */
-export async function recomputeDecision(
-  uuid: string,
-  paused?: boolean,
-): Promise<
-  | { ok: true; decision: string | null; decisionLabel: string }
-  | { ok: false; status: number; detail: string }
-> {
+export async function recomputeDecision(uuid: string, paused?: boolean): Promise<PauseAnswer> {
   const response = await call(`/api/assurance/deployments/${encodeURIComponent(uuid)}/recompute/`, {
     method: "POST",
     body: JSON.stringify(paused === undefined ? {} : { paused }),
@@ -3892,6 +3917,12 @@ export async function recomputeDecision(
   // says the control plane is down when it answered perfectly.
   if (PASSTHROUGH_STATUS.has(response.status)) {
     return { ok: false, status: response.status, detail: await body(response) };
+  }
+  if (paused === true && response.status === 503) {
+    const raw = withoutServiceToken(await response.text().catch(() => ""));
+    const owed = pauseOwedIn(response, raw);
+    if (owed !== null) return owed;
+    throw await refusedRead(new Response(raw, { status: response.status }));
   }
   if (!response.ok) {
     throw await refusedRead(response);

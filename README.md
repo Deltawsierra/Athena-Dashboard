@@ -293,6 +293,17 @@ issued (`/api/token/refresh/`). The backend rotates the refresh token on every
 refresh, so the rotated one is kept for the next. The password is used again
 only when a refresh is refused.
 
+A deployment's pause that the backend could not save, because another transaction
+held the deployment's row, is answered 503 with `code: "pause_owed"` and
+`Retry-After`. This server sends it again itself, at once and then at that
+interval, until an answer says the deployment is paused, the backend refuses it,
+or a person lifts it (`server/owed-pauses.ts`). The press is answered 503 with
+`reason: "pause_owed"`, never as paused; every page says "Not paused yet, sending
+again" with how often it was sent and since when
+(`GET /api/assurance/owed-pauses`). It is kept in memory: a server that is
+stopped sends it no more, and the press stays in the activity log as
+`pause_owed` with no `pause_in_force` after it.
+
 Tests: `tests/a-stop-presents-the-service-token-and-waits-on-no-sign-in.test.ts`
 (a pause, a stand-down, a pause's signature and a deployment pause each reach
 the stop route within 300 ms while the sign-in answers 429, 500 or 401, or
