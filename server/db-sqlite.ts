@@ -664,6 +664,7 @@ function createSchema(handle: DatabaseType): void {
     );
     CREATE INDEX IF NOT EXISTS idx_activity_logs_timestamp ON activity_logs(timestamp);
     CREATE INDEX IF NOT EXISTS idx_activity_logs_entity ON activity_logs(entity_type, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_logs_action ON activity_logs(action);
 
     CREATE TABLE IF NOT EXISTS ai_health_metrics (
       id TEXT PRIMARY KEY,

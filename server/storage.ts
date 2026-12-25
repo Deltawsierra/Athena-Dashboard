@@ -212,6 +212,8 @@ export interface IStorage {
   getAllActivityLogs(): Promise<ActivityLog[]>;
   getActivityLogsByEntity(entityType: string, entityId: string): Promise<ActivityLog[]>;
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  /** Of the lines of one action keep the newest `keep`, and remove those before them. How many it removed. */
+  trimActivityLogs(action: string, keep: number): Promise<number>;
 
   // AI health
   getLatestAIHealthMetric(): Promise<AIHealthMetric | undefined>;
@@ -841,6 +843,12 @@ export class MemStorage implements IStorage {
     };
     this.activityLogs.set(log.id, copy(log));
     return log;
+  }
+  async trimActivityLogs(action: string, keep: number): Promise<number> {
+    // In the order they were written, which a Map keeps.
+    const old = Array.from(this.activityLogs.values()).filter((log) => log.action === action).slice(0, -keep || undefined);
+    for (const { id } of old) this.activityLogs.delete(id);
+    return old.length;
   }
 
   // AI health

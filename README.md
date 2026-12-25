@@ -153,6 +153,12 @@ held, and nobody who is signed in. The sign-in page sends a slowed sign-in again
 itself; anything else is told when by `Retry-After`. A guesser gets 40 tries at an
 account from one address in the first hour and 30 in each after it.
 
+A failed sign-in is on the record (`login_failed` in the activity log,
+`server/failed-sign-ins.ts`): the address, when, why, how often, and the account's
+name only when there is such an account, since what was typed otherwise may be a
+password. One account from one address is at most two lines in ten minutes, at most
+100 such pairs have lines of their own, and the last 10,000 of these lines are kept.
+
 An account may hold 50 sessions at once (`server/session-cap.ts`). Signed in once
 more, it loses the one it used least recently, never one of another account's and
 never the one that has just signed in. The console that is ended goes to its sign-in

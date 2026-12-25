@@ -690,6 +690,10 @@ export class SqliteStorage implements StoreCalls {
     db.insert(schema.activityLogs).values(row).run();
     return (await readBack(() => db.select().from(schema.activityLogs).where(eq(schema.activityLogs.id, row.id)).get()))!;
   }
+  async trimActivityLogs(action: string, keep: number): Promise<number> {
+    return sqlite.prepare("DELETE FROM activity_logs WHERE action = @action AND rowid NOT IN " +
+      "(SELECT rowid FROM activity_logs WHERE action = @action ORDER BY rowid DESC LIMIT @keep)").run({ action, keep }).changes;
+  }
 
   // AI health
   async getLatestAIHealthMetric(): Promise<AIHealthMetric | undefined> {

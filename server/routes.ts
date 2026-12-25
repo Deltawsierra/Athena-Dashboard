@@ -6,6 +6,7 @@ import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
 import { heldInMemory } from "./held-in-memory";
 import { endedByCap, sessionCap, signedInOnceMore } from "./session-cap";
+import { FailedSignIns } from "./failed-sign-ins";
 import { _forgetTriesForTests, placeOf, takeTurn, type HowItEnded } from "./sign-in-pace";
 import { storeHealth, untilItSaves, whyTheStoreFailed } from "./store-health";
 import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
@@ -3506,6 +3507,19 @@ export function registerRoutes(app: Express): void {
       console.error(`[auth] the ${action} of account ${who.userId} could not be recorded (it went on): ${cause instanceof Error ? cause.message : String(cause)}`);
     });
   };
+  const failed = new FailedSignIns(storage);
+  app.locals.failedSignIns = failed;
+  const recordFailedSignIn = async (address: string | null, typed: string): Promise<void> => {
+    try {
+      const account = await storage.getUserByUsername(typed);
+      failed.note({
+        address, account: account ? { id: account.id, username: account.username } : null,
+        why: !account ? "no such account" : account.isActive ? "wrong password" : "this account may not sign in",
+      });
+    } catch {
+      failed.note({ address, account: null, why: "the accounts could not be read again to say why" });
+    }
+  };
   app.post(
     "/api/auth/login",
     asyncHandler(async (req, res) => {
@@ -3539,6 +3553,8 @@ export function registerRoutes(app: Express): void {
       }
       if (!user || !user.isActive) {
         res.status(401).json({ message: "Invalid username or password" });
+        // After the answer, and waited for by nothing: which of them it was is for the record, and never in the answer.
+        void recordFailedSignIn(req.ip ?? null, parsed.data.username);
         return;
       }
 
