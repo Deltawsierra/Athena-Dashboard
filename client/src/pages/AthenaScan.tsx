@@ -59,13 +59,13 @@ import {
   SEVERITY_LABEL,
   SEVERITY_ORDER,
   RESULT_LEVEL_LABEL,
-  RISK_BAND_TONE,
+  RISK_BAND_TEXT,
   bandFromCounts,
-  levelTone,
   severityToken,
   type ResultLevel,
   type SeverityCounts,
 } from "@/lib/athenaScan";
+import { SEVERITY_DOT, SEVERITY_EDGE, SEVERITY_PILL, SEVERITY_TEXT } from "@/lib/severityTone";
 import { isEngineInternal } from "@shared/engine-internal";
 import { countsNotRecorded, ratingOf, readScan, reportedTotal } from "@shared/latest-scans";
 import type { Client, Site, Test } from "@shared/schema";
@@ -130,18 +130,12 @@ const FINISHED = new Set(["completed", "aborted", "failed", "refused", NOT_KNOWN
 
 /** A result's badge: its severity, or "Not rated" (muted) when it has none -- never "Info", which says "not a risk". */
 function SeverityBadge({ level }: { level: ResultLevel }) {
-  const tone = levelTone(level);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-      style={{
-        color: `hsl(var(${tone}))`,
-        borderColor: `hsl(var(${tone}) / 0.4)`,
-        background: `hsl(var(${tone}) / 0.1)`,
-      }}
+      className={cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold", SEVERITY_PILL[level])}
       data-testid="badge-severity"
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: `hsl(var(${tone}))` }} />
+      <span className={cn("h-1.5 w-1.5 rounded-full", SEVERITY_DOT[level])} />
       {RESULT_LEVEL_LABEL[level]}
     </span>
   );
@@ -694,8 +688,10 @@ export default function AthenaScan() {
               <p className="athena-label">Risk</p>
               <div className="mt-2 flex items-baseline gap-3">
                 <span
-                  className="whitespace-nowrap text-2xl font-semibold"
-                  style={{ color: `hsl(var(--${notKnownHere || countsUnread || notRated || clearOverUnread || notAssessed ? "muted-foreground" : RISK_BAND_TONE[band]}))` }}
+                  className={cn(
+                    "whitespace-nowrap text-2xl font-semibold",
+                    notKnownHere || countsUnread || notRated || clearOverUnread || notAssessed ? "text-muted-foreground" : RISK_BAND_TEXT[band],
+                  )}
                   data-testid="text-risk-band"
                 >
                   {notKnownHere
@@ -754,8 +750,7 @@ export default function AthenaScan() {
                 <div key={sev}>
                   <p className="athena-label">{SEVERITY_LABEL[sev]}</p>
                   <p
-                    className="athena-figure text-2xl font-semibold"
-                    style={{ color: `hsl(var(--sev-${sev}))` }}
+                    className={cn("athena-figure text-2xl font-semibold", SEVERITY_TEXT[sev])}
                     data-testid={`text-count-${sev}`}
                   >
                     {countsUnread ? "—" : counts[sev]}
@@ -809,8 +804,7 @@ export default function AthenaScan() {
                   return (
                     <li
                       key={i}
-                      className="space-y-1 rounded-lg border p-4"
-                      style={{ borderColor: `hsl(var(${levelTone(level)}) / 0.35)` }}
+                      className={cn("space-y-1 rounded-lg border p-4", SEVERITY_EDGE[level])}
                     >
                       <div className="flex items-center gap-2">
                         <SeverityBadge level={level} />

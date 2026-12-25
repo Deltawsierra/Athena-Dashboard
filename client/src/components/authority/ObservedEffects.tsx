@@ -9,6 +9,9 @@
  *     and what was counted under it -- and, where the binding's bound is larger than an
  *     approval's, the backend's named finding in its own words;
  *   - which stage of execution it shows, in the core's word and the core's words;
+ *   - the approvals behind it (`approval_recipients`), above its binding: each tied to a
+ *     recipient, with the destination and the tenant it names, or not tied, an older
+ *     approval that names neither. A word not known here is never read as tied;
  *   - what is keyed: a version 5 record names its action, its answer and its targets by
  *     keyed references only the holder of the engine's key can compute. Each is labelled
  *     "keyed" with the backend's words for what it can check ("keyed: not checkable
@@ -56,12 +59,16 @@ import {
   BINDING_BOUND_OVER_APPROVAL,
   EXECUTION_BASIS_WORDS,
   EXECUTION_STATES,
+  LAST_VERSION_WITHOUT_RECIPIENTS,
+  RECIPIENT_BOUND,
+  RECIPIENT_UNBOUND,
   WITHHELD_PLAIN_DIGEST,
   approvalMismatchWords,
   effectVersionOf,
   executionStandingWords,
   isObservedEffect,
   servesPages,
+  type ApprovalRecipient,
   type BindingApproval,
   type BindingFinding,
   type ChainOutcomeRow,
@@ -97,9 +104,9 @@ function Missing({ from, field, testId }: { from: HoldsFields; field: string; te
 function Served({ value, from, field, testId, code = false }: { value: string | null; from: HoldsFields; field: string; testId?: string; code?: boolean }) {
   if (value === null) return <Missing from={from} field={field} testId={testId} />;
   return code ? (
-    <code data-testid={testId} className="font-mono text-[12px] text-foreground">{value}</code>
+    <code data-testid={testId} className="break-all font-mono text-[12px] text-foreground">{value}</code>
   ) : (
-    <span data-testid={testId} className="text-foreground">{value}</span>
+    <span data-testid={testId} className="break-all text-foreground">{value}</span>
   );
 }
 
@@ -407,6 +414,91 @@ function FindingsView({ reading }: { reading: EffectReading }) {
   );
 }
 
+// ---- the approvals behind it ----
+
+/** Whether an approval was tied to a recipient, as the record signs it; anything it could not have signed is not read. */
+function tiedOf(entry: ApprovalRecipient): "tied" | "untied" | "not-read" {
+  if (entry.recipient === RECIPIENT_BOUND && entry.destination !== null && entry.tenant !== null) return "tied";
+  if (entry.recipient === RECIPIENT_UNBOUND && entry.destination === null && entry.tenant === null && !entry.unreadableFields) return "untied";
+  return "not-read";
+}
+
+/** A destination or a tenant the approval names: an empty one is named, and empty. */
+function Named({ value, testId }: { value: string; testId: string }) {
+  return value === "" ? <Absent testId={testId}>named, and empty</Absent> : <span data-testid={testId} className="break-all text-foreground">{value}</span>;
+}
+
+function RecipientRow({ entry }: { entry: ApprovalRecipient }) {
+  const tied = tiedOf(entry);
+  const known = entry.recipient === RECIPIENT_BOUND || entry.recipient === RECIPIENT_UNBOUND;
+  return (
+    <li className="space-y-0.5 rounded-md border border-border/40 p-1.5" data-testid="approval-recipient" data-tied={tied}>
+      <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+        <span className="text-muted-foreground">approval</span>
+        {entry.approval === "" ? <Absent>no id named</Absent> : <Served value={entry.approval} from={entry} field="approval" code />}
+        <span className="text-muted-foreground">for</span>
+        <Served value={entry.obligation} from={entry} field="obligation" />
+      </div>
+      {tied === "tied" && (
+        <>
+          <Chip tone="neutral">tied to a recipient</Chip>
+          <Fact label="Destination"><Named value={entry.destination ?? ""} testId="recipient-destination" /></Fact>
+          <Fact label="Tenant"><Named value={entry.tenant ?? ""} testId="recipient-tenant" /></Fact>
+        </>
+      )}
+      {tied === "untied" && <Chip tone="caution">not tied to a recipient: an older approval that names no destination and no tenant</Chip>}
+      {tied === "not-read" && (
+        <p className="text-[12px] text-amber-400">
+          {entry.recipient === null ? (
+            <>Its recipient: <Missing from={entry} field="recipient" /></>
+          ) : known ? (
+            `could not be read: served as "${entry.recipient}", with a destination and a tenant that do not go with it`
+          ) : (
+            `not recognised here: ${entry.recipient}`
+          )}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Why a row names no approvals, or null when it serves a list of them. */
+function noRecipientsWords(row: ChainOutcomeRow): string | null {
+  if (row.recipients === undefined) return "Not reported by this backend.";
+  if (row.recipients !== null) return null;
+  if (!isObservedEffect(row)) return "Not known: the backend names these only while the record is an observed effect in force.";
+  if (row.effect.served !== "reading") {
+    return "Not known: the backend holds no evidence document for this record that matches its signed digest.";
+  }
+  const version = effectVersionOf(row.effect.reading.schema);
+  return version !== null && version <= LAST_VERSION_WITHOUT_RECIPIENTS
+    ? "Not recorded: this version of the record has no place for it."
+    : "Not known: the backend served none for this record and did not say why.";
+}
+
+/** The approvals behind an effect: who each was tied to, or in words why none is shown. */
+function RecipientsView({ row }: { row: ChainOutcomeRow }) {
+  const recipients = row.recipients ?? [];
+  const none = noRecipientsWords(row);
+  return (
+    <div className="space-y-1 text-[12px]" data-testid="effect-recipients">
+      <span className="text-muted-foreground">Approvals behind this action</span>
+      {none !== null ? (
+        <p><Absent>{none}</Absent></p>
+      ) : recipients.length === 0 && unreadableIn(row, "recipients") === 0 ? (
+        <p><Absent>The permit rested on no approval.</Absent></p>
+      ) : (
+        <ul className="space-y-1">
+          {recipients.map((entry, i) => (
+            <RecipientRow key={`${entry.approval ?? ""}-${i}`} entry={entry} />
+          ))}
+        </ul>
+      )}
+      <UnreadableRows from={row} list="recipients" label="approvals" />
+    </div>
+  );
+}
+
 // ---- one record ----
 
 /** A field's name here as a reader says it: "toolBindingReading" is "tool binding reading". */
@@ -425,7 +517,7 @@ export function EffectReadingView({ reading }: { reading: EffectReading }) {
         </p>
       )}
       <Fact label="Record">
-        <Served value={reading.schema} from={reading} field="schema" testId="effect-schema" code />
+        <Served value={reading.schema} from={reading} field="schema" testId="effect-schema" code />{" "}
         {reading.schema !== null && (
           <span className="text-muted-foreground" data-testid="effect-version">
             {version === null ? "a schema not read here as a version" : `version ${version}`}
@@ -497,13 +589,16 @@ function ReadingAsServed({ row }: { row: ChainOutcomeRow }) {
   }
 }
 
+/** What the screen draws on each effect's card of the chains that cite it (./CitingChains.tsx), given the effect's id. */
+export type Citing = (outcomeId: string | null) => ReactNode;
+
 /**
  * One row. `recorded`: it was read under the filter, so it was RECORDED AS an observed
  * effect whatever it reads as now. Such a row that is not an observed effect in force
  * (the backend names another kind of evidence for it and serves no reading: its
  * signature no longer checks) is drawn as that, in the backend's own word for it.
  */
-export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcomeRow; recorded?: boolean }) {
+export function ObservedEffectCard({ row, recorded = false, citing }: { row: ChainOutcomeRow; recorded?: boolean; citing?: Citing }) {
   const inForce = isObservedEffect(row);
   return (
     <li
@@ -540,6 +635,7 @@ export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcom
           <When iso={row.recordedAt} />
         </Fact>
       </div>
+      <RecipientsView row={row} />
       {recorded && !inForce && row.effect.served === "none" ? (
         <p className="text-[12px] text-amber-400" data-testid="effect-recorded-reading-null">
           This row was recorded as an observed effect. Athena-Backend serves its reading as null and reads its evidence as{" "}
@@ -549,6 +645,7 @@ export function ObservedEffectCard({ row, recorded = false }: { row: ChainOutcom
       ) : (
         <ReadingAsServed row={row} />
       )}
+      {citing?.(row.outcomeId)}
     </li>
   );
 }
@@ -611,7 +708,7 @@ function Refusal({ code, error }: { code: string | null; error: string | null })
 }
 
 /** A backend that does not page: the newest outcomes it gave, of every kind, as this section always drew them. */
-function NotPagedView({ data }: { data: ChainOutcomes }) {
+function NotPagedView({ data, citing }: { data: ChainOutcomes; citing?: Citing }) {
   const effects = data.outcomes.filter(isObservedEffect);
   const reported = data.outcomes.filter((row) => row.effect.served !== "not_reported").length;
   // Rows that say neither what kind of evidence they are nor carry a reading: any could be an observed effect.
@@ -663,7 +760,7 @@ function NotPagedView({ data }: { data: ChainOutcomes }) {
       ) : (
         <ul className="space-y-3">
           {effects.map((row, i) => (
-            <ObservedEffectCard key={`${row.uuid}-${i}`} row={row} />
+            <ObservedEffectCard key={`${row.uuid}-${i}`} row={row} citing={citing} />
           ))}
         </ul>
       )}
@@ -679,7 +776,7 @@ function NotPagedView({ data }: { data: ChainOutcomes }) {
  * the number of rows on the screen.
  */
 export function ObservedEffectsView({
-  data, later = [], after = { state: "none" }, actions = {},
+  data, later = [], after = { state: "none" }, actions = {}, citing,
 }: {
   /** The first page. */
   data: ChainOutcomes;
@@ -687,8 +784,9 @@ export function ObservedEffectsView({
   later?: ChainOutcomes[];
   after?: NextPage;
   actions?: WalkActions;
+  citing?: Citing;
 }) {
-  if (!servesPages(data)) return <NotPagedView data={data} />;
+  if (!servesPages(data)) return <NotPagedView data={data} citing={citing} />;
   const pages = [data, ...later];
   const last = pages[pages.length - 1];
   const rows = pages.flatMap((page) => page.outcomes);
@@ -729,7 +827,7 @@ export function ObservedEffectsView({
       ) : (
         <ul className="space-y-3">
           {pages.map((page, at) => page.outcomes.map((row, i) => (
-            <ObservedEffectCard key={`${at}-${row.uuid}-${i}`} row={row} recorded />
+            <ObservedEffectCard key={`${at}-${row.uuid}-${i}`} row={row} recorded citing={citing} />
           )))}
         </ul>
       )}
@@ -841,7 +939,7 @@ interface Walk { deployment: string; round: number; asked: AskedPage[] }
  * button is pressed: the list of pages asked for grows by one per press and by nothing
  * else, and no read here is made again by itself.
  */
-export function ObservedEffectsSection({ deployment }: { deployment: string }) {
+export function ObservedEffectsSection({ deployment, citing }: { deployment: string; citing?: Citing }) {
   const path = `/api/assurance/deployments/${encodeURIComponent(deployment)}/chain-outcomes`;
   const [held, setWalk] = useState<Walk>({ deployment, round: 0, asked: [] });
   // Another deployment's walk is not this one's: it starts from its own first page.
@@ -919,5 +1017,5 @@ export function ObservedEffectsSection({ deployment }: { deployment: string }) {
     }),
     fromFirst: () => setWalk({ deployment, round: walk.round + 1, asked: [] }),
   };
-  return <ObservedEffectsView data={source.data} later={later} after={after} actions={actions} />;
+  return <ObservedEffectsView data={source.data} later={later} after={after} actions={actions} citing={citing} />;
 }

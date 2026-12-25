@@ -327,7 +327,7 @@ describe("a finished scan whose findings could not be shown, but whose total was
     // Not "Clear" / "The scan returned no gradable findings." beside a list it could not read.
     expect(screen.getByTestId("text-risk-band").textContent).toBe("Informational");
     // Muted, as "Not read" and "Not rated" are: not Clear's colour.
-    expect(screen.getByTestId("text-risk-band").getAttribute("style")).toMatch(/--muted-foreground/);
+    expect(screen.getByTestId("text-risk-band").className).toMatch(/\btext-muted-foreground\b/);
     expect(screen.getByTestId("text-risk-basis").textContent).toBe(
       "Every result the record counted was rated info. The findings themselves could not be read, so none are " +
       "shown to check it against.",

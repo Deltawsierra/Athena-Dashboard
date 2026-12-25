@@ -3,6 +3,7 @@
  * so a pill or a bar means the same thing on Risks as it does on Compliance.
  */
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
+import { SEVERITY_DOT, SEVERITY_PILL } from "@/lib/severityTone";
 import { cn } from "@/lib/utils";
 import { ratingOf } from "@shared/latest-scans";
 
@@ -60,20 +61,12 @@ export function severityFrom(value: unknown): Severity {
   return ratingOf(value) ?? "unrated";
 }
 export function SeverityPill({ severity }: { severity: Severity }) {
-  const tone = severity === "unrated" ? "--muted-foreground" : `--sev-${severity}`;
-  // The word takes the text colour of its severity where the palette has one (styles/athena.css).
-  const word = severity === "unrated" ? tone : `--text-sev-${severity}, var(${tone})`;
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-      style={{
-        color: `hsl(var(${word}))`,
-        borderColor: `hsl(var(${tone}) / 0.4)`,
-        background: `hsl(var(${tone}) / 0.1)`,
-      }}
+      className={cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold", SEVERITY_PILL[severity])}
       data-testid="pill-severity"
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: `hsl(var(${tone}))` }} />
+      <span className={cn("h-1.5 w-1.5 rounded-full", SEVERITY_DOT[severity])} />
       {SEV_LABEL[severity]}
     </span>
   );

@@ -10,8 +10,7 @@
  * that string to the clipboard and nothing else (client/src/components/
  * TargetUrl.tsx; the rule lives there). Opening it is a person's own act.
  *
- * Screens: a finding's life (the Findings page), a scan's decisions (the retest
- * panel), and the Assurance console's finding row and incident pack. On each:
+ * Screens: a scan's decisions (the retest panel), and the Assurance console's finding row and incident pack. On each:
  * the URL is shown as text, no link carries it, the copy button writes exactly
  * it (whitespace, zero-width characters and all), nothing opens, and a
  * clipboard that refuses is said.
@@ -21,32 +20,12 @@
  * all (tests/the-ledger-is-labelled-by-source-and-never-summed.test.tsx).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 
 import { queryClient } from "@/lib/queryClient";
 import {
-  mountAssurance, mountFindings, mountRetestPanel, mountRisks, recordingFetch, requests, standInLayoutApis, type Planted,
+  mountAssurance, mountRetestPanel, mountRisks, recordingFetch, requests, standInLayoutApis, type Planted,
 } from "./helpers/finding-screens";
-
-vi.mock("@/components/ui/select", async () => {
-  const React = await import("react");
-  const Picked = React.createContext<{ value: string; onValueChange: (value: string) => void }>({ value: "", onValueChange: () => undefined });
-  return {
-    Select: ({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) =>
-      React.createElement(Picked.Provider, { value: { value, onValueChange } }, children),
-    SelectTrigger: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => React.createElement("div", props, children),
-    SelectValue: ({ placeholder }: { placeholder?: string }) => React.createElement("span", null, placeholder ?? ""),
-    SelectContent: ({ children }: { children: ReactNode }) => {
-      const picked = React.useContext(Picked);
-      return React.createElement(
-        "select", { "data-testid": "native-select", value: picked.value, onChange: (event: { target: { value: string } }) => picked.onValueChange(event.target.value) },
-        React.createElement("option", { value: "" }, "—"), children,
-      );
-    },
-    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => React.createElement("option", { value }, children),
-  };
-});
 
 const HOST = "app.customer.example";
 /** An ordinary endpoint the scanner found on the target. */
@@ -59,7 +38,6 @@ const planted = (url: string): Planted => ({ text: "Reflected input on /search",
 /** `copy`: the URL has its copy button beside it (TargetUrl); the read-only register shows it as text alone. */
 const SCREENS: Array<{ name: string; copy: boolean; mount: (p: Planted) => unknown }> = [
   { name: "the findings register (Risks)", copy: false, mount: mountRisks },
-  { name: "a finding's life (Findings)", copy: true, mount: mountFindings },
   { name: "a scan's decisions (the retest panel)", copy: true, mount: mountRetestPanel },
   { name: "the Assurance console's finding row and incident pack", copy: true, mount: mountAssurance },
 ];

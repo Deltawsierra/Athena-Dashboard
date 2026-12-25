@@ -137,7 +137,10 @@ export default {
       textColor: {
         primary: { DEFAULT: "hsl(var(--text-primary) / <alpha-value>)" },
         destructive: { DEFAULT: "hsl(var(--text-destructive) / <alpha-value>)" },
-        sev: { critical: "hsl(var(--text-sev-critical) / <alpha-value>)" },
+        sev: {
+          critical: "hsl(var(--text-sev-critical) / <alpha-value>)",
+          info: "hsl(var(--text-sev-info) / <alpha-value>)",
+        },
         emerald: textSteps("emerald"),
         sky: textSteps("sky"),
         orange: textSteps("orange"),

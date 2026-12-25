@@ -171,7 +171,9 @@ The flag is read at build time: a build made without it cannot show the sample
 figures, and the bundler drops them from it entirely. With it on, each affected page carries a banner and
 every affected panel carries the label "Sample data — not from your
 environment". The sample figures live only in `client/src/sample/`; pages reach
-them through `@/sample`, whose accessors refuse when sample mode is off.
+them through `@/sample`, whose accessors refuse when sample mode is off. Of the
+authority screens, the reach map and the chains screen (one observed effect and
+the chains that cite it) draw their sample in place of a deployment's records.
 
 ### Seeded sample rows (demo installs only)
 
@@ -592,11 +594,8 @@ every row.
   the backend's record by this dashboard yet, and its panel says nothing of the
   backend for it -- not "recorded", not "not in the record".
 - **Where it is shown.** The retest panel, under the verdict, reading the run
-  again while the backend is asked; the run-by-run list of
-  `client/src/pages/Findings.tsx`, beside each check a watch filed (no route
-  draws that page: `/findings` is the Risks page); and the Risks page's Backend
-  record section, whose
-  "Retest checks" column lists the backend finding's own `retest_checks` (the
+  again while the backend is asked; and the Risks page's Backend record section,
+  whose "Retest checks" column lists the backend finding's own `retest_checks` (the
   serializer's latest ten, newest first: the verdict word, whether the record
   knows it, the run's state -- `aborted` for a run stopped after its check was
   recorded -- and when the engine checked) under the same label, "None
@@ -779,6 +778,18 @@ the backend's population to its own.
   one sum; the Tests page filters its rows by source and says of an adopted
   row where it came from.
 
+- **The findings on screen, in a file.** "Export these findings (CSV)", on the Risks
+  page (`/findings`) above its own register, saves the rows on screen with the filter in
+  force, named in the file's name. It is made in the page from the rows
+  in hand and asks the server for nothing. A finding's text was written by the target, so
+  every cell goes through one rule (`shared/inert-csv.ts`): text that a spreadsheet could
+  read as a formula has `'[text] ` put before it, wherever a cell could start under a
+  comma, a semicolon, a tab or a bar; a last column counts the marks in each row. To read
+  a value back, remove each mark, and where it stands twice keep one. A value past 32,000
+  characters is cut and says so. The rule is held against a model of a spreadsheet that
+  splits by its own separator, not against every program. Only `client/src/lib/csvFile.ts`
+  may write a CSV.
+
 Tests: `tests/the-record-is-read-as-the-person-and-never-as-empty.test.ts`,
 `tests/backend-launched-scans-are-adopted-into-the-record-index.test.ts`,
 `tests/the-engagements-page-shows-the-record-and-counts-no-silence.test.tsx`,
@@ -941,6 +952,13 @@ screen draws it under "Observed effects" (`client/src/components/authority/Obser
   the binding's bound is larger than an approval's, the backend's finding
   (`binding_bound_over_approval`) is shown in its own words, on the record and beside the
   approval.
+- **The approvals behind it** (`approval_recipients`, version 4 on): each tied to a
+  recipient, with the destination and the tenant the approval names, or not tied, an
+  older approval that names neither. A permit that rested on no approval, a version of
+  the record with no place for them, a record with no evidence in force and a backend
+  that serves none are each said as that. A word this console does not know is shown as
+  served and never read as tied
+  (`tests/each-approval-behind-an-effect-says-who-it-was-tied-to.test.tsx`).
 - **The execution word,** as the core says it: the state (`accepted`), its basis and the
   core's words ("accepted, as signed"). A word the core does not have is drawn as served
   and read as none of its words.
@@ -988,6 +1006,22 @@ own route, `GET /api/assurance/deployments/<uuid>/chain-outcomes[?before=<next>]
   the filter: the section shows the observed effects among what it gave, as before, and
   says this backend does not page, so more may exist than are shown. It is never sent
   `before`.
+
+**The chains that cite an effect.** A chain names the effect it cites, and the chain list
+stops at the newest hundred, so each effect's card offers "Show the chains that cite this
+effect" (`client/src/components/authority/CitingChains.tsx`). A press asks Athena-Backend
+once, by the effect's own id
+(`GET /api/assurance/deployments/<uuid>/chain-outcomes/<outcome_id>/citing-chains`, through
+`server/citing-chains.ts`), and lists the newest hundred with the whole counts, each with
+its verdict, whether it is in force and a link to it on the reach map.
+
+- **Two or more in force** cite one observation, which proves one chain: the card says none
+  of them is proven by it.
+- **None is said only when the backend counts none.** A failed read says whether any chain
+  cites the effect is not known. A backend that does not route the read answers its own page
+  and is said not to serve it, apart from its JSON 404 for a deployment you cannot read.
+- **One at a time.** Opening another effect's chains closes the first and cancels its read,
+  so the section never holds more than one connection. Nothing polls.
 
 Each read is one GET: the first with the chains screen, beside the chains' own read and
 never before it, a later one on a press of the section's own button. Each is cancelled

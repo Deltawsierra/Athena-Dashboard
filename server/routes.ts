@@ -24,6 +24,7 @@ import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
+import { citingChainsHandler } from "./citing-chains";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
@@ -8155,6 +8156,11 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // The recorded chains that cite one observed effect, by the effect's own id
+  // (server/citing-chains.ts): a GET, as the person, under the read deadline; a backend
+  // that does not serve it is said so. Read only when a person asks for one effect's.
+  app.get("/api/assurance/deployments/:uuid/chain-outcomes/:outcome/citing-chains", citingChainsHandler(assuranceUnavailable));
 
   // The histories behind those screens (athena-backend assurance/history_reads.py):
   // every version of each approval, every tool contract recorded and every binding to

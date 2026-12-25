@@ -221,8 +221,8 @@ export default function ThreatField({
             No estate to display
           </div>
           <p
+            className="text-muted-foreground"
             style={{
-              color: "hsl(var(--muted-foreground))",
               fontSize: "0.875rem",
               lineHeight: 1.6,
             }}

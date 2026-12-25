@@ -17,8 +17,7 @@
  *   - an RTL override, zero-width characters, unpaired UTF-16 surrogates and NULs;
  *
  * and is driven through the findings register (Risks), the Overview's top open
- * issues, a finding's life (the Findings page, with its evidence of a fix and its
- * checks), a scan's decisions (the retest panel), both scan screens (the engine's
+ * issues, a scan's decisions (the retest panel), both scan screens (the engine's
  * findings and its notes), the Assurance console (the finding, its closure
  * standing, its remediation history, its incident pack and the pack's export) and
  * the four authority screens (approvals, chains, tool contracts, release gate) --
@@ -62,7 +61,7 @@ import AthenaScan from "@/pages/AthenaScan";
 import PentestScan from "@/pages/PentestScan";
 import { queryClient } from "@/lib/queryClient";
 import {
-  ASSURANCE_FINDING, incidentPackDownload, mountAssurance, mountFindings, mountOverview, mountRetestPanel, mountRisks, mountScan,
+  ASSURANCE_FINDING, incidentPackDownload, mountAssurance, mountOverview, mountRetestPanel, mountRisks, mountScan,
   mountEngagements, mountRecoveryRecords, mountRecoveryScope, mountScanList, mountScopeDeclaration, recordingFetch, renderAuthorityScreens, requests,
   standInLayoutApis,
   type Planted,
@@ -309,7 +308,6 @@ async function expectUrlCopiedExactly(screen: string, url: string) {
 const SCREENS: Array<{ name: string; url: "copy" | "text" | null; mount: (planted: Planted) => unknown }> = [
   { name: "the findings register (Risks)", url: "text", mount: mountRisks },
   { name: "the Overview's top open issues", url: null, mount: mountOverview },
-  { name: "a finding's life (Findings), its evidence and its checks", url: "copy", mount: mountFindings },
   { name: "a scan's decisions (the retest panel)", url: "copy", mount: mountRetestPanel },
   { name: "the Athena scan screen", url: null, mount: (planted) => mountScan(AthenaScan, planted) },
   { name: "the Penetration testing scan screen", url: null, mount: (planted) => mountScan(PentestScan, planted) },

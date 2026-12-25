@@ -33,12 +33,12 @@ import PageHeader from "@/components/PageHeader";
 import GlassCard from "@/components/GlassCard";
 import { BackendSignIn, bannerHeadline } from "@/pages/Assurance";
 import ApprovedWorkflowsScreen from "@/components/authority/ApprovedWorkflows";
-import AuthorityChainsScreen from "@/components/authority/AuthorityChains";
+import AuthorityChainsScreen, { AuthorityChainsSampleScreen } from "@/components/authority/AuthorityChains";
 import ToolContractsScreen from "@/components/authority/ToolContracts";
 import ReleaseGateScreen from "@/components/authority/ReleaseGate";
 import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
-import { SampleModeBanner, isSampleMode, reachSample } from "@/sample";
+import { SampleModeBanner, effectsSample, isSampleMode, reachSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -197,13 +197,14 @@ export default function Authority({ params }: { params?: { screen?: string } }) 
     />
   );
 
-  // Sample mode draws the reach map's sample and reads nothing for it: marked as sample, on the page and on each panel.
-  if (screen === "reach" && isSampleMode()) {
+  // Sample mode draws the sample of the reach map and of the observed effects, and reads nothing for them: marked as
+  // sample, on the page and on each panel.
+  if ((screen === "reach" || screen === "chains") && isSampleMode()) {
     return (
       <div className="space-y-6 p-6" data-authority-screen={screen}>
         {header}
         <SampleModeBanner />
-        <ReachMapSampleScreen figures={reachSample()} />
+        {screen === "reach" ? <ReachMapSampleScreen figures={reachSample()} /> : <AuthorityChainsSampleScreen figures={effectsSample()} />}
       </div>
     );
   }

@@ -19,7 +19,7 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
   metrics: [
     { key: "systems", label: "Systems Registered", value: 42, icon: Boxes, delta: { value: "+16%", direction: "up", good: true, note: "vs. last month" } },
     { key: "scans", label: "Scans In Progress", value: 18, icon: ScanLine, delta: { value: "+6%", direction: "up", good: true, note: "vs. last month" } },
-    { key: "findings", label: "Open Findings", value: 23, icon: AlertTriangle, accent: "var(--sev-high)", delta: { value: "+28%", direction: "up", good: false, note: "vs. last month" } },
+    { key: "findings", label: "Open Findings", value: 23, icon: AlertTriangle, accent: "high", delta: { value: "+28%", direction: "up", good: false, note: "vs. last month" } },
     { key: "decisions", label: "Assurance Decisions", value: 31, icon: CheckCircle2, delta: { value: "+48%", direction: "up", good: true, note: "approved" } },
     { key: "readiness", label: "Compliance Readiness", value: "87%", icon: ShieldCheck, delta: { value: "+5%", direction: "up", good: true, note: "vs. last month" } },
   ],

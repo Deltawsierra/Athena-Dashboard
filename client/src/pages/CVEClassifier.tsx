@@ -52,10 +52,10 @@ import type { Classifier, LoadedModel } from "@shared/schema";
  */
 const GOOD_ENOUGH = 90;
 
-function accuracyColour(accuracy: number): string {
-  if (accuracy >= GOOD_ENOUGH) return "hsl(var(--primary))";
-  if (accuracy >= 75) return "hsl(var(--sev-medium))";
-  return "hsl(var(--sev-high))";
+function accuracyTone(accuracy: number): string {
+  if (accuracy >= GOOD_ENOUGH) return "text-primary";
+  if (accuracy >= 75) return "text-sev-medium";
+  return "text-sev-high";
 }
 
 interface Classification {
@@ -281,7 +281,7 @@ export default function CVEClassifier() {
                   <span className="font-medium">{model.name}</span>
                   <span className="athena-mono text-xs text-muted-foreground">{model.kind}</span>
                   {!model.enabled && (
-                    <span className="athena-label" style={{ color: "hsl(var(--sev-info))" }}>
+                    <span className="athena-label text-sev-info">
                       present but not running
                     </span>
                   )}
@@ -326,8 +326,7 @@ export default function CVEClassifier() {
             ) : (
               <>
                 <div
-                  className="athena-figure text-4xl mt-1"
-                  style={{ color: accuracyColour(weighted) }}
+                  className={`athena-figure text-4xl mt-1 ${accuracyTone(weighted)}`}
                   data-testid="text-weighted-accuracy"
                 >
                   {weighted.toFixed(1)}%
@@ -385,7 +384,7 @@ export default function CVEClassifier() {
                         {one.type}
                       </span>
                       {one.status !== "active" && (
-                        <span className="athena-label" style={{ color: "hsl(var(--sev-info))" }}>
+                        <span className="athena-label text-sev-info">
                           {one.status}
                         </span>
                       )}
@@ -401,8 +400,7 @@ export default function CVEClassifier() {
                     <div>
                       <div className="athena-label">Accuracy</div>
                       <div
-                        className="athena-figure text-2xl"
-                        style={{ color: accuracyColour(one.accuracy) }}
+                        className={`athena-figure text-2xl ${accuracyTone(one.accuracy)}`}
                         data-testid={`text-accuracy-${one.id}`}
                       >
                         {one.accuracy}%
