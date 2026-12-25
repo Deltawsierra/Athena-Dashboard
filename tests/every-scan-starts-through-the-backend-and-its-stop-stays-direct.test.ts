@@ -187,7 +187,7 @@ describe("a scan starts through the backend", () => {
     // The backend's launch carries the scan's own key and the engagement's scope; a launch
     // from this dashboard would carry its press key and the client id as engagement_ref.
     expect(engineLaunches[0].key).toBe(scanId);
-    expect(engineLaunches[0].body.engagement_ref).toBe(`athena-backend:engagement:${hybrid.scans.get(scanId)!.engagement}`);
+    expect(engineLaunches[0].body.engagement_ref).toBe(String(hybrid.scans.get(scanId)!.engagement));
     expect(engineLaunches.some((one) => one.body.engagement_ref === clientId || String(one.key ?? "").startsWith("athena-dashboard:")),
       "the dashboard sent the engine a launch of its own").toBe(false);
     // The first direct read, by the dashboard's own key, happened at once.

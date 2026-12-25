@@ -172,7 +172,10 @@ describe("retesting a finding", () => {
 
     const call = sent.find((one) => one.twin_id === 81);
     expect(call).toBeDefined();
-    expect(call!.engagement_ref).toBe(`${clientId}:${siteId}`);
+    // The engagement's own number at Athena-Backend, as the scan's launch named it.
+    const { backendEngagementId } = (await agent.get(`/api/clients/${clientId}`)).body;
+    expect(backendEngagementId).toEqual(expect.any(Number));
+    expect(call!.engagement_ref).toBe(String(backendEngagementId));
     // The hosts on record for this engagement. Without this the engine falls
     // back to the twin's own target, and the only thing the check can refuse
     // is the thing it was derived from.

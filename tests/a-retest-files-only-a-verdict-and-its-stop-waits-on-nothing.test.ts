@@ -6,7 +6,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import type { IStorage } from "../server/storage";
-import { makeApp, recordLegacyScan, signIn } from "./helpers";
+import { makeApp, recordLegacyScan, retestsAreAuthorised, signIn } from "./helpers";
 
 /**
  * athena-engine #71 changes what `/api/remediation/retest` answers, and this
@@ -128,6 +128,7 @@ beforeAll(async () => {
   process.env.ATHENA_ENGINE_KEY = "ce_op_test";
   vi.resetModules();
   const app = await makeApp();
+  await retestsAreAuthorised();
   watcher = app.locals.retestWatcher;
   agent = await signIn(app);
   storage = (await import("../server/storage-unified")).storage;

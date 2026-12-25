@@ -8,7 +8,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 import { DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
-import { recordLegacyScan } from "./helpers";
+import { recordLegacyScan, retestsAreAuthorised } from "./helpers";
 
 /**
  * SAFETY, round three of PR #56: nothing -- a stale session, a failed or slow
@@ -150,6 +150,7 @@ beforeAll(async () => {
   const { createApp } = await import("../server/app");
   const { initializeDefaultData } = await import("../server/init-data");
   app = createApp();
+  await retestsAreAuthorised();
   await initializeDefaultData();
   await adminHasSetPassword();
   admin = request.agent(app);

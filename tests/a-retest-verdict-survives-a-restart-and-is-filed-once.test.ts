@@ -8,7 +8,7 @@ import type { Express } from "express";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
-import { recordLegacyScan } from "./helpers";
+import { recordLegacyScan, retestsAreAuthorised } from "./helpers";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
@@ -126,6 +126,7 @@ async function boot(fresh: boolean): Promise<Instance> {
   const { createApp } = await import("../server/app");
   const { initializeDefaultData } = await import("../server/init-data");
   const app = createApp();
+  await retestsAreAuthorised();
   await initializeDefaultData();
   await adminHasSetPassword();
   const agent = request.agent(app);

@@ -53,6 +53,16 @@ export async function signInToBackendWithCookie(
   }
 }
 
+/**
+ * Every retest is authorised from here on, for a test of what a retest does once it is sent and
+ * that stands up no Athena-Backend. What a retest asks of the client's engagement first, and
+ * every way it is refused, is held by tests/a-retest-asks-what-a-scan-s-launch-asks.test.ts. Call
+ * it after the app is made: it answers for that app's own module.
+ */
+export async function retestsAreAuthorised(): Promise<void> {
+  (await import("../server/retest-authority")).retestAuthority.ask = async (client) => ({ engagementRef: String(client.backendEngagementId ?? "7") });
+}
+
 /** Signs in and returns an agent whose cookie jar carries the session. */
 export async function signIn(
   app: Express,

@@ -6,7 +6,7 @@ import type { IncomingMessage, Server, ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import type { IStorage } from "../server/storage";
-import { makeApp, recordLegacyScan, signIn, signInToBackend } from "./helpers";
+import { makeApp, recordLegacyScan, retestsAreAuthorised, signIn, signInToBackend } from "./helpers";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 
 /**
@@ -217,6 +217,7 @@ beforeAll(async () => {
   process.env.ATHENA_FAILSAFE_PASSWORD = "svc-secret";
   vi.resetModules();
   theApp = await makeApp();
+  await retestsAreAuthorised();
   locals = theApp.locals;
   agent = await signIn(theApp);
   await signInToBackend(agent);

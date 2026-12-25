@@ -318,6 +318,8 @@ describe("a retest of a scan this dashboard recorded directly from the engine", 
   it("sends nothing to the backend: the row says the check is not in the backend record, and the finding's check carries that", async () => {
     const clientId = await aClient("legacy.example");
     const target = "https://legacy.example/";
+    // Its scan went to the engine from here, before the backend had a record of it; its client has an engagement there since.
+    await storage.updateClient(clientId, { backendEngagementId: hybrid.addEngagement({ name: "Legacy", scope_hosts: ["legacy.example"] }).id });
     const { test } = await recordLegacyScan(storage, {
       clientId, target, runId: "legacy-run-1", executedBy: adminId,
       results: [{ type: "xss", severity: "high", message: "Reflected input on /search", endpoint: "https://legacy.example/search" }],

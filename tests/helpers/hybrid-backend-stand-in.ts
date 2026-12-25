@@ -566,7 +566,7 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
     scans.set(scan.uuid, scan);
     const sent = await engine("POST", "/api/scan", {
       target: scan.target_url,
-      engagement_ref: `athena-backend:engagement:${engagement.id}`,
+      engagement_ref: String(engagement.id),
       scope: [...engagement.scope_hosts],
       wait_seconds: waitSeconds === null ? inlineWait : Math.min(waitSeconds, inlineWait),
     }, scan.uuid);
