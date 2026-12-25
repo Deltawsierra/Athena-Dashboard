@@ -15,7 +15,7 @@ import { SHELL_SAMPLE } from "./shell";
 import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
 import { REAPPROVALS_SAMPLE } from "./reapprovals";
-import { MEASURED_RUNS_SAMPLE, WATCHED_SAMPLE } from "./assurance-records";
+import { MEASURED_RUNS_SAMPLE, OUTSIDE_REPORTS_SAMPLE, WATCHED_SAMPLE } from "./assurance-records";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 export { SAMPLE_LABEL, SampleModeBanner, SamplePanelLabel } from "./labels";
@@ -56,6 +56,10 @@ export function measuredRunsSample() {
 
 export function watchedSample() {
   return guarded("what still arrives", WATCHED_SAMPLE);
+}
+
+export function outsideReportsSample() {
+  return guarded("other tools", OUTSIDE_REPORTS_SAMPLE);
 }
 
 export function reapprovalsSample() {

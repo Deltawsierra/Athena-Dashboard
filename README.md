@@ -1469,6 +1469,17 @@ shown and is not called late, and "never arrived" and "cannot be told" have thei
 Nobody can write down yet which kinds have to arrive; the page says that too. It is on no stop's
 path. Tests: `tests/what-still-arrives-is-shown-with-its-last-instant-and-never-judged.test.tsx`.
 
+### What other tools reported
+
+`/authority/outside` draws the reports of tools you already use, as Athena-Backend keeps them
+(`GET /api/assurance/deployments/<uuid>/outside-reports`): SARIF, garak, PyRIT and Nmap reports,
+and OpenTelemetry and Langfuse traces. Each report says how many of its lines our own tests
+confirmed, did not find, and never examined; `.../outside-reports/<report>` is its lines, with
+`?standing=` and `?claim=`. A line is what that tool said: none is a finding of ours or a proven
+effect, and "not examined" is never a pass. Every text in them was written by another program and is
+drawn as text. The page is on no stop's path. Reports are recorded at Athena-Backend itself; this
+console only reads them. Tests: `tests/what-other-tools-reported-is-read-beside-our-own-tests-and-proves-nothing.test.tsx`.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

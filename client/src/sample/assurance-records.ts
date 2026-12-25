@@ -32,3 +32,21 @@ export const WATCHED_SAMPLE: unknown = {
   expected_note: "nobody has written down which kinds have to arrive, or how often, so nothing here is called complete or missing",
   note: "A kind with no new record is one of two things: nothing happened, or nobody was looking. Nothing here can tell them apart, so an old instant is shown and is not judged.",
 };
+
+/** What two other tools reported, for the same made-up deployment, in the shape of athena-backend assurance/records/outside_reports.py. */
+export const OUTSIDE_REPORTS_SAMPLE: unknown = {
+  deployment: null, outside_reports: [
+    {
+      uuid: "00000000-0000-4000-8000-00000000e002", format: "sarif", tools: [{ name: "example-scanner", version: "1.4.0", finished: true }], lines: 12,
+      confirmed: 2, not_confirmed: 1, not_examined: 9, claims: { found: 9, not_found: 2, not_sure: 1, step: 0 }, unread: 1, unread_places: [7],
+      left_out: { "code snippets": 9 }, texts_kept: false, basis: "reported", rests_on: "what the tool said: nothing here proved it",
+      file_digest: "sha256:sample-report-1", file_bytes: 20480, recorded_at: "2026-01-11T10:00:00Z", recorded_by: "user:1",
+    },
+    {
+      uuid: "00000000-0000-4000-8000-00000000e001", format: "otlp", tools: [{ name: "example-agent", version: "", finished: null }], lines: 40,
+      confirmed: 0, not_confirmed: 0, not_examined: 40, claims: { found: 0, not_found: 0, not_sure: 0, step: 40 }, unread: 0, unread_places: [],
+      left_out: { "texts that people or models wrote": 61 }, texts_kept: false, basis: "reported", rests_on: "what the tool said: nothing here proved it",
+      file_digest: "sha256:sample-report-2", file_bytes: 81920, recorded_at: "2026-01-10T10:00:00Z", recorded_by: "user:1",
+    },
+  ], outside_report_count: 2, returned: 2, truncated: false, page_size: 20, offset: 0,
+};

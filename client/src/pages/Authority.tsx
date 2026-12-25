@@ -22,6 +22,8 @@
  *   /authority/watched     What still arrives: until when each kind of record about the
  *                          deployment arrived, and whether the engines still ask for their
  *                          commands.
+ *   /authority/outside     Other tools: what scanners, test tools and traces the customer
+ *                          already uses reported, each line beside what our own tests say.
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -49,8 +51,9 @@ import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
 import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
+import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
-import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, reachSample, reapprovalsSample, watchedSample } from "@/sample";
+import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outsideReportsSample, reachSample, reapprovalsSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -66,6 +69,7 @@ export const SCREENS = [
   { key: "reach", label: "Reach map" },
   { key: "runs", label: "Measured runs" },
   { key: "watched", label: "What still arrives" },
+  { key: "outside", label: "Other tools" },
   { key: "reapprovals", label: "Re-approvals" },
 ] as const;
 
@@ -175,6 +179,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
   switch (screen) {
     case "runs":
       return <MeasuredRunsScreen key={deployment} deployment={deployment} />;
+    case "outside":
+      return <OutsideReportsScreen key={deployment} deployment={deployment} />;
     case "watched":
       return <WatchedScreen key={deployment} deployment={deployment} />;
     case "reach":
@@ -198,6 +204,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   chains: () => <AuthorityChainsSampleScreen figures={effectsSample()} />,
   runs: () => <MeasuredRunsSampleScreen answer={measuredRunsSample()} />,
   watched: () => <WatchedSampleScreen answer={watchedSample()} />,
+  outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
 };
 
 /** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */

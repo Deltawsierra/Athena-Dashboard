@@ -32,7 +32,7 @@ import * as failsafe from "./failsafe";
 import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
-import { measuredRunsHandler, watchedHandler } from "./assurance-records";
+import { measuredRunsHandler, outsideReportHandler, outsideReportsHandler, watchedHandler } from "./assurance-records";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -7988,6 +7988,8 @@ export function registerRoutes(app: Express): void {
   // (server/assurance-records.ts). Reads as the person, under the read deadline above.
   app.get("/api/assurance/deployments/:uuid/measured-runs", measuredRunsHandler);
   app.get("/api/assurance/deployments/:uuid/watched", watchedHandler);
+  app.get("/api/assurance/deployments/:uuid/outside-reports", outsideReportsHandler);
+  app.get("/api/assurance/deployments/:uuid/outside-reports/:report", outsideReportHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

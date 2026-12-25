@@ -87,6 +87,16 @@ describe("what a deployment's runs measured", () => {
     expect(seen()).toHaveLength(1);
   });
 
+  it("other tools' reports and one report's lines are asked for with their own filters alone, and nothing else is passed on", async () => {
+    const at = `/api/assurance/deployments/${RUNS.deployment}/outside-reports`, one = `${at}/${RUNS.deployment}`;
+    const seen = () => backend.seen.filter((each) => each.path.includes("/outside-reports")).map((each) => `${each.method} ${each.path}${each.query}`);
+    for (const query of ["?offset=20&standing=confirmed", ""]) expect((await admin.get(`${at}${query}`)).body.code).toBe("not_served");
+    expect((await admin.get(`${one}?standing=not_examined&claim=found&offset=50&deployment=x`)).body.code).toBe("not_served");
+    expect(seen()).toEqual([`GET ${at}/?offset=20`, `GET ${at}/`, `GET ${one}/?standing=not_examined&claim=found&offset=50`]);
+    for (const wrong of [`${at}?offset=-1`, `${one}?standing=a&standing=b`, `${one}?claim=Not%20One`, `${at}/not-a-uuid`, `${at}/..%2F..%2Fusers`]) expect((await admin.get(wrong)).status, wrong).toBe(400);
+    expect(seen()).toHaveLength(3);
+  });
+
   it("needs a sign-in to this console", async () => {
     expect((await request(app).get(RUNS_AT)).status).toBe(401);
     expect(asked()).toEqual([]);

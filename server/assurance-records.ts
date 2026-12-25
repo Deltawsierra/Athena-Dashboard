@@ -8,6 +8,10 @@
  *          each with the metric set its counts make (mythos.metric-set/v1)
  *   GET /api/assurance/deployments/<d>/watched
  *       -> GET .../deployments/<d>/watched/   until when each kind of record about it arrived
+ *   GET /api/assurance/deployments/<d>/outside-reports[?offset=]
+ *   GET /api/assurance/deployments/<d>/outside-reports/<report>[?standing=&claim=&offset=]
+ *       -> the same paths there: what tools the customer already uses reported, and one
+ *          report's lines, each with what our own tests have to say of it
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relay`): 200 and JSON or none of it, as the signed-in
@@ -61,3 +65,18 @@ export const measuredRunsHandler = asyncHandler((req, res) =>
 /** Until when each kind of record about a deployment arrived (athena-backend assurance/watched.py). It takes no filter. */
 export const watchedHandler = asyncHandler((req, res) =>
   relay(req, res, "until when each kind of record arrived", () => ({ path: `/api/assurance/deployments/${deployment(req)}/watched/`, download: null })));
+
+/** What tools the customer already uses reported about a deployment (athena-backend assurance/records/outside_reports.py). */
+export const outsideReportsHandler = asyncHandler((req, res) =>
+  relay(req, res, "what other tools reported", () => {
+    const query = filtersOf(req, {});
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${query}`, download: null };
+  }));
+
+/** One report's lines, a page at a time. */
+export const outsideReportHandler = asyncHandler((req, res) =>
+  relay(req, res, "the lines of another tool's report", () => {
+    if (!UUID.test(req.params.report)) throw new Refused("a report is one uuid, lowercase");
+    const query = filtersOf(req, { standing: NAME, claim: NAME });
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${req.params.report}/${query}`, download: null };
+  }));

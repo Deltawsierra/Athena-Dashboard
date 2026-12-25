@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Radio } from "lucide-react";
 import { SamplePanelLabel } from "@/sample";
 import { obj, text, type Doc } from "@/lib/economics";
-import { known, recordPage, whole, type RecordPage } from "@/lib/assuranceRecords";
+import { known, recordPage, sentence, whole, type RecordPage } from "@/lib/assuranceRecords";
 import { spanWords } from "@/lib/timeWords";
 import { Absent, Chip, Count, Fact, NotInHand, NotServed, Section, UnreadableRows, When, served, type Tone } from "./parts";
 
@@ -27,7 +27,6 @@ const STANDING: Record<string, { chip: string; tone: Tone }> = {
   cannot_be_told: { chip: "cannot be told", tone: "warning" },
 };
 const NOTE = "text-[12px] leading-relaxed text-muted-foreground";
-const sentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? "" : "."}`;
 
 function Standing({ row }: { row: Doc }) {
   const word = text(row.standing), is = known(STANDING, word);
