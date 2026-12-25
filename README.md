@@ -146,6 +146,13 @@ seconds of there being room. Where the accounts cannot be read at all, nobody si
 in, and the answer names what still stops without the console: the `mythos-failsafe`
 CLI, and the engine's own key.
 
+Wrong passwords slow a sign-in and never refuse it for long: they are counted for
+one account from one address together (`server/sign-in-pace.ts`). After five, each
+next try there waits 1 second, doubling to 120. Nobody else behind that address is
+held, and nobody who is signed in. The sign-in page sends a slowed sign-in again by
+itself; anything else is told when by `Retry-After`. A guesser gets 40 tries at an
+account from one address in the first hour and 30 in each after it.
+
 An account may hold 50 sessions at once (`server/session-cap.ts`). Signed in once
 more, it loses the one it used least recently, never one of another account's and
 never the one that has just signed in. The console that is ended goes to its sign-in

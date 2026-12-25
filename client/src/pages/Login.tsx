@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
 import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
-import { login } from "@/utils/auth";
+import { login, type SlowedSignIn } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 import type { SignedOut } from "@shared/signed-out";
 import { timeOf } from "@/components/OwedPauses";
@@ -21,6 +21,17 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // A sign-in the server slowed, which this page sends again when its turn comes; and the one on its way, to give it up.
+  const [slowed, setSlowed] = useState<SlowedSignIn | null>(null);
+  const onItsWay = useRef<AbortController | null>(null);
+  useEffect(() => () => onItsWay.current?.abort(), []);
+  /** What is typed has changed: the sign-in waiting to be sent again is not that one. */
+  const giveUp = () => {
+    onItsWay.current?.abort();
+    onItsWay.current = null;
+    setSlowed(null);
+    setLoading(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,11 +42,16 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
       return;
     }
 
+    giveUp();
     setLoading(true);
+    const mine = new AbortController();
+    onItsWay.current = mine;
     try {
-      const user = await login(username, password);
-      onAuthenticated(user);
+      const user = await login(username, password, { slowed: (wait) => { if (!mine.signal.aborted) setSlowed(wait); }, signal: mine.signal });
+      if (!mine.signal.aborted) onAuthenticated(user);
     } catch (err) {
+      if (mine.signal.aborted) return;
+      setSlowed(null);
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
       setLoading(false);
     }
@@ -102,6 +118,12 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
             </div>
           )}
 
+          {slowed !== null && (
+            <p role="status" className="p-3 rounded-lg border border-sev-medium/50 text-sm" data-testid="text-sign-in-slowed">
+              {slowed.message} This page sends it again by itself then.
+            </p>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="username">Username</Label>
             <Input
@@ -109,7 +131,7 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
               name="username"
               type="text"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => { giveUp(); setUsername(e.target.value); }}
               placeholder="Enter your username"
               autoComplete="username"
               autoFocus
@@ -125,7 +147,7 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
               name="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { giveUp(); setPassword(e.target.value); }}
               placeholder="Enter your password"
               autoComplete="current-password"
               required
@@ -134,7 +156,7 @@ export default function Login({ onAuthenticated, signedOut = null }: LoginProps)
           </div>
 
           <Button type="submit" className="w-full" disabled={loading} data-testid="button-signin">
-            {loading ? "Signing in..." : "Sign In"}
+            {slowed !== null ? "Waiting to sign in..." : loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
       </GlassCard>

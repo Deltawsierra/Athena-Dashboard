@@ -4,6 +4,7 @@ import request from "supertest";
 import { makeApp, signIn } from "./helpers";
 import { verifyPassword } from "../server/password";
 import { resetLoginThrottle } from "../server/routes";
+import { pace } from "../server/sign-in-pace";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
 // The throttle counts per address, and supertest presents one address for the
@@ -119,8 +120,14 @@ describe("login throttling", () => {
   it("does not let a different casing lock out the real account", async () => {
     // The throttle key was lowercased while the account lookup was not, so ten
     // failures against a casing that does not exist locked the real account.
-    for (let attempt = 0; attempt < 11; attempt += 1) {
-      await request(app).post("/api/auth/login").send({ username: "ADMIN", password: "wrong" });
+    const { heldMs } = pace;
+    pace.heldMs = 0;
+    try {
+      for (let attempt = 0; attempt < 11; attempt += 1) {
+        await request(app).post("/api/auth/login").send({ username: "ADMIN", password: "wrong" });
+      }
+    } finally {
+      pace.heldMs = heldMs;
     }
 
     const real = await request(app)
@@ -129,7 +136,7 @@ describe("login throttling", () => {
     expect(real.status).toBe(200);
   });
 
-  it("counts failures per address as well, so a spray across usernames is bounded", async () => {
+  it("a spray across usernames slows none of them for anybody else: it once kept everybody behind the address out", async () => {
     for (let attempt = 0; attempt < 51; attempt += 1) {
       await request(app)
         .post("/api/auth/login")
@@ -138,8 +145,8 @@ describe("login throttling", () => {
 
     const next = await request(app)
       .post("/api/auth/login")
-      .send({ username: "sprayed-fresh", password: "wrong" });
-    expect(next.status).toBe(429);
+      .send({ username: "admin", password: TEST_ADMIN_PASSWORD });
+    expect(next.status).toBe(200);
   });
 });
 

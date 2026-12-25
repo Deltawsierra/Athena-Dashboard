@@ -36,17 +36,39 @@ export async function checkAuth(): Promise<AuthState> {
   }
 }
 
-export async function login(username: string, password: string): Promise<PublicUser> {
+/** A sign-in that is slowed (server/sign-in-pace.ts): the server's words, and when it is sent again. */
+export interface SlowedSignIn {
+  message: string;
+  seconds: number;
+}
+
+/**
+ * Sign in. One the server says to send again later is, by itself, when it said:
+ * `slowed` is told each time, and `signal` gives it up.
+ */
+export async function login(
+  username: string, password: string, { slowed, signal }: { slowed?: (wait: SlowedSignIn) => void; signal?: AbortSignal } = {},
+): Promise<PublicUser> {
   const res = await fetch(apiUrl("/api/auth/login"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ username, password }),
+    signal,
   });
 
   if (!res.ok) {
     if (res.status === 401) throw new Error("Incorrect username or password.");
     const body = await res.json().catch(() => null);
+    const seconds = res.status === 429 && body !== null && typeof body === "object" ? (body as { tryAgainInSeconds?: unknown }).tryAgainInSeconds : null;
+    if (typeof seconds === "number" && seconds > 0 && seconds <= 600) {
+      slowed?.({ message: typeof body.message === "string" ? body.message : "The next answer takes longer.", seconds });
+      await new Promise<void>((again, giveUp) => {
+        const timer = setTimeout(again, seconds * 1_000);
+        signal?.addEventListener("abort", () => { clearTimeout(timer); giveUp(new DOMException("given up", "AbortError")); }, { once: true });
+      });
+      return login(username, password, { slowed, signal });
+    }
     throw new Error(
       body && typeof body.message === "string" ? body.message : "Sign in failed. Please try again.",
     );
