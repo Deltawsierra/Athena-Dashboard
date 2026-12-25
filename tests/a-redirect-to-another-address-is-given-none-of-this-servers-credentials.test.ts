@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import http from "node:http";
+import https from "node:https";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 
@@ -16,6 +17,11 @@ import { controlPlaneStandIn, newServiceToken, type ControlPlaneStandIn } from "
  *
  * fetch, which sent these before, held back the first of the four and sent the
  * other three on.
+ *
+ * One other origin is the same address: a host that sends http callers to its
+ * own https. A deployment configured with the http address of a backend that
+ * answers 308 to https has its stops taken there with the service token, and
+ * keeps them.
  */
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -129,6 +135,49 @@ describe("a stop redirected to another address", () => {
     expect(answer.status).toBeGreaterThanOrEqual(400);
     expect(front.asked).toContain("POST /api/failsafe/commands/");
     expect(elsewhere.seen.filter((one) => one.path.startsWith("/api/failsafe/") || one.serviceToken !== undefined)).toEqual([]);
+  });
+});
+
+describe("a stop redirected from a host's http to its own https", () => {
+  const NAME = "backend.athena.test";
+  const real = { http: http.request, https: https.request };
+  afterEach(() => { http.request = real.http; https.request = real.https; });
+
+  /** http://NAME sends every caller to `to`; every https address is `elsewhere`. (Neither standard port is one a test may listen on.) */
+  function served(to: (path: string) => string) {
+    const reached: string[] = [];
+    type Call = (url: URL, options: http.RequestOptions, answered: (res: http.IncomingMessage) => void) => http.ClientRequest;
+    const via = (base: string): Call => (url, options, answered) => {
+      reached.push(`${options.method} ${url.origin}`);
+      return real.http(new URL(url.pathname + url.search, base), { ...options, lookup: undefined }, answered);
+    };
+    http.request = ((url: unknown, ...rest: unknown[]) => (url instanceof URL && url.hostname === NAME
+      ? via(front!.url)(url, ...(rest as [http.RequestOptions, never]))
+      : (real.http as unknown as (...all: unknown[]) => unknown)(url, ...rest))) as typeof http.request;
+    https.request = via(elsewhere.url) as unknown as typeof https.request;
+    return pointingTo(308, to).then((made) => { front = made; return reached; });
+  }
+
+  it.each([[true, "service token"], [false, "bearer"]] as const)("is taken there, with its credentials (service token configured: %s)", async (serviceToken, by) => {
+    const reached = await served((path) => `https://${NAME}${path}`);
+    const admin = await boot(`http://${NAME}`, { serviceToken });
+    expect((await pause(admin)).status).toBe(200);
+    expect(elsewhere.seen.filter((one) => /\/recompute\/$/.test(one.path))).toEqual([expect.objectContaining({ method: "POST", by })]);
+    expect(reached.slice(-2)).toEqual([`POST http://${NAME}`, `POST https://${NAME}`]);
+    expect(warned.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("sent a stop on"))).toEqual([]);
+  });
+
+  it.each([
+    ["another host", "https://other.athena.test"],
+    ["a name under it", `https://api.${NAME}`],
+    ["another port of it", `https://${NAME}:8443`],
+  ])("and to %s, https or not, without them", async (_what, origin) => {
+    await served((path) => `${origin}${path}`);
+    const admin = await boot(`http://${NAME}`);
+    expect((await pause(admin)).status).toBe(503);
+    const stops = elsewhere.seen.filter((one) => /\/recompute\/$/.test(one.path));
+    expect(stops.length).toBeGreaterThan(0);
+    for (const one of stops) expect([one.serviceToken, one.bearer, one.by]).toEqual([undefined, undefined, null]);
   });
 });
 

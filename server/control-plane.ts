@@ -184,6 +184,19 @@ interface StopRequest {
   secretBody?: boolean;
 }
 
+/**
+ * Whether a redirect only moves the caller from a host's http to the same
+ * host's https, each on its standard port.
+ *
+ * SAFETY: a backend configured by its http address that sends its callers to
+ * https has always taken a stop there by the service token, and must go on
+ * doing so. It gives nothing away: that host was sent the same credentials a
+ * moment ago, unencrypted, and here its certificate is checked.
+ */
+function toItsOwnHttps(from: URL, to: URL): boolean {
+  return from.protocol === "http:" && to.protocol === "https:" && from.hostname === to.hostname && from.port === "" && to.port === "";
+}
+
 /** The connection was never made, so nothing was sent on it. */
 class NeverConnected extends Error {
   constructor(readonly why: Error) {
@@ -269,7 +282,8 @@ function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefine
  * server's credentials: fetch held back the bearer token alone, and sent the
  * service token's header on. A body that is a credential is not sent there at
  * all -- or a stop refused there for want of the token would next have had the
- * service account's password posted to the same place.
+ * service account's password posted to the same place. A host's own https is
+ * not another address (toItsOwnHttps).
  */
 async function sendStop(target: string, init: StopRequest): Promise<Response> {
   let url = new URL(target);
@@ -295,7 +309,7 @@ async function sendStop(target: string, init: StopRequest): Promise<Response> {
     const asGet = response.status === 303 ? request.method !== "GET" && request.method !== "HEAD"
       : (response.status === 301 || response.status === 302) && request.method === "POST";
     const headers = { ...request.headers };
-    if (next.origin !== url.origin) {
+    if (next.origin !== url.origin && !toItsOwnHttps(url, next)) {
       const instead = `set ${URL_ENV} to the address the backend itself answers at`;
       if (request.secretBody && !asGet) {
         throw new Error(`it answered ${response.status}, to another address, ${next.origin}, where the service credential is not sent; ${instead}`);
