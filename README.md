@@ -119,6 +119,15 @@ worker ("Timeout calling onTaskUpdate") with every test passed. The lock holds 2
 which guards against the re-entry; `tests/a-state-pseudo-class-is-matched-without-re-entering-the-matcher.test.tsx`
 fails if it returns.
 
+The server never waits for what it writes to its output, and no output can end
+it. A terminal held with Ctrl-S, a pipe nobody reads, a log file on a full disk or
+a reader that has ended costs lines, never a request or a stop: 256 KiB of each
+stream is kept, what does not fit is dropped, and `[output] N lines were not
+written here` says how many once there is room (`server/output.ts`). A stream that
+is held keeps one thread of the pool, so leave `UV_THREADPOOL_SIZE` well above 2 if
+you set it (this server's own is 16). The desktop app runs the server in its own
+process, so the same holds of what it was started with.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |

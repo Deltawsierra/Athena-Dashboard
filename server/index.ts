@@ -1,4 +1,5 @@
 import "./boot-uv"; // Must be first: raises UV_THREADPOOL_SIZE before any libuv threadpool use.
+import "./boot-output"; // Second: nothing written after it is waited for on the event loop.
 import { createServer } from "http";
 import { createApp, errorHandler } from "./app";
 import { setupVite, serveStatic, log } from "./vite";
