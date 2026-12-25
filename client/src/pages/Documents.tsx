@@ -29,7 +29,7 @@ import SampleDataNotice from "@/components/SampleDataNotice";
 import StoredUrl from "@/components/StoredUrl";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Document, Client, InsertDocument } from "@shared/schema";
+import type { Document, Client, CreateDocument } from "@shared/schema";
 
 export default function Documents() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,7 +58,7 @@ export default function Documents() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: InsertDocument) => apiRequest("POST", "/api/documents", data),
+    mutationFn: async (data: CreateDocument) => apiRequest("POST", "/api/documents", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       toast({ title: "Document created successfully" });
@@ -97,13 +97,12 @@ export default function Documents() {
   const handleCreateDocument = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const data: InsertDocument = {
+    const data: CreateDocument = {
       clientId: formData.get("clientId") as string,
       title: formData.get("title") as string,
       description: formData.get("description") as string || null,
       documentType: formData.get("documentType") as string,
       fileUrl: formData.get("fileUrl") as string || null,
-      createdBy: null,
     };
     createMutation.mutate(data);
   };

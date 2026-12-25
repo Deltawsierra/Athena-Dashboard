@@ -53,7 +53,7 @@ import type { BackendRecordView, RetestCheckRecordView } from "@shared/backend-r
 import { RetestCheckWatcher, backendStandingOf, type RetestCheckHooks } from "./retest-check-watch";
 import {
   insertClientSchema, insertSiteSchema, createTestSchema,
-  insertDocumentSchema, insertAIHealthMetricSchema,
+  createDocumentSchema, insertAIHealthMetricSchema,
   insertUserSchema, insertAIControlSettingSchema, insertAIChatMessageSchema,
   updateConnectionSettingsSchema,
   insertClassifierSchema, USER_ROLES,
@@ -1626,8 +1626,6 @@ function refuseUnforcedDeleteWithoutStop(
   });
   return true;
 }
-const createDocumentSchema = insertDocumentSchema.omit({ createdBy: true, isSample: true });
-
 const updateClientSchema = createClientSchema.partial();
 const updateSiteSchema = createSiteSchema.partial();
 // Derived from the create schemas, so attribution is excluded on update too.

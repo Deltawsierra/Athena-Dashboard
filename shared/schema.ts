@@ -694,6 +694,16 @@ export const insertActivityLogSchema = createInsertSchema(activityLogs, {
 }).omit({ id: true, timestamp: true });
 
 /**
+ * What a caller may send to create a document. Who filed it is recorded from the
+ * signed-in session (the route refuses a body that names it), and whether a row
+ * is sample data is the seeder's alone. Shared so the Documents page builds its
+ * body from the same schema the route parses, as the Tests page does
+ * (createTestSchema).
+ */
+export const createDocumentSchema = insertDocumentSchema.omit({ createdBy: true, isSample: true });
+export type CreateDocument = z.infer<typeof createDocumentSchema>;
+
+/**
  * What POST /api/ai-health may set. Never the engine's benchmark: a figure a
  * person typed in would read as the engine's measurement, so both columns are
  * omitted and the sampler is their only writer.
