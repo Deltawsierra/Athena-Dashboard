@@ -5,7 +5,7 @@ import {
   type Site, type InsertSite,
   type Test, type InsertTest, type NewTest,
   type Finding, type InsertFinding,
-  type FindingSighting, type FindingCheck, type RetestWatch, type CollectWatch,
+  type FindingSighting, type FindingCheck, type RetestWatch, type CollectWatch, type OwedPauseRow,
   type Document, type InsertDocument,
   type ActivityLog, type InsertActivityLog,
   type AIHealthMetric, type InsertAIHealthMetric, type BenchmarkReading,
@@ -169,6 +169,24 @@ export interface IStorage {
    */
   endCollectWatch(backendScanId: string, end: CollectWatchEnd): Promise<boolean>;
 
+  // Owed pauses (server/owed-pauses.ts): a deployment's pause the backend could
+  // not save yet, kept here so that a restart goes on sending it.
+  /**
+   * Keep an owed pause, and answer with the row as it is kept. One that is owed
+   * already is joined (joinedOwedPause); one that has ended is replaced.
+   */
+  saveOwedPause(row: OwedPauseRow): Promise<OwedPauseRow>;
+  /** Every pause still owed: what a console starting up goes on sending. */
+  getOwedPauses(): Promise<OwedPauseRow[]>;
+  /** Note what became of a send on one still owed. Answers with the row as it stands, noted or not; undefined when there is none. */
+  noteOwedPause(deploymentUuid: string, note: OwedPauseNote): Promise<OwedPauseRow | undefined>;
+  /**
+   * End one still owed that was first pressed no later than `at`. This is the
+   * claim: only the first end answers true, so of two consoles that send the same
+   * pause, one records what became of it.
+   */
+  endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean>;
+
   // Documents
   getDocument(id: string): Promise<Document | undefined>;
   getAllDocuments(): Promise<Document[]>;
@@ -266,6 +284,27 @@ export class DuplicateRetestCheck extends Error {}
 
 /** A second test row naming a backend scan another row already names: refused, so a backend scan is recorded or adopted once. */
 export class DuplicateBackendScan extends Error {}
+
+/** What became of an owed pause's last send (OwedPauseRow fields). */
+export type OwedPauseNote = Pick<OwedPauseRow, "timesSent" | "lastSentAt" | "lastAnswer" | "decision">;
+
+/**
+ * An owed pause that is kept, joined by `row`: the same press said again, whose
+ * counts go up and never down; or another press of the same deployment, whose
+ * counts are added. The first press's time and person stand, and what became of
+ * the last send. The one rule, for both stores.
+ */
+export function joinedOwedPause(kept: OwedPauseRow, row: OwedPauseRow): OwedPauseRow {
+  if (kept.state !== "owed") return row;
+  const same = kept.firstPressedAt.getTime() === row.firstPressedAt.getTime();
+  const first = row.firstPressedAt < kept.firstPressedAt ? row : kept;
+  const last = row.lastSentAt < kept.lastSentAt ? kept : row;
+  return {
+    ...last, firstPressedAt: first.firstPressedAt, userId: first.userId, ipAddress: first.ipAddress,
+    presses: same ? Math.max(kept.presses, row.presses) : kept.presses + row.presses,
+    timesSent: same ? Math.max(kept.timesSent, row.timesSent) : kept.timesSent + row.timesSent,
+  };
+}
 
 /** How a collect watch ended (CollectWatch fields). */
 export type CollectWatchEnd = Pick<CollectWatch, "state" | "endedAt" | "record"> &
@@ -646,6 +685,29 @@ export class MemStorage implements IStorage {
     const row = this.collectWatches.get(backendScanId);
     if (!row || row.state !== "running") return false;
     this.collectWatches.set(backendScanId, copy({ ...row, ...end }));
+    return true;
+  }
+
+  private owedPauses = new Map<string, OwedPauseRow>();
+  async saveOwedPause(row: OwedPauseRow) {
+    const kept = this.owedPauses.get(row.deploymentUuid);
+    const saved = copy(kept === undefined ? row : joinedOwedPause(kept, row));
+    this.owedPauses.set(row.deploymentUuid, saved);
+    return copy(saved);
+  }
+  async getOwedPauses() {
+    return copy(Array.from(this.owedPauses.values()).filter((one) => one.state === "owed"));
+  }
+  async noteOwedPause(deploymentUuid: string, note: OwedPauseNote) {
+    const kept = this.owedPauses.get(deploymentUuid);
+    if (kept?.state === "owed") Object.assign(kept, copy(note), { timesSent: Math.max(kept.timesSent, note.timesSent) });
+    return copy(kept);
+  }
+  async endOwedPause(deploymentUuid: string, state: string, at: Date) {
+    // Synchronous from the read to the write: the check-and-set is the claim.
+    const kept = this.owedPauses.get(deploymentUuid);
+    if (kept?.state !== "owed" || kept.firstPressedAt > at) return false;
+    Object.assign(kept, { state, endedAt: new Date(at) });
     return true;
   }
 

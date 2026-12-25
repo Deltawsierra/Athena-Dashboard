@@ -521,6 +521,23 @@ function createSchema(handle: DatabaseType): void {
     CREATE INDEX IF NOT EXISTS idx_collect_watches_state ON collect_watches(state);
     CREATE INDEX IF NOT EXISTS idx_collect_watches_test ON collect_watches(test_id);
 
+    -- A deployment's pause that Athena-Backend could not save yet, sent again
+    -- until it is in force. On disk, so a restart goes on sending it
+    -- (server/owed-pauses.ts).
+    CREATE TABLE IF NOT EXISTS owed_pauses (
+      deployment_uuid TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      first_pressed_at INTEGER NOT NULL,
+      presses INTEGER NOT NULL,
+      times_sent INTEGER NOT NULL,
+      last_sent_at INTEGER NOT NULL,
+      last_answer TEXT,
+      decision TEXT,
+      user_id TEXT,
+      ip_address TEXT,
+      ended_at INTEGER
+    );
+
     CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
       client_id TEXT NOT NULL,

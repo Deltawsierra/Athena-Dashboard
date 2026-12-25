@@ -22,7 +22,7 @@ import { OWED_TIMING, _resetOwedPausesForTests } from "@/lib/owedPauses";
  */
 
 const DEP = "11111111-2222-4333-8444-555555555555";
-const FIRST = "2026-12-25T10:20:03.000Z";
+const FIRST = new Date().toISOString();
 const RECOMPUTE = `/api/assurance/deployments/${DEP}/recompute`;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 

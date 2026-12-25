@@ -302,9 +302,10 @@ interval, until an answer says the deployment is paused, the backend refuses it,
 or a person lifts it (`server/owed-pauses.ts`). The press is answered 503 with
 `reason: "pause_owed"`, never as paused; every page says "Not paused yet, sending
 again" with how often it was sent and since when
-(`GET /api/assurance/owed-pauses`). It is kept in memory: a server that is
-stopped sends it no more, and the press stays in the activity log as
-`pause_owed` with no `pause_in_force` after it.
+(`GET /api/assurance/owed-pauses`). It is kept in the store (`owed_pauses`), so a
+server that restarts goes on sending it, as the press it was: one `pause_owed` row
+in the activity log, and one for what became of it. No press and no send waits for
+the store.
 
 Tests: `tests/a-stop-presents-the-service-token-and-waits-on-no-sign-in.test.ts`
 (a pause, a stand-down, a pause's signature and a deployment pause each reach

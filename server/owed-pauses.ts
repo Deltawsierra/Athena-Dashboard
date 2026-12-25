@@ -21,16 +21,26 @@
  * An answer that did not come, or that says none of these, ends nothing: a pause
  * sent twice is one pause.
  *
+ * On the record: each is a row in the store (`owed_pauses`) while it is owed, and
+ * a console that starts goes on sending every one there (resume), as the press it
+ * was. Two consoles on one store both send it, which is one pause; ending the row
+ * is a claim, so what became of it is recorded once, and a console that finds the
+ * row ended -- lifted on the other, or in force -- sends it no more. Only an end
+ * that was read ends it: a row that is gone is written again.
+ *
  * SAFETY: a pause sent again waits behind nothing. Each goes on a connection of
  * its own, as every stop does (server/control-plane.ts sendStop), each deployment
  * has its own keeper, and one not answered within `answerMs` holds back no other
  * and not the next send of its own. Nothing here is awaited by a request: the
  * press is answered as soon as the backend has answered it, and a press made
- * while one is owed is sent at once like any other.
- *
- * In memory: a console that stops, stops sending. The press is in the activity
- * log either way.
+ * while one is owed is sent at once like any other. The store is written in the
+ * background, one write at a time for each deployment and tried until it lands
+ * (`store`); no press and no send waits for it, so a store that is locked, slow or
+ * gone costs only what a restart would have remembered.
  */
+
+import type { OwedPauseNote } from "./storage";
+import type { OwedPauseRow } from "@shared/schema";
 
 /** The backend's answer to a pause it did not save. */
 export interface PauseOwed {
@@ -80,12 +90,23 @@ export const owedPauseTiming = {
   answerMs: 5_000,
   /** How long an end is still shown. */
   shownMs: 10 * 60_000,
+  /** The first wait before a failed read or write of the store is tried again; each failure doubles it, up to the most. */
+  storeRetryMs: 1_000, storeRetryMostMs: 60_000,
 };
 
+/** What this keeps on the record (server/storage.ts IStorage). */
+export interface OwedPauseStore {
+  saveOwedPause(row: OwedPauseRow): Promise<OwedPauseRow>;
+  getOwedPauses(): Promise<OwedPauseRow[]>;
+  noteOwedPause(deploymentUuid: string, note: OwedPauseNote): Promise<OwedPauseRow | undefined>;
+  endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean>;
+}
+
 interface Hooks {
+  store: OwedPauseStore;
   /** Send the pause: as a stop, with the stop's own credential. */
   send(deploymentUuid: string): Promise<PauseAnswer>;
-  /** It ended, by an answer: recorded once, for the first press. Never awaited. */
+  /** It ended, by an answer: called once for a press, whichever console saw it end. Never awaited. */
   ended(view: OwedPauseView, who: Presser): void;
 }
 
@@ -93,10 +114,27 @@ interface Kept {
   view: OwedPauseView;
   who: Presser;
   retryMs: number;
+  /** Whether its row has been written; false again when the store has lost it. */
+  onRecord: boolean;
+  /** A note of its last send is being written: the next is not queued behind it. */
+  noting: boolean;
+}
+
+const wordsOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
+/** Its row, as it stands. */
+function rowOf({ view, who }: Kept): OwedPauseRow {
+  return {
+    deploymentUuid: view.deploymentUuid, state: "owed", firstPressedAt: new Date(view.firstPressedAt), presses: view.presses, timesSent: view.timesSent,
+    lastSentAt: new Date(view.lastSentAt), lastAnswer: view.lastAnswer, decision: view.decision, userId: who.userId, ipAddress: who.ipAddress, endedAt: null,
+  };
 }
 
 export class OwedPauses {
   private readonly kept = new Map<string, Kept>();
+  /** The last write of each deployment's row: the next goes after it (write). */
+  private readonly writing = new Map<string, Promise<void>>();
+  private halted = false;
 
   constructor(private readonly hooks: Hooks) {}
 
@@ -107,11 +145,12 @@ export class OwedPauses {
       already.view.presses += 1;
       this.sent(already, pressedAt);
       this.said(already, answer);
+      this.save(already);
       return { ...already.view };
     }
     const at = pressedAt.toISOString();
     const one: Kept = {
-      who, retryMs: owedPauseTiming.retryMs,
+      who, retryMs: owedPauseTiming.retryMs, onRecord: false, noting: false,
       view: {
         deploymentUuid, state: "owed", firstPressedAt: at, presses: 1, timesSent: 1, lastSentAt: at, lastAnswer: null, decision: null, endedAt: null,
       },
@@ -119,7 +158,38 @@ export class OwedPauses {
     this.kept.set(deploymentUuid, one);
     this.said(one, answer);
     void this.keep(one);
+    this.save(one);
     return { ...one.view };
+  }
+
+  /**
+   * Go on sending every pause that is owed on the record: a console that stopped
+   * was asked for it, or another on this store was. In the background; a read that
+   * fails is tried again until it succeeds, and holds up no start-up and no press.
+   */
+  resume(): void {
+    void this.untilItLands("the pauses still owed could not be read, so none kept from before is being sent", async () => {
+      const rows = await this.hooks.store.getOwedPauses();
+      for (const row of rows) {
+        // One pressed here since this console started is being sent, and has joined its row (save).
+        if (this.halted || this.kept.get(row.deploymentUuid)?.view.state === "owed") continue;
+        const one: Kept = {
+          who: { userId: row.userId, ipAddress: row.ipAddress }, retryMs: owedPauseTiming.retryMs, onRecord: true, noting: false,
+          view: {
+            deploymentUuid: row.deploymentUuid, state: "owed", firstPressedAt: row.firstPressedAt.toISOString(), presses: row.presses, timesSent: row.timesSent,
+            lastSentAt: row.lastSentAt.toISOString(), lastAnswer: row.lastAnswer, decision: row.decision, endedAt: null,
+          },
+        };
+        this.kept.set(row.deploymentUuid, one);
+        console.log(`[pause] the pause of deployment ${row.deploymentUuid}, pressed at ${one.view.firstPressedAt}, is still owed: it goes on being sent`);
+        void this.keep(one);
+      }
+    });
+  }
+
+  /** Stop sending and writing, as a console that stops does. What is owed stays on the record. */
+  halt(): void {
+    this.halted = true;
   }
 
   /** A press the backend answered itself while the pause was owed: when it says paused, it is owed no longer. */
@@ -134,8 +204,14 @@ export class OwedPauses {
   /** The backend took a lift: what was owed is not sent again, and what was said to be in force is not said any more. */
   lifted(deploymentUuid: string): void {
     const one = this.kept.get(deploymentUuid);
-    if (one?.view.state === "owed") this.end(one, "lifted");
-    else this.kept.delete(deploymentUuid);
+    if (one?.view.state === "owed") {
+      this.end(one, "lifted");
+      return;
+    }
+    this.kept.delete(deploymentUuid);
+    // Another console on this store may be sending it.
+    const at = new Date();
+    this.write(deploymentUuid, async () => { await this.hooks.store.endOwedPause(deploymentUuid, "lifted", at); });
   }
 
   /** Every pause owed now, and each that ended a short while ago. From memory. */
@@ -148,15 +224,72 @@ export class OwedPauses {
 
   /** Send it now, and again at the interval given, while it is owed. */
   private async keep(one: Kept): Promise<void> {
-    while (one.view.state === "owed") {
+    while (one.view.state === "owed" && !this.halted) {
       this.sent(one, new Date());
       const answer = this.hooks.send(one.view.deploymentUuid).then(
         (said) => this.said(one, said),
-        (cause) => { if (one.view.state === "owed") one.view.lastAnswer = cause instanceof Error ? cause.message : String(cause); },
+        (cause) => { if (one.view.state === "owed") one.view.lastAnswer = wordsOf(cause); },
       );
       // An answer later than this still counts when it comes; the next send does not wait for it.
       await Promise.race([answer, later(owedPauseTiming.answerMs)]);
-      if (one.view.state === "owed") await later(one.retryMs);
+      if (one.view.state !== "owed" || this.halted) return;
+      this.note(one);
+      await later(one.retryMs);
+    }
+  }
+
+  /** Keep its row, and take up what the store already knew of it: an earlier press, made to a console before this one. */
+  private save(one: Kept): void {
+    const { view } = one;
+    this.write(view.deploymentUuid, async () => {
+      if (view.state !== "owed") return;
+      const row = await this.hooks.store.saveOwedPause(rowOf(one));
+      one.onRecord = true;
+      view.firstPressedAt = row.firstPressedAt.toISOString();
+      view.presses = Math.max(view.presses, row.presses);
+      view.timesSent = Math.max(view.timesSent, row.timesSent);
+      one.who = { userId: row.userId, ipAddress: row.ipAddress };
+    });
+  }
+
+  /** Note its last send on its row, and read there whether another console has ended it. A note that fails is only not noted. */
+  private note(one: Kept): void {
+    const { view } = one;
+    if (!one.onRecord || one.noting) return;
+    one.noting = true;
+    this.hooks.store.noteOwedPause(view.deploymentUuid, {
+      timesSent: view.timesSent, lastSentAt: new Date(view.lastSentAt), lastAnswer: view.lastAnswer, decision: view.decision,
+    }).then((row) => {
+      if (view.state !== "owed" || this.halted) return;
+      if (row === undefined) {
+        // The store has lost it. That is no end: it is kept again.
+        one.onRecord = false;
+        this.save(one);
+      } else if (row.state !== "owed" && row.endedAt !== null && row.endedAt.toISOString() >= view.firstPressedAt) {
+        view.state = ENDS.find((state) => state === row.state) ?? "not_in_force";
+        view.endedAt = row.endedAt.toISOString();
+        view.lastAnswer = row.lastAnswer;
+      }
+    }, () => undefined).finally(() => { one.noting = false; });
+  }
+
+  /** Write to the store in the background, after every earlier write of this deployment's row, and until it lands. */
+  private write(deploymentUuid: string, what: () => Promise<void>): void {
+    const mine = (this.writing.get(deploymentUuid) ?? Promise.resolve())
+      .then(() => this.untilItLands(`the pause of deployment ${deploymentUuid} could not be kept on the record (it is sent all the same)`, what))
+      .finally(() => { if (this.writing.get(deploymentUuid) === mine) this.writing.delete(deploymentUuid); });
+    this.writing.set(deploymentUuid, mine);
+  }
+
+  private async untilItLands(otherwise: string, what: () => Promise<void>): Promise<void> {
+    for (let wait = owedPauseTiming.storeRetryMs; !this.halted; wait = Math.min(wait * 2, owedPauseTiming.storeRetryMostMs)) {
+      try {
+        await what();
+        return;
+      } catch (cause) {
+        console.error(`[pause] ${otherwise}: ${wordsOf(cause)}; trying again in ${wait / 1_000} s`);
+        await later(wait);
+      }
     }
   }
 
@@ -184,11 +317,32 @@ export class OwedPauses {
   }
 
   private end(one: Kept, state: Exclude<OwedPauseView["state"], "owed">): void {
+    const late = one.view.state !== "owed";
+    const at = new Date();
     one.view.state = state;
-    one.view.endedAt = new Date().toISOString();
-    this.hooks.ended({ ...one.view }, one.who);
+    one.view.endedAt = at.toISOString();
+    const ended = () => this.hooks.ended({ ...one.view, state, endedAt: at.toISOString() }, one.who);
+    if (late) {
+      // In force after an end was said and claimed: nothing on the record is owed any more, and this is news.
+      ended();
+      return;
+    }
+    let failed = false;
+    this.write(one.view.deploymentUuid, async () => {
+      // The claim. One never written, or not known to be written, is this console's own to record.
+      const mine = !one.onRecord || failed;
+      try {
+        if ((await this.hooks.store.endOwedPause(one.view.deploymentUuid, state, at)) || mine) ended();
+      } catch (cause) {
+        failed = true;
+        throw cause;
+      }
+    });
   }
 }
+
+/** Every state but `owed`. */
+const ENDS = ["paused", "not_in_force", "refused", "lifted"] as const;
 
 /** A wait that keeps no process alive on its own. */
 function later(ms: number): Promise<void> {

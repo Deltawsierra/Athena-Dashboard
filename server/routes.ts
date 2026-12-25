@@ -7549,6 +7549,7 @@ export function registerRoutes(app: Express): void {
 
   /** The pauses the backend could not save yet, each sent again until an answer says it is in force. */
   const owedPauses = new OwedPauses({
+    store: storage,
     send: (deploymentUuid) => assurance.recomputeDecision(deploymentUuid, true),
     ended: (view, who) => {
       // A lift is logged by its own request.
@@ -7556,6 +7557,9 @@ export function registerRoutes(app: Express): void {
       void recordPause(view.state === "paused" ? "pause_in_force" : view.state === "refused" ? "pause_refused" : "pause_not_in_force", view, who);
     },
   });
+  app.locals.owedPauses = owedPauses;
+  // Those a console before this one was asked for, or another on this store: read in the background, and sent on.
+  owedPauses.resume();
 
   // From memory: how each stands now, for every page of the console. It waits on nothing.
   app.get("/api/assurance/owed-pauses", (_req, res) => {
@@ -7592,13 +7596,16 @@ export function registerRoutes(app: Express): void {
       // may not recompute it), verbatim, so the operator sees why.
       return void res.status(result.status).json({ error: result.detail });
     }
-    await storage.createActivityLog({
+    const logged = storage.createActivityLog({
       action: "recomputed",
       entityType: "assurance_deployment",
       entityId: req.params.uuid,
       details: { decision: result.decision, paused: paused ?? null, ...(reason !== undefined ? { reason } : {}) },
-      ...actor(req),
+      ...who,
     });
+    // SAFETY: a pause is in force already; whoever pressed it is told so whatever the store does with the record.
+    if (paused === true) logged.catch((cause) => console.error(logLine(`[pause] the pause of deployment ${req.params.uuid} could not be logged: ${causeOf(cause)}`)));
+    else await logged;
     res.json({ decision: result.decision, decisionLabel: result.decisionLabel });
   }));
 
