@@ -504,8 +504,8 @@ export class MemStorage implements IStorage {
     this.clients.set(id, copy(updated));
     return updated;
   }
-  async getClientHoldings(id: string): Promise<ClientOnRecord> { return this.onRecordOf(id); }
-  private onRecordOf(id: string): ClientOnRecord {
+  async getClientHoldings(id: string): Promise<ClientOnRecord> { return this.countOnRecordOf(id); }
+  private countOnRecordOf(id: string): ClientOnRecord {
     const tests = idsOf(this.tests, (one) => one.clientId === id);
     const findings = idsOf(this.findings, (one) => one.clientId === id);
     const sites = idsOf(this.sites, (one) => one.clientId === id);
@@ -524,7 +524,7 @@ export class MemStorage implements IStorage {
   }
   async deleteClient(id: string, seen: ClientSeen): Promise<ClientRemoval> {
     // Nothing here is awaited: one step, as the SQLite store's transaction is.
-    const { goes, activityLines } = this.onRecordOf(id);
+    const { goes, activityLines } = this.countOnRecordOf(id);
     if (!this.clients.has(id)) return { removed: null, appeared: 0, activityLines };
     const tests = idsOf(this.tests, (one) => one.clientId === id);
     const appeared = idsOf(this.tests, (one) => one.clientId === id && !seen.tests.includes(one.id) && isEngineRecord(one.findings)).size

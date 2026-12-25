@@ -264,6 +264,7 @@ describe("a scan starts through the backend", () => {
     expect(started.status).toBe(201);
     const engagementId = started.body.backend.engagementId as number;
     await admin.post(`/api/scans/${started.body.test.id}/abort`);
+    await storage.updateTest(started.body.test.id, { status: "aborted" });
     hybrid.seen.length = 0;
     expect((await admin.delete(`/api/clients/${clientId}`)).status).toBe(200);
     const withdrawn = await hybrid.waitFor((one) => one.method === "PATCH" && one.path === `/api/pentest/engagements/${engagementId}/`);

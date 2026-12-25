@@ -63,12 +63,21 @@ const RECORD_ROUTES = new Map<string, string>([
   [`/api/findings?clientId=${SAMPLE}`, "Client not found"],
   // The client's Athena-Backend engagement (the Clients page, read when asked).
   [`/api/clients/${SAMPLE}/backend-engagement`, "Client not found"],
+  // What a client's delete would take (the Deletion page, read when a client is picked).
+  [`/api/clients/${SAMPLE}/holdings`, "Client not found"],
   // The client's findings in the Athena-Backend record (the Risks page's backend section).
   [`/api/record/clients/${SAMPLE}/findings`, "Client not found"],
 ]);
 
+/** Keys whose part is one the server gave and refuses any other of: the sample is refused, in these words, by the route it is meant for. */
+const REFUSES_THE_SAMPLE = new Map<string, string>([
+  // The stop trail's later pages, each read on from the cursor the page before it ended with.
+  [`/api/failsafe/audit?cursor=${SAMPLE}`, "cursor is one that a page of this trail gave"],
+]);
+
 /** Why the server's answer to a swept URL means the key is wrong; null when a route accepted it. */
-function refusal(url: string, res: { status: number; body?: { message?: unknown } }): string | null {
+function refusal(url: string, res: { status: number; body?: { message?: unknown; error?: unknown } }): string | null {
+  if (res.status === 400 && REFUSES_THE_SAMPLE.has(url) && res.body?.error === REFUSES_THE_SAMPLE.get(url)) return null;
   if (res.status === 400) return `answered 400 ${JSON.stringify(res.body)}`;
   if (res.status === 404) {
     const expected = RECORD_ROUTES.get(url);
@@ -147,12 +156,13 @@ describe("every page query key is a request its route accepts", () => {
     const forms = new Set(found.map((one) => one.form));
     expect(forms).toContain("useQuery");
     expect(forms).toContain("useQueries");
-    // The Observed effects section's later pages, and the reach map's recorded changes of each edge the
-    // recorded path used: one useQueries entry each, read by its key's address.
+    // The Observed effects section's later pages, the reach map's recorded changes of each edge the
+    // recorded path used, and the stop trail's later pages: one useQueries entry each, read by its key's address.
     const listed = urls.filter((one) => one.form === "useQueries");
     expect(listed.map((one) => one.url).sort()).toEqual([
       `/api/assurance/deployments/${SAMPLE}/chain-outcomes?before=${SAMPLE}`,
       `/api/assurance/deployments/${SAMPLE}/edge-history/changes?kind=${SAMPLE}&source=${SAMPLE}&target=${SAMPLE}`,
+      `/api/failsafe/audit?cursor=${SAMPLE}`,
     ]);
     const outcomes = listed.find((one) => one.url.includes("/chain-outcomes"));
     expect(outcomes?.where).toMatch(/^client\/src\/components\/authority\/ObservedEffects\.tsx:\d+ \(client\/src\/components\/authority\/ObservedEffects\.tsx:\d+\)$/);

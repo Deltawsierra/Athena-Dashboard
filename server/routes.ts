@@ -4071,8 +4071,8 @@ export function registerRoutes(app: Express): void {
     // A retest has none there: its stop is not its scan's.
     afterAnswer(res, () => mirrorStopsToBackend(actor(req), scanStops, "delete", asked, tests));
     if (refuseUnstoppedDelete(res, "the client", stops)) return;
-    if (refuseWhileEnding(res, stops)) return;
     if (refuseUnforcedDeleteWithoutStop(req, res, "the client", tests, stops)) return;
+    if (refuseWhileEnding(res, stops)) return;
     const starting = retestsStarting(testIds);
     if (!open.ok || starting > 0) {
       return void res.status(open.ok ? 409 : 503).json({
