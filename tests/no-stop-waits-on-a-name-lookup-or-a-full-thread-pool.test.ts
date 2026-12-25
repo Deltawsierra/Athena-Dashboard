@@ -48,6 +48,8 @@ beforeAll(() => {
     const answer = (typeof options === "function" ? options : callback) as Answer;
     const wanted = (typeof options === "object" && options !== null ? options : {}) as { all?: boolean };
     const addresses = resolver.names.get(name);
+    // `localhost` by its IPv4 address, where the stand-ins listen: Windows gives ::1 first, and is slow to refuse it.
+    if (name === "localhost") return (realLookup as (...all: unknown[]) => unknown)(name, { ...wanted, family: 4 }, answer);
     if (addresses === undefined) return (realLookup as (...all: unknown[]) => unknown)(name, options, callback);
     resolver.asked.push(name);
     if (resolver.hold) return {};

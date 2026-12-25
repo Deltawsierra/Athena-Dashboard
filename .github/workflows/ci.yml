@@ -124,6 +124,9 @@ jobs:
         run: >-
           node scripts/test.mjs
           tests/a-stop-goes-on-no-connection-the-engine-is-closing-and-follows-a-redirect.test.ts
+          tests/no-stop-waits-on-a-name-lookup-or-a-full-thread-pool.test.ts
+          tests/a-stop-not-in-force-yet-is-never-said-as-accepted.test.ts
+          tests/a-redirect-to-another-address-is-given-none-of-this-servers-credentials.test.ts
           tests/a-stop-is-mirrored-to-the-backend-record-after-its-answer.test.ts
           tests/two-writes-to-a-scan-row-never-drop-each-others-findings.test.ts
           tests/a-test-row-is-changed-from-the-row-as-it-lands-on-both-storage-backends.test.ts
