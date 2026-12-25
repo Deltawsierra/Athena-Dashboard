@@ -29,6 +29,7 @@ import * as retests from "./retests";
 import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
 import * as failsafe from "./failsafe";
+import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { measuredRunsHandler } from "./assurance-records";
@@ -7248,10 +7249,19 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/failsafe/audit", requireAdmin, asyncHandler(async (req, res) => {
     const command = typeof req.query.command === "string" ? req.query.command : undefined;
+    const { cursor } = req.query;
+    if (cursor !== undefined && (typeof cursor !== "string" || !TRAIL_CURSOR.test(cursor))) {
+      res.status(400).json({ error: "cursor is one that a page of this trail gave" });
+      return;
+    }
     try {
-      // The body stays the array it always was; a row that could not be read is counted in a header.
-      const trail = await failsafe.audit({ command });
+      // The body stays the array it always was; a row that could not be read is counted in a header, and how
+      // much of the trail this page is in three more (shared/trail-page.ts), each only where it was said.
+      const trail = await failsafe.audit({ command, cursor });
       sendUnreadableRows(res, trail.unreadable);
+      if (trail.page.total !== null) res.setHeader(TRAIL_TOTAL, String(trail.page.total));
+      if (trail.page.more !== null) res.setHeader(TRAIL_MORE, String(trail.page.more));
+      if (trail.page.next !== null) res.setHeader(TRAIL_NEXT, trail.page.next);
       res.json(trail.events);
     } catch (cause) {
       if (failsafeUnavailable(res, cause)) return;

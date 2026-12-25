@@ -1498,6 +1498,23 @@ reads the source and refuses any other;
 `tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx` fails each page's reads one at
 a time and presses each control.
 
+## The stop trail, whole
+
+The Failsafe console draws the newest 20 events of the trail, says of how many, and offers the
+rest (`client/src/components/FailsafeTrail.tsx`). Athena-Backend answers a list of at most 200, and
+says how much of the trail that is in three headers, which this server passes on
+(`shared/trail-page.ts`):
+
+| Header | What it says |
+| --- | --- |
+| `X-Failsafe-Total` | how many events the trail holds |
+| `X-Failsafe-More` | whether any are left after this page |
+| `X-Failsafe-Next` | the `cursor` that reads on from here |
+
+An older Athena-Backend sends none of them. The page then says that it shows what it was given,
+and that it may not be all. While earlier events are open the pages are held as they were read,
+and events recorded since are counted beside them.
+
 ## A write comes from this console's own pages
 
 A browser sends the session's cookie with whatever a page on another port of the same host asks
