@@ -5,7 +5,7 @@
  * SAFETY: a request's path, a header and an address are trimmed on the event
  * loop every Stop is answered on. A pattern that ends in `$` is tried from each
  * place in the text, so what it costs depends on how the text was written; these
- * do not.
+ * do not (tests/no-pattern-the-server-runs-costs-more-than-its-text.test.ts).
  */
 
 /** `text` without the characters at its end that `drops` names. */
