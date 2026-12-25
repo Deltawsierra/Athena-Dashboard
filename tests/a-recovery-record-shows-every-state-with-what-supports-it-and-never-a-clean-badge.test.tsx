@@ -670,3 +670,32 @@ describe("paging names what is not loaded", () => {
     expect(shownIds()).toEqual([]);
   });
 });
+
+describe("what must follow an incident", () => {
+  const list = (over: Record<string, unknown> = {}) => ({ key: "fraud-1", version: 1, answers: { yes: 3, no: 1, not_checked: 0, not_applicable: 1 }, unanswered: [], ...over });
+  async function told(followThrough?: unknown): Promise<HTMLElement> {
+    const one = { ...incident("f-1", "Refund agent wrote outside its approval", [step("f-1", { version: 1 })]), ...(followThrough === undefined ? {} : { followThrough }) } as RecoveryIncident;
+    serve({ ...BASE, [RECORDS("dep-1")]: page("dep-1", [one]) });
+    mount("/authority/recovery?deployment=dep-1");
+    return screen.findByTestId("follow-through");
+  }
+  it("each line with no answer is named, and is said to keep the incident from being accepted", async () => {
+    const said = await told({ declared: true, lists: [list({ unanswered: [{ id: "payee", text: "Is the payee's bank told?" }, { id: "copies", text: "Are all copies found?" }] })] });
+    expect(said.textContent).toContain("fraud-1 version 1: 3 yes, 1 no, 0 not checked, 1 not applicable");
+    expect(said.textContent).toContain("Athena-Backend does not take an acceptance of the incident while these 2 lines have no answer:");
+    expect(Array.from(said.querySelectorAll("li")).map((one) => one.textContent)).toEqual(["Is the payee's bank told?", "Are all copies found?"]);
+  });
+  it("all answered, none declared, a list that cannot be read, one not served and one not readable each have their own words, and none reads as done", async () => {
+    expect((await told({ declared: true, lists: [list()] })).textContent).toContain("Every line has an answer. One answered no, or not checked, holds back no acceptance.");
+    cleanup();
+    expect((await told({ declared: false, lists: [] })).textContent).toContain("No follow-through was declared for this incident. That does not say that it is done.");
+    cleanup();
+    const unread = await told({ declared: true, lists: [list({ answers: { yes: null, no: null, not_checked: null, not_applicable: null }, unanswered: null })] });
+    expect(unread.textContent).toContain("an unknown number of yes");
+    expect(unread.textContent).toContain("This list cannot be read. Athena-Backend does not take an acceptance of the incident until it can.");
+    cleanup();
+    expect((await told()).textContent).toContain("not served by this Athena-Backend");
+    cleanup();
+    expect((await told(null)).textContent).toContain("could not be read, so whether anything is left to do is not known here.");
+  });
+});

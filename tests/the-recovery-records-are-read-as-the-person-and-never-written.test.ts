@@ -317,6 +317,30 @@ describe("the recovery records' reads", () => {
     }
   });
 
+  it("maps what must follow an incident, and answers one it cannot read as that, never as nothing left to do", async () => {
+    const at = `/api/assurance/findings/${F_HELD}/recovery-record/`;
+    const told = async (follow_through?: unknown) => {
+      planted[at] = [200, { deployment: DEP_A, ...HELD, ...(follow_through === undefined ? {} : { follow_through }) }];
+      const res = await alice.get(`/api/assurance/findings/${F_HELD}/recovery-record`);
+      expect(res.status, res.text).toBe(200);
+      return res.body;
+    };
+    try {
+      const list = { uuid: "u", key: "fraud-1", version: 2, readable: true, reads: null, yes: 3, no: 1, not_checked: 0, not_applicable: 0, unanswered: [{ id: "payee", text: "Is the payee's bank told?" }] };
+      expect((await told({ declared: true, reads: null, lists: [list, { ...list, key: "fraud-2", readable: false, yes: null, no: null, not_checked: null, not_applicable: null, unanswered: null }] })).followThrough).toEqual({
+        declared: true, lists: [
+          { key: "fraud-1", version: 2, answers: { yes: 3, no: 1, not_checked: 0, not_applicable: 0 }, unanswered: [{ id: "payee", text: "Is the payee's bank told?" }] },
+          { key: "fraud-2", version: 2, answers: { yes: null, no: null, not_checked: null, not_applicable: null }, unanswered: null },
+        ],
+      });
+      expect((await told({ declared: false, reads: "no follow-through was declared for this incident", lists: [] })).followThrough).toEqual({ declared: false, lists: [] });
+      expect(await told()).not.toHaveProperty("followThrough");
+      for (const wrong of [null, "none", { declared: true, lists: [] }, { declared: false }, { declared: true, lists: ["x"] }]) expect((await told(wrong)).followThrough, JSON.stringify(wrong)).toBeNull();
+    } finally {
+      delete planted[at];
+    }
+  });
+
   it("reads one incident by its finding, with the deployment the backend answered for", async () => {
     const res = await alice.get(`/api/assurance/findings/${F_HELD}/recovery-record`);
     expect(res.status).toBe(200);

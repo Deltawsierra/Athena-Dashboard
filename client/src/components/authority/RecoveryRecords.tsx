@@ -36,8 +36,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LifeBuoy } from "lucide-react";
+import { FOLLOW_THROUGH_ANSWERS } from "@shared/recovery-record";
 import type {
   FindingRecoveryRecord,
+  FollowThrough,
+  FollowThroughAnswer,
   RecoveryCondition,
   RecoveryCoverage,
   RecoveryIncident,
@@ -423,6 +426,43 @@ function currentStep(incident: RecoveryIncident): { step: RecoveryStep | null; w
   return step ? { step, why: null } : { step: null, why: `The current step the record names (${named ?? "no version"}) is not among the steps served.` };
 }
 
+const ANSWER_WORDS: Record<FollowThroughAnswer, string> = { yes: "yes", no: "no", not_checked: "not checked", not_applicable: "not applicable" };
+
+/**
+ * What must follow the incident, as its lists read now. A line with no answer keeps the
+ * incident from being accepted at Athena-Backend; one answered "no" or "not checked" does
+ * not, so both are counted here. No list fixed is said to be that, and never reads as done.
+ */
+function FollowThroughSummary({ of }: { of: FollowThrough | null | undefined }) {
+  const told = "text-[12px] text-muted-foreground", open = "text-[12px] text-amber-400";
+  return (
+    <div className="space-y-1" data-testid="follow-through">
+      <p className={told}>What must follow it</p>
+      {of === undefined && <p className="text-[12px]"><Absent>not served by this Athena-Backend</Absent></p>}
+      {of === null && <p className={open}>What must follow this incident could not be read, so whether anything is left to do is not known here.</p>}
+      {of?.declared === false && <p className={told}>No follow-through was declared for this incident. That does not say that it is done.</p>}
+      {of?.lists.map((list, index) => (
+        <div key={list.key ?? index} className="space-y-1" data-testid="follow-through-list">
+          <p className="text-[12px]">
+            <span className="text-foreground">{list.key ?? "a list that was not named"}</span>{" "}
+            <span className="text-muted-foreground">
+              version {list.version ?? "not said"}: {FOLLOW_THROUGH_ANSWERS.map((answer) => `${list.answers[answer] ?? "an unknown number of"} ${ANSWER_WORDS[answer]}`).join(", ")}
+            </span>
+          </p>
+          {list.unanswered === null && <p className={open}>This list cannot be read. Athena-Backend does not take an acceptance of the incident until it can.</p>}
+          {list.unanswered !== null && list.unanswered.length === 0 && <p className={told}>Every line has an answer. One answered no, or not checked, holds back no acceptance.</p>}
+          {list.unanswered !== null && list.unanswered.length > 0 && (
+            <>
+              <p className={open}>Athena-Backend does not take an acceptance of the incident while {list.unanswered.length === 1 ? "this line has" : `these ${list.unanswered.length} lines have`} no answer:</p>
+              <ul className="list-disc pl-5">{list.unanswered.map((line, i) => <li key={line.id ?? i} className={open}>{line.text ?? line.id ?? "a line that was not named"}</li>)}</ul>
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function IncidentCard({ incident, deployment, now, alone = false }: {
   incident: RecoveryIncident;
   deployment: string;
@@ -448,6 +488,7 @@ export function IncidentCard({ incident, deployment, now, alone = false }: {
         <p className="text-[12px] text-muted-foreground">Current step</p>
         {step ? <StepBody step={step} now={now} incidentScope={incident.scope} /> : <Absent testId="incident-no-current">{why}</Absent>}
       </div>
+      <FollowThroughSummary of={incident.followThrough} />
       <OnDemand label={`the ${count} recorded step${count === 1 ? "" : "s"}, oldest first`} testId="incident-steps">
         {() => (
           <ol className="space-y-3">
