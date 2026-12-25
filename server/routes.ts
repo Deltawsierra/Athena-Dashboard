@@ -4,9 +4,10 @@ import { Readable } from "node:stream";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
-import { storeHealth, whyTheStoreFailed } from "./store-health";
+import { heldInMemory } from "./held-in-memory";
+import { storeHealth, untilItSaves, whyTheStoreFailed } from "./store-health";
 import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
-import { patiently } from "./store-protocol";
+import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
   requireAuth, requireAdmin, requireAdminUnlessStop, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
@@ -2156,10 +2157,30 @@ const STOPS_LEAVE_WAIT_MS = 1_000;
  * (its own, once stored -- from then on the stored row decides, so another
  * dashboard's disengage is honoured -- or a later disengage's). An engage
  * whose flag could not be stored stays engaged here (`notStored` says why)
- * until a disengage is stored from this dashboard: its writes are refused,
- * though another dashboard does not see it, and a restart forgets it.
+ * until it is, by itself, as soon as the store takes a write (keepStoring), or
+ * a disengage is stored from this dashboard: meanwhile its writes are refused,
+ * though another dashboard does not see it, and a restart forgets it, which
+ * the log says as the process ends (held-in-memory.ts).
+ *
+ * SAFETY: never the reverse. Only an engage is written again; a disengage that
+ * could not be stored is refused, and one not known to be stored is followed
+ * by the engage it did not end (writeAIControl).
  */
-const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | null } = { engaged: false, seq: 0, notStored: null };
+const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | null; at: Date; who: Who } = {
+  engaged: false, seq: 0, notStored: null, at: new Date(0), who: { userId: null, ipAddress: null },
+};
+/** The last engage stored after its press could not be: when each was, while the stored row is still the one it wrote. */
+let killSwitchStoredLate: { pressedAt: Date; storedAt: Date } | null = null;
+/** Tests shorten these: how long until the flag is first written again, and the most between two tries (each doubles it). */
+export const killSwitchStoreTiming = { retryMs: 1_000, retryMostMs: 5_000 };
+
+/** The switch is engaged in this process's memory, and its flag not stored: said as the process ends, if it still is then. */
+function heldEngaged(seq: number, at: Date, who: Who, notStored: string | null): void {
+  Object.assign(killSwitchMemory, { engaged: true, seq, at, who, notStored });
+  killSwitchStoredLate = null;
+  heldInMemory("kill switch", () => `the kill switch, engaged at ${killSwitchMemory.at.toISOString()}: its flag was never stored` +
+    `${killSwitchMemory.notStored === null ? "" : ` (${killSwitchMemory.notStored})`}; engage it again on the server that starts next`);
+}
 
 /** Whether this dashboard holds the switch engaged in memory (a press whose flag is not stored yet, or could not be). */
 export function killSwitchEngagedInMemory(): boolean {
@@ -2258,13 +2279,9 @@ function trackStart(kind: StartTicket["kind"]): RequestHandler {
  * engaged in memory (unless a later write of the flag already overtook this
  * press), and every start in flight is marked.
  */
-function pressKillSwitch(seq: number, flagWrittenLaterThan: (seq: number) => boolean): KillPress {
+function pressKillSwitch(seq: number, who: Who, flagWrittenLaterThan: (seq: number) => boolean): KillPress {
   const press = aPress(seq);
-  if (!flagWrittenLaterThan(seq)) {
-    killSwitchMemory.engaged = true;
-    killSwitchMemory.seq = Math.max(killSwitchMemory.seq, seq);
-    killSwitchMemory.notStored = null;
-  }
+  if (!flagWrittenLaterThan(seq)) heldEngaged(Math.max(killSwitchMemory.seq, seq), new Date(), who, null);
   startsInFlight.forEach((ticket) => { ticket.press = press; });
   return press;
 }
@@ -2274,7 +2291,9 @@ function killSwitchFlagStored(seq: number): void {
   if (killSwitchMemory.engaged && seq >= killSwitchMemory.seq) {
     killSwitchMemory.engaged = false;
     killSwitchMemory.notStored = null;
+    heldInMemory("kill switch", null);
   }
+  killSwitchStoredLate = null;
 }
 
 /** An engage's flag could not be stored: it stays engaged in memory, and this says why. */
@@ -6228,10 +6247,18 @@ export function registerRoutes(app: Express): void {
     // And what the kill switch's records came to (killSwitchRecords): still being written, or not written.
     res.json(killSwitchMemory.engaged
       ? {
-        ...settings, killSwitchEnabled: true, ...(killSwitchMemory.notStored !== null ? { killSwitchNotStored: killSwitchMemory.notStored } : {}),
+        ...settings, killSwitchEnabled: true,
+        ...(killSwitchMemory.notStored !== null
+          ? { killSwitchNotStored: killSwitchMemory.notStored, killSwitchPressedAt: killSwitchMemory.at.toISOString() } : {}),
         ...killSwitchRecordsRead(),
       }
-      : { ...settings, killSwitchEnabled: rowEngaged(settings), ...killSwitchRecordsRead() });
+      : {
+        ...settings, killSwitchEnabled: rowEngaged(settings),
+        // Until anything here is changed again, on this dashboard or another: the row is that write's no longer.
+        ...(killSwitchStoredLate !== null && rowEngaged(settings) && settings.lastModifiedAt <= killSwitchStoredLate.storedAt
+          ? { killSwitchPressedAt: killSwitchStoredLate.pressedAt.toISOString(), killSwitchStoredAt: killSwitchStoredLate.storedAt.toISOString() } : {}),
+        ...killSwitchRecordsRead(),
+      });
   }));
 
   /**
@@ -6262,11 +6289,26 @@ export function registerRoutes(app: Express): void {
     const names = Object.keys(fields).filter((field) => field !== "lastModifiedBy");
     const written = aiControlWrites.then(async () => {
       if (laterWriteOf(names, seq)) return null;
+      // A release is written only over a switch that could be read: what it would end has to be known, to stand if it fails.
+      const releases = fields.killSwitchEnabled === false && (killSwitchMemory.engaged || rowEngaged(await storage.getKillSwitchState()));
       let stored: AIControlSetting;
       try {
         stored = await storage.updateAIControlSettings(fields);
       } catch (cause) {
-        if (fields.killSwitchEnabled === true) killSwitchFlagNotStored(seq, causeOf(cause));
+        if (fields.killSwitchEnabled === true) {
+          killSwitchFlagNotStored(seq, causeOf(cause));
+          void keepStoring();
+        } else if (releases && (cause as { code?: unknown } | null)?.code === STORE_NOT_ANSWERED) {
+          // SAFETY: the store may yet write this release, after whoever pressed it was told it failed. So the switch is
+          // engaged here now, and written as that again: the store takes its writes in order, so the engage is the last.
+          if (killSwitchMemory.engaged) killSwitchMemory.notStored = causeOf(cause);
+          else heldEngaged(seq, new Date(), { userId: null, ipAddress: null }, causeOf(cause));
+          void keepStoring();
+          throw Object.assign(new Error(causeOf(cause)), {
+            code: STORE_NOT_ANSWERED,
+            said: "The kill switch is still engaged: the store did not answer in time, so its release does not stand. Release it again once the store answers",
+          });
+        }
         throw cause;
       }
       for (const field of names) aiControlFieldWritten.set(field, Math.max(aiControlFieldWritten.get(field) ?? 0, seq));
@@ -6276,6 +6318,41 @@ export function registerRoutes(app: Express): void {
     });
     aiControlWrites = written.catch(() => undefined);
     return written;
+  };
+  let storing = false;
+  /**
+   * Write the flag of a switch engaged in memory only until it is stored: when the store saves anything again
+   * (store-health.ts), and at most `retryMostMs` apart, since it may be all there is to write. In its place among the
+   * other writes (writeAIControl), so a disengage stored meanwhile ends it. Nothing waits on this; one at a time.
+   */
+  const keepStoring = async (): Promise<void> => {
+    if (storing) return;
+    storing = true;
+    try {
+      for (let wait = killSwitchStoreTiming.retryMs; ; wait = Math.min(wait * 2, killSwitchStoreTiming.retryMostMs)) {
+        await untilItSaves(wait);
+        const { engaged, seq, at, who, notStored } = killSwitchMemory;
+        // Stored or ended meanwhile; or pressed again, and that press is writing it (which comes back here if it cannot).
+        if (!engaged || notStored === null) return;
+        try {
+          if ((await writeAIControl(seq, { killSwitchEnabled: true, lastModifiedBy: who.userId })) === null) continue;
+        } catch {
+          // Said with the switch's state (killSwitchFlagNotStored).
+          continue;
+        }
+        const late = { pressedAt: at, storedAt: new Date() };
+        killSwitchStoredLate = late;
+        console.log(`[kill switch] engaged at ${at.toISOString()} and held in memory since: its flag is stored now`);
+        // The press's own record could not be written either, more likely than not.
+        writeKillSwitchRecords([() => storage.createActivityLog({
+          action: "updated", entityType: "ai_control", entityId: "ai_control", ...who,
+          details: { killSwitchEnabled: true, pressedAt: late.pressedAt.toISOString(), storedAt: late.storedAt.toISOString() },
+        }).then(() => null, (cause) => `the record that the kill switch's flag was stored could not be written: ${causeOf(cause)}`)]);
+        return;
+      }
+    } finally {
+      storing = false;
+    }
   };
   /** The settings stored now, as far as this dashboard wrote them, with the switch as memory holds it. */
   const aiControlNow = (fallback: AIControlSetting | null): AIControlSetting | null => {
@@ -6304,7 +6381,7 @@ export function registerRoutes(app: Express): void {
     // is refused, a start in flight is not sent -- or, accepted after this,
     // is stopped by its run id -- and a resume's or a release's signature is
     // refused, whatever the stored row says yet.
-    const press = data.killSwitchEnabled === true ? pressKillSwitch(seq, flagWrittenLaterThan) : null;
+    const press = data.killSwitchEnabled === true ? pressKillSwitch(seq, actor(req), flagWrittenLaterThan) : null;
     // The stops first (stopEverythingRunning): each goes to the engine before
     // anything is written, and they go together. Then the flag, so every other
     // dashboard refuses writes too -- once every stop has left this process
@@ -6513,7 +6590,7 @@ export function registerRoutes(app: Express): void {
         message: engagedNow
           ? `The kill switch's flag could not be stored: ${notStored}. It is engaged in this dashboard's memory: every ` +
             "write here but a stop is refused until it is switched off here, but another dashboard on this database " +
-            "does not see it, and a restart of this one forgets it -- press it again once the database takes writes. " +
+            "does not see it, and a restart of this one forgets it -- until it is stored by itself as soon as the database takes writes. " +
             "Every stop was sent all the same; what each came to is below." +
             (refused !== null ? ` The other fields sent with it (${otherFields.join(", ")}) were not saved.` : "")
           : `The kill switch could not be engaged: ${notStored}, and a later change has since switched it off. Every ` +

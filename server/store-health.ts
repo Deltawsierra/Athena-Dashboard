@@ -36,7 +36,23 @@ let unsaved: Failing | null = null;
 let unread: Failing | null = null;
 
 /** A write that puts something in the store whatever is there, so that its success says the store takes writes again: a change to no row succeeds on a full disk. */
-const SURELY_WRITES = /^(create|record)[A-Z]/;
+const SURELY_WRITES = /^((create|record)[A-Z]|saveOwedPause$|updateAIControlSettings$)/;
+/** Who waits for the store to save again (untilItSaves). */
+const waiting = new Set<() => void>();
+
+/** Until the store saves again, or for `ms`, whichever is first: what could not be stored is tried again then. Keeps no process alive. */
+export function untilItSaves(ms: number): Promise<void> {
+  return new Promise((done) => {
+    const go = () => {
+      waiting.delete(go);
+      clearTimeout(timer);
+      done();
+    };
+    const timer = setTimeout(go, ms);
+    timer.unref?.();
+    waiting.add(go);
+  });
+}
 /** Reads by what they are for, though they may write too (storage-sqlite.ts validateUser keeps a failed write to itself). */
 const reads = (method: string, write: boolean) => !write || method === "validateUser";
 
@@ -53,7 +69,8 @@ export function noteStoreAnswer(method: string, write: boolean, cause: unknown |
   if (why !== null) {
     if (unsaved === null) {
       console.error(`[store] Nothing is being saved: ${why} (${cause instanceof Error ? cause.message : String(cause)}; at ${method}). ` +
-        "Stops, pauses and the kill switch are still sent; sessions, and a kill switch engaged now, are in this server's memory and end with it.");
+        "Stops, pauses and the kill switch are still sent. Sessions end with this server; a kill switch engaged now, and a pause " +
+        "still owed, are in its memory only until they can be stored.");
     }
     unsaved = { why, since: unsaved?.since ?? new Date(), calls: (unsaved?.calls ?? 0) + 1 };
     return;
@@ -62,6 +79,7 @@ export function noteStoreAnswer(method: string, write: boolean, cause: unknown |
     console.log(`[store] Saving again: ${unsaved.calls} write${unsaved.calls === 1 ? "" : "s"} from ${unsaved.since.toISOString()} on ` +
       `${unsaved.calls === 1 ? "was" : "were"} not saved, or not known to be`);
     unsaved = null;
+    Array.from(waiting).forEach((go) => go());
   }
 }
 

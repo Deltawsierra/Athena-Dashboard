@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { loaded } from "@/lib/loaded";
+import { timeOf } from "@/components/OwedPauses";
 import { motion } from "framer-motion";
 import { Shield, Power, AlertTriangle, Settings, Activity, Zap, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -284,10 +285,12 @@ export default function AIControlPanel() {
   // right under "Could not load the AI control settings".
   const settings$ = loaded(useQuery<AIControlSetting>({
     queryKey: ["/api/ai-control"],
-    // While the kill switch's records are being written, read the state again until they are (recordsSaid).
-    refetchInterval: (query) =>
-      (query.state.data as { killSwitchRecordsBeingWritten?: unknown } | undefined)?.killSwitchRecordsBeingWritten !== undefined
-        ? 1_000 : false,
+    // While the kill switch's records are being written, or its flag is in the server's memory only, read the state
+    // again until they are, or it is stored (recordsSaid, heldInMemoryOnly).
+    refetchInterval: (query) => {
+      const state = query.state.data as { killSwitchRecordsBeingWritten?: unknown; killSwitchNotStored?: unknown } | undefined;
+      return state?.killSwitchRecordsBeingWritten !== undefined || state?.killSwitchNotStored !== undefined ? 1_000 : false;
+    },
   }));
   const settings = settings$.state === "ready" ? settings$.data : undefined;
   const isLoading = settings$.state === "loading";
@@ -459,6 +462,10 @@ export default function AIControlPanel() {
   // here -- every write but a stop is refused -- but not on the record.
   const notStoredWhy = (settings as (AIControlSetting & { killSwitchNotStored?: unknown }) | undefined)?.killSwitchNotStored;
   const heldInMemoryOnly = typeof notStoredWhy === "string" ? notStoredWhy : null;
+  // And one stored by itself after that, until these settings are changed again (killSwitchStoredAt).
+  const { killSwitchPressedAt: pressedAt, killSwitchStoredAt: storedAt } =
+    (settings ?? {}) as { killSwitchPressedAt?: unknown; killSwitchStoredAt?: unknown };
+  const saidAt = (at: unknown) => timeOf(typeof at === "string" ? at : null);
   const records = recordsSaid(settings);
   // The status as recorded. It used to read "Offline" for anything but
   // "active", so the installer's "operational" showed as offline.
@@ -544,10 +551,16 @@ export default function AIControlPanel() {
               )}
               {heldInMemoryOnly !== null && (
                 <p className="text-sm p-3 rounded-lg border border-destructive" data-testid="text-kill-switch-not-stored">
-                  The kill switch is engaged in this dashboard&apos;s memory only: its flag could not be stored
+                  Engaged at {saidAt(pressedAt)}, held in this dashboard&apos;s memory only: its flag could not be stored
                   ({heldInMemoryOnly}). Every write here but a stop is refused, but another dashboard on this database
-                  does not see it, and a restart of this dashboard forgets it. Press it again once the database takes
-                  writes.
+                  does not see it, and a restart of this dashboard forgets it, until it is stored: by itself, as soon as
+                  the database takes writes.
+                </p>
+              )}
+              {heldInMemoryOnly === null && settings?.killSwitchEnabled === true && typeof storedAt === "string" && (
+                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-stored-late">
+                  Engaged at {saidAt(pressedAt)}, stored at {saidAt(storedAt)}. Every dashboard on this database sees it, and
+                  a restart keeps it.
                 </p>
               )}
               {records.state === "not known" && (

@@ -328,16 +328,32 @@ describe("the AI Control page says what the kill switch stopped, and nothing mor
   });
 
   it("after a reload, a switch the server holds engaged only in its memory is shown so, with why -- not as plainly engaged", async () => {
-    mount({ ...ENGAGED, killSwitchNotStored: "SQLITE_FULL: database or disk is full" });
+    mount({ ...ENGAGED, killSwitchNotStored: "SQLITE_FULL: database or disk is full", killSwitchPressedAt: new Date().toISOString() });
     const shown = await waitFor(() => screen.getByTestId("text-kill-switch-not-stored"));
-    expect(shown.textContent).toMatch(/engaged in this dashboard's memory only: its flag could not be stored\s*\(SQLITE_FULL: database or disk is full\)/);
-    expect(shown.textContent).toMatch(/another dashboard on this database\s+does not see it, and a restart of this dashboard forgets it/);
+    expect(shown.textContent).toMatch(/held in this dashboard's memory only: its flag could not be stored\s*\(SQLITE_FULL: database or disk is full\)/);
+    expect(shown.textContent).toMatch(/^Engaged at (?!a time not given).+, held in this dashboard/);
+    expect(shown.textContent).toMatch(/another dashboard on this database\s+does not see it, and a restart of this dashboard forgets it, until it is stored: by itself/);
+    expect(screen.queryByTestId("text-kill-switch-stored-late")).toBeNull();
     expect(screen.getByTestId("text-kill-switch-engaged")).toBeTruthy();
+  });
+
+  it("one stored by itself after that is said to be stored, and when; and not once the switch is off", async () => {
+    const [pressed, stored] = [new Date(Date.now() - 60_000), new Date()];
+    mount({ ...ENGAGED, killSwitchPressedAt: pressed.toISOString(), killSwitchStoredAt: stored.toISOString() });
+    const shown = await waitFor(() => screen.getByTestId("text-kill-switch-stored-late"));
+    expect(shown.textContent).toContain(`stored at ${stored.toLocaleTimeString()}.`);
+    expect(shown.textContent).toMatch(/^Engaged at .+, stored at /);
+    expect(screen.queryByTestId("text-kill-switch-not-stored")).toBeNull();
+    cleanup();
+    mount({ ...SETTINGS, killSwitchStoredAt: stored.toISOString() });
+    await waitFor(() => screen.getByTestId("button-kill-switch"));
+    expect(screen.queryByTestId("text-kill-switch-stored-late")).toBeNull();
   });
 
   it("a switch engaged and stored says nothing of memory", async () => {
     mount(ENGAGED);
     await waitFor(() => screen.getByTestId("text-kill-switch-engaged"));
+    expect(screen.queryByTestId("text-kill-switch-stored-late")).toBeNull();
     expect(screen.queryByTestId("text-kill-switch-not-stored")).toBeNull();
   });
 
