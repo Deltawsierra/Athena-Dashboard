@@ -7,7 +7,7 @@ export function getStoredTheme(): Theme {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    // Storage can be unavailable (private mode); fall through to system.
+    // Storage can be unavailable (private mode); fall through to the default.
   }
   // Dark, unless somebody has chosen otherwise on this machine.
   //
@@ -34,8 +34,10 @@ export function setTheme(theme: Theme): void {
 }
 
 /**
- * Applies the stored (or system) theme. Called once at app start so the login
- * screen is themed too, not only the pages behind the navigation bar.
+ * Applies the theme chosen on this machine, or dark where none was: the
+ * system's preference is not read (getStoredTheme says why). Called once at app
+ * start so the login screen is themed too, not only the pages behind the
+ * navigation bar.
  */
 export function applyStoredTheme(): Theme {
   const theme = getStoredTheme();

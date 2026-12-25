@@ -506,9 +506,11 @@ Two preconditions when deploying:
    `endedFromRecord` and logged `ended_from_backend_record`. No 404 ever
    writes a status: nothing here invents an end.
 
-Also: authenticated scanning (a login block on the Penetration Testing page)
-is refused with `auth_not_carried_by_backend`, since the backend's launch
-carries no login block and the scan would run anonymously; nothing is sent.
+Also: a start that asks for authenticated scanning (an `auth` block with
+`enabled: true`) is refused with `auth_not_carried_by_backend`, since the
+backend's launch carries no login block and the scan would run anonymously;
+nothing is sent. The Penetration Testing page therefore asks for no login and
+says that a scan started from it runs signed out.
 The report's recipient e-mail goes to the backend only when the person opted
 in on the start form and gave an address. A retest of a scan started through
 the backend runs and shows its verdict as every retest does; its verdict is
@@ -578,8 +580,10 @@ every row.
   the backend's record by this dashboard yet, and its panel says nothing of the
   backend for it -- not "recorded", not "not in the record".
 - **Where it is shown.** The retest panel, under the verdict, reading the run
-  again while the backend is asked; the Findings page's run-by-run list, beside
-  each check a watch filed; and the Risks page's Backend record section, whose
+  again while the backend is asked; the run-by-run list of
+  `client/src/pages/Findings.tsx`, beside each check a watch filed (no route
+  draws that page: `/findings` is the Risks page); and the Risks page's Backend
+  record section, whose
   "Retest checks" column lists the backend finding's own `retest_checks` (the
   serializer's latest ten, newest first: the verdict word, whether the record
   knows it, the run's state -- `aborted` for a run stopped after its check was
@@ -1301,11 +1305,14 @@ starts again. Tests:
   read-only, labelled by their source (`source: "dashboard-direct"`) on every
   surface, never counted as the backend's record, and no backend verdict, claim
   or report applies to them. The two populations are not reconciled here. A
-  retest of a scan started through the backend shows its verdict but files it
-  into neither record, and no retest is authorised from here for an adopted
-  scan whose engagement no dashboard client names. The backend's
-  `retest_checks` on a finding are read but not yet shown. Authenticated
-  scanning cannot start through the backend yet (`auth_not_carried_by_backend`).
+  retest of a scan started through the backend has its verdict asked into the
+  backend's record, as a retest check and never as closure evidence, and filed
+  nowhere in this dashboard's own ledger; a verdict the engine answers the Retest press itself
+  with is not asked into the backend's record yet (see
+  [Retest checks](#retest-checks-a-retests-verdict-in-the-backends-record-as-what-it-is)).
+  No retest is authorised from here for an adopted scan whose engagement no
+  dashboard client names. Authenticated scanning cannot start through the
+  backend yet (`auth_not_carried_by_backend`).
 - A retest pressed again after its first retest has finished starts a second
   retest. The engine reads the key only on `POST /api/scan` so far, and the held
   slot covers a retest only while it may be running.
