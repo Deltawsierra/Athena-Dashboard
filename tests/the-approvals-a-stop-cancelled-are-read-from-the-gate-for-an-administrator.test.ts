@@ -6,7 +6,7 @@ import { format } from "node:util";
 import { DEADLINE_MS, GATE_KEY_ENV, GATE_URL_ENV, LONGEST_ANSWER, _resetForTests, loadActionGate } from "../server/action-gate";
 import { NOT_A_LIST } from "@shared/unreadable-rows";
 import { makeApp, signIn } from "./helpers";
-import { AT, REVIEW_KEY, actionGateStandIn, cancelled, list, unknown, type GateAnswer } from "./helpers/action-gate";
+import { AT, REVIEW_KEY, actionGateStandIn, cancelled, list, notRead, unknown, type GateAnswer } from "./helpers/action-gate";
 
 /**
  * The list of approvals a stop cancelled, read from the action gate for an administrator
@@ -57,16 +57,16 @@ const read = () => admin.get(LIST);
 
 describe("the list of approvals a stop cancelled", () => {
   it("carries each entry as the gate serves it, its instants as ISO text, by one GET with the review key", async () => {
-    gate.answer = { status: 200, body: list([cancelled()], { total: 700, returned: 500, truncated: true, rows_kept: "ledger file" }) };
+    gate.answer = { status: 200, body: list([cancelled()], { total: 700, returned: 500, truncated: true }) };
     const from = gate.seen.length;
     const res = await read();
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toEqual({
       entries: [{
-        approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: "payments", effectClass: "write",
+        approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: { kind: "tool", identifier: "payments" }, effectClass: "write",
         grantedFor: { action: "refund", resource: "claim 7", destination: "acct-7731" }, issuedAt: ISO(AT), expiresAt: ISO(AT + 3_600), singleUse: true, status: "cancelled",
       }],
-      count: 1, notKnown: 0, total: 700, returned: 500, truncated: true, rowsKept: "ledger file", rowsUnreadable: null, readAt: expect.stringMatching(/^\d{4}-/),
+      notKnown: 0, total: 700, returned: 500, truncated: true, rowsKept: "ledger file", rowsUnreadable: null, readAt: expect.stringMatching(/^\d{4}-/),
     });
     expect(gate.seen.slice(from).map(({ method, url, headers }) => [method, url, headers["x-api-key"], headers.authorization, headers.cookie])).toEqual([
       ["GET", "/action-gate/reapprovals", REVIEW_KEY, undefined, undefined],
@@ -80,19 +80,20 @@ describe("the list of approvals a stop cancelled", () => {
     expect(gate.seen.slice(from).map(({ url }) => url)).toEqual(["/tenant-gate/action-gate/reapprovals"]);
   });
 
-  it("an entry not known is listed and counted, and what a gate does not say of its bounds is absent, never filled in", async () => {
-    gate.answer = { status: 200, body: list([cancelled(), unknown]) };
+  it("an entry not known is listed and counted over the total, and what a gate does not say of its bounds is null, never filled in", async () => {
+    gate.answer = { status: 200, body: list([cancelled(), unknown], { total: 700, returned: 2, truncated: true, not_known: 12 }) };
     const { body } = await read();
     expect(body.entries.map((one: { status: string }) => one.status)).toEqual(["cancelled", "not known"]);
-    expect(body.notKnown).toBe(1);
-    for (const field of ["total", "returned", "truncated", "rowsKept"]) expect(field in body, field).toBe(false);
+    expect(body).toMatchObject({ notKnown: 12, total: 700, returned: 2, truncated: true });
+    gate.answer = { status: 200, body: { entries: [cancelled()] } };
+    expect((await read()).body).toMatchObject({ notKnown: null, total: null, returned: null, truncated: null, rowsKept: null, rowsUnreadable: null });
   });
 
   it("a list the gate could not read is not known, never none", async () => {
-    gate.answer = { status: 200, body: list([], { not_known: null, rows_unreadable: "the approval rows could not be read (OSError)" }) };
-    expect((await read()).body).toMatchObject({ entries: [], notKnown: null, rowsUnreadable: "the approval rows could not be read (OSError)" });
+    gate.answer = { status: 200, body: notRead("the approval rows could not be read (OSError)") };
+    expect((await read()).body).toMatchObject({ entries: [], total: null, returned: 0, truncated: false, notKnown: null, rowsUnreadable: "the approval rows could not be read (OSError)" });
     // Said, though not in words that can be read: still not known.
-    gate.answer = { status: 200, body: list([], { rows_unreadable: { why: "an object" } }) };
+    gate.answer = { status: 200, body: notRead({ why: "an object" }) };
     expect((await read()).body.rowsUnreadable).toMatch(/did not say why/);
   });
 
@@ -101,8 +102,13 @@ describe("the list of approvals a stop cancelled", () => {
     const { body } = await read();
     expect(body.unreadable).toEqual({ entries: 2 });
     expect(body.entries[0]).toMatchObject({ expiresAt: null, approver: null, singleUse: null, unreadableFields: ["approver", "expiresAt", "singleUse"] });
-    gate.answer = { status: 200, body: list("two of them", { count: 2 }) };
-    expect((await read()).body).toMatchObject({ entries: [], count: 2, unreadable: { entries: NOT_A_LIST } });
+    // The gate names a tool by its kind and its identifier: a half of it that cannot be read is said, and a word alone is not one.
+    gate.answer = { status: 200, body: list([cancelled({ tool: { kind: 7, identifier: "pay" } }), cancelled({ tool: "pay" }), cancelled({ tool: null }), cancelled({ tool: {} })]) };
+    expect((await read()).body.entries.map((one: { tool: unknown; unreadableFields?: string[] }) => [one.tool, one.unreadableFields])).toEqual([
+      [{ kind: null, identifier: "pay" }, ["tool.kind"]], [null, ["tool"]], [null, undefined], [{ kind: null, identifier: null }, undefined],
+    ]);
+    gate.answer = { status: 200, body: list("two of them", { total: 2 }) };
+    expect((await read()).body).toMatchObject({ entries: [], total: 2, unreadable: { entries: NOT_A_LIST } });
   });
 });
 
@@ -113,7 +119,7 @@ describe("a gate that does not give the list", () => {
     ["it has no such route", { status: 404, body: { detail: "Not Found" } }, 502, "action_gate_list_not_served", /does not serve the list/],
     ["it errors", { status: 500, body: "Internal Server Error" }, 502, "action_gate_answer_unreadable", /answered 500/],
     ["it answers something that is not JSON", { status: 200, body: "<html>" }, 502, "action_gate_answer_unreadable", /could not be read/],
-    ["it answers JSON with no list", { status: 200, body: { count: 0 } }, 502, "action_gate_answer_unreadable", /could not be read/],
+    ["it answers JSON with no list", { status: 200, body: { total: 0 } }, 502, "action_gate_answer_unreadable", /could not be read/],
     ["it answers an array", { status: 200, body: [] }, 502, "action_gate_answer_unreadable", /could not be read/],
     ["it closes the connection", "close", 504, "action_gate_no_answer", /could not be reached/],
     ["it answers more than is read", { status: 200, body: `{"entries":[],"said":"${"x".repeat(LONGEST_ANSWER)}"}` }, 502, "action_gate_answer_too_long", /longer than this console reads/],
@@ -141,8 +147,8 @@ describe("a gate that does not give the list", () => {
       gate.answer = answer;
       const from = gate.seen.length;
       const presses = await Promise.all([read(), read(), read()]);
-      for (const res of presses) expect([res.status, res.body.code]).toEqual([504, "action_gate_no_answer"]);
-      expect(presses[0].body.error).toBe(`The gate did not answer in ${DEADLINE_MS / 1000} s.`);
+      for (const res of presses) expect([res.status, res.body.code]).toEqual([504, "action_gate_late"]);
+      expect(presses[0].body.error).toBe(`The gate did not answer in ${DEADLINE_MS / 1000} s: read it again.`);
       expect(gate.seen.length - from, "three presses, one read").toBe(1);
       await vi.waitFor(() => expect(gate.holding()).toBe(0));
       // The next press reads again: nothing is kept of the one that failed.

@@ -8,7 +8,7 @@ import type { Reapproval, Reapprovals } from "@shared/reapprovals";
 
 const NONE = { approval: null, step: null, approver: null, tool: null, effectClass: null, issuedAt: null, expiresAt: null, singleUse: null } as const;
 const cancelled = (approval: string, step: string, approver: string, action: string, resource: string): Reapproval => ({
-  approval, step, approver, tool: "payments", effectClass: "write", grantedFor: { action, resource, destination: "sample-account-7" },
+  approval, step, approver, tool: { kind: "tool", identifier: "payments" }, effectClass: "write", grantedFor: { action, resource, destination: "sample-account-7" },
   issuedAt: "2026-11-02T09:40:00.000Z", expiresAt: "2026-11-03T09:40:00.000Z", singleUse: true, status: "cancelled",
 });
 
@@ -18,5 +18,5 @@ export const REAPPROVALS_SAMPLE: Reapprovals = {
     cancelled("sample-approval-3", "approval:payments", "sample-approver-2", "refund", "sample claim 9"),
     { ...NONE, grantedFor: { action: null, resource: null, destination: null }, status: "not known" },
   ],
-  count: 3, notKnown: 1, total: 3, truncated: false, rowsKept: "ledger file", rowsUnreadable: null, readAt: "2026-11-02T10:06:00.000Z",
+  total: 3, returned: 3, truncated: false, notKnown: 1, rowsKept: "ledger file", rowsUnreadable: null, readAt: "2026-11-02T10:06:00.000Z",
 };

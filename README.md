@@ -1365,10 +1365,13 @@ no sign-in to Athena-Backend.
 - **On no stop's path.** No file a stop goes through imports it, and a pause, a scan's Stop
   and the kill switch each go at once while the gate never answers, or while its name is
   never looked up. The Failsafe console links to the list and reads nothing of it.
-- **Not known is never none.** "The gate lists no approval" is said only when the gate read
-  its rows and counts none. An entry the gate could not read in full is listed as not known
-  and counted; rows it could not read, a key it refused, a gate that does not serve the list,
-  one that did not answer and an answer longer than is read each have their own words.
+- **Not known is never none.** "The gate lists no approval" is said only when the gate's
+  `total` is 0. An entry the gate could not read in full is listed as not known, and counted
+  over the total, which can be more than the 500 it sends. Rows it could not read (no
+  total), a key it refused, a gate that does not serve the list, one that could not be
+  reached, one that did not answer in time and an answer longer than is read each have their
+  own words. Late is not down: with several readers at once a gate can take longer than 5 s,
+  and the screen says to read it again.
 - **What it cannot show.** A cancelled approval stays listed after it is signed again, until
   it expires, is spent or is revoked. One nobody had presented to the gate before the stop is
   cancelled too, and is not listed. A gate that keeps its rows in memory lists nothing from

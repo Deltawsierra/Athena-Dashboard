@@ -32,7 +32,7 @@ import * as dnsCache from "./dns-cache";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { rowsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import {
-  GATE_NOT_CONFIGURED, GATE_NOT_SERVED, GATE_NO_ANSWER, GATE_REFUSED_KEY, GATE_TOO_LONG, GATE_UNREADABLE, type Reapproval, type Reapprovals,
+  GATE_NOT_CONFIGURED, GATE_NOT_SERVED, GATE_LATE, GATE_NO_ANSWER, GATE_REFUSED_KEY, GATE_TOO_LONG, GATE_UNREADABLE, type Reapproval, type Reapprovals,
 } from "@shared/reapprovals";
 
 export const GATE_URL_ENV = "ATHENA_ACTION_GATE_URL";
@@ -91,7 +91,7 @@ async function answerOf({ list, key }: Gate): Promise<{ status: number; body: st
   const noAnswer = (why: string) => new GateListNotRead(GATE_NO_ANSWER, 504, why);
   const cut = AbortSignal.timeout(DEADLINE_MS);
   const late = new Promise<never>((_, reject) => {
-    cut.addEventListener("abort", () => reject(noAnswer(`The gate did not answer in ${DEADLINE_MS / 1000} s.`)), { once: true });
+    cut.addEventListener("abort", () => reject(new GateListNotRead(GATE_LATE, 504, `The gate did not answer in ${DEADLINE_MS / 1000} s: read it again.`)), { once: true });
   });
   // One of the two is always left unread.
   late.catch(() => {});
@@ -141,12 +141,13 @@ function entryOf(row: Record<string, unknown>): Reapproval {
     return read;
   };
   const granted = object(row.granted_for);
+  const tool = field("tool", row.tool, object);
   if (granted === null && row.granted_for !== null && row.granted_for !== undefined) unread.push("grantedFor");
   const entry: Reapproval = {
     approval: field("approval", row.approval, text),
     step: field("step", row.step, text),
     approver: field("approver", row.approver, text),
-    tool: field("tool", row.tool, text),
+    tool: tool === null ? null : { kind: field("tool.kind", tool.kind, text), identifier: field("tool.identifier", tool.identifier, text) },
     effectClass: field("effectClass", row.effect_class, text),
     grantedFor: {
       action: field("grantedFor.action", granted?.action, text),
@@ -172,12 +173,11 @@ export function reapprovalsOf(raw: unknown, readAt: string): Reapprovals {
   const rows = said.rows_unreadable;
   return {
     entries,
-    count: count(said.count),
+    total: count(said.total),
+    returned: count(said.returned),
+    truncated: flag(said.truncated),
     notKnown: count(said.not_known),
-    ...("total" in said ? { total: count(said.total) } : {}),
-    ...("returned" in said ? { returned: count(said.returned) } : {}),
-    ...("truncated" in said ? { truncated: flag(said.truncated) } : {}),
-    ...("rows_kept" in said ? { rowsKept: text(said.rows_kept) } : {}),
+    rowsKept: text(said.rows_kept),
     // Anything there but null says the rows were not read, even where its words cannot be.
     rowsUnreadable: rows === null || rows === undefined ? null : text(rows) ?? "the gate did not say why in words that can be read",
     readAt,

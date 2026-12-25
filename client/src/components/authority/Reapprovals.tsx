@@ -16,14 +16,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import {
-  GATE_NO_ANSWER, GATE_NOT_CONFIGURED, GATE_NOT_SERVED, GATE_REFUSED_KEY, GATE_TOO_LONG, KEPT_IN_LEDGER, KEPT_IN_MEMORY, REAPPROVAL_CANCELLED,
+  GATE_LATE, GATE_NO_ANSWER, GATE_NOT_CONFIGURED, GATE_NOT_SERVED, GATE_REFUSED_KEY, GATE_TOO_LONG, KEPT_IN_LEDGER, KEPT_IN_MEMORY, REAPPROVAL_CANCELLED,
   REAPPROVAL_NOT_KNOWN,
   type Reapproval, type Reapprovals,
 } from "@shared/reapprovals";
 import { SamplePanelLabel } from "@/sample";
 import { isAdmin } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
-import { Absent, Chip, Fact, NotInHand, Section, UnreadableRows, When, served, unreadableIn } from "./parts";
+import { Absent, Chip, Fact, NotInHand, Section, ToolName, UnreadableRows, When, served, toolKindLabel, unreadableIn } from "./parts";
 
 const BUTTON = "rounded-md bg-primary/15 px-3 py-1 text-[12px] font-medium text-primary hover:bg-primary/25 disabled:opacity-60";
 
@@ -38,7 +38,8 @@ const NOT_READ: Record<string, string> = {
   // A gate with no reviewer role refuses in the same way: it knows no key of that role.
   [GATE_REFUSED_KEY]: "The gate refused this console's key: it is not one the gate knows, or not of its reviewer role. Which approvals a stop cancelled is not known here.",
   [GATE_NOT_SERVED]: "This gate does not serve the list, so which approvals a stop cancelled is not known here.",
-  [GATE_NO_ANSWER]: "The gate did not answer, so which approvals a stop cancelled is not known here.",
+  [GATE_NO_ANSWER]: "The gate could not be reached, or its answer stopped before its end, so which approvals a stop cancelled is not known here.",
+  [GATE_LATE]: "The gate did not answer in time: read it again. Until it answers, which approvals a stop cancelled is not known here.",
   [GATE_TOO_LONG]: "The gate's answer is longer than this console reads, so which approvals a stop cancelled is not known here.",
 };
 
@@ -46,6 +47,20 @@ const NOT_READ: Record<string, string> = {
 function Said({ from, field, value, none = "not said" }: { from: Reapproval; field: string; value: string | null; none?: string }) {
   if (value !== null) return <span className="text-foreground [overflow-wrap:anywhere]">{value}</span>;
   return from.unreadableFields?.includes(field) ? <span className="text-amber-400">could not be read</span> : <Absent>{none}</Absent>;
+}
+
+/** The tool as every screen names one: its kind, then its identifier. "Tool" is the label's own word, so a plain tool goes by its identifier. A part not in hand is said apart. */
+function ToolNamed({ entry }: { entry: Reapproval }) {
+  const { tool } = entry;
+  if (tool === null) return <Said from={entry} field="tool" value={null} />;
+  if (tool.kind === "tool" && tool.identifier !== null) return <Said from={entry} field="tool.identifier" value={tool.identifier} />;
+  if (tool.kind !== null && tool.identifier !== null) return <ToolName kind={tool.kind} identifier={tool.identifier} />;
+  return (
+    <>
+      <Said from={entry} field="tool.kind" value={tool.kind === null ? null : toolKindLabel(tool.kind)} none="kind not said" />{", "}
+      <Said from={entry} field="tool.identifier" value={tool.identifier} none="name not said" />
+    </>
+  );
 }
 
 function StatusChip({ entry }: { entry: Reapproval }) {
@@ -64,7 +79,7 @@ function EntryCard({ entry }: { entry: Reapproval }) {
       </div>
       <div className="grid gap-1 md:grid-cols-2">
         <Fact label="Approver"><Said from={entry} field="approver" value={entry.approver} /></Fact>
-        <Fact label="Tool"><Said from={entry} field="tool" value={entry.tool} /></Fact>
+        <Fact label="Tool"><ToolNamed entry={entry} /></Fact>
         <Fact label="Effect class"><Said from={entry} field="effectClass" value={entry.effectClass} /></Fact>
         <Fact label="Single use">
           <Said from={entry} field="singleUse" value={entry.singleUse === null ? null : entry.singleUse ? "yes" : "no"} />
@@ -87,13 +102,22 @@ function Instant({ from, field, value }: { from: Reapproval; field: string; valu
 /** What stands in the list's place when no entry is in it. None only where the gate read its rows and counts none. */
 function noEntryWords(data: Reapprovals): string | null {
   if (data.entries.length > 0 || unreadableIn(data, "entries") > 0 || data.rowsUnreadable !== null) return null;
-  const counted = data.total ?? data.returned ?? data.count;
-  if (counted === 0) return "The gate lists no approval that a pause, stand-down or terminate cancelled.";
-  return counted === null ? "The gate listed no approval, and did not say how many it counts." : `The gate counts ${counted} and listed none of them: which they are is not known.`;
+  if (data.total === 0) return "The gate lists no approval that a pause, stand-down or terminate cancelled.";
+  return data.total === null ? "The gate listed no approval and did not say how many it counts, so which approvals a stop cancelled is not known."
+    : `The gate counts ${data.total} and listed none of them: which they are is not known.`;
+}
+
+/** How many entries the gate could not read. It counts them over all it has, so fewer may be on the screen, which is then said. */
+function notKnownWords(data: Reapprovals): string | null {
+  const { notKnown } = data;
+  if (notKnown === null || notKnown === 0) return null;
+  const shown = data.entries.filter((entry) => entry.status === REAPPROVAL_NOT_KNOWN).length;
+  const words = notKnown === 1 ? "1 entry is not known: the gate could not read it in full." : `${notKnown} entries are not known: the gate could not read them in full.`;
+  return shown >= notKnown ? words : `${words} ${shown === 0 ? "None" : shown} of them ${shown > 1 ? "are" : "is"} shown here.`;
 }
 
 /** Where the gate keeps what it lists: with memory alone, what went before it started is not there to be listed. */
-function keptWords(kept: string | null | undefined): string {
+function keptWords(kept: string | null): string {
   if (kept === KEPT_IN_LEDGER) return "The gate reads these from its ledger file, which outlasts a restart.";
   if (kept === KEPT_IN_MEMORY) return "The gate keeps these in memory: an approval cancelled before the gate last started is not listed.";
   return kept ? `Where the gate keeps these is not recognised here: ${kept}.` : "The gate did not say whether what it lists outlasts a restart.";
@@ -101,6 +125,7 @@ function keptWords(kept: string | null | undefined): string {
 
 export function ReapprovalsView({ data }: { data: Reapprovals }) {
   const none = noEntryWords(data);
+  const unknown = notKnownWords(data);
   return (
     <div className="space-y-3" data-testid="reapprovals">
       {data.rowsUnreadable !== null && (
@@ -113,11 +138,7 @@ export function ReapprovalsView({ data }: { data: Reapprovals }) {
           Showing the newest {data.returned ?? data.entries.length} of {data.total ?? "more: how many was not said"}.
         </p>
       )}
-      {data.notKnown !== null && data.notKnown > 0 && (
-        <p className="text-[12px] text-amber-400" data-testid="reapprovals-not-known">
-          {data.notKnown === 1 ? "1 entry is not known: the gate could not read it in full." : `${data.notKnown} entries are not known: the gate could not read them in full.`}
-        </p>
-      )}
+      {unknown !== null && <p className="text-[12px] text-amber-400" data-testid="reapprovals-not-known">{unknown}</p>}
       {none !== null && <p className="text-[13px] text-muted-foreground" data-testid="reapprovals-none">{none}</p>}
       {data.entries.length > 0 && (
         <ul className="space-y-2">{data.entries.map((entry, i) => <EntryCard key={`${entry.approval}-${i}`} entry={entry} />)}</ul>

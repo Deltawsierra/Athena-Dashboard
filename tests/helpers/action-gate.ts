@@ -8,7 +8,7 @@ export const REVIEW_KEY = "a-review-key-for-this-test-only"; // pragma: allowlis
 export const AT = 1_700_000_000;
 
 export const cancelled = (over: Record<string, unknown> = {}) => ({
-  approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: "payments", effect_class: "write",
+  approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: { kind: "tool", identifier: "payments" }, effect_class: "write",
   granted_for: { action: "refund", resource: "claim 7", destination: "acct-7731" }, expires_at: AT + 3_600, single_use: true, issued_at: AT, status: "cancelled", ...over,
 });
 /** As the gate lists an entry whose row it could not read (achilles/reapprovals.py `_unknown_entry`). */
@@ -17,10 +17,12 @@ export const unknown = {
   expires_at: null, single_use: null, issued_at: null, status: "not known",
 };
 export const list = (entries: unknown, over: Record<string, unknown> = {}) => ({
-  entries, count: Array.isArray(entries) ? entries.length : 0,
+  entries, total: Array.isArray(entries) ? entries.length : 0, returned: Array.isArray(entries) ? entries.length : 0, truncated: false, rows_kept: "ledger file",
   not_known: Array.isArray(entries) ? entries.filter((one) => (one as { status?: unknown } | null)?.status === "not known").length : 0,
   rows_unreadable: null, said: "in the gate's words", ...over,
 });
+/** As the gate answers when it could not read its rows at all: no total, and none returned. */
+export const notRead = (why: unknown) => list([], { total: null, not_known: null, rows_unreadable: why });
 
 export type GateAnswer =
   | { status: number; body: unknown; headers?: Record<string, string> }

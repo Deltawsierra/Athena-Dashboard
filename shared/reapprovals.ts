@@ -18,7 +18,10 @@ import type { UnreadableRows } from "./unreadable-rows";
 export const GATE_NOT_CONFIGURED = "action_gate_not_configured";
 export const GATE_REFUSED_KEY = "action_gate_refused_key";
 export const GATE_NOT_SERVED = "action_gate_list_not_served";
+/** Not reached, or its answer stopped before its end. */
 export const GATE_NO_ANSWER = "action_gate_no_answer";
+/** Not answered within this console's time: a gate with several readers at once can be slower than that, and is not down. */
+export const GATE_LATE = "action_gate_late";
 export const GATE_TOO_LONG = "action_gate_answer_too_long";
 export const GATE_UNREADABLE = "action_gate_answer_unreadable";
 
@@ -36,7 +39,8 @@ export interface Reapproval {
   /** What it approved: its obligation. */
   step: string | null;
   approver: string | null;
-  tool: string | null;
+  /** The tool as the gate's registry names it: its kind ("tool", "mcp_server", "skill") and its identifier. */
+  tool: { kind: string | null; identifier: string | null } | null;
   effectClass: string | null;
   grantedFor: { action: string | null; resource: string | null; destination: string | null };
   /** ISO instants; null where the gate names none. */
@@ -51,19 +55,18 @@ export interface Reapproval {
 
 export interface Reapprovals {
   entries: Reapproval[];
-  /** How many the gate listed in this answer; null: not said. */
-  count: number | null;
-  /** How many of them it could not read in full; null: not said, or its rows could not be read at all. */
-  notKnown: number | null;
   /**
-   * Of a gate that bounds its answer to the newest: how many there are in all, how many
-   * this answer holds, and whether that is fewer. Absent: it did not say.
+   * How many there are in all; null: not said, or its rows could not be read. Only a total
+   * of 0 says there are none: `returned` is 0 for rows that were not read, too.
    */
-  total?: number | null;
-  returned?: number | null;
-  truncated?: boolean | null;
-  /** Where the gate keeps the rows it reads: KEPT_IN_LEDGER, KEPT_IN_MEMORY, or a word this console does not know. Absent: it did not say. */
-  rowsKept?: string | null;
+  total: number | null;
+  /** How many of them this answer holds, the newest, and whether that is fewer; null: not said. */
+  returned: number | null;
+  truncated: boolean | null;
+  /** How many of the total it could not read in full: it can be more than this answer holds. Null: not said, or its rows could not be read at all. */
+  notKnown: number | null;
+  /** Where the gate keeps the rows it reads: KEPT_IN_LEDGER, KEPT_IN_MEMORY, or a word this console does not know; null: not said. */
+  rowsKept: string | null;
   /** The gate's sentence when it could not read its rows: which approvals a stop cancelled is then not known. */
   rowsUnreadable: string | null;
   /** When this server read the gate's answer. */

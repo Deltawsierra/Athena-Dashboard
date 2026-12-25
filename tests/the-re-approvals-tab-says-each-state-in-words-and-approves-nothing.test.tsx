@@ -26,11 +26,11 @@ import type { Reapproval, Reapprovals } from "@shared/reapprovals";
 
 const LIST = "/api/action-gate/reapprovals";
 const entry = (over: Partial<Reapproval> = {}): Reapproval => ({
-  approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: "payments", effectClass: "write",
+  approval: "sha256:1a2b", step: "approval:refund", approver: "alex", tool: { kind: "mcp_server", identifier: "payments" }, effectClass: "write",
   grantedFor: { action: "refund", resource: "claim 7", destination: "acct-7731" }, issuedAt: "2026-11-02T10:00:00.000Z", expiresAt: "2026-11-03T10:00:00.000Z", singleUse: true, status: "cancelled", ...over,
 });
 const UNKNOWN: Reapproval = { approval: null, step: null, approver: null, tool: null, effectClass: null, grantedFor: { action: null, resource: null, destination: null }, issuedAt: null, expiresAt: null, singleUse: null, status: "not known" };
-const list = (entries: Reapproval[], over: Partial<Reapprovals> = {}): Reapprovals => ({ entries, count: entries.length, notKnown: 0, rowsUnreadable: null, readAt: "2026-11-02T10:06:00.000Z", ...over });
+const list = (entries: Reapproval[], over: Partial<Reapprovals> = {}): Reapprovals => ({ entries, total: entries.length, returned: entries.length, truncated: false, rowsKept: "ledger file", notKnown: 0, rowsUnreadable: null, readAt: "2026-11-02T10:06:00.000Z", ...over });
 const NONE = "The gate lists no approval that a pause, stand-down or terminate cancelled.";
 
 beforeAll(() => {
@@ -70,15 +70,22 @@ describe("the approvals a stop cancelled", () => {
     expect(card.textContent).toContain("cancelled by a stop");
     expect(Object.fromEntries(["Approver", "Tool", "Effect class", "Single use", "Issued", "Expires", "Granted for action", "Granted for resource", "Granted for destination", "Approval"]
       .map((label) => [label, fact(card, label)]))).toEqual({
-      Approver: "alex", Tool: "payments", "Effect class": "write", "Single use": "yes", Issued: "2026-11-02T10:00:00.000Z", Expires: "2026-11-03T10:00:00.000Z",
+      Approver: "alex", Tool: "MCP server payments", "Effect class": "write", "Single use": "yes", Issued: "2026-11-02T10:00:00.000Z", Expires: "2026-11-03T10:00:00.000Z",
       "Granted for action": "refund", "Granted for resource": "claim 7", "Granted for destination": "acct-7731", Approval: "sha256:1a2b",
     });
   });
 
   it("an entry not known is listed, says so, and is counted at the top; a word not known here is said as served", () => {
-    const shown = view(list([entry(), UNKNOWN, entry({ status: "parked" }), entry({ status: null })], { notKnown: 1 }));
-    expect(within(shown).getByTestId("reapprovals-not-known").textContent).toBe("1 entry is not known: the gate could not read it in full.");
-    expect(within(shown).getAllByTestId("reapproval").map((one) => one.textContent)).toEqual([
+    const four = list([entry(), UNKNOWN, entry({ status: "parked" }), entry({ status: null })], { notKnown: 1 });
+    expect(within(view(four)).getByTestId("reapprovals-not-known").textContent).toBe("1 entry is not known: the gate could not read it in full.");
+    cleanup();
+    // The gate counts them over all it has: more than are on the screen, which is then said.
+    const bounded = (entries: Reapproval[]) => within(view(list(entries, { total: 700, truncated: true, notKnown: 12 }))).getByTestId("reapprovals-not-known").textContent;
+    expect(bounded([entry(), UNKNOWN])).toBe("12 entries are not known: the gate could not read them in full. 1 of them is shown here.");
+    cleanup();
+    expect(bounded([entry()])).toBe("12 entries are not known: the gate could not read them in full. None of them is shown here.");
+    cleanup();
+    expect(within(view(four)).getAllByTestId("reapproval").map((one) => one.textContent)).toEqual([
       expect.stringContaining("cancelled by a stop"), expect.stringContaining("not known: the gate could not read this entry in full"),
       expect.stringContaining("not recognised here: parked"), expect.stringContaining("where it stands was not said"),
     ]);
@@ -87,16 +94,30 @@ describe("the approvals a stop cancelled", () => {
   it("a field that could not be read is said to be, apart from one the gate does not give", () => {
     const [card] = within(view(list([entry({ approver: null, expiresAt: null, unreadableFields: ["expiresAt"] })]))).getAllByTestId("reapproval");
     expect([fact(card, "Approver"), fact(card, "Expires")]).toEqual(["not said", "could not be read"]);
+    cleanup();
+    const tools = [
+      entry({ tool: null }), entry({ tool: null, unreadableFields: ["tool"] }), entry({ tool: { kind: null, identifier: "pay" } }),
+      entry({ tool: { kind: null, identifier: "pay" }, unreadableFields: ["tool.kind"] }), entry({ tool: { kind: "skill", identifier: null } }), entry({ tool: { kind: "robot", identifier: "arm" } }), entry({ tool: { kind: "tool", identifier: "pay" } }),
+    ];
+    expect(within(view(list(tools))).getAllByTestId("reapproval").map((one) => fact(one, "Tool"))).toEqual([
+      "not said", "could not be read", "kind not said, pay", "could not be read, pay", "Agent skill, name not said", "robot arm", "pay",
+    ]);
   });
 
   it("none is said only when the gate read its rows and counts none", () => {
     expect(within(view(list([]))).getByTestId("reapprovals-none").textContent).toBe(NONE);
     cleanup();
-    expect(view(list([], { count: 3 })).textContent).toContain("The gate counts 3 and listed none of them: which they are is not known.");
+    expect(view(list([], { total: 3 })).textContent).toContain("The gate counts 3 and listed none of them: which they are is not known.");
     cleanup();
-    expect(view(list([], { count: null })).textContent).toContain("did not say how many it counts");
+    // No total, whatever it says it returned: not known, never none.
+    for (const returned of [0, null]) {
+      const shown = view(list([], { total: null, returned }));
+      expect(shown.textContent, String(returned)).toContain("did not say how many it counts, so which approvals a stop cancelled is not known");
+      expect(shown.textContent).not.toContain(NONE);
+      cleanup();
+    }
     cleanup();
-    for (const over of [{ rowsUnreadable: "the rows could not be read (OSError)", notKnown: null }, { unreadable: { entries: 2 } }] as Array<Partial<Reapprovals>>) {
+    for (const over of [{ rowsUnreadable: "the rows could not be read (OSError)", notKnown: null, total: null, returned: 0 }, { unreadable: { entries: 2 } }] as Array<Partial<Reapprovals>>) {
       const shown = view(list([], over));
       expect(within(shown).queryByTestId("reapprovals-none"), JSON.stringify(over)).toBeNull();
       expect(shown.textContent).toMatch(/could not be read|could not read its approval rows: which approvals a stop cancelled is not known/);
@@ -109,7 +130,7 @@ describe("the approvals a stop cancelled", () => {
     cleanup();
     expect(view(list([entry()], { truncated: true, total: null, rowsKept: "memory since start" })).textContent).toMatch(/of more: how many was not said\..*cancelled before the gate last started is not listed/);
     cleanup();
-    expect(view(list([entry()])).textContent).toContain("The gate did not say whether what it lists outlasts a restart.");
+    expect(view(list([entry()], { rowsKept: null })).textContent).toContain("The gate did not say whether what it lists outlasts a restart.");
     cleanup();
     expect(view(list([entry()], { rowsKept: "a drawer" })).textContent).toContain("Where the gate keeps these is not recognised here: a drawer.");
   });
@@ -141,7 +162,7 @@ describe("the Re-approvals tab", () => {
 
   it("each way the list is not in hand has its own words, and none reads as none cancelled", async () => {
     const said: string[] = [];
-    for (const [status, code] of [[503, "action_gate_not_configured"], [502, "action_gate_refused_key"], [502, "action_gate_list_not_served"], [504, "action_gate_no_answer"], [502, "action_gate_answer_too_long"]] as const) {
+    for (const [status, code] of [[503, "action_gate_not_configured"], [502, "action_gate_refused_key"], [502, "action_gate_list_not_served"], [504, "action_gate_no_answer"], [504, "action_gate_late"], [502, "action_gate_answer_too_long"]] as const) {
       mount(() => [status, { error: "the server's words", code }]);
       const words = (await screen.findByTestId("reapprovals-unread")).textContent!;
       expect(words, code).toMatch(code === "action_gate_not_configured" ? /cannot be read/ : /is not known here/);
@@ -149,13 +170,16 @@ describe("the Re-approvals tab", () => {
       said.push(words);
       cleanup();
     }
-    expect(new Set(said).size).toBe(5);
+    expect(new Set(said).size).toBe(6);
+    // A gate that was late is up, as far as is known: the reader is told to ask again, not that it cannot be reached.
+    expect(said[4]).toBe("The gate did not answer in time: read it again. Until it answers, which approvals a stop cancelled is not known here.");
+    expect(said[3]).toContain("could not be reached");
     // What a gate with no reviewer role answers: it knows no key of that role (401), or this one is of another (403).
     expect(said[1]).toContain("not one the gate knows, or not of its reviewer role");
     mount(() => [502, { error: "The gate answered 500, which is not its list.", code: "action_gate_answer_unreadable" }]);
     expect((await screen.findByTestId("read-error")).textContent).toContain("The gate answered 500");
     cleanup();
-    mount(() => [200, { count: 0 }]);
+    mount(() => [200, { total: 0 }]);
     expect((await screen.findByTestId("reapprovals-unread")).textContent).toContain("could not be read");
   });
 
