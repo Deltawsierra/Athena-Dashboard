@@ -127,6 +127,8 @@ describe("every relay read has one total deadline", () => {
           res.setEncoding("utf8");
           res.on("data", (chunk: string) => { text += chunk; });
           res.on("end", () => done({ path, status: res.statusCode ?? null, body: text }));
+          // Cut after its first bytes: no answer at all, and no reason to wait for one.
+          res.on("aborted", () => done({ path, status: res.statusCode ?? null, body: `CUT after ${text}` }));
         });
         req.on("error", (cause) => done({ path, status: null, body: cause.message }));
         req.end();

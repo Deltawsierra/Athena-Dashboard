@@ -8,8 +8,8 @@
  *          each with the metric set its counts make (mythos.metric-set/v1)
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
- * views' relay (server/economics.ts `relay`): 200 and JSON or none of it, as the signed-in
- * person, uncached, its refusals said. This server makes no figure of a run, adds up
+ * views' relay (server/economics.ts `relayWhole`): 200 and the whole of its JSON, or none of
+ * it, as the signed-in person, uncached, its refusals said. This server makes no figure of a run, adds up
  * nothing and reads none of it; the page reads it (client/src/lib/assuranceRecords.ts).
  *
  * SAFETY: none of these is a stop and none is on a stop's path. Each read is under the
@@ -19,7 +19,7 @@
  */
 import type { Request } from "express";
 import { asyncHandler } from "./auth";
-import { Refused, relay } from "./economics";
+import { Refused, relayWhole } from "./economics";
 
 /** A deployment's id as the backend's route takes one: a uuid, lowercase. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -51,7 +51,7 @@ function filtersOf(req: Request, filters: Record<string, RegExp>): string {
 
 /** What a deployment's runs measured, a page at a time (registered in server/routes.ts, behind its guards and its read deadline). */
 export const measuredRunsHandler = asyncHandler((req, res) =>
-  relay(req, res, "what the deployment's runs measured", () => {
+  relayWhole(req, res, "what the deployment's runs measured", () => {
     const query = filtersOf(req, { family: NAME });
-    return { path: `/api/assurance/deployments/${deployment(req)}/measured-runs/${query}`, download: null };
+    return { path: `/api/assurance/deployments/${deployment(req)}/measured-runs/${query}` };
   }));

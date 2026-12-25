@@ -128,6 +128,8 @@ const MAX_QUERY_DIGITS = 9;
  * refused and the backend read cancelled.
  */
 export const RECEIPT_MAX_BYTES = 1024 * 1024;
+/** The largest answer held whole for a page (relayWhole): one page of a list, 20 to 50 rows. */
+const WHOLE_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
  * The most one economics read may take, from its arrival to its last byte:
@@ -395,8 +397,8 @@ async function answeredJson(upstream: globalThis.Response, what: string, res: Re
 /**
  * One economics read: the backend's document streamed through as its bytes, or
  * why not. `plan` reads the request (Refused: 400) into the backend path and, for
- * a download, the file name. The assurance records' reads go through it too
- * (server/assurance-records.ts).
+ * a download, the file name. The assurance records' reads are held whole instead
+ * (relayWhole).
  */
 export async function relay(req: Request, res: Response, what: string, plan: () => { path: string; download: string | null }): Promise<void> {
   guarded(res);
@@ -421,8 +423,40 @@ export async function relay(req: Request, res: Response, what: string, plan: () 
   stream.pipe(res);
 }
 
-/** The backend's bytes, held until the whole answer is in: or null past RECEIPT_MAX_BYTES (the read cancelled). */
-async function heldBytes(upstream: globalThis.Response): Promise<Buffer | null> {
+/**
+ * The same read, held until the whole answer is in and then sent as it came. A page reads
+ * one of these whole or not at all: streamed, an answer the backend stalled or broke off was
+ * a 200 with half a document, and the page had no word of why.
+ */
+export async function relayWhole(req: Request, res: Response, what: string, plan: () => { path: string }): Promise<void> {
+  guarded(res);
+  if (unconfigured(res)) return;
+  const planned = readRequest(res, plan);
+  if (planned === null) return;
+  const upstream = await backendRead(planned.path, what, res);
+  if (upstream === null || !(await answeredJson(upstream, what, res))) return;
+  let bytes: Buffer | null;
+  try {
+    bytes = await heldBytes(upstream, WHOLE_MAX_BYTES);
+  } catch (cause) {
+    if (gone(res)) return; // the deadline has answered, or the browser went away
+    console.warn(`[backend document] the read of ${what} broke off: ${cause instanceof Error ? cause.message : String(cause)}`);
+    res.status(502).json({ error: `Athena-Backend's answer of ${what} broke off: none of it is shown`, code: "backend_error" });
+    return;
+  }
+  if (gone(res)) return;
+  if (bytes === null) {
+    res.status(502).json({ error: `Athena-Backend's answer of ${what} is larger than ${WHOLE_MAX_BYTES} bytes: none of it is shown`, code: "answer_too_large" });
+    return;
+  }
+  res.status(200);
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Content-Disposition", "inline");
+  res.end(bytes);
+}
+
+/** The backend's bytes, held until the whole answer is in: or null past `most` (the read cancelled). */
+async function heldBytes(upstream: globalThis.Response, most: number): Promise<Buffer | null> {
   const reader = (upstream.body as globalThis.ReadableStream<Uint8Array>).getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -430,7 +464,7 @@ async function heldBytes(upstream: globalThis.Response): Promise<Buffer | null> 
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > RECEIPT_MAX_BYTES) {
+    if (size > most) {
       await reader.cancel().catch(() => undefined);
       return null;
     }
@@ -471,7 +505,7 @@ async function relayReceipt(req: Request, res: Response): Promise<void> {
   }
   let bytes: Buffer | null;
   try {
-    bytes = await heldBytes(upstream);
+    bytes = await heldBytes(upstream, RECEIPT_MAX_BYTES);
   } catch (cause) {
     if (gone(res)) return; // the deadline cut it, or the browser went away
     // The backend's answer broke off: what came is not the receipt, and none of it is sent.
