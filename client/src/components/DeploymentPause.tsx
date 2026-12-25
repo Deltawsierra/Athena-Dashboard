@@ -85,11 +85,13 @@ export interface DeploymentPauseProps {
   admin: boolean;
   /** Drawn beside other things: what a pause covers is on the button, not under it. */
   brief?: boolean;
+  /** For a session that holds its stops only: no control that lifts one. */
+  stopsOnly?: boolean;
   /** Something may have moved the decision: read it again. */
   onChanged: () => void;
 }
 
-export default function DeploymentPause({ uuid, name, decision, readAt, admin, brief = false, onChanged }: DeploymentPauseProps) {
+export default function DeploymentPause({ uuid, name, decision, readAt, admin, brief = false, stopsOnly = false, onChanged }: DeploymentPauseProps) {
   const [presses, setPresses] = useState<Presses | null>(null);
   const count = useRef(0);
   const { pauses } = useOwedPauses();
@@ -137,7 +139,7 @@ export default function DeploymentPause({ uuid, name, decision, readAt, admin, b
             Pause this deployment
           </Button>
         )}
-        {admin && (held !== null || owed !== undefined) && (
+        {admin && !stopsOnly && (held !== null || owed !== undefined) && (
           <Lift uuid={uuid} name={name} onLifted={() => { setPresses(null); void readOwedPauses(); onChanged(); }} />
         )}
         <div role="status" className="space-y-0.5">

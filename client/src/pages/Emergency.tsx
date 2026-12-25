@@ -5,6 +5,7 @@
  */
 import GlassCard from "@/components/GlassCard";
 import KillSwitchPress from "@/components/KillSwitchPress";
+import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { Button } from "@/components/ui/button";
 import { FailsafeConsole } from "@/pages/Failsafe";
@@ -27,6 +28,7 @@ export default function Emergency({ holder, onLogout }: { holder: string; onLogo
           </div>
         </GlassCard>
         <KillSwitchPress about="One press sends a stop to every running scan and retest. Only an administrator signed in as themselves can release it." />
+        <StopList admin stopsOnly />
         <GlassCard>
           <h2 className="mb-2 text-lg font-semibold">Failsafe console</h2>
           <p className="mb-4 text-sm text-muted-foreground">

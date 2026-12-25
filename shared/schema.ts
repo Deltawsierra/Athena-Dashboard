@@ -649,6 +649,18 @@ export const apiKeys = sqliteTable("api_keys", {
 });
 
 /**
+ * The deployments somebody has read from Athena-Backend, kept so that one can be
+ * paused by its name when they cannot be read (server/stop-list.ts). Nothing else of
+ * a deployment is kept here: the backend is where it is recorded.
+ */
+export const knownDeployments = sqliteTable("known_deployments", {
+  uuid: text("uuid").primaryKey(),
+  name: text("name").notNull(),
+  environment: text("environment").notNull(),
+  seenAt: timestamp("seen_at").notNull(),
+});
+
+/**
  * The emergency accounts (server/emergency.ts): a named person's code that sends
  * stops and nothing else, for a day nobody can sign in the ordinary way. A table of
  * their own, never users: nothing that reads a user finds one. `codeHash` is the
@@ -886,6 +898,7 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 /** An API key as it is safe to return: never its hash. */
 export type PublicApiKey = Omit<ApiKey, "keyHash">;
 export type CreateApiKey = z.infer<typeof createApiKeySchema>;
+export type KnownDeployment = typeof knownDeployments.$inferSelect;
 export type EmergencyAccount = typeof emergencyAccounts.$inferSelect;
 /** An emergency account as it is shown to an administrator: never its hash. */
 export type PublicEmergencyAccount = Omit<EmergencyAccount, "codeHash">;

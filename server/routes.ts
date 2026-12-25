@@ -26,6 +26,8 @@ import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type Ado
 import * as failsafe from "./failsafe";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
+import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
+import type { StopList } from "@shared/stop-list";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -3438,6 +3440,8 @@ export function registerRoutes(app: Express): void {
   // And every live API key, with the account behind it, so a Stop presented with one goes from memory
   // (auth.ts apiKeyStopHolder) without asking the database. Holds up nothing.
   setImmediate(() => void learnApiKeys().catch(() => undefined));
+  // And the deployments there are to pause, as last read (server/stop-list.ts). Holds up nothing.
+  setImmediate(() => void learnKnownDeployments().catch(() => undefined));
   // And the emergency accounts, so a code is known without asking the database (server/emergency.ts). Holds up nothing.
   setImmediate(keepEmergencyAccountsLearnt);
   /** The retests being asked of the engine right now, by test and twin. */
@@ -7281,7 +7285,9 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/deployments", asyncHandler(async (_req, res) => {
     try {
-      sendList(res, await assurance.listDeployments());
+      const read = await assurance.listDeployments();
+      noteDeployments(read.rows);
+      sendList(res, read);
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7704,6 +7710,23 @@ export function registerRoutes(app: Express): void {
   owedPauses.resume();
 
   // From memory: how each stands now, for every page of the console. It waits on nothing.
+  // SAFETY: what a stop is pressed from, answered from this server's memory whatever its store or Athena-Backend do
+  // (server/stop-list.ts). Every session that holds its stops reads it, an emergency one among them.
+  app.get("/api/stop-list", (req, res) => {
+    const tests = storage.peekAllTests();
+    const started = (at: Date | null | undefined) => (at instanceof Date && !Number.isNaN(at.getTime()) ? at.toISOString() : null);
+    const list: StopList = {
+      scans: tests === null ? null : runningScansOf(tests).map(({ test, runId }) => {
+        const target = (test.findings as { target?: unknown } | null)?.target;
+        return { testId: test.id, runId, target: typeof target === "string" ? target : null, status: test.status, startedAt: started(test.startedAt) };
+      }),
+      retests: watcher.running().map((one) => ({ runId: one.engineRunId, startedAt: started(one.startedAt) })),
+      deployments: (sessionUser(req) ?? req.apiKeyHolder ?? req.currentUser)?.role === "admin" ? knownDeployments() : null,
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.json(list);
+  });
+
   app.get("/api/assurance/owed-pauses", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ readAt: new Date().toISOString(), pauses: owedPauses.list() });

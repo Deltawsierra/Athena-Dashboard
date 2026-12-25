@@ -475,7 +475,9 @@ const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
  *     a claim; and the reads a second operator stops from -- the failsafe
  *     state, its commands, one command, and the console's status (a read of
  *     the state with the service token, which the console reads before it
- *     lists the commands a second operator signs).
+ *     lists the commands a second operator signs);
+ *   - what a stop is pressed from: the stop list, and the pauses still owed,
+ *     each answered from this server's memory.
  *
  * The second group was authorised from the account, read now: so a session
  * the account no longer holds (signed in under a password it no longer has:
@@ -489,6 +491,8 @@ export function isStopFromTheRequest(req: Request): boolean {
   const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
   if (req.method === "GET" && /^\/api\/failsafe\/(status|state|commands|commands\/[^/]+)$/i.test(path)) return true;
+  // What there is to stop, and how a pause owed stands: from this server's memory alone (server/stop-list.ts, owed-pauses.ts).
+  if (req.method === "GET" && /^\/api\/(stop-list|assurance\/owed-pauses)$/i.test(path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/recompute$/i.test(path)) return body.paused === true;
   if (req.method === "POST" && /^\/api\/assurance\/claims\/[^/]+\/transition$/i.test(path)) {
     return typeof body.toStatus === "string" && CLAIM_TAKE_DOWN.has(body.toStatus.trim());

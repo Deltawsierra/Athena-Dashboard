@@ -15,7 +15,7 @@ import {
   type ConnectionSetting, type UpdateConnectionSettings,
   type SampleDataCounts,
   type ApiKey,
-  type EmergencyAccount, type EmergencyUse,
+  type EmergencyAccount, type EmergencyUse, type KnownDeployment,
   LEDGER_SOURCE_DASHBOARD_DIRECT,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
@@ -267,6 +267,10 @@ export interface IStorage {
   touchApiKey(id: string): Promise<void>;
   /** Revoke a key: it is kept for the audit trail but never authenticates again. */
   revokeApiKey(id: string): Promise<ApiKey | undefined>;
+
+  // The deployments there are to pause, as last read from the backend (server/stop-list.ts).
+  getKnownDeployments(): Promise<KnownDeployment[]>;
+  saveKnownDeployments(rows: KnownDeployment[]): Promise<void>;
 
   // Emergency accounts (server/emergency.ts). The code is made and hashed there; only its hash comes here.
   getAllEmergencyAccounts(): Promise<EmergencyAccount[]>;
@@ -1004,6 +1008,10 @@ export class MemStorage implements IStorage {
     this.apiKeys.set(id, copy(revoked));
     return revoked;
   }
+
+  private knownDeployments = new Map<string, KnownDeployment>();
+  async getKnownDeployments() { return copy(Array.from(this.knownDeployments.values())); }
+  async saveKnownDeployments(rows: KnownDeployment[]) { for (const row of rows) this.knownDeployments.set(row.uuid, copy(row)); }
 
   // Emergency accounts
   private emergencyAccounts = new Map<string, EmergencyAccount>();

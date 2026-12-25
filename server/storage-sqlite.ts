@@ -31,7 +31,7 @@ import type {
   ConnectionSetting, UpdateConnectionSettings,
   SampleDataCounts,
   ApiKey,
-  EmergencyAccount, EmergencyUse,
+  EmergencyAccount, EmergencyUse, KnownDeployment,
 } from "@shared/schema";
 
 /** The settings table holds one row, and this is its id. */
@@ -928,6 +928,19 @@ export class SqliteStorage implements StoreCalls {
       db.update(schema.apiKeys).set({ revokedAt: new Date() }).where(eq(schema.apiKeys.id, id)).run();
     }
     return readBack(() => this.getApiKey(id));
+  }
+
+  // The deployments there are to pause
+  async getKnownDeployments(): Promise<KnownDeployment[]> {
+    return db.select().from(schema.knownDeployments).all();
+  }
+  async saveKnownDeployments(rows: KnownDeployment[]): Promise<void> {
+    // One transaction: a first read of a large estate is one write, not hundreds.
+    sqlite.transaction(() => {
+      for (const row of rows) {
+        db.insert(schema.knownDeployments).values(row).onConflictDoUpdate({ target: schema.knownDeployments.uuid, set: row }).run();
+      }
+    }).immediate();
   }
 
   // Emergency accounts

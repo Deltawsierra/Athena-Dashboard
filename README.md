@@ -98,6 +98,18 @@ drill". The stops on the page are real in a drill too. After a real use, make it
 holder a new code and withdraw the old one. A code withdrawn on another dashboard
 of the same database is refused here within a minute.
 
+### The Stops page
+
+`/stops`, in the menu, has everything this console can stop: the kill switch, each
+scan and retest that may be running with its Stop, and each deployment with its
+Pause. It is drawn from this server's memory (`GET /api/stop-list`), so it is there
+when the database or Athena-Backend cannot be read. The same list is on the page
+of an emergency code, and on the page that asks for a new password.
+
+For the Pauses, the console keeps the id, name and environment of each deployment
+somebody has read here in the last 90 days, and says when that was. It keeps
+nothing else of one. A deployment nobody has read here is paused by its id.
+
 Earlier releases seeded two accounts with fixed passwords, published in this
 repository. An install that still has either is found when the server starts,
 and that account must set a new password at its next sign-in.

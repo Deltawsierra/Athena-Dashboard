@@ -104,6 +104,8 @@ describe("an emergency code", () => {
       ["post", `/api/scans/${running.id}/abort`, {}],
       ["get", "/api/failsafe/state"],
       ["get", "/api/failsafe/commands"],
+      ["get", "/api/stop-list"],
+      ["get", "/api/assurance/owed-pauses"],
       ["get", `/api/failsafe/commands/${commandOf.pause}`],
       ...["pause", "stand_down", "terminate"].flatMap((action): Array<[string, string, object?]> => [
         ["post", "/api/failsafe/commands", { action, engineId: "engine-1", reason: "tonight" }],
@@ -125,7 +127,7 @@ describe("an emergency code", () => {
     const before = plane.seen.length;
     const others = routes().filter((one) => /^(GET|POST|PATCH|PUT|DELETE) \/api\//.test(one)
       && !one.includes("/api/auth/") && !/\/(abort|signatures)$/.test(one) && !/^DELETE \/api\/api-keys/.test(one)
-      && !/^GET \/api\/failsafe\/(status|state|commands|commands\/:uuid)$/.test(one));
+      && !/^GET \/api\/(stop-list|assurance\/owed-pauses|failsafe\/(status|state|commands|commands\/:uuid))$/.test(one));
     expect(others.length).toBeGreaterThan(80);
     for (const route of others) {
       const [method, path] = route.split(" ");

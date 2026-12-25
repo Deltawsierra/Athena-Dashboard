@@ -41,6 +41,7 @@ import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
 import Emergency from "@/pages/Emergency";
+import Stops from "@/pages/Stops";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -66,6 +67,8 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/athena" component={AthenaScan} />
       <Route path="/clients" component={Deployments} />
       <Route path="/tests" component={Tests} />
+      {/* Every way to stop something, drawn from the server's memory. */}
+      <Route path="/stops">{() => <Stops admin={admin} />}</Route>
       <Route path="/documents" component={Documents} />
       <Route path="/pentest" component={PentestScan} />
       <Route path="/findings" component={Risks} />

@@ -747,6 +747,13 @@ function createSchema(handle: DatabaseType): void {
       revoked_at INTEGER
     );
 
+    CREATE TABLE IF NOT EXISTS known_deployments (
+      uuid TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      seen_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS emergency_accounts (
       id TEXT PRIMARY KEY,
       holder TEXT NOT NULL,

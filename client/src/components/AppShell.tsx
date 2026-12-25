@@ -26,6 +26,7 @@ import {
   ClipboardList,
   Landmark,
   ListChecks,
+  OctagonX,
   FolderOpen,
   Brain,
   Bug,
@@ -92,6 +93,7 @@ const PRIMARY: NavItem[] = [
 
 /** Everything else the app can do, kept reachable without crowding the pitch. */
 const TOOLS: NavItem[] = [
+  { path: "/stops", label: "Stops", icon: OctagonX },
   { path: "/assurance", label: "Assurance", icon: ShieldQuestion },
   { path: "/engagements", label: "Engagements", icon: ClipboardList },
   { path: "/authority", label: "Authority", icon: Waypoints },
