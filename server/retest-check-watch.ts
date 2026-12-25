@@ -360,14 +360,20 @@ export class RetestCheckWatcher {
   private async findBackendFinding(one: Asking): Promise<{ uuid: string } | { none: string }> {
     const { backendScanId, twinRunId } = one.backend;
     const type = one.findingType;
-    const deployments = (await assurance.listDeployments())
+    const listed = await assurance.listDeployments();
+    const deployments = listed.rows
       .filter((deployment) => one.backendEngagementId === null || deployment.engagementId === one.backendEngagementId);
+    // Rows that could not be read may hold the one looked for: said, so "none yet" is not taken for the whole record.
+    let unread = Object.keys(listed.unreadable).length > 0;
+    const some = () => (unread ? "; some of the rows it lists could not be read" : "");
     if (deployments.length === 0) {
-      return { none: `the Athena-Backend record lists no deployment under backend engagement #${one.backendEngagementId ?? "?"} yet` };
+      return { none: `the Athena-Backend record lists no deployment under backend engagement #${one.backendEngagementId ?? "?"} yet${some()}` };
     }
     const candidates: string[] = [];
     for (const deployment of deployments) {
-      for (const finding of await assurance.listFindings({ deployment: deployment.uuid })) {
+      const read = await assurance.listFindings({ deployment: deployment.uuid });
+      unread ||= Object.keys(read.unreadable).length > 0;
+      for (const finding of read.rows) {
         const sameScan = finding.scanUuid === backendScanId || (finding.engineRunId !== null && finding.engineRunId === twinRunId);
         if (sameScan && (type === null || finding.findingType === type)) candidates.push(finding.uuid);
       }
@@ -375,7 +381,7 @@ export class RetestCheckWatcher {
     if (candidates.length === 0) {
       return {
         none: `the Athena-Backend record lists no finding${type === null ? "" : ` of type ${type}`} ingested from scan ${backendScanId}` +
-          ` (engine run ${twinRunId ?? "unknown"}) yet`,
+          ` (engine run ${twinRunId ?? "unknown"}) yet${some()}`,
       };
     }
     // Several of the type from one scan: the backend's identity check is the word (409 with the candidates), never a guess here.

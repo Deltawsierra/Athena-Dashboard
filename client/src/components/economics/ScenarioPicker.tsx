@@ -21,6 +21,8 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import GlassCard from "@/components/GlassCard";
 import { Banner, NotServed, Served } from "@/components/economics/sections";
+import UnreadableReads from "@/components/UnreadableReads";
+import { useSomeUnread } from "@/lib/unreadableReads";
 import { at, list, obj, text, type Doc } from "@/lib/economics";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -176,6 +178,7 @@ export function ScenarioList({ deployment, chosen }: { deployment: string; chose
 function DeploymentChoice({ deployment }: { deployment: string }) {
   const [, setLocation] = useLocation();
   const deployments = useQuery<DeploymentOption[]>({ queryKey: ["/api/assurance/deployments"] });
+  const someUnread = useSomeUnread(["/api/assurance/deployments"]);
   if (deployments.isError) {
     return <p className="text-sm" data-testid="deployments-error">The deployments could not be read: {errorText(deployments.error)}</p>;
   }
@@ -197,13 +200,14 @@ function DeploymentChoice({ deployment }: { deployment: string }) {
         }}
         data-testid="deployment-choice"
       >
-        <option value="">{options.length === 0 ? "No deployment is under assurance" : "Choose a deployment"}</option>
+        <option value="">{options.length > 0 ? "Choose a deployment" : someUnread ? "No deployment could be read" : "No deployment is under assurance"}</option>
         {options.map((one) => (
           <option key={one.uuid} value={one.uuid}>
             {one.name || one.uuid}{one.environment ? ` (${one.environment})` : ""}
           </option>
         ))}
       </select>
+      <UnreadableReads reads={[["deployments", ["/api/assurance/deployments"]]]} />
       {deployment !== "" && !known ? (
         <span className="mt-1 block text-xs text-muted-foreground" data-testid="deployment-unlisted">
           <NotServed why="the deployment named in this page's address is not in the deployments list" />

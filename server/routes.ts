@@ -38,7 +38,7 @@ import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailabl
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
-import { UNREADABLE_ROWS_HEADER, unreadableHeaderValue, type UnreadableRows } from "@shared/unreadable-rows";
+import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
 import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
@@ -5273,8 +5273,9 @@ export function registerRoutes(app: Express): void {
         })
         : null,
       scansUnread: scansRead.ok ? null : unreadBecause(scansRead.detail),
-      deployments: deploymentsRead.ok ? deploymentsRead.value : null,
+      deployments: deploymentsRead.ok ? deploymentsRead.value.rows : null,
       deploymentsUnread: deploymentsRead.ok ? null : unreadBecause(deploymentsRead.detail),
+      ...(deploymentsRead.ok ? withUnreadable(deploymentsRead.value.unreadable) : {}),
     });
   }));
 
@@ -5294,14 +5295,21 @@ export function registerRoutes(app: Express): void {
       return void res.json({ clientId: client.id, engagementId: null, deployments: [], findings: [], readAt });
     }
     try {
-      const deployments = (await assurance.listDeployments()).filter((one) => one.engagementId === client.backendEngagementId);
+      const listed = await assurance.listDeployments();
+      const deployments = listed.rows.filter((one) => one.engagementId === client.backendEngagementId);
       const perDeployment = await Promise.all(deployments.map((one) => assurance.listFindings({ deployment: one.uuid })));
+      // Rows of either list that could not be read: which engagement such a deployment is under is not known, so it is said here too.
+      const unreadable: UnreadableRows = { ...listed.unreadable };
+      for (const { unreadable: { findings: unread } } of perDeployment) {
+        if (unread === NOT_A_LIST) unreadable.findings = NOT_A_LIST;
+        else if (unread !== undefined && unreadable.findings !== NOT_A_LIST) unreadable.findings = (unreadable.findings ?? 0) + unread;
+      }
       const testByScan = await testsByBackendScan();
-      const findings = perDeployment.flat().map((one) => {
+      const findings = perDeployment.flatMap((one) => one.rows).map((one) => {
         const test = one.scanUuid === null ? undefined : testByScan.get(one.scanUuid);
         return { ...one, test: test ? testPointerOf(test) : null };
       });
-      res.json({ clientId: client.id, engagementId: client.backendEngagementId, deployments, findings, readAt });
+      res.json({ clientId: client.id, engagementId: client.backendEngagementId, deployments, findings, readAt, ...withUnreadable(unreadable) });
     } catch (cause) {
       if (refuseRecordRead(res, cause, `The backend findings of ${client.name}`)) return;
       throw cause;
@@ -6724,6 +6732,11 @@ export function registerRoutes(app: Express): void {
     const value = unreadable ? unreadableHeaderValue(unreadable) : null;
     if (value !== null) res.setHeader(UNREADABLE_ROWS_HEADER, value);
   };
+  /** A bare assurance list: the array it always was, and its unreadable rows counted in the header. */
+  const sendList = (res: Response, read: assurance.ListRead<unknown>): void => {
+    sendUnreadableRows(res, read.unreadable);
+    res.json(read.rows);
+  };
 
   app.get("/api/failsafe/status", requireAdmin, asyncHandler(async (_req, res) => {
     // status() answers its own unreachability rather than throwing, so a
@@ -7113,7 +7126,7 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/deployments", asyncHandler(async (_req, res) => {
     try {
-      res.json(await assurance.listDeployments());
+      sendList(res, await assurance.listDeployments());
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7447,7 +7460,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/findings", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listFindings({
           deployment: qp(req, "deployment"),
           severity: qp(req, "severity"),
@@ -7462,7 +7476,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/unknowns", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listUnknowns({
           deployment: qp(req, "deployment"),
           status: qp(req, "status"),
@@ -7477,7 +7492,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/assets", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listAssets({
           deployment: qp(req, "deployment"),
           kind: qp(req, "kind"),
@@ -7492,7 +7508,7 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/providers", asyncHandler(async (_req, res) => {
     try {
-      res.json(await assurance.listProviders());
+      sendList(res, await assurance.listProviders());
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7919,7 +7935,8 @@ export function registerRoutes(app: Express): void {
   // strength. A read, behind requireAuth like the rest of the assurance reads.
   app.get("/api/assurance/claims", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listClaims({
           deployment: qp(req, "deployment"),
           claimType: qp(req, "claimType"),
@@ -7937,7 +7954,7 @@ export function registerRoutes(app: Express): void {
   // made it, from where to where, and why. A read, behind requireAuth.
   app.get("/api/assurance/claims/:uuid/events", asyncHandler(async (req, res) => {
     try {
-      res.json(await assurance.claimEvents(req.params.uuid));
+      sendList(res, await assurance.claimEvents(req.params.uuid));
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7948,7 +7965,7 @@ export function registerRoutes(app: Express): void {
   // version of each claim. A read, behind requireAuth like the rest.
   app.get("/api/assurance/deployments/:uuid/assurance-claims", asyncHandler(async (req, res) => {
     try {
-      res.json(await assurance.deploymentClaims(req.params.uuid));
+      sendList(res, await assurance.deploymentClaims(req.params.uuid));
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -8298,7 +8315,8 @@ export function registerRoutes(app: Express): void {
   // open; `all=true`/`status=` widen it. A read, behind requireAuth.
   app.get("/api/assurance/retest-requirements", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listRetestRequirements({
           deployment: qp(req, "deployment"),
           claim: qp(req, "claim"),

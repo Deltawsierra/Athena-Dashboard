@@ -40,6 +40,7 @@ import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
 import { SampleModeBanner, isSampleMode, reachSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
+import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
 import { BACKEND_RECORD } from "@/lib/sourceLabels";
 import { cn } from "@/lib/utils";
@@ -244,11 +245,14 @@ export default function Authority({ params }: { params?: { screen?: string } }) 
             <p className="text-[13px] text-muted-foreground">Could not read the deployments: {deployments$.message}</p>
           )}
           {deployments$.state === "ready" && (
-            <DeploymentPicker
-              deployments={deployments$.data}
-              selected={deployment}
-              onChoose={(uuid) => navigate(hrefFor(screen, uuid))}
-            />
+            <>
+              <DeploymentPicker
+                deployments={deployments$.data}
+                selected={deployment}
+                onChoose={(uuid) => navigate(hrefFor(screen, uuid))}
+              />
+              <UnreadableReads reads={[["deployments", ["/api/assurance/deployments"]]]} />
+            </>
           )}
           {asked && !deployment && (
             <Absent testId="deployment-id-refused">
