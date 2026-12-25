@@ -9,6 +9,7 @@ import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
 import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybrid-backend-stand-in";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
 import { onTheStoresConnection, storeInATestWorker } from "./helpers/store-in-a-test-worker";
+import { holdTheWriteLock } from "./helpers/hold-the-write-lock";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
 let hybrid: HybridBackendStandIn | null = null;
@@ -124,19 +125,6 @@ async function boot(runId: string) {
   // Every test read into memory, as the dashboard does in the background at start-up.
   await storage.getAllTests();
   return { app, agent, watcher, dbPath, testId: test.id, clientId: client.id, siteId: site.id, storage, auth };
-}
-
-function holdTheWriteLock(dbPath: string) {
-  const lock = new Database(dbPath);
-  lock.pragma("busy_timeout = 0");
-  lock.exec("BEGIN IMMEDIATE");
-  let held = true;
-  return () => {
-    if (!held) return;
-    held = false;
-    lock.exec("ROLLBACK");
-    lock.close();
-  };
 }
 
 describe("an API key's stop waits on no write", () => {

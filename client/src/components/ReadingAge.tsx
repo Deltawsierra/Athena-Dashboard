@@ -19,6 +19,7 @@
  */
 import { useEffect, useState } from "react";
 
+import { spanWords } from "@/lib/timeWords";
 import { cn } from "@/lib/utils";
 
 /** How old each polled reading may be and still be shown as current. Each is a few of its polls. */
@@ -78,11 +79,11 @@ export function readingAgeOf(readAt: number | string | null | undefined, now: nu
 /** Whether a reading may be drawn as the state now. */
 export const isCurrent = (read: ReadingAgeRead): boolean => read.state === "current";
 
-/** "4 s", "3 min", "2 h". */
+/** "4 s", "3 min", "2 h", "1 day 4 h", "3 days": past two hours by its size, as a time left is said (lib/timeWords.ts). */
 export function ageWords(ms: number): string {
   if (ms < 60_000) return `${Math.floor(ms / 1000)} s`;
   if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} min`;
-  return `${Math.floor(ms / 3_600_000)} h`;
+  return ms <= 7_200_000 ? `${Math.floor(ms / 3_600_000)} h` : spanWords(ms);
 }
 
 /** This page's clock, re-read every `everyMs`. */
@@ -98,7 +99,9 @@ export function useNow(everyMs = 1_000): number {
 /** The sentence for a reading's age. */
 export function readingAgeWords(readAt: number | string | null | undefined, read: ReadingAgeRead, staleAfterMs: number): string {
   const at = readTimeOf(readAt);
-  const clock = at === null ? "" : new Date(at).toLocaleTimeString();
+  // A clock alone names no day: once the reading is another day's, its date is said with it.
+  const today = at !== null && read.ageMs !== null && new Date(at).toDateString() === new Date(at + read.ageMs).toDateString();
+  const clock = at === null ? "" : today || read.state === "ahead" ? new Date(at).toLocaleTimeString() : new Date(at).toLocaleString();
   switch (read.state) {
     case "not-read":
       return "not read yet";

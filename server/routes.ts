@@ -30,6 +30,7 @@ import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
+import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
@@ -6723,6 +6724,12 @@ export function registerRoutes(app: Express): void {
     res.json(result);
   }));
 
+  // ==== THE ACTION GATE ====
+  // The approvals a stop cancelled, for their approvers to sign again (server/action-gate.ts):
+  // the one thing read from the gate, for an administrator, as the Failsafe console is. A GET
+  // that shares nothing with a stop and that no stop reads or waits for.
+  app.get("/api/action-gate/reapprovals", requireAdmin, reapprovalsHandler);
+
   // ==== EVIDENCE ====
   // "Evidence Pack" is one of the six things this product says it produces.
   // The engine has built them all along -- signed, Merkle-committed, with a
@@ -8862,6 +8869,13 @@ export function registerRoutes(app: Express): void {
     });
   }));
 
+  /**
+   * A person's say on a finding of this dashboard's own ledger: open, acknowledged or
+   * accepted, who owns it, and a note. No screen calls it since the page that did went
+   * (28465e8). It is kept because an API key may: a key reaches every route its maker
+   * may use, and this is the one that sets any of these. What it sets is still read: the
+   * Risks page shows it and exports it.
+   */
   const findingPatchSchema = z.object({
     // `fixed` is deliberately absent. A caller who sends it gets the sentence
     // below rather than a silent rejection, because the reason is the point.

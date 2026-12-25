@@ -109,7 +109,7 @@ function panelOver(runId: string, answers: unknown[]) {
 describe("the retest panel says where the verdict's recording at Athena-Backend stands", () => {
   it("while the server asks, says so and reads again -- never 'recorded' from silence -- then says recorded as a retest check, not closure evidence", async () => {
     const reads = panelOver("eng-1", [verdictView("eng-1", standing("asking")), verdictView("eng-1", standing("asking")), verdictView("eng-1", standing("recorded"))]);
-    const line = await screen.findByTestId("text-retest-check-record-7", {}, { timeout: 5_000 });
+    const line = await screen.findByTestId("text-retest-check-record-7");
     expect(line.textContent).toBe(RETEST_CHECK_ASKING);
     expect(line.getAttribute("data-state")).toBe("asking");
     expect(screen.getByTestId("text-verdict-7").textContent).toBe("Closed");
@@ -122,21 +122,21 @@ describe("the retest panel says where the verdict's recording at Athena-Backend 
 
   it("says 'not in the Athena-Backend record' with the backend's own reason for its 404, 409 or 422", async () => {
     panelOver("eng-2", [verdictView("eng-2", standing("not_in_record", { status: 404, detail: "the engine has no run eng-2 this backend can read" }))]);
-    const line = await screen.findByTestId("text-retest-check-record-7", {}, { timeout: 5_000 });
+    const line = await screen.findByTestId("text-retest-check-record-7");
     expect(line.textContent).toBe("Not in the Athena-Backend record: the engine has no run eng-2 this backend can read");
     expect(line.textContent).toBe(retestCheckNotInRecord("the engine has no run eng-2 this backend can read"));
   });
 
   it("says a retest of a scan this dashboard recorded directly from the engine is not in the backend record, as that", async () => {
     panelOver("eng-3", [verdictView("eng-3", standing("not_in_record", { reason: "dashboard_direct", detail: "whatever the server wrote", backendScanId: null }))]);
-    const line = await screen.findByTestId("text-retest-check-record-7", {}, { timeout: 5_000 });
+    const line = await screen.findByTestId("text-retest-check-record-7");
     expect(line.textContent).toBe(`Not in the Athena-Backend record: ${RETEST_CHECK_DIRECT_SCAN_REASON}`);
     expect(line.textContent).toMatch(/recorded by this dashboard directly from the engine/);
   });
 
   it("says this dashboard stopped asking when the bound was reached -- never an outcome", async () => {
     panelOver("eng-4", [verdictView("eng-4", standing("unwatched", { lastAnswer: "unavailable", status: 503 }))]);
-    const line = await screen.findByTestId("text-retest-check-record-7", {}, { timeout: 5_000 });
+    const line = await screen.findByTestId("text-retest-check-record-7");
     expect(line.textContent).toBe(RETEST_CHECK_STOPPED_ASKING);
     expect(line.textContent).not.toMatch(/Recorded in/);
   });

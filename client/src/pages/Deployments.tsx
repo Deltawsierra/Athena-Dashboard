@@ -325,7 +325,7 @@ export default function Deployments() {
       <SampleDataNotice counts={["clients", "tests", "findings"]} className="mt-5" />
 
       {/* stats -- live */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Total Deployments" value={figure(clientsQ, (list) => list.length)} icon={Boxes}
           sublabel={clientsQ.state === "error" ? "Could not load systems" : "Systems registered"} />
         <StatCard label="Active Systems" value={figure(clientsQ, (list) => list.filter((c) => c.status === "active").length)} icon={Activity}
@@ -358,7 +358,7 @@ export default function Deployments() {
         {filtersActive && <button onClick={clearFilters} className="pb-2 text-[12px] font-medium text-gold hover:text-primary">Clear filters</button>}
       </GlassCard>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 min-[1504px]:grid-cols-[minmax(0,1fr)_340px]">
         <GlassCard hover={false} className="overflow-hidden" bodyClassName="p-0">
           <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
             <p className="athena-label">AI Deployments</p>
@@ -459,8 +459,8 @@ export default function Deployments() {
                       ? <SeverityPill severity={h.band as "critical" | "high" | "medium" | "low"} />
                       : <StatusPill tone="neutral">{BAND_LABEL[h.band]}</StatusPill>}
                     <span className="min-w-0 flex-1 leading-tight">
-                      <span className="block truncate text-[13px] text-foreground">{h.system}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block break-words text-[13px] text-foreground">{h.system}</span>
+                      <span className="block break-words text-[11px] text-muted-foreground">
                         {h.band === "unrecorded"
                           ? "Counts not recorded"
                           : h.vulns === 0 && h.ratedNotCounted > 0
@@ -493,7 +493,7 @@ export default function Deployments() {
                     <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-[12px] capitalize text-foreground">{a.title}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{a.note}</span>
+                      <span className="block break-words text-[11px] text-muted-foreground">{a.note}</span>
                     </span>
                     <span className="shrink-0 text-[11px] text-muted-foreground/80">{a.when}</span>
                   </li>

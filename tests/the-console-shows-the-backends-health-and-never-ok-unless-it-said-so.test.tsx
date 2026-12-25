@@ -356,7 +356,7 @@ async function strip(): Promise<HTMLElement> {
 
 /** Waits until the strip shows a reading taken from the backend. */
 async function shown(): Promise<HTMLElement> {
-  await waitFor(async () => expect((await strip()).querySelector("[data-testid=backend-health-read-at]")).not.toBeNull(), { timeout: 5_000 });
+  await waitFor(async () => expect((await strip()).querySelector("[data-testid=backend-health-read-at]")).not.toBeNull());
   return strip();
 }
 
@@ -465,7 +465,7 @@ describe("the strip in the console", () => {
       renderStrip();
       expect((await shown()).getAttribute("data-state")).toBe("ok");
       fail = true;
-      await waitFor(async () => expect((await strip()).getAttribute("data-state")).toBe("unreachable"), { timeout: 5_000 });
+      await waitFor(async () => expect((await strip()).getAttribute("data-state")).toBe("unreachable"));
       expect((await strip()).textContent).toContain("this server answered HTTP 500");
       expect(within(await strip()).getByTestId("backend-health-state").textContent).toBe("unreachable");
     } finally {

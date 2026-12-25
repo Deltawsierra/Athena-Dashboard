@@ -1,6 +1,8 @@
 /**
  * Current against residual: the remediation option's economics as Athena-Backend's
- * ROI document serves them (mythos.economics.roi/v1, step 13, #160; and v2, #237).
+ * ROI document serves them (mythos.economics.roi/v1, step 13, #160; v2, #237; and v3,
+ * whose first-year cost is a planned expense). No version is refused: each figure is
+ * read by its own name, and one a version does not serve says so.
  *
  * What each figure is (Athena-Backend #237): the kind the backend states for each
  * figure (its `measures`, in mythos_core.measures' words), "estimate" on an
@@ -37,10 +39,11 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
   );
 }
 
-/** The core's eight kinds of figure (mythos_core.measures), and "unknown", in words. */
+/** The core's nine kinds of figure (mythos_core.measures), and "unknown", in words. */
 const KIND_LABEL: Record<string, string> = {
   confirmed_loss: "confirmed loss",
   remediation_expense: "expense",
+  planned_expense: "planned expense, not spent",
   revenue_deferral: "revenue deferred",
   modeled_exposure: "modelled exposure",
   insurance_promised: "insurance promised",
@@ -49,6 +52,10 @@ const KIND_LABEL: Record<string, string> = {
   funds_returned: "funds returned",
   unknown: "kind not established",
 };
+
+/** A kind in words. One this console does not know is said to be so, never shown as the word it was sent as. */
+const kindKnown = (kind: string) => Object.hasOwn(KIND_LABEL, kind);
+const kindWords = (kind: string) => (kindKnown(kind) ? KIND_LABEL[kind] : "a kind this console does not recognise");
 
 /** What a tail's difference is, under whichever key the backend serves it. */
 export const DIFFERENCE_LABEL = "difference of modelled percentiles, not a saving";
@@ -93,8 +100,8 @@ function Kind({ measures, where }: { measures: Measures; where: string }) {
   const why = entry.measure === null ? text(entry.why) : null;
   return (
     <>
-      <span className="ml-1 text-xs text-muted-foreground" data-kind={kind ?? "unreadable"}>
-        ({kind === null ? "kind unreadable" : KIND_LABEL[kind] ?? kind})
+      <span className="ml-1 text-xs text-muted-foreground" data-kind={kind === null ? "unreadable" : kindKnown(kind) ? kind : "not-recognised"}>
+        ({kind === null ? "kind unreadable" : kindWords(kind)})
         {entry.estimate === true ? <Mark kind="estimate" /> : null}
         {why !== null ? <span className="block" data-not-a-measure="">not held as a measure: {why}</span> : null}
       </span>
@@ -171,11 +178,12 @@ function SideBySide({ roi }: { roi: Doc }) {
           {pairs.map((pair, index) => {
             if (pair === null) return <li key={index} data-side-by-side="unreadable">a pair the document serves that cannot be read</li>;
             const kinds = list(pair.kinds).map((one) => text(one));
+            const said = (one: string | null | undefined) => (one == null ? "kind not served" : kindWords(one));
             const reason = text(pair.do_not_add);
             return (
               <li key={index} data-side-by-side="">
-                {placeOf(pair.left)} ({KIND_LABEL[kinds[0] ?? ""] ?? kinds[0] ?? "kind not served"}) beside{" "}
-                {placeOf(pair.right)} ({KIND_LABEL[kinds[1] ?? ""] ?? kinds[1] ?? "kind not served"}):{" "}
+                {placeOf(pair.left)} ({said(kinds[0])}) beside{" "}
+                {placeOf(pair.right)} ({said(kinds[1])}):{" "}
                 <span data-do-not-add="">{reason !== null ? `they do not add (${reason})` : "no reason they do not add is served; nothing here adds them"}</span>
                 {text(pair.statement) ? <span className="block text-xs text-muted-foreground">{text(pair.statement)}</span> : null}
               </li>

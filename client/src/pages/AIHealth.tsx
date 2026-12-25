@@ -36,6 +36,7 @@ import {
   Tooltip, XAxis, YAxis,
 } from "recharts";
 import { AXIS_TEXT, TOOLTIP_TEXT } from "@/lib/chartText";
+import { momentWords } from "@/lib/timeWords";
 
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
@@ -125,7 +126,7 @@ function commitOf(one: EngineMeasurement): string {
 }
 
 function provenanceOf(one: EngineMeasurement): string {
-  return `run ${one.run.slice(0, 8)}, ${commitOf(one)}, measured ${new Date(one.measuredAt).toLocaleString()}`;
+  return `run ${one.run.slice(0, 8)}, ${commitOf(one)}, measured ${momentWords(one.measuredAt)}`;
 }
 
 const CORPORA = [

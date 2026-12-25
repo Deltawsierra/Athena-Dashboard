@@ -89,7 +89,7 @@ function panelOver(answer: unknown) {
 describe("the retest panel", () => {
   it("says the engine's verdict and the backend's record of the same check disagree, and shows both", async () => {
     panelOver(verdictView("closed", recorded({ ...CHECK, verdict: "still_open" })));
-    const headline = await screen.findByTestId("text-verdict-7", {}, { timeout: 5_000 });
+    const headline = await screen.findByTestId("text-verdict-7");
     expect(headline.textContent).toBe("The records disagree");
     expect(headline.textContent).not.toBe("Closed");
     expect(screen.getByTestId("verdict-disagreement-7-side-0").textContent).toBe(`the engine's answer to this retest: Closed (${CHECKED_AT})`);
@@ -102,7 +102,7 @@ describe("the retest panel", () => {
 
   it("says nothing of a disagreement where they agree", async () => {
     panelOver(verdictView("closed", recorded(CHECK)));
-    const headline = await screen.findByTestId("text-verdict-7", {}, { timeout: 5_000 });
+    const headline = await screen.findByTestId("text-verdict-7");
     expect(headline.textContent).toBe("Closed");
     expect(screen.queryByTestId("verdict-disagreement-7")).toBeNull();
   });

@@ -1,6 +1,7 @@
 /**
  * Authority: six read-only screens over the assurance records Athena-Backend
- * keeps for a deployment, each at its own route.
+ * keeps for a deployment, and one over what the action gate lists, each at its
+ * own route.
  *
  *   /authority/workflows   Approved workflows: what is approved, the tools each
  *                          approval binds, and the contract each was approved under.
@@ -16,6 +17,9 @@
  *   /authority/reach       Reach map: what the deployment could reach as of a time, as
  *                          recorded, with the path one recorded chain took marked
  *                          (?chain=, ?at=, ?after=).
+ *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
+ *                          gate lists them. It asks nothing of Athena-Backend and needs
+ *                          no deployment (components/authority/Reapprovals.tsx).
  *
  * The deployment is chosen from the deployments Athena-Backend lists for you
  * (?deployment=<uuid>). Every read goes there as you, through this console's
@@ -38,7 +42,8 @@ import ToolContractsScreen from "@/components/authority/ToolContracts";
 import ReleaseGateScreen from "@/components/authority/ReleaseGate";
 import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
-import { SampleModeBanner, effectsSample, isSampleMode, reachSample } from "@/sample";
+import ReapprovalsScreen from "@/components/authority/Reapprovals";
+import { SampleModeBanner, effectsSample, isSampleMode, reachSample, reapprovalsSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -52,6 +57,7 @@ export const SCREENS = [
   { key: "release", label: "Release gate" },
   { key: "recovery", label: "Recovery records" },
   { key: "reach", label: "Reach map" },
+  { key: "reapprovals", label: "Re-approvals" },
 ] as const;
 
 export type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -173,8 +179,30 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
   }
 }
 
+/** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */
+function ReapprovalsPage() {
+  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
+  return (
+    <div className="space-y-6 p-6" data-authority-screen="reapprovals">
+      <PageHeader
+        title="Re-approvals"
+        icon={<Waypoints className="h-8 w-8" />}
+        description="The approvals a pause, stand-down or terminate cancelled, as the action gate lists them, for their approvers to sign again."
+        actions={<ScreenTabs current="reapprovals" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
+      />
+      {isSampleMode() && <SampleModeBanner />}
+      <ReapprovalsScreen sample={isSampleMode() ? reapprovalsSample() : undefined} />
+    </div>
+  );
+}
+
 export default function Authority({ params }: { params?: { screen?: string } }) {
   const screen = screenOf(params?.screen);
+  // A page of its own: the others all read Athena-Backend, and this one asks nothing of it.
+  return screen === "reapprovals" ? <ReapprovalsPage /> : <BackendScreens screen={screen} />;
+}
+
+function BackendScreens({ screen }: { screen: ScreenKey }) {
   const search = new URLSearchParams(useSearch());
   const asked = search.get("deployment") ?? "";
   const deployment = DEPLOYMENT_ID.test(asked) ? asked : "";

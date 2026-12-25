@@ -139,7 +139,7 @@ describe("the Overview", () => {
     mountOverview();
     const panel = screen.getByTestId("overview-panel-issues");
     const rows = Array.from(panel.querySelectorAll("li")).map((li) => [
-      li.querySelector(".truncate")?.textContent, within(li).getByTestId("pill-severity").textContent,
+      li.querySelector("[title]")?.getAttribute("title"), within(li).getByTestId("pill-severity").textContent,
     ]);
     expect(rows).toEqual([["Low one", "Low"], ["Unrated one", "Not rated"], ["Odd word", "Not rated"], ["Banner", "Info"]]);
   });

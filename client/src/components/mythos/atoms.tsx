@@ -288,8 +288,8 @@ export function Avatar({ name, sub, size = 32 }: { name: string; sub?: string; s
       </span>
       {(sub || name) && (
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13px] text-foreground">{name}</span>
-          {sub && <span className="block truncate text-[11px] text-muted-foreground">{sub}</span>}
+          <span className="block break-words text-[13px] text-foreground">{name}</span>
+          {sub && <span className="block break-words text-[11px] text-muted-foreground">{sub}</span>}
         </span>
       )}
     </div>

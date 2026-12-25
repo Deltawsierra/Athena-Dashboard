@@ -38,15 +38,16 @@ import { ApiError } from "@/lib/queryClient";
 import { errorMessage, loaded } from "@/lib/loaded";
 import { useRecordAdoption } from "@/hooks/useRecordAdoption";
 import { BACKEND_RECORD } from "@/lib/sourceLabels";
+import { timeLeft } from "@/lib/timeWords";
 import {
   ADOPTION_COULD_NOT_BE_READ, ADOPTION_RECENT, ADOPTION_SYNCING, DEPLOYMENTS_COULD_NOT_BE_READ, ENGAGEMENTS_PAGE_SOURCE, ENGAGEMENTS_PAGE_SUBTITLE,
   ENGAGEMENTS_PAGE_TITLE, HIDE_DETAIL, LAUNCH_ANSWER_AWAITED, LINKED_CLIENT, MANIFEST_COULD_NOT_BE_READ, MANIFEST_READING,
   DEPLOYMENTS_SECTION, LINKED_SECTION, NOT_LINKED_TO_CLIENT, NO_DEPLOYMENTS, NO_DEPLOYMENT_THAT_COULD_BE_READ, NO_ENGAGEMENTS, NO_ENGAGEMENT_THAT_COULD_BE_READ, NO_REASON_GIVEN, NO_SCANS_RECORDED, NO_SCAN_THAT_COULD_BE_READ,
   NO_VERDICT_SERVED, OPEN_DEPLOYMENT, OPEN_SCAN, PDF_LINK, RECORD_COULD_NOT_BE_READ, RECORD_NEEDS_SIGN_IN, RECORD_READING,
   REPORT_AFTER_ADOPTION, RUNNING_NOW_LABEL, RUNNING_NOW_SUBLABEL, SCANS_COULD_NOT_BE_READ, SCANS_SECTION, SCANS_UNDER_NO_ENGAGEMENT_SHOWN,
-  SCOPE_LABEL, SCOPE_NONE, SHOW_DETAIL, WINDOW_ENDED, WINDOW_LABEL, WINDOW_NOT_RECORDED, adoptionOutcomeLine, collectedLine, engagementRef,
+  SCOPE_LABEL, SCOPE_NONE, SHOW_DETAIL, WINDOW_ENDED, WINDOW_LABEL, WINDOW_NOT_RECORDED, WINDOW_REMAINING, WINDOW_UNREADABLE, adoptionOutcomeLine, collectedLine, engagementRef,
   engineRunRef, failedOnEngine, findingsInRecord, manifestLine, readAtLine, scanCountsLine, stopAskedReading, stoppedOnEngine,
-  moreUnread, verdictCountsLine, windowRemaining,
+  moreUnread, verdictCountsLine,
 } from "@/lib/backendRecordCopy";
 
 /* ---- the record's shapes, as GET /api/record/engagements answers them ---- */
@@ -113,8 +114,6 @@ interface Manifest {
   summary: string;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** The engagement's status word, toned; the word itself is the backend's. */
 function engagementTone(status: string): StatusTone {
   if (status === "running") return "progress";
@@ -129,14 +128,11 @@ function scanTone(status: string): StatusTone {
   return "neutral";
 }
 
-/** The window as the record dates it: ended, days remaining, or not recorded. */
+/** The window as the record dates it: ended, what remains of it by its size, not recorded, or an end that cannot be read. */
 export function windowReading(end: string | null, now: number): { text: string; ended: boolean } {
   if (end === null) return { text: WINDOW_NOT_RECORDED, ended: false };
-  const endsAt = Date.parse(end);
-  if (Number.isNaN(endsAt)) return { text: WINDOW_NOT_RECORDED, ended: false };
-  if (endsAt < now) return { text: WINDOW_ENDED, ended: true };
-  const days = Math.max(1, Math.ceil((endsAt - now) / DAY_MS));
-  return { text: windowRemaining(days), ended: false };
+  const text = timeLeft(end, now, { said: WINDOW_REMAINING, passed: WINDOW_ENDED, unreadable: WINDOW_UNREADABLE });
+  return { text, ended: text === WINDOW_ENDED };
 }
 
 /** Counts by a word the rows carry, in first-seen order. */
@@ -170,7 +166,7 @@ function ScanRow({ scan }: { scan: RecordScan }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 border-t border-border/40 py-3" data-testid={`record-scan-${scan.uuid}`}>
       <div className="min-w-0 space-y-1">
-        <p className="athena-mono truncate text-[13px] text-foreground" data-testid="text-scan-target">{scan.targetUrl ?? "—"}</p>
+        <p className="athena-mono break-all text-[13px] text-foreground" data-testid="text-scan-target">{scan.targetUrl ?? "—"}</p>
         <p className="text-[12px] text-muted-foreground" data-testid="text-scan-outcome">{outcomeOf(scan)}</p>
         <p className="text-[11px] text-muted-foreground/80">
           {scan.engineRunId !== null && scan.status !== "pending" ? `${engineRunRef(scan.engineRunId)} · ` : ""}

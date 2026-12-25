@@ -16,6 +16,7 @@ import { FileDown, FileText } from "lucide-react";
 
 import StoredUrl from "@/components/StoredUrl";
 import { Label, StatusPill, type StatusTone } from "@/components/mythos/atoms";
+import { momentWords } from "@/lib/timeWords";
 import {
   BACKEND_RECORD_TITLE, COLLECTING, DIFFERS_FROM_DIRECT, MIRRORED, NOT_MIRRORED, NOT_YET_IN_RECORD, NO_LONGER_ASKED,
   NO_VERDICT_DID_NOT_FINISH, NO_VERDICT_SERVED, PDF_LINK, engagementLine,
@@ -85,7 +86,7 @@ export default function BackendRecordPanel({ backend, target, className }: {
             <span className="text-muted-foreground">Status: </span>
             <span className="font-medium text-foreground" data-testid="text-backend-status">{backend.status ?? "unknown"}</span>
             {backend.collectedAt && (
-              <span className="text-muted-foreground"> · collected {new Date(backend.collectedAt).toLocaleString()}</span>
+              <span className="text-muted-foreground"> · collected {momentWords(backend.collectedAt)}</span>
             )}
           </p>
           {didNotFinish || (backend.verdict === null && backend.verdictLabel === null) ? (

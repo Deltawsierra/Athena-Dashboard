@@ -315,7 +315,7 @@ describe("a read or a post of the form that hangs, fails or answers nonsense nev
       expect(button("button-stop-t-run").disabled).toBe(false);
       const before = posts.length;
       fireEvent.click(button("button-stop-t-run"));
-      await waitFor(() => expect(posts.slice(before)).toEqual(["POST /api/scans/t-run/abort"]));
+      await waitFor(() => expect(posts.slice(before)).toEqual(["POST /api/scans/t-run/abort"]), { timeout: 1_000 });
       // A hung read or post is hanging still: the Stop went without it.
       if (mode === "read hangs") expect(state.choicesSettled).toBe(0);
       if (mode === "post hangs") expect(state.declarationsSettled).toBe(0);
@@ -333,7 +333,7 @@ describe("a read or a post of the form that hangs, fails or answers nonsense nev
       fireEvent.change(screen.getByTestId("input-reason"), { target: { value: "going wrong" } });
       expect(button("button-confirm-draft").disabled).toBe(false);
       fireEvent.click(button("button-confirm-draft"));
-      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"));
+      await waitFor(() => expect(posts).toContain("POST /api/failsafe/commands"), { timeout: 1_000 });
       if (mode === "read hangs") expect(state.choicesSettled).toBe(0);
       if (mode === "post hangs") expect(state.declarationsSettled).toBe(0);
     });

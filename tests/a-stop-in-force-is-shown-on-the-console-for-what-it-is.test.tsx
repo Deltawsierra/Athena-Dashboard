@@ -231,14 +231,15 @@ describe("2. a stop in force offers no cancel; a cancel the control plane refuse
     await waitFor(() => expect(screen.getAllByText((_, el) => el?.textContent === REFUSED).length, "and in the toast").toBeGreaterThanOrEqual(2));
     expect(planted(), "its markup is text").toBe(0);
 
-    // Read again at once; while that read is in flight, the stop's signature still goes, and every stop is offered.
-    await waitFor(() => expect(signatureReads("pause-raced")).toBe(2));
+    // Read again at once, and not by the dialog's next poll, three seconds on; while that read is in flight, the stop's
+    // signature still goes, and every stop is offered.
+    await waitFor(() => expect(signatureReads("pause-raced")).toBe(2), { timeout: 1_000 });
     const submit = within(dialog()).getByTestId("button-submit-signature") as HTMLButtonElement;
     expect(submit.disabled, "a stop's signature never waits on its command's read").toBe(false);
     expect(stopsOffered()).toEqual([false, false, false]);
     fireEvent.change(within(dialog()).getByTestId("input-signature"), { target: { value: '{"key_id": "alice", "sig": "abcd"}' } });
     fireEvent.click(submit);
-    await waitFor(() => expect(relays("pause-raced")).toBe(1));
+    await waitFor(() => expect(relays("pause-raced")).toBe(1), { timeout: 1_000 });
 
     // What it is now -- in force -- is what is shown, and still no cancel.
     release(detailOf({ ...PAUSE_IN_FORCE, uuid: "pause-raced" }));

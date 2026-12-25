@@ -146,9 +146,9 @@ function Donut({ segments, center, sub }: { segments: { value: number; color: st
 }
 
 function HeatCell({ hue, count }: { hue: string; count: number }) {
-  if (count === 0) return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] text-muted-foreground/80">0</td>;
+  if (count === 0) return <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] text-muted-foreground/80">0</td>;
   const alpha = 0.2 + Math.min(count, 5) / 5 * 0.55;
-  return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] font-semibold text-foreground" style={{ background: `hsl(var(${hue}) / ${alpha})` }}>{count}</td>;
+  return <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] font-semibold text-foreground" style={{ background: `hsl(var(${hue}) / ${alpha})` }}>{count}</td>;
 }
 
 /**
@@ -182,7 +182,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
         <p className="px-5 py-6 text-center text-[13px] text-muted-foreground" data-testid="text-risks-backend-empty">{RISKS_BACKEND_EMPTY}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1140px] text-left">
+          <table className="w-full min-w-[900px] text-left">
             <thead>
               <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
                 {["Severity", "Finding", "Status", "Repair", "Deployment", "Engine run", "Scan", RETEST_CHECKS_COLUMN].map((h) => (
@@ -270,10 +270,11 @@ function FilterSelect({
   label, value, onChange, options,
 }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1">
+    <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1">
       <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
       <select
         value={value}
+        title={options.find((o) => o.value === value)?.label}
         onChange={(e) => onChange(e.target.value)}
         className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground"
       >
@@ -434,7 +435,7 @@ export default function Risks() {
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
 
       {/* stats -- all live from the findings ledger */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1440px]:grid-cols-5">
         <StatCard label="Total Open Risks" value={count((v) => (v.counts.open ?? 0) + (v.counts.acknowledged ?? 0))} icon={AlertTriangle}
           sublabel={source.state === "error" ? "Not in hand" : "Open or in review, this engagement"} />
         <StatCard label="Critical Risks" value={count(() => crit)} icon={Flame} accent="critical" />
@@ -467,9 +468,9 @@ export default function Risks() {
         )}
       </GlassCard>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 min-[1584px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
             <GlassCard hover={false}>
               <p className="athena-label mb-3">Risks by Category and Severity</p>
               {!ready ? (
@@ -489,7 +490,7 @@ export default function Risks() {
                     <tbody>
                       {heat.map((c) => (
                         <tr key={c.name}>
-                          <td className="whitespace-nowrap px-2 py-2.5 text-[12px] text-foreground">{c.name}</td>
+                          <td className="px-2 py-2.5 text-[12px] text-foreground">{c.name}</td>
                           {c.cells.map((n, i) => <HeatCell key={i} hue={SEV_HUE[i]} count={n} />)}
                           <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] font-semibold text-foreground">{c.total}</td>
                         </tr>
@@ -505,15 +506,15 @@ export default function Risks() {
               <p className="athena-label mb-3">Open Risks by Category</p>
               <div className="flex items-center gap-4">
                 <Donut segments={donut.length ? donut : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={String(count(() => open.length))} sub="Open Risks" />
-                <ul className="flex-1 space-y-1.5">
+                <ul className="min-w-0 flex-1 space-y-1.5">
                   {!ready ? (
                     <li className="text-[12px] text-muted-foreground">{unavailable}</li>
                   ) : donut.length === 0 ? (
                     <li className="text-[12px] text-muted-foreground">No open tracked findings.</li>
                   ) : donut.map((d) => (
                     <li key={d.label} className="flex items-center gap-2 text-[12px]">
-                      <span className="h-2 w-2 rounded-full" style={{ background: d.color }} />
-                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{d.label}</span>
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: d.color }} />
+                      <span className="min-w-0 flex-1 break-words text-muted-foreground">{d.label}</span>
                       <span className="font-semibold text-foreground">{d.value}</span>
                     </li>
                   ))}
@@ -562,7 +563,7 @@ export default function Risks() {
                         <td className="px-3 py-2.5"><SeverityPill severity={r.sev} /></td>
                         <td className="px-3 py-2.5 text-[12px] text-foreground">{r.finding}</td>
                         <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{r.category}</td>
-                        <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{r.system}</td>
+                        <td className="min-w-[10rem] px-3 py-2.5 text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{r.system}</td>
                         <td className="px-3 py-2.5"><span className={cn("text-[12px] font-medium", r.impact === "High" ? "text-sev-high" : r.impact === "Medium" ? "text-sev-medium" : "text-sky-400")}>{r.impact}</span></td>
                         <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{r.owner}</td>
                         <td className="px-3 py-2.5"><StatusPill tone={r.status.tone}>{r.status.label}</StatusPill></td>
@@ -587,7 +588,7 @@ export default function Risks() {
               <img src={owlMedallion} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 select-none object-contain" />
               {/* The all-clear is said only about an answer that came back
                   empty -- never about one that failed or has not arrived. */}
-              <p className="font-serif text-[13px] italic text-foreground">
+              <p className="min-w-0 break-words font-serif text-[13px] italic text-foreground">
                 {!ready
                   ? unavailable
                   : sharpest
@@ -643,7 +644,7 @@ export default function Risks() {
             </div>
             <div className="flex items-center gap-4">
               <Donut segments={ready && remediation.some((r) => r.value) ? remediation : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={fixedPct} sub="Remediated" />
-              <ul className="flex-1 space-y-1.5">
+              <ul className="min-w-0 flex-1 space-y-1.5">
                 {remediation.map((r) => (
                   <li key={r.label} className="flex items-center gap-2 text-[12px]">
                     <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />

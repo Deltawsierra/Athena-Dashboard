@@ -2,7 +2,7 @@
  * Reading Athena-Backend's Economic Exposure documents in the browser, as served.
  *
  * The documents (mythos.economics.report/v2 -- v1 and its currency bridge --, the
- * events route's, mythos.economics.roi/v1 and the deployment's scenario list)
+ * events route's, mythos.economics.roi/v1 to v3 and the deployment's scenario list)
  * arrive as the backend's own bytes (server/economics.ts) and are read here, never
  * recomputed. The rules every view follows:
  *
