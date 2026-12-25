@@ -1456,6 +1456,19 @@ Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
 `tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
 recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
 
+### Until when each kind of record arrived
+
+`/authority/watched` draws what Athena-Backend says of each kind of record it takes in about a
+deployment (`GET /api/assurance/deployments/<uuid>/watched`): gate decisions, actions carried
+out, sign-ins, rights given, scans, assistant tests and retests, each with when the last one
+arrived and which instant it is about. For an administrator or an analyst the engines come first:
+a stop sent through Athena-Backend reaches an engine only when it asks for its commands.
+
+It judges nothing. A quiet week and a collector that died look the same, so an old instant is
+shown and is not called late, and "never arrived" and "cannot be told" have their own words.
+Nobody can write down yet which kinds have to arrive; the page says that too. It is on no stop's
+path. Tests: `tests/what-still-arrives-is-shown-with-its-last-instant-and-never-judged.test.tsx`.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

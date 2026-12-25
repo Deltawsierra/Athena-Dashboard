@@ -6,6 +6,8 @@
  *   GET /api/assurance/deployments/<d>/measured-runs[?family=&offset=]
  *       -> GET .../deployments/<d>/measured-runs/   the runs, the newest first, 20 a page,
  *          each with the metric set its counts make (mythos.metric-set/v1)
+ *   GET /api/assurance/deployments/<d>/watched
+ *       -> GET .../deployments/<d>/watched/   until when each kind of record about it arrived
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relay`): 200 and JSON or none of it, as the signed-in
@@ -55,3 +57,7 @@ export const measuredRunsHandler = asyncHandler((req, res) =>
     const query = filtersOf(req, { family: NAME });
     return { path: `/api/assurance/deployments/${deployment(req)}/measured-runs/${query}`, download: null };
   }));
+
+/** Until when each kind of record about a deployment arrived (athena-backend assurance/watched.py). It takes no filter. */
+export const watchedHandler = asyncHandler((req, res) =>
+  relay(req, res, "until when each kind of record arrived", () => ({ path: `/api/assurance/deployments/${deployment(req)}/watched/`, download: null })));

@@ -74,6 +74,19 @@ describe("what a deployment's runs measured", () => {
     expect(none.body.error).toContain("no such route at this backend version");
   });
 
+  it("until when each kind arrived is asked for the same way, with no filter, and a backend without the route says so", async () => {
+    // This stand-in was recorded from a backend that has no such route yet.
+    const at = `/api/assurance/deployments/${RUNS.deployment}/watched`;
+    const seen = () => backend.seen.filter((one) => one.path.includes("/watched"));
+    const none = await admin.get(`${at}?tenant=all`);
+    expect([none.status, none.body.code]).toEqual([404, "not_served"]);
+    expect(seen().map((one) => `${one.method} ${one.path}${one.query}`)).toEqual([`GET ${at}/`]);
+    expect(seen()[0].bearer).toMatch(/^access-/);
+    expect((await admin.get("/api/assurance/deployments/not-a-uuid/watched")).status).toBe(400);
+    expect((await request(app).get(at)).status).toBe(401);
+    expect(seen()).toHaveLength(1);
+  });
+
   it("needs a sign-in to this console", async () => {
     expect((await request(app).get(RUNS_AT)).status).toBe(401);
     expect(asked()).toEqual([]);
