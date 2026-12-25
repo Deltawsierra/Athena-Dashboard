@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { Classifier } from "@shared/schema";
+import type { Classifier, PublicUser } from "@shared/schema";
+import { isAdmin } from "@/utils/auth";
 import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
 import { format } from "date-fns";
@@ -34,6 +35,13 @@ export default function Classifiers() {
   } = useQuery<Classifier[]>({
     queryKey: ["/api/classifiers"],
   });
+
+  // Creating, editing and deleting a record is an administrator's: the server
+  // refuses anyone else, so they are offered none of the three.
+  const { data: session } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({
+    queryKey: ["/api/auth/check"],
+  });
+  const admin = isAdmin(session?.user ?? null);
 
   const createMutation = useMutation({
     mutationFn: async (data: { name: string; type: string; accuracy: number; description: string }) => {
@@ -177,82 +185,84 @@ export default function Classifiers() {
                 Manage machine learning classifiers for threat detection and vulnerability analysis
               </motion.p>
             </div>
-            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-create-classifier" className="gap-2">
-                  <Plus className="w-4 h-4" />
-                  New Classifier
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Create New Classifier</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Name *</Label>
-                    <Input
-                      name="name"
-                      placeholder="Classifier name..."
-                      required
-                      data-testid="input-create-name"
-                    />
-                  </div>
+            {admin && (
+              <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-create-classifier" className="gap-2">
+                    <Plus className="w-4 h-4" />
+                    New Classifier
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Create New Classifier</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleCreate} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Name *</Label>
+                      <Input
+                        name="name"
+                        placeholder="Classifier name..."
+                        required
+                        data-testid="input-create-name"
+                      />
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="type">Type *</Label>
-                    <Select value={createType} onValueChange={setCreateType} required>
-                      <SelectTrigger data-testid="select-create-type">
-                        <SelectValue placeholder="Select type..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="threat">Threat Detection</SelectItem>
-                        <SelectItem value="vulnerability">Vulnerability Analysis</SelectItem>
-                        <SelectItem value="anomaly">Anomaly Detection</SelectItem>
-                        <SelectItem value="malware">Malware Classification</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="type">Type *</Label>
+                      <Select value={createType} onValueChange={setCreateType} required>
+                        <SelectTrigger data-testid="select-create-type">
+                          <SelectValue placeholder="Select type..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="threat">Threat Detection</SelectItem>
+                          <SelectItem value="vulnerability">Vulnerability Analysis</SelectItem>
+                          <SelectItem value="anomaly">Anomaly Detection</SelectItem>
+                          <SelectItem value="malware">Malware Classification</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="accuracy">Accuracy % *</Label>
-                    <Input
-                      name="accuracy"
-                      type="number"
-                      min={0}
-                      max={100}
-                      placeholder="95"
-                      required
-                      data-testid="input-create-accuracy"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="accuracy">Accuracy % *</Label>
+                      <Input
+                        name="accuracy"
+                        type="number"
+                        min={0}
+                        max={100}
+                        placeholder="95"
+                        required
+                        data-testid="input-create-accuracy"
+                      />
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      name="description"
-                      placeholder="Classifier description..."
-                      rows={3}
-                      data-testid="input-create-description"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="description">Description</Label>
+                      <Textarea
+                        name="description"
+                        placeholder="Classifier description..."
+                        rows={3}
+                        data-testid="input-create-description"
+                      />
+                    </div>
 
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setIsCreateDialogOpen(false)}
-                      data-testid="button-create-cancel"
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={createMutation.isPending} data-testid="button-create-submit">
-                      {createMutation.isPending ? "Creating..." : "Create Classifier"}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsCreateDialogOpen(false)}
+                        data-testid="button-create-cancel"
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" disabled={createMutation.isPending} data-testid="button-create-submit">
+                        {createMutation.isPending ? "Creating..." : "Create Classifier"}
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
         </AnimatedContainer>
 
@@ -272,24 +282,26 @@ export default function Classifiers() {
                         {classifier.description || "No description"}
                       </CardDescription>
                     </div>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(classifier)}
-                        data-testid={`button-edit-${classifier.id}`}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteMutation.mutate(classifier.id)}
-                        data-testid={`button-delete-${classifier.id}`}
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </div>
+                    {admin && (
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditDialog(classifier)}
+                          data-testid={`button-edit-${classifier.id}`}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteMutation.mutate(classifier.id)}
+                          data-testid={`button-delete-${classifier.id}`}
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -346,7 +358,7 @@ export default function Classifiers() {
           ) : classifiers.length === 0 && (
             <div className="col-span-full text-center py-12">
               <Brain className="w-16 h-16 text-muted-foreground mx-auto opacity-50" />
-              <p className="text-muted-foreground mt-4">No classifiers yet. Create one to get started.</p>
+              <p className="text-muted-foreground mt-4">No classifiers yet.{admin && " Create one to get started."}</p>
             </div>
           )}
         </div>

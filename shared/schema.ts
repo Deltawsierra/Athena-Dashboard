@@ -748,6 +748,8 @@ export const insertAIChatMessageSchema = createInsertSchema(aiChatMessages, {
 export const insertClassifierSchema = createInsertSchema(classifiers, {
   name: z.string().min(1).max(200),
   type: z.string().min(1).max(100),
+  // A whole percentage. The page's number box alone held it to the range.
+  accuracy: z.number().int().min(0).max(100),
   lastTrainedAt: optionalDate,
 }).omit({ id: true, createdAt: true });
 

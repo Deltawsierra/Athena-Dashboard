@@ -8768,7 +8768,8 @@ export function registerRoutes(app: Express): void {
     res.json(classifier);
   }));
 
-  app.post("/api/classifiers", asyncHandler(async (req, res) => {
+  // What a record says is shown to everyone here, so changing one is an administrator's act.
+  app.post("/api/classifiers", requireAdmin, asyncHandler(async (req, res) => {
     const data = insertClassifierSchema.parse(req.body);
     const classifier = await storage.createClassifier(data);
     await storage.createActivityLog({
@@ -8778,7 +8779,7 @@ export function registerRoutes(app: Express): void {
     res.status(201).json(classifier);
   }));
 
-  app.patch("/api/classifiers/:id", asyncHandler(async (req, res) => {
+  app.patch("/api/classifiers/:id", requireAdmin, asyncHandler(async (req, res) => {
     const data = updateClassifierSchema.parse(req.body);
     const classifier = await storage.updateClassifier(req.params.id, data);
     if (!classifier) return notFound(res, "Classifier");
@@ -8788,7 +8789,7 @@ export function registerRoutes(app: Express): void {
     res.json(classifier);
   }));
 
-  app.delete("/api/classifiers/:id", asyncHandler(async (req, res) => {
+  app.delete("/api/classifiers/:id", requireAdmin, asyncHandler(async (req, res) => {
     const success = await storage.deleteClassifier(req.params.id);
     if (!success) return notFound(res, "Classifier");
     await storage.createActivityLog({ action: "deleted", entityType: "classifier", entityId: req.params.id, details: null, ...actor(req) });
