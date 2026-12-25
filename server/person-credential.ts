@@ -42,6 +42,10 @@
  * refresh token is revoked at the backend (POST /api/token/revoke/), in the
  * background, so signing out never waits on the backend either.
  *
+ * Redirects: a sign-in, a renewal or a revocation is a credential, and goes to the
+ * backend's own address or nowhere (send): one the backend sends on to another
+ * address is not made there, and the person is told.
+ *
  * SAFETY: none of this is on a stop's path. A stop -- a failsafe pause,
  * stand-down or terminate, a signature on one, a resume or release withdrawn,
  * the stop lane's reads, a deployment paused, a claim revoked or contradicted --
@@ -54,6 +58,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
+import { sameAddress } from "./same-address";
 import { bodyOf, tooLargeWords } from "./answer-body";
 import { withoutTrailingSlashes } from "@shared/trim";
 
@@ -163,17 +168,48 @@ function prune(now = Date.now()): void {
   for (const sessionId of lapsed) held.delete(sessionId);
 }
 
-/** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. */
-async function post(base: string, path: string, payload: unknown): Promise<{ status: number; body: Record<string, unknown> | null; text: string }> {
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+/** As fetch follows them. */
+const MAX_REDIRECTS = 20;
+
+/**
+ * Send `payload` to the backend and follow its redirects as fetch does -- 307 and
+ * 308 with the POST and its body, any other as a GET without it -- but never to
+ * another address (server/same-address.ts). Every payload here is a credential, and
+ * fetch posted it wherever a 307 or a 308 pointed. `what`: the credential, as the
+ * person is told it was not sent.
+ */
+async function send(base: string, path: string, payload: unknown, what: string, signal: AbortSignal): Promise<Response> {
+  let url = new URL(`${base}${path}`);
+  let request: RequestInit = {
+    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload),
+  };
+  for (let hops = 0; ; hops += 1) {
+    const response = await fetch(url, { ...request, redirect: "manual", signal });
+    const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
+    if (location === null) return response;
+    void response.body?.cancel().catch(() => undefined);
+    const next = new URL(location, url);
+    if (!sameAddress(url, next)) {
+      throw new PersonCredentialUnavailable(
+        `Athena-Backend at ${base} answered ${response.status}, to another address, ${next.origin}: ${what} was not sent there. ` +
+          `An administrator can set ${URL_ENV} to the address Athena-Backend itself answers at`,
+      );
+    }
+    if (hops + 1 > MAX_REDIRECTS) throw new Error(`redirected more than ${MAX_REDIRECTS} times`);
+    if (response.status !== 307 && response.status !== 308) request = { method: "GET", headers: { Accept: "application/json" } };
+    url = next;
+  }
+}
+
+/** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. `what`: the credential it carries, in words (send). */
+async function post(
+  base: string, path: string, payload: unknown, what: string,
+): Promise<{ status: number; body: Record<string, unknown> | null; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${base}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+    const response = await send(base, path, payload, what, controller.signal);
     const { text, cut } = await bodyOf(response);
     if (cut) throw new PersonCredentialUnavailable(tooLargeWords("Athena-Backend", "your sign-in"));
     let body: Record<string, unknown> | null = null;
@@ -217,7 +253,7 @@ async function revoke(refresh: string): Promise<void> {
   const base = baseUrl();
   if (!base) return;
   try {
-    const answer = await post(base, REVOKE_PATH, { refresh });
+    const answer = await post(base, REVOKE_PATH, { refresh }, "the token");
     if (answer.status === 404) {
       console.warn(`[person] Athena-Backend has no ${REVOKE_PATH} route: a signed-out person's refresh token lapses at its own expiry, held by nobody`);
     } else if (answer.status >= 300) {
@@ -268,7 +304,7 @@ export function signInPerson(sessionId: string, username: string, password: stri
     if (previous.pending === null) revokeInBackground(previous.refresh);
   }
   const attached = () => held.get(sessionId) === one;
-  one.pending = post(base, "/api/token/", { username, password }).then(
+  one.pending = post(base, "/api/token/", { username, password }, "your password").then(
     (answer) => {
       const tokens = answer.status === 200 ? tokensOf(answer, null) : null;
       if (!attached()) {
@@ -351,7 +387,7 @@ export async function renewPersonToken(rejected: string | null): Promise<string>
   const spent = one.refresh;
   const attached = () => held.get(sessionId) === one;
   let unreachable: PersonCredentialUnavailable | null = null;
-  one.pending = post(base, "/api/token/refresh/", { refresh: spent }).then(
+  one.pending = post(base, "/api/token/refresh/", { refresh: spent }, "your sign-in").then(
     (answer) => {
       const tokens = answer.status === 200 ? tokensOf(answer, spent) : null;
       if (!attached()) {

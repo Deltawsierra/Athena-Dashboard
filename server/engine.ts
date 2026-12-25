@@ -20,6 +20,7 @@ import https from "https";
 import type { LookupFunction } from "net";
 import * as settings from "./settings";
 import * as dnsCache from "./dns-cache";
+import { sameAddress } from "./same-address";
 import { MAX_ANSWER_BYTES, bodyOfMessage, tooLargeWords, type AnswerBody } from "./answer-body";
 import { readAcceptance, saysNothing, saysNotInForce, type StopAcceptance } from "@shared/stop-acceptance";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
@@ -632,13 +633,14 @@ export function primeNow(): Promise<void> {
   return host ? dnsCache.prime(host) : Promise.resolve();
 }
 
-function headers(): Record<string, string> {
+/** What every request to the engine carries; `withKey`: the operator key among it, as at the engine's own address (call). */
+function headers(withKey: boolean): Record<string, string> {
   const key = settings.get("engineKey");
   const out: Record<string, string> = { "Content-Type": "application/json" };
   // The engine's operator routes want this; the scan route wants it too. An
   // unset key is not an error here -- the engine will say so itself, and its
   // refusal is more accurate than a guess made from this side.
-  if (key) out["X-API-Key"] = key;
+  if (key && withKey) out["X-API-Key"] = key;
   return out;
 }
 
@@ -659,6 +661,11 @@ type CallInit = { method?: string; body?: string; headers?: Record<string, strin
  * redirect): 307 and 308 with the same method and body; 301 and 302 as a GET
  * when the request was a POST, and 303 always as a GET (HEAD stays HEAD),
  * without a body; to http or https only, and at most MAX_REDIRECTS times.
+ *
+ * To another address than the engine's own (server/same-address.ts) the request
+ * goes without the operator key, which fetch sent on: the key was given to the
+ * address configured, not to whatever that one points at. One refused there for
+ * want of it is said to be that (EngineRefused), a Stop's among them.
  *
  * `written`, when given, is called once a request of this call has been
  * written whole to its connection (the request's `finish`): from then on its
@@ -683,15 +690,17 @@ function call(path: string, init?: CallInit, timeoutMs: number = engineTimeouts.
   return (async () => {
     let method = init?.method ?? "GET";
     let payload = init?.body;
+    /** The other address this was sent on to without the key, once it was. */
+    let withoutKeyAt: string | null = null;
     for (let hops = 0; ; hops += 1) {
       let answer: EngineAnswer;
       try {
-        answer = await send(url, method, payload, deadline, true, init?.headers, written);
+        answer = await send(url, method, payload, deadline, true, withoutKeyAt === null, init?.headers, written);
       } catch (cause) {
         if (cause instanceof StaleConnection && resendable(method, url.pathname)) {
           // Reset on a kept connection before any answer: sent once more, on a new one.
           try {
-            answer = await send(url, method, payload, deadline, false, init?.headers, written);
+            answer = await send(url, method, payload, deadline, false, withoutKeyAt === null, init?.headers, written);
           } catch (again) {
             throw failure(again, base, timedOut);
           }
@@ -700,7 +709,17 @@ function call(path: string, init?: CallInit, timeoutMs: number = engineTimeouts.
         }
       }
       const location = answer.redirect;
-      if (location === null) return answer;
+      if (location === null) {
+        if (withoutKeyAt !== null && (answer.status === 401 || answer.status === 403) && settings.get("engineKey")) {
+          answer.release();
+          throw new EngineRefused(
+            `the engine at ${base} sent this on to another address, ${withoutKeyAt}, where the operator key is not sent, and it was ` +
+              `refused there (${answer.status}); ${SET_ITS_OWN_ADDRESS}`,
+            answer.status,
+          );
+        }
+        return answer;
+      }
       answer.release();
       let next: URL;
       try {
@@ -718,9 +737,23 @@ function call(path: string, init?: CallInit, timeoutMs: number = engineTimeouts.
         method = "GET";
         payload = undefined;
       }
+      if (withoutKeyAt !== null || !sameAddress(url, next)) {
+        withoutKeyAt = next.origin;
+        sentOnWithoutTheKey(base, next.origin);
+      }
       url = next;
     }
   })();
+}
+
+const SET_ITS_OWN_ADDRESS = "set the engine's address to the one it answers at itself";
+
+let lastSentOn = "";
+/** Say in the log that the engine sends its callers on to another address, once for each it names. */
+function sentOnWithoutTheKey(base: string, to: string): void {
+  if (!settings.get("engineKey") || lastSentOn === `${base} ${to}`) return;
+  lastSentOn = `${base} ${to}`;
+  console.warn(`[engine] the engine at ${base} sends its callers on to another address, ${to}: requests go there without the operator key, and may be refused, a stop's among them; ${SET_ITS_OWN_ADDRESS}`);
 }
 
 /** A request on a kept connection was reset before any answer (STALE_CONNECTION): the caller sends it once more. */
@@ -758,15 +791,15 @@ const TIMED_OUT = Symbol("timed out");
  * and cert validation are untouched.
  */
 function send(
-  url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean,
+  url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean, withKey: boolean,
   extra?: Record<string, string>, written?: () => void,
 ): Promise<EngineAnswer> {
   return dnsCache.byHeldAddress(url, (lookup, connectWithinMs) =>
-    sendOnce(url, method, payload, deadline, mayReuse, extra, written, lookup, connectWithinMs));
+    sendOnce(url, method, payload, deadline, mayReuse, withKey, extra, written, lookup, connectWithinMs));
 }
 
 function sendOnce(
-  url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean,
+  url: URL, method: string, payload: string | undefined, deadline: number, mayReuse: boolean, withKey: boolean,
   extra: Record<string, string> | undefined, written: (() => void) | undefined, lookup: LookupFunction, connectWithinMs?: number,
 ): Promise<EngineAnswer> {
   const secure = url.protocol === "https:";
@@ -776,7 +809,7 @@ function sendOnce(
       method,
       headers: {
         ...extra,
-        ...headers(),
+        ...headers(withKey),
         ...(payload !== undefined ? { "Content-Length": Buffer.byteLength(payload) } : {}),
       },
       agent: mayReuse ? (secure ? agents.https : agents.http) : false,

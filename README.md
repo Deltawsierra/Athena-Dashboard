@@ -119,6 +119,27 @@ worker ("Timeout calling onTaskUpdate") with every test passed. The lock holds 2
 which guards against the re-entry; `tests/a-state-pseudo-class-is-matched-without-re-entering-the-matcher.test.tsx`
 fails if it returns.
 
+The server never waits for what it writes to its output, and no output can end
+it. A terminal held with Ctrl-S, a pipe nobody reads, a log file on a full disk or
+a reader that has ended costs lines, never a request or a stop: 256 KiB of each
+stream is kept, what does not fit is dropped, and `[output] N lines were not
+written here` says how many once there is room (`server/output.ts`). A stream that
+is held keeps one thread of the pool, so leave `UV_THREADPOOL_SIZE` well above 2 if
+you set it (this server's own is 16). The desktop app runs the server in its own
+process, so the same holds of what it was started with.
+
+A full disk keeps nobody from a Stop. When the database takes no more writes, the
+server goes on: accounts are read and passwords checked as ever, sessions are in
+memory, and every Stop, pause and kill switch is sent. Nothing else is kept: the
+log says `[store] Nothing is being saved` and why, every page and the sign-in page
+say the same, and `GET /health` answers `{"status":"degraded","store":{...}}`. It
+still answers 200, because a server started again for it would lose the sessions
+and a kill switch engaged since. A server started on a full disk opens the database
+for itself alone, which needs no file beside it, and as usual again within about ten
+seconds of there being room. Where the accounts cannot be read at all, nobody signs
+in, and the answer names what still stops without the console: the `mythos-failsafe`
+CLI, and the engine's own key.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |
@@ -305,9 +326,10 @@ interval, until an answer says the deployment is paused, the backend refuses it,
 or a person lifts it (`server/owed-pauses.ts`). The press is answered 503 with
 `reason: "pause_owed"`, never as paused; every page says "Not paused yet, sending
 again" with how often it was sent and since when
-(`GET /api/assurance/owed-pauses`). It is kept in memory: a server that is
-stopped sends it no more, and the press stays in the activity log as
-`pause_owed` with no `pause_in_force` after it.
+(`GET /api/assurance/owed-pauses`). It is kept in the store (`owed_pauses`), so a
+server that restarts goes on sending it, as the press it was: one `pause_owed` row
+in the activity log, and one for what became of it. No press and no send waits for
+the store.
 
 Tests: `tests/a-stop-presents-the-service-token-and-waits-on-no-sign-in.test.ts`
 (a pause, a stand-down, a pause's signature and a deployment pause each reach

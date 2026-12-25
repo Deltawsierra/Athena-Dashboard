@@ -4,6 +4,8 @@ import { Readable } from "node:stream";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { storage } from "./storage-unified";
 import { openReport } from "./db-report";
+import { storeHealth, whyTheStoreFailed } from "./store-health";
+import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
@@ -3507,11 +3509,22 @@ export function registerRoutes(app: Express): void {
     next();
   });
 
+  // Asks nothing of the store and needs no session: how the store answered the calls it was sent (store-health.ts).
+  // Always 200 while this server answers: started again for a full disk, it would lose the sessions and the kill
+  // switch's flag it holds in memory.
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+    const store = storeHealth();
+    res.json(store === null ? { status: "ok" } : { status: "degraded", store });
   });
 
   // ==== AUTHENTICATION (public) ====
+  /** Record that an account signed in or out, in the background: a line that cannot be written is said in the log, and refuses nobody. */
+  const logSession = (action: "login" | "logout", who: { userId: string; ipAddress: string | null }): void => {
+    const written = (async () => storage.createActivityLog({ action, entityType: "user", entityId: who.userId, details: null, ...who }))();
+    written.catch((cause: unknown) => {
+      console.error(`[auth] the ${action} of account ${who.userId} could not be recorded (it went on): ${cause instanceof Error ? cause.message : String(cause)}`);
+    });
+  };
   app.post(
     "/api/auth/login",
     asyncHandler(async (req, res) => {
@@ -3546,6 +3559,14 @@ export function registerRoutes(app: Express): void {
         // An account that may not sign in counts as a wrong password whatever was
         // sent: a count that told the two apart would say which password was right.
         ended = user?.isActive ? "right" : "wrong";
+      } catch (cause) {
+        // SAFETY: with its accounts unread nobody is signed in, whatever was sent; and nobody signed in means no Stop
+        // from this console, so the answer says what stops without it.
+        const why = whyTheStoreFailed(cause);
+        if (why === null) throw cause;
+        console.error(`[auth] a sign-in was refused: the accounts could not be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+        res.status(503).json({ message: `This server cannot read its accounts, so nobody can sign in: ${why}. ${STOPS_WITHOUT_THIS_CONSOLE}` });
+        return;
       } finally {
         check.end(ended);
       }
@@ -3602,14 +3623,9 @@ export function registerRoutes(app: Express): void {
       // from the kill switch or a Stop (server/person-credential.ts).
       void signInPerson(req.sessionID, user.username, parsed.data.password);
 
-      await storage.createActivityLog({
-        action: "login",
-        entityType: "user",
-        entityId: user.id,
-        userId: user.id,
-        ipAddress: req.ip ?? null,
-        details: null,
-      });
+      // SAFETY: a record of the sign-in, not a condition of it. Waited for, its failure on a full disk refused the
+      // sign-in, and with it every Stop, pause and kill switch of whoever was signing in.
+      logSession("login", { userId: user.id, ipAddress: req.ip ?? null });
 
       res.json({ user: publicUser(user) });
     }),
@@ -3623,11 +3639,7 @@ export function registerRoutes(app: Express): void {
         await destroySession(req);
       }
       res.clearCookie("athena.sid");
-      if (who.userId) {
-        await storage.createActivityLog({
-          action: "logout", entityType: "user", entityId: who.userId, details: null, ...who,
-        });
-      }
+      if (who.userId) logSession("logout", { ...who, userId: who.userId });
       res.json({ success: true });
     }),
   );
@@ -7580,6 +7592,7 @@ export function registerRoutes(app: Express): void {
 
   /** The pauses the backend could not save yet, each sent again until an answer says it is in force. */
   const owedPauses = new OwedPauses({
+    store: storage,
     send: (deploymentUuid) => assurance.recomputeDecision(deploymentUuid, true),
     ended: (view, who) => {
       // A lift is logged by its own request.
@@ -7587,6 +7600,9 @@ export function registerRoutes(app: Express): void {
       void recordPause(view.state === "paused" ? "pause_in_force" : view.state === "refused" ? "pause_refused" : "pause_not_in_force", view, who);
     },
   });
+  app.locals.owedPauses = owedPauses;
+  // Those a console before this one was asked for, or another on this store: read in the background, and sent on.
+  owedPauses.resume();
 
   // From memory: how each stands now, for every page of the console. It waits on nothing.
   app.get("/api/assurance/owed-pauses", (_req, res) => {
@@ -7623,13 +7639,16 @@ export function registerRoutes(app: Express): void {
       // may not recompute it), verbatim, so the operator sees why.
       return void res.status(result.status).json({ error: result.detail });
     }
-    await storage.createActivityLog({
+    const logged = storage.createActivityLog({
       action: "recomputed",
       entityType: "assurance_deployment",
       entityId: req.params.uuid,
       details: { decision: result.decision, paused: paused ?? null, ...(reason !== undefined ? { reason } : {}) },
-      ...actor(req),
+      ...who,
     });
+    // SAFETY: a pause is in force already; whoever pressed it is told so whatever the store does with the record.
+    if (paused === true) logged.catch((cause) => console.error(logLine(`[pause] the pause of deployment ${req.params.uuid} could not be logged: ${causeOf(cause)}`)));
+    else await logged;
     res.json({ decision: result.decision, decisionLabel: result.decisionLabel });
   }));
 

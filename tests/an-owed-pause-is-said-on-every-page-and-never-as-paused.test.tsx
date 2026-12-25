@@ -17,7 +17,9 @@ import { OWED_TIMING, _resetOwedPausesForTests } from "@/lib/owedPauses";
  */
 
 const DEP = "11111111-2222-4333-8444-555555555555";
-const FIRST = "2026-12-25T10:20:03.000Z";
+// Pressed today, whenever this runs; and a day it was not.
+const FIRST = new Date().toISOString();
+const DAYS_AGO = "2026-01-02T10:20:03.000Z";
 const at = (iso: string) => new Date(iso).toLocaleTimeString();
 const pause = (over: Record<string, unknown> = {}) => ({
   deploymentUuid: DEP, state: "owed", firstPressedAt: FIRST, presses: 1, timesSent: 4, lastSentAt: FIRST,
@@ -66,6 +68,12 @@ describe("a pause that is owed", () => {
     await waitFor(() => expect(said()).toContain("Edge gateway"));
     says(pause({ timesSent: 5 }));
     await waitFor(() => expect(said()).toContain(`Sent 5 times since ${at(FIRST)}.`));
+  });
+
+  it("pressed on another day, as one a console before this was asked for may be, says the day too", async () => {
+    says(pause({ firstPressedAt: DAYS_AGO }));
+    open("/dashboard");
+    await waitFor(() => expect(said()).toContain(`since ${new Date(DAYS_AGO).toLocaleString()}.`));
   });
 
   it("is said to be paused only once an answer said so, and then only for a while", async () => {
