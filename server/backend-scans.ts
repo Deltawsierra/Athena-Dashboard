@@ -18,10 +18,12 @@
  *     the backend's own judgement (safety/stops.py: an engagement moved off
  *     running), so it presents the service token too.
  *
- * Every call is bounded: the control plane's TIMEOUT_MS, except a launch,
- * which may take `launchTimeouts.launchMs` -- the backend resolves the target,
- * runs its preflight against the engine and sends the launch inside that one
- * call. A launch is not a stop path.
+ * Every call's wait for an answer is bounded: the control plane's TIMEOUT_MS,
+ * except a launch, which may wait `launchTimeouts.launchMs` -- the backend
+ * resolves the target, runs its preflight against the engine and sends the
+ * launch inside that one call. The bound ends when the answer's headers are in
+ * (server/control-plane.ts call); a body read here, as text or as JSON, is read
+ * to MAX_BODY characters and let go (textWithin). A launch is not a stop path.
  *
  * Every answer is read by its own field, never guessed from a shape
  * (shared/idempotency.ts, the PR-A contract): a 202 is `status: "pending"`
@@ -46,10 +48,10 @@ import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { coverageOf } from "@shared/scan-coverage";
 import type { RetestCheckView } from "@shared/backend-record";
 
-/** How long a launch may take, headers and body. Tests shorten it. Not a stop path. */
+/** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
 export const launchTimeouts = { launchMs: 25_000 };
 
-/** The most of an answer body read as text (a refusal, a record) that is quoted or parsed. */
+/** The most of an answer body, in characters, that is read (a refusal, a record). What follows it is let go unread. */
 const MAX_BODY = 4 * 1024 * 1024;
 
 /** The backend's role words (athena-backend accounts/models.py CustomUser.Roles). */
@@ -71,11 +73,25 @@ function numberOf(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
-/** The answer's body, as text, bounded; "" when it cannot be read. */
+/**
+ * The answer's body, as text, bounded; "" when it cannot be read. Read a piece
+ * at a time and let go at MAX_BODY: reading it whole and cutting it after held
+ * all of it in memory first, however long it was.
+ */
 async function textWithin(response: Response): Promise<string> {
   try {
-    const text = await response.text();
-    return text.length > MAX_BODY ? text.slice(0, MAX_BODY) : text;
+    // Throws, and so reads "", for a body already read.
+    const reader = response.body?.getReader();
+    if (reader === undefined) return "";
+    const decoder = new TextDecoder();
+    let text = "";
+    while (text.length < MAX_BODY) {
+      const next = await reader.read();
+      if (next.done) return (text + decoder.decode()).slice(0, MAX_BODY);
+      text += decoder.decode(next.value, { stream: true });
+    }
+    void reader.cancel().catch(() => undefined);
+    return text.slice(0, MAX_BODY);
   } catch {
     return "";
   }
@@ -145,7 +161,8 @@ export interface BackendPerson {
 /**
  * Who the backend says the signed-in person is, and their role there
  * (`GET /api/accounts/users/me/`, athena-backend accounts/views.py `me`).
- * This is what grounds the admin-only launcher (decision 3).
+ * This is what grounds the admin-only launcher (decision 3). A role word that is
+ * not one of BACKEND_ROLES reads null, never as a role.
  */
 export async function whoAmI(): Promise<BackendPerson> {
   const response = await call("/api/accounts/users/me/");
@@ -157,13 +174,20 @@ export async function whoAmI(): Promise<BackendPerson> {
     id: typeof object.id === "number" || typeof object.id === "string" ? object.id : null,
     username: textOf(object.username),
     email: textOf(object.email),
-    role: role !== null && (BACKEND_ROLES as readonly string[]).includes(role) ? role : role,
+    role: role !== null && (BACKEND_ROLES as readonly string[]).includes(role) ? role : null,
   };
 }
 
-/** A refusal of a read or a write that is not a launch, in the control plane's terms (as server/assurance.ts reads one). */
-async function refused(response: Response, what: string): Promise<ControlPlaneUnavailable> {
-  const { object, text } = await jsonObject(response);
+/**
+ * A refusal of a read or a write that is not a launch, in the control plane's
+ * terms (as server/assurance.ts reads one). `read`: its body, when the caller
+ * has read it already. A body is read once: asked for again it is empty, and the
+ * backend's own words were lost.
+ */
+async function refused(
+  response: Response, what: string, read?: Awaited<ReturnType<typeof jsonObject>>,
+): Promise<ControlPlaneUnavailable> {
+  const { object, text } = read ?? await jsonObject(response);
   const words = refusalWords(object, text);
   const message = `Athena-Backend answered ${response.status} to ${what}: ${words}`;
   if (response.status === 403 || response.status === 404) return new ControlPlaneRefused(message, response.status);
@@ -637,8 +661,8 @@ function nextPathOf(page: Record<string, unknown>): string | null {
  * Every scan the backend lists for the person, following each page's `next`
  * (DRF pagination) up to MAX_LIST_PAGES: a list read WHOLE, or refused -- never
  * a first page read as the whole, and never an unreadable list read as an empty
- * one. Bounded: the control plane's TIMEOUT_MS per page and, when served under
- * the read deadline (server/read-deadline.ts), cancelled with it. A read, on no
+ * one. Bounded: the control plane's TIMEOUT_MS for each page to begin and, when served
+ * under the read deadline (server/read-deadline.ts), cancelled with it. A read, on no
  * stop's path. `listScans` (above) stays the first-page read the launch route
  * adopts a lost answer from.
  */
@@ -708,7 +732,7 @@ export async function collectScan(uuid: string): Promise<CollectAnswer> {
     return { answer: "collected", record };
   }
   if (response.status === 409) return { answer: "conflict", detail: refusalWords(object, text) };
-  if (response.status === 403 || response.status === 404 || response.status === 401) throw await refused(response, `collecting scan ${uuid}`);
+  if (response.status === 403 || response.status === 404 || response.status === 401) throw await refused(response, `collecting scan ${uuid}`, { object, text });
   return { answer: "unavailable", status: response.status, detail: refusalWords(object, text) };
 }
 
@@ -761,8 +785,8 @@ export type RetestCheckCollectAnswer =
  * (`POST /api/assurance/findings/<uuid>/retest-checks/collect/`, athena-backend
  * #189). The body names the retest run (`run_id`) and the scan run the retested
  * twin was listed under (`twin_run_id`); the backend reads the engine itself,
- * with its own key, and decides identity itself. Bounded by the control plane's
- * TIMEOUT_MS. Reads, and writes nothing here. A 401 is the person's sign-in
+ * with its own key, and decides identity itself. Its wait for an answer is bounded by the
+ * control plane's TIMEOUT_MS. Reads, and writes nothing here. A 401 is the person's sign-in
  * (ControlPlaneSignInRequired); a 403 the backend's refusal of this person
  * (ControlPlaneRefused); every other answer is returned as what it said.
  *
@@ -800,7 +824,7 @@ export async function collectRetestCheck(findingUuid: string, body: { runId: str
       : refusalWords(object, text);
     return { answer: "not_in_record", status: response.status, detail, candidates };
   }
-  if (response.status === 401 || response.status === 403) throw await refused(response, `recording retest check ${body.runId}`);
+  if (response.status === 401 || response.status === 403) throw await refused(response, `recording retest check ${body.runId}`, { object, text });
   return { answer: "unavailable", status: response.status, detail: refusalWords(object, text) };
 }
 

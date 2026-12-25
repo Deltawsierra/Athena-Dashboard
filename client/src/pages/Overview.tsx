@@ -84,6 +84,7 @@ import { cn } from "@/lib/utils";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import { notKnownToEngine } from "@/lib/engineRuns";
 import Rate from "@/components/Rate";
+import { useSomeUnread } from "@/lib/unreadableReads";
 import type { RateCounts } from "@/lib/rate";
 import { notKnownCount } from "@/lib/notKnownCopy";
 import { untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
@@ -265,6 +266,8 @@ function useLiveOverview(): OverviewModel {
   const sites = loaded(useQuery<ApiSite[]>({ queryKey: ["/api/sites"] }));
   const tests = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"] }));
   const deployments = loaded(useQuery<ApiDeployment[]>({ queryKey: ["/api/assurance/deployments"] }));
+  // A deployment that could not be read is in neither figure drawn from the list: each says so.
+  const uncounted = useSomeUnread(["/api/assurance/deployments"]) ? " · some deployments could not be read, and are not counted" : "";
   // Every client's findings, counted once on the server. It answers for every
   // client or errors -- a total over whichever clients happened to read cleanly
   // would be wrong and look right -- so there is no partial total to guard
@@ -312,7 +315,7 @@ function useLiveOverview(): OverviewModel {
       value: figure(deployments, (list) => list.filter((d) => d.decision !== null).length),
       sublabel:
         deployments.state === "ready"
-          ? `of ${plural(deployments.data.length, "deployment")} · ${deployments.data.filter((d) => d.decision === "ready").length} ready`
+          ? `of ${plural(deployments.data.length, "deployment")} · ${deployments.data.filter((d) => d.decision === "ready").length} ready${uncounted}`
           : deployments.state === "error" ? "Assurance control plane not reachable" : "Deployments with a decision",
       icon: CheckCircle2,
     },
@@ -336,7 +339,7 @@ function useLiveOverview(): OverviewModel {
     return {
       key: "backend-findings", label: BACKEND_FINDINGS_LABEL,
       value: counted ? deployments.data.reduce((sum, one) => sum + (one.findingCount as number), 0) : "—",
-      sublabel: counted ? backendFindingsSublabel(deployments.data.length) : BACKEND_FINDINGS_COUNT_UNREAD,
+      sublabel: (counted ? backendFindingsSublabel(deployments.data.length) : BACKEND_FINDINGS_COUNT_UNREAD) + uncounted,
       icon: ClipboardList,
     };
   })();

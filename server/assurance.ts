@@ -158,6 +158,8 @@ export interface AssuranceFinding {
    * this server cannot read as an object. Either is "not said", never a state.
    */
   repair?: FindingRepair | null;
+  /** How many rows of `evidence` and of `retestChecks` could not be read, by the list's name; absent when every one was. */
+  unreadable?: UnreadableRows;
 }
 
 /** The closure standings the backend serves, closed. Anything else reads "unknown". */
@@ -1551,6 +1553,7 @@ function evidence(raw: Record<string, unknown>): AssuranceEvidence {
 }
 
 function finding(raw: Record<string, unknown>): AssuranceFinding {
+  const unreadable: UnreadableRows = {};
   return {
     uuid: str(raw.uuid),
     deploymentUuid: strOrNull(raw.deployment_uuid),
@@ -1568,9 +1571,7 @@ function finding(raw: Record<string, unknown>): AssuranceFinding {
     location: str(raw.location),
     retestRequired: bool(raw.retest_required),
     evidenceClass: str(raw.evidence_class),
-    evidence: Array.isArray(raw.evidence)
-      ? (raw.evidence as Record<string, unknown>[]).map(evidence)
-      : [],
+    evidence: rowsOf(raw.evidence, unreadable, "evidence").map(evidence),
     assetUuid: strOrNull(raw.asset_uuid),
     assetName: strOrNull(raw.asset_name),
     changeStatus: str(raw.change_status),
@@ -1585,11 +1586,10 @@ function finding(raw: Record<string, unknown>): AssuranceFinding {
     closure: closure(raw.closure),
     scanUuid: strOrNull(raw.scan_uuid),
     engineRunId: runIdFrom(raw.engine_run_id),
-    retestChecks: Array.isArray(raw.retest_checks)
-      ? raw.retest_checks.map(readRetestCheck).filter((one): one is RetestCheckView => one !== null)
-      : [],
+    retestChecks: readEach(raw.retest_checks, unreadable, "retestChecks", readRetestCheck),
     // Additive, and only where served: a finding from an older backend keeps the shape it had.
     ...(Object.hasOwn(raw, "repair") ? { repair: findingRepair(raw.repair) } : {}),
+    ...withUnreadable(unreadable),
   };
 }
 
@@ -2658,6 +2658,7 @@ function provider(raw: Record<string, unknown>): AssuranceProvider {
     raw.profile && typeof raw.profile === "object" && !Array.isArray(raw.profile)
       ? (raw.profile as Record<string, unknown>)
       : {};
+  const unreadable: UnreadableRows = {};
   return {
     uuid: str(raw.uuid),
     name: str(raw.name),
@@ -2666,23 +2667,48 @@ function provider(raw: Record<string, unknown>): AssuranceProvider {
     region: str(raw.region),
     notes: str(raw.notes),
     evidenceClass: str(raw.evidence_class),
-    assertions: Array.isArray(raw.assertions)
-      ? (raw.assertions as Record<string, unknown>[]).map(assertion)
-      : [],
+    assertions: rowsOf(raw.assertions, unreadable, "assertions").map(assertion),
     profile: {
       declaredFields: num(rawProfile.declared_fields, 0),
       weakestEvidence: strOrNull(rawProfile.weakest_evidence),
     },
+    ...withUnreadable(unreadable),
   };
 }
 
-/** DRF list endpoints answer either a bare array or a paginated `{results}`. */
-function rows(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) return payload as Record<string, unknown>[];
-  if (payload && typeof payload === "object" && Array.isArray((payload as Record<string, unknown>).results)) {
-    return (payload as { results: Record<string, unknown>[] }).results;
+/** DRF list endpoints answer either a bare array or a paginated `{results}`; null for a body that is neither. */
+function listServed(payload: unknown): unknown[] | null {
+  if (Array.isArray(payload)) return payload;
+  const results = payload && typeof payload === "object" ? (payload as Record<string, unknown>).results : undefined;
+  return Array.isArray(results) ? results : null;
+}
+
+/**
+ * A list this server answers as a bare array: the rows that could be read, and
+ * how many could not, by the list's name. The route sends the count in a header
+ * (shared/unreadable-rows.ts UNREADABLE_ROWS_HEADER), so the body stays the
+ * array it always was.
+ */
+export interface ListRead<T> {
+  rows: T[];
+  unreadable: UnreadableRows;
+}
+
+/** A list's rows, each read by `map`, and those that could not be counted under `list`. A body that is not a list is said to be one that could not be read. */
+function listRead<T>(served: unknown[] | null, list: string, map: (raw: Record<string, unknown>) => T): ListRead<T> {
+  const unreadable: UnreadableRows = served === null ? { [list]: NOT_A_LIST } : {};
+  return { rows: rowsOf(served, unreadable, list).map(map), unreadable };
+}
+
+/** The rows of a list inside a row, each read by `read`; one that is no record, or that `read` cannot read (null), is counted under `list`. */
+function readEach<T>(served: unknown, unreadable: UnreadableRows, list: string, read: (raw: Record<string, unknown>) => T | null): T[] {
+  const got: T[] = [];
+  for (const raw of rowsOf(served, unreadable, list)) {
+    const one = read(raw);
+    if (one !== null) got.push(one);
+    else unreadable[list] = Number(unreadable[list] ?? 0) + 1;
   }
-  return [];
+  return got;
 }
 
 function queryString(params: Record<string, string | undefined>): string {
@@ -2760,7 +2786,9 @@ function wholeRowsOf(list: unknown[], firstPath: string): void {
  * or `{count, next, previous, results}` (PageNumberPagination, PAGE_SIZE=50). We
  * follow the `next` link until it is exhausted so nothing past the first page is
  * silently dropped; query filters ride along because DRF echoes them into `next`.
- * A non-ok answer on any page is unavailability, per the existing contract.
+ * A non-ok answer on any page is unavailability, per the existing contract. Rows
+ * are handed on unread (listRead reads them); a page that is not a list is told
+ * to `notAList`, so what was read is never taken for the whole of it.
  *
  * `whole` is for a list a reader takes as the whole set, where an empty list
  * means "none" and not "none we could read". Then each page must be one a DRF
@@ -2773,7 +2801,7 @@ function wholeRowsOf(list: unknown[], firstPath: string): void {
  */
 async function pagedRows(
   firstPath: string,
-  { whole = false }: { whole?: boolean } = {},
+  { whole = false, notAList }: { whole?: boolean; notAList?: () => void } = {},
 ): Promise<Record<string, unknown>[]> {
   const collected: Record<string, unknown>[] = [];
   // The number of rows the first page of a whole read says the list holds, if it says.
@@ -2784,7 +2812,7 @@ async function pagedRows(
     if (!response.ok) {
       throw await refusedRead(response);
     }
-    const payload = whole ? await response.json().catch(() => null) : await response.json();
+    const payload = await response.json().catch(() => null);
     // A bare array is not paginated: as the first answer it is the complete one.
     // Behind a page's `next` link it is neither that list's next page nor, beside
     // the rows already read, provably the whole of it: a whole read cannot use it.
@@ -2819,7 +2847,9 @@ async function pagedRows(
       }
       if (page === 0 && typeof pageOf.count === "number") counted = pageOf.count;
     }
-    collected.push(...rows(payload));
+    const served = listServed(payload);
+    if (served === null) notAList?.();
+    else collected.push(...(served as Record<string, unknown>[]));
     path = nextPath(payload);
   }
   if (whole && path !== null) {
@@ -2834,6 +2864,14 @@ async function pagedRows(
     );
   }
   return collected;
+}
+
+/** Every page of a bare list, read by `map`, with the rows that could not be read counted under `list`. */
+async function pagedList<T>(path: string, list: string, map: (raw: Record<string, unknown>) => T): Promise<ListRead<T>> {
+  let whole = true;
+  const served = await pagedRows(path, { notAList: () => { whole = false; } });
+  const read = listRead(served, list, map);
+  return whole ? read : { rows: read.rows, unreadable: { [list]: NOT_A_LIST } };
 }
 
 // ==== Phase 3 + 2.5 assessment mappers ====
@@ -3394,8 +3432,8 @@ export async function status(): Promise<AssuranceStatus> {
   }
 }
 
-export async function listDeployments(): Promise<AssuranceDeployment[]> {
-  return (await pagedRows("/api/assurance/deployments/")).map(deployment);
+export async function listDeployments(): Promise<ListRead<AssuranceDeployment>> {
+  return pagedList("/api/assurance/deployments/", "deployments", deployment);
 }
 
 /**
@@ -3649,35 +3687,35 @@ export async function remediation(uuid: string): Promise<AssuranceRemediation> {
 
 export async function listFindings(
   opts: { deployment?: string; severity?: string; status?: string } = {},
-): Promise<AssuranceFinding[]> {
+): Promise<ListRead<AssuranceFinding>> {
   const query = queryString({
     deployment: opts.deployment,
     severity: opts.severity,
     status: opts.status,
   });
-  return (await pagedRows(`/api/assurance/findings/${query}`)).map(finding);
+  return pagedList(`/api/assurance/findings/${query}`, "findings", finding);
 }
 
 export async function listUnknowns(
   opts: { deployment?: string; status?: string; impact?: string } = {},
-): Promise<AssuranceUnknown[]> {
+): Promise<ListRead<AssuranceUnknown>> {
   const query = queryString({
     deployment: opts.deployment,
     status: opts.status,
     impact: opts.impact,
   });
-  return (await pagedRows(`/api/assurance/unknowns/${query}`)).map(unknown);
+  return pagedList(`/api/assurance/unknowns/${query}`, "unknowns", unknown);
 }
 
 export async function listAssets(
   opts: { deployment?: string; kind?: string; classification?: string } = {},
-): Promise<AssuranceAsset[]> {
+): Promise<ListRead<AssuranceAsset>> {
   const query = queryString({
     deployment: opts.deployment,
     kind: opts.kind,
     classification: opts.classification,
   });
-  return (await pagedRows(`/api/assurance/assets/${query}`)).map(asset);
+  return pagedList(`/api/assurance/assets/${query}`, "assets", asset);
 }
 
 /**
@@ -3685,8 +3723,8 @@ export async function listAssets(
  * chain and each one's declared assurance profile. It is a global registry, not
  * scoped to a deployment, so it takes no filters.
  */
-export async function listProviders(): Promise<AssuranceProvider[]> {
-  return (await pagedRows("/api/assurance/providers/")).map(provider);
+export async function listProviders(): Promise<ListRead<AssuranceProvider>> {
+  return pagedList("/api/assurance/providers/", "providers", provider);
 }
 
 /**
@@ -4345,27 +4383,27 @@ function claimEvent(raw: Record<string, unknown>): ClaimEvent {
  */
 export async function listClaims(
   opts: { deployment?: string; claimType?: string; status?: string; all?: string } = {},
-): Promise<AssuranceClaim[]> {
+): Promise<ListRead<AssuranceClaim>> {
   const query = queryString({
     deployment: opts.deployment,
     claim_type: opts.claimType,
     status: opts.status,
     all: opts.all,
   });
-  return (await pagedRows(`/api/assurance/claims/${query}`)).map(claim);
+  return pagedList(`/api/assurance/claims/${query}`, "claims", claim);
 }
 
 /**
  * One claim's attributed lifecycle history (SPINE). A read (open); a non-ok
  * answer is genuine unavailability like the other reads.
  */
-export async function claimEvents(uuid: string): Promise<ClaimEvent[]> {
+export async function claimEvents(uuid: string): Promise<ListRead<ClaimEvent>> {
   const response = await call(`/api/assurance/claims/${encodeURIComponent(uuid)}/events/`);
   if (!response.ok) {
     throw await refusedRead(response);
   }
   const payload = await response.json().catch(() => null);
-  return rows(payload).map(claimEvent);
+  return listRead(listServed(payload), "events", claimEvent);
 }
 
 /**
@@ -4412,7 +4450,7 @@ export async function transitionClaim(uuid: string, toStatus: string, note?: str
  * A deployment's CURRENT assurance claims (SPINE Phase 1): only the current
  * version of each claim. A read (open); a non-ok answer is genuine unavailability.
  */
-export async function deploymentClaims(uuid: string): Promise<AssuranceClaim[]> {
+export async function deploymentClaims(uuid: string): Promise<ListRead<AssuranceClaim>> {
   const response = await call(
     `/api/assurance/deployments/${encodeURIComponent(uuid)}/assurance-claims/`,
   );
@@ -4420,7 +4458,7 @@ export async function deploymentClaims(uuid: string): Promise<AssuranceClaim[]> 
     throw await refusedRead(response);
   }
   const payload = await response.json().catch(() => null);
-  return rows(payload).map(claim);
+  return listRead(listServed(payload), "claims", claim);
 }
 
 /**
@@ -5163,14 +5201,14 @@ function retestRequirement(raw: Record<string, unknown>): RetestRequirement {
  */
 export async function listRetestRequirements(
   opts: { deployment?: string; claim?: string; status?: string; all?: string } = {},
-): Promise<RetestRequirement[]> {
+): Promise<ListRead<RetestRequirement>> {
   const query = queryString({
     deployment: opts.deployment,
     claim: opts.claim,
     status: opts.status,
     all: opts.all,
   });
-  return (await pagedRows(`/api/assurance/retest-requirements/${query}`)).map(retestRequirement);
+  return pagedList(`/api/assurance/retest-requirements/${query}`, "retestRequirements", retestRequirement);
 }
 
 /**

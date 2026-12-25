@@ -445,7 +445,7 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
       signal: controller.signal,
     });
   } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
+    const why = dnsCache.whyNotConnected(cause);
     throw new FailsafeUnavailable(`could not reach the failsafe control plane at ${base}: ${why}`);
   } finally {
     clearTimeout(timer);
@@ -483,7 +483,7 @@ async function signIn(base: string): Promise<Tokens> {
       signal: controller.signal,
     });
   } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
+    const why = dnsCache.whyNotConnected(cause);
     throw new FailsafeUnavailable(`could not reach the failsafe control plane at ${base}: ${why}`);
   } finally {
     clearTimeout(timer);
@@ -751,7 +751,7 @@ async function call(path: string, init: CallInit = {}, retryAuth = true, signal?
       signal: controller.signal,
     });
   } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
+    const why = dnsCache.whyNotConnected(cause);
     throw new FailsafeUnavailable(`could not reach the failsafe control plane at ${base}: ${why}`);
   } finally {
     clearTimeout(timer);

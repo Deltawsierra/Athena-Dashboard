@@ -83,6 +83,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
+import UnreadableReads from "@/components/UnreadableReads";
+import { useSomeUnread } from "@/lib/unreadableReads";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
 import RepairStanding from "@/components/RepairStanding";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
@@ -215,6 +217,8 @@ interface Provider {
   kind: string;
   kindLabel: string;
   assertions: Assertion[];
+  /** How many of its assertions could not be read, by the list's name; absent when every one was. */
+  unreadable?: Record<string, number | string>;
   profile: { declaredFields: number; weakestEvidence: string | null };
 }
 interface Unknown {
@@ -1484,8 +1488,9 @@ function ProvidersRegistry({
                   )}
                 </div>
 
+                <UnreadableLists from={p} />
                 {p.assertions.length === 0 ? (
-                  <p className="mt-2 text-[12px] text-muted-foreground">No profile facts recorded.</p>
+                  unreadableIn(p, "assertions") > 0 ? null : <p className="mt-2 text-[12px] text-muted-foreground">No profile facts recorded.</p>
                 ) : (
                   <ul className="mt-2 space-y-1.5">
                     {p.assertions.map((a) =>
@@ -1940,6 +1945,7 @@ function FindingRow({
   const [showRemediation, setShowRemediation] = useState(false);
   return (
     <li className="rounded-lg border border-border/40 bg-surface-0/40 p-3">
+      <UnreadableLists from={f} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] font-medium text-foreground">{f.title}</p>
         <SeverityPill severity={asSeverity(f.severity)} />
@@ -6405,6 +6411,8 @@ export function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
   const { data, isLoading, isError, error } = useQuery<ClaimEvent[]>({
     queryKey: [`/api/assurance/claims/${claimUuid}/events`],
   });
+  const read = [`/api/assurance/claims/${claimUuid}/events`];
+  const someUnread = useSomeUnread(read);
   if (isLoading) {
     return <p className="pl-3 text-[11px] text-muted-foreground">Loading the claim's lifecycle…</p>;
   }
@@ -6416,10 +6424,12 @@ export function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
     );
   }
   if (data.length === 0) {
-    return <p className="pl-3 text-[11px] text-muted-foreground">No lifecycle events recorded yet.</p>;
+    return someUnread ? <UnreadableReads reads={[["lifecycle events", read]]} />
+      : <p className="pl-3 text-[11px] text-muted-foreground">No lifecycle events recorded yet.</p>;
   }
   return (
     <ul className="mt-1.5 space-y-1 border-l border-border/40 pl-3">
+      {someUnread && <li><UnreadableReads reads={[["lifecycle events", read]]} /></li>}
       {data.map((e) => (
         <li key={e.uuid} className="text-[11px] text-muted-foreground">
           <span className="text-foreground">
@@ -6456,6 +6466,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
   } = useQuery<Claim[]>({
     queryKey: [`/api/assurance/deployments/${deploymentUuid}/assurance-claims`],
   });
+  const someClaimsUnread = useSomeUnread([`/api/assurance/deployments/${deploymentUuid}/assurance-claims`]);
   // The deployment's open retest requirements, read once for every claim: a
   // strength is not shown while a retest is due, or while that is not known. This
   // is the query the retest obligations panel makes when it lists open ones only
@@ -6576,8 +6587,9 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
           <span className="font-medium text-foreground">{moveSaidNow.title}.</span> {moveSaidNow.description}
         </p>
       )}
+      <UnreadableReads reads={[["claims", [`/api/assurance/deployments/${deploymentUuid}/assurance-claims`]]]} />
       {data.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">
+        someClaimsUnread ? null : <p className="text-[12px] text-muted-foreground">
           No assurance claims derived yet. {admin ? "Recompute to derive them from the current state." : "An admin recompute derives them from the current state."}
         </p>
       ) : (
@@ -8362,6 +8374,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
   ] as const;
   const registryFailure = registries.find(([, q]) => q.isError);
   const registriesLoading = registries.some(([, q]) => q.data === undefined);
+  const someDeploymentsUnread = useSomeUnread(["/api/assurance/deployments"]);
   // Who a finding's remediation may be assigned to. Only an admin sees the
   // picker, so this is fetched only for an admin; the endpoint returns just an
   // id and username, and the assign write sends the username the backend knows.
@@ -8704,6 +8717,8 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
             </p>
             {ViewToggle}
           </div>
+          {/* A row of a registry that could not be read is under no deployment below: said here, never dropped unsaid. */}
+          <UnreadableReads reads={registries.map(([name]) => [name, [`/api/assurance/${name}`]] as const)} />
 
           {registryFailure ? (
             <GlassCard>
@@ -8720,7 +8735,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
           ) : deployments.length === 0 ? (
             <GlassCard>
               <p className="text-[13px] text-muted-foreground">
-                No deployments recorded yet. A completed scan populates the system of record.
+                {someDeploymentsUnread ? "No deployment could be read." : "No deployments recorded yet. A completed scan populates the system of record."}
               </p>
             </GlassCard>
           ) : view === "graph" ? (

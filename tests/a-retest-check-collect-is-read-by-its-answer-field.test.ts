@@ -442,6 +442,7 @@ describe("the dashboard's client reads each answer by its own field", () => {
     const { ControlPlaneRefused, ControlPlaneSignInRequired } = await import("../server/control-plane");
     expect(refused).toBeInstanceOf(ControlPlaneRefused);
     expect((refused as { status: number }).status).toBe(403);
+    expect((refused as Error).message, "in the backend's own words").not.toMatch(/no detail given/);
 
     backend.seen.length = 0;
     let unsigned: unknown = null;

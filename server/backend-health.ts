@@ -17,8 +17,8 @@
  *   - The read is its own request on its own socket (`agent: false`), with no
  *     credential at all (the backend's health check is AllowAny and takes none),
  *     so it shares no token, no sign-in and no connection with a stop. It resolves
- *     the address through the DNS cache (server/dns-cache.ts), like every
- *     control-plane call.
+ *     the address through the DNS cache (server/dns-cache.ts), as every client
+ *     that sends a stop does for its stops.
  *   - It has ONE total deadline, connect, headers and body together
  *     (`backendHealthTiming.deadlineMs`), and a cap on the body it reads; past
  *     either the request is destroyed.

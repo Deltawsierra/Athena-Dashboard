@@ -25,6 +25,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FileCode2 } from "lucide-react";
+import UnreadableReads from "@/components/UnreadableReads";
 import { ContractStanding } from "./ApprovedWorkflows";
 import { HistoryPageFrame, HistoryPages, OnDemand, answeredFor, type PageSlot } from "./history";
 import { Absent, Chip, Digest, Fact, NotInHand, Section, ToolName, UnreadableRows, When, notAListIn, served, toolKindLabel, TOOL_KINDS, unreadableIn } from "./parts";
@@ -619,11 +620,15 @@ export default function ToolContractsScreen({ deployment }: { deployment: string
   );
   if (assets.state !== "ready") return <NotInHand source={assets} what="the tool registrations" />;
   return (
-    <ToolContractsView
-      assets={assets.data}
-      workflows={workflows.state === "ready" ? workflows.data : null}
-      workflowsError={workflows.state === "error" ? workflows.message : null}
-      deployment={deployment}
-    />
+    <>
+      {/* Any of them may be a tool: none registered is only said of the ones that were read. */}
+      <UnreadableReads reads={[["the deployment's assets", ["/api/assurance/assets", { deployment }]]]} />
+      <ToolContractsView
+        assets={assets.data}
+        workflows={workflows.state === "ready" ? workflows.data : null}
+        workflowsError={workflows.state === "error" ? workflows.message : null}
+        deployment={deployment}
+      />
+    </>
   );
 }

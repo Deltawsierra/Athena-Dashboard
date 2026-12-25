@@ -219,4 +219,49 @@ describe("adding a column to a database that already exists", () => {
     expect(written.detectionAccuracy).toBeNull();
     expect(written.successRate).toBeNull();
   });
+
+  it("keeps every column of the health rows it rebuilds, and the table's index with them", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "athena-health-"));
+    const file = path.join(dir, "athena.db");
+    const handle = new Database(file);
+    // The old constraints beside the columns added since, with values in them:
+    // the rebuild named twelve columns, and the other four came back empty.
+    handle.exec(`
+      CREATE TABLE ai_health_metrics (
+        id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL,
+        cpu_usage INTEGER NOT NULL, memory_usage INTEGER NOT NULL,
+        active_scans INTEGER NOT NULL DEFAULT 0,
+        total_scans_today INTEGER NOT NULL DEFAULT 0,
+        success_rate INTEGER NOT NULL,
+        average_response_time INTEGER NOT NULL,
+        models_loaded TEXT, last_training_date INTEGER,
+        detection_accuracy INTEGER NOT NULL,
+        false_positive_rate INTEGER NOT NULL,
+        guards_checked INTEGER, guards_failing INTEGER,
+        benchmark TEXT, benchmark_unmeasured TEXT
+      );
+      INSERT INTO ai_health_metrics
+        VALUES ('m1', 1000, 24, 41, 2, 9, 98, 220, '["one"]', 900, 94, 3, 40, 1, '{"kept":true}', 'the engine named no holdout');
+    `);
+    const columns = () => (handle.prepare("PRAGMA table_info(ai_health_metrics)").all() as Array<{ name: string }>).map((one) => one.name).sort();
+    const before = handle.prepare("SELECT * FROM ai_health_metrics").all();
+    const named = columns();
+    handle.close();
+
+    process.env.ATHENA_DB_PATH = file;
+    vi.resetModules();
+    const { storage } = await import("../server/storage-sqlite");
+    const kept = await storage.getLatestAIHealthMetric();
+    expect(kept).toMatchObject({ guardsChecked: 40, guardsFailing: 1, benchmark: { kept: true }, benchmarkUnmeasured: "the engine named no holdout" });
+
+    const reopened = new Database(file, { readonly: true });
+    expect(reopened.prepare("SELECT * FROM ai_health_metrics").all()).toEqual(before);
+    const rebuilt = reopened.prepare("PRAGMA table_info(ai_health_metrics)").all() as Array<{ name: string; notnull: number }>;
+    expect(rebuilt.map((one) => one.name).sort()).toEqual(named);
+    expect(rebuilt.find((one) => one.name === "detection_accuracy")?.notnull, "it was rebuilt").toBe(0);
+    // Dropping the old table took its index, which the next open alone put back.
+    const indexes = (reopened.prepare("PRAGMA index_list(ai_health_metrics)").all() as Array<{ name: string }>).map((one) => one.name);
+    expect(indexes).toContain("idx_ai_health_metrics_timestamp");
+    reopened.close();
+  });
 });

@@ -129,9 +129,15 @@ export async function setupVite(app: Express, server: Server) {
   });
 }
 
-export function serveStatic(app: Express) {
-  const distPath = path.resolve(import.meta.dirname, "public");
+/**
+ * Where `npm run build:client` writes the client, read from the build's own
+ * configuration as Vite resolves it, so what production serves is what was
+ * built. (It was server/public, which no build writes: a production start from
+ * source always failed.)
+ */
+export const BUILT_CLIENT = path.resolve(viteConfig.root ?? repo, viteConfig.build?.outDir ?? "dist");
 
+export function serveStatic(app: Express, distPath: string = BUILT_CLIENT) {
   if (!fs.existsSync(distPath)) {
     throw new Error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`,

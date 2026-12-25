@@ -98,6 +98,22 @@ describe("the AI Control page says what the kill switch stopped, and nothing mor
     expect(said).not.toMatch(/accepted all|accepted it/);
   });
 
+  it("a stop the engine has and does not have in force yet is neither accepted nor failed: it is said, and its run may still be going", async () => {
+    mount(SETTINGS);
+    const detail = "the engine has the stop and says it is not in force yet: this engine does not hold the run";
+    engageAnswers({ listed: true, scans: [scan("a", true), { ...scan("b", false, detail), notInForce: true }] });
+    expect((await engage()).textContent).toBe(
+      `Kill switch engaged; 2 running scans were sent a stop, and the engine accepted 1; 1 stop is not in force yet (${detail}), ` +
+      "so that run may still be going.",
+    );
+    cleanup();
+    mount(SETTINGS);
+    engageAnswers({ listed: true, scans: [{ ...scan("b", false, detail), notInForce: true }] });
+    const alone = (await engage()).textContent ?? "";
+    expect(alone).toBe(`Kill switch engaged; 1 running scan was sent a stop, and its stop is not in force yet (${detail}), so that run may still be going.`);
+    expect(alone).not.toMatch(/accepted/);
+  });
+
   it("one scan, one stop", async () => {
     mount(SETTINGS);
     engageAnswers({ listed: true, scans: [scan("a", true)] });

@@ -4,8 +4,10 @@
  *   1. the press: this page sent the stop, and when;
  *   2. the engine's answer, as this server relayed it (lib/stopAnswer.ts), and
  *      when this page received it -- and when this console's server read it,
- *      where the answer says (its `readAt`); the engine's own time of taking
- *      it is not served, and is said not to be;
+ *      where the answer says (its `readAt`) -- and when the engine says it took
+ *      the stop into force, by its own clock, or that it states no time
+ *      (shared/stop-acceptance.ts). That is not when the run ended, and the
+ *      clocks are never set against one another;
  *   3. what the scan last reported, and when that was read: a read from before
  *      the press is said to be from before it.
  *
@@ -19,6 +21,7 @@ import { useCallback, useState } from "react";
 
 import { servedReadTime } from "@/components/ReadingAge";
 import { readStopAnswer, type StopAnswerRead } from "@/lib/stopAnswer";
+import { acceptanceSentence } from "@shared/stop-acceptance";
 
 /** One Stop's press and answer, as this page saw them. */
 export interface StopReportState {
@@ -83,7 +86,11 @@ export default function StopReport({ report, status, readAt, testId }: {
             {"servedAt" in answer && answer.servedAt !== undefined && (
               <span data-testid={testId && `${testId}-served`}>answer read by this console&apos;s server at {clock(answer.servedAt)}; </span>
             )}
-            answer received here at {clock(answer.at)}; the engine&apos;s own time is not served
+            answer received here at {clock(answer.at)}
+            {/* A stop not in force yet has said why it states no time already. */}
+            {"read" in answer && answer.read.engine !== "not-in-force" && (
+              <span data-testid={testId && `${testId}-engine-time`}>{" · "}{acceptanceSentence(answer.read.acceptance, clock)}</span>
+            )}
           </>
         )}
       </dd>

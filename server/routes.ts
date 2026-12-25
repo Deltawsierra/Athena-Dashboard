@@ -29,7 +29,7 @@ import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
-import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, systemOfScan } from "@shared/ai-systems";
+import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
 import { isEngineInternal } from "@shared/engine-internal";
 import {
   ADOPTION_KEYS, BACKEND_RECORD_KEYS, NOT_KNOWN_KEY, NOT_KNOWN_STATUS, backendEngagementIdOf, backendScanIdOf, engineRunIdOf, engineStopIdOf,
@@ -39,8 +39,10 @@ import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailabl
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
-import { UNREADABLE_ROWS_HEADER, unreadableHeaderValue, type UnreadableRows } from "@shared/unreadable-rows";
+import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
+import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
+import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
 import { BAD_CURSOR } from "@shared/observed-effect";
 import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@shared/scope-declaration";
 import { deploymentSummary } from "./summary";
@@ -53,7 +55,7 @@ import type { BackendRecordView, RetestCheckRecordView } from "@shared/backend-r
 import { RetestCheckWatcher, backendStandingOf, type RetestCheckHooks } from "./retest-check-watch";
 import {
   insertClientSchema, insertSiteSchema, createTestSchema,
-  insertDocumentSchema, insertAIHealthMetricSchema,
+  createDocumentSchema, insertAIHealthMetricSchema,
   insertUserSchema, insertAIControlSettingSchema, insertAIChatMessageSchema,
   updateConnectionSettingsSchema,
   insertClassifierSchema, USER_ROLES,
@@ -564,6 +566,8 @@ interface ScanStop {
   unknownRun?: boolean;
   /** With `unknownRun`: no end, the run may still be running (StopOutcome.namedOnly). */
   namedOnly?: boolean;
+  /** The engine has the stop and it is not in force yet (StopOutcome.notInForce). `stopped` is false. */
+  notInForce?: boolean;
   /** Why not, in the engine's or the network's words; empty when stopped. */
   detail: string;
 }
@@ -703,6 +707,15 @@ interface StopOutcome {
    * (UNKNOWN_NAMED_RUN), never "ended or never ran".
    */
   namedOnly?: boolean;
+  /**
+   * The engine has the stop and says it is not in force yet: the process that
+   * answered does not hold the run, and the write that stops it has not
+   * completed. `stopped` is false -- the run may still be running (mayRunAfter)
+   * -- and it is said as exactly that, never as a stop taken or refused.
+   */
+  notInForce?: boolean;
+  /** What the engine said of when it took the stop into force, by its own clock; absent when its answer said nothing of it. */
+  acceptance?: StopAcceptance;
   /** Why not, in the engine's or the network's words; for an ended run, that it had ended; for a stop whose answer's body never arrived, that. */
   detail: string;
 }
@@ -754,11 +767,13 @@ const ANSWER_UNREAD =
 
 /** A stop's outcome from the engine's answer to it. */
 function outcomeOf(outcome: engine.AbortOutcome): StopOutcome {
-  if (outcome.alreadyFinished) return { stopped: false, alreadyFinished: true, detail: ALREADY_FINISHED };
+  const acceptance = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
+  if (outcome.alreadyFinished) return { stopped: false, alreadyFinished: true, detail: ALREADY_FINISHED, ...acceptance };
   if (outcome.unknownRun) return { stopped: false, unknownRun: true, detail: UNKNOWN_RUN };
+  if (outcome.notInForce) return { stopped: false, notInForce: true, detail: notInForceDetail(outcome.notInForce.why), ...acceptance };
   if (!outcome.accepted) return { stopped: false, detail: "the engine did not accept the stop; the scan may still be running" };
-  if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD };
-  return { stopped: true, detail: "" };
+  if (outcome.answerUnread) return { stopped: true, answerUnread: true, detail: ANSWER_UNREAD, ...acceptance };
+  return { stopped: true, detail: "", ...acceptance };
 }
 
 /**
@@ -845,6 +860,8 @@ async function writeStopRecord(
       action: outcome.alreadyFinished ? "abort_not_needed"
         : outcome.unknownRun && outcome.namedOnly ? "abort_named_run_unknown"
         : outcome.unknownRun ? "abort_run_unknown"
+        // Nor is a stop the engine has and does not have in force yet: its run goes on.
+        : outcome.notInForce ? "abort_not_in_force"
         : outcome.answerUnread ? "abort_sent_answer_unread"
           : outcome.stopped ? "aborted" : "abort_failed",
       // Against its test when one records it; against the run when none does.
@@ -854,6 +871,8 @@ async function writeStopRecord(
         runId: run.runId, via,
         ...(run.testId === null ? { target: run.target } : {}),
         ...(outcome.detail ? { detail: outcome.detail } : {}),
+        // When the engine says it took the stop into force, by its own clock, or that it states no time.
+        ...(outcome.acceptance ? { acceptance: outcome.acceptance } : {}),
         ...(note ? { note } : {}),
         ...(namedBy ? { namedBy } : {}),
       },
@@ -924,6 +943,7 @@ async function mirrorStopToBackend(
       : "the scan's deletion on the Athena dashboard, which stops its run first";
   const answered = acceptedStop(outcome) ? "the engine accepted the stop"
     : outcome.answerUnread ? "the engine answered the stop 2xx and the rest of its answer was not read"
+      : outcome.notInForce ? outcome.detail
       : `the engine did not accept the stop (${outcome.detail})`;
   const reason = `${pressed}: ${answered}`;
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
@@ -1019,6 +1039,8 @@ function unreadAnswerStopSentence(runId: string, stop: StopOutcome): string {
           ? `Run ${runId} was sent a stop, and the engine answered "No such scan run": ${UNKNOWN_NAMED_RUN}.`
           : stop.unknownRun
           ? `Run ${runId} was sent a stop, and the engine answered that it does not know this run: it has ended or never ran.`
+          : stop.notInForce
+          ? `Run ${runId} was sent a stop, and ${stop.detail}. It may still be running -- stop it with the kill switch or a failsafe pause.`
           : `Run ${runId} was sent a stop and it did not take (${stop.detail}): it may still be running -- ` +
           "stop it with the kill switch or a failsafe pause.";
 }
@@ -1547,7 +1569,7 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
-        `may still be running and could not be stopped: ${one.detail}.`).join(" ")} ` +
+        `may still be running${one.notInForce ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
@@ -1626,8 +1648,6 @@ function refuseUnforcedDeleteWithoutStop(
   });
   return true;
 }
-const createDocumentSchema = insertDocumentSchema.omit({ createdBy: true, isSample: true });
-
 const updateClientSchema = createClientSchema.partial();
 const updateSiteSchema = createSiteSchema.partial();
 // Derived from the create schemas, so attribution is excluded on update too.
@@ -1824,7 +1844,7 @@ function editOnto(row: Test, edit: Partial<InsertTest>): Partial<InsertTest> {
  */
 const updateAIControlSettingSchema = insertAIControlSettingSchema
   .omit({ overrideMode: true, autoShutdownThreshold: true })
-  .extend({ maxConcurrentTests: z.number().int().min(1).max(1000) })
+  .extend({ maxConcurrentTests: z.number().int().min(MIN_CONCURRENT_TESTS).max(MAX_CONCURRENT_TESTS) })
   .partial();
 
 const UNENFORCED_AI_CONTROL_FIELDS = ["overrideMode", "autoShutdownThreshold"] as const;
@@ -1873,7 +1893,7 @@ const updateUserSchema = z
     email: z.string().email().max(254).nullable(),
     role: z.enum(USER_ROLES),
     isActive: z.boolean(),
-    password: z.string().min(8).max(256),
+    password: z.string().min(MIN_PASSWORD_LENGTH, TOO_SHORT).max(256),
   })
   .partial()
   .strict();
@@ -2301,6 +2321,7 @@ function killSwitchStartSentence(runId: string, stop: StopOutcome): string {
     stop.answerUnread ? "the engine answered its stop 2xx, but the rest of the answer was not read (stop sent, answer unread)."
       : stop.stopped ? "the engine accepted the stop."
         : stop.alreadyFinished ? "the engine answered that it had already ended."
+          : stop.notInForce ? `${stop.detail}. It may still be running -- press the kill switch again, or use a failsafe pause.`
           : `the stop did not take (${stop.detail}): it may still be running -- press the kill switch again, or use a failsafe pause.`);
 }
 
@@ -2428,6 +2449,11 @@ function hasChanges(data: object): boolean {
   return Object.values(data).some((value) => value !== undefined);
 }
 
+/**
+ * The origins besides this server's own whose pages may call the API with a
+ * person's cookies: none. The browser and the desktop window both load the app
+ * from this server (electron-main.cjs), so neither is another origin.
+ */
 const ALLOWED_ORIGINS = new Set<string>([]);
 
 /**
@@ -2435,13 +2461,29 @@ const ALLOWED_ORIGINS = new Set<string>([]);
  *
  * There was none: 200 failed sign-ins in seven seconds all answered 401 and the
  * account still worked afterwards. Failures are counted per address and
- * username; a successful sign-in clears the counter.
+ * username, and per address alone. A successful sign-in clears the first, its
+ * own name's, and never the second: one account whose password is known would
+ * otherwise buy fifty more guesses at every other name, as often as it signed
+ * in. Changing one's own password checks the current one under a counter of its
+ * own.
+ *
+ * A failure is a password that was wrong. Every attempt used to be counted as
+ * one before its password was checked, so ten sign-ins the store could not
+ * answer locked out the right password for a quarter of an hour. The count
+ * cannot simply wait for the check: the hash runs off the loop
+ * (server/password.ts), so many attempts can be mid-check at once, and a burst
+ * would all be let in before the first of them had failed. So each check in
+ * flight holds one of the same places a failure does (passwordChecks), from
+ * before it is awaited until it is answered (beginPasswordCheck): however many
+ * arrive at once, no more are checked than the limit less the failures counted.
  */
 const LOGIN_MAX_FAILURES = 10;
 // Higher than the per-username limit: several people can share one address.
 const LOGIN_MAX_FAILURES_PER_ADDRESS = 50;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const loginFailures = new Map<string, { count: number; first: number }>();
+/** Password checks begun and not answered yet, under the same keys. Holds no more than there are requests in flight. */
+const passwordChecks = new Map<string, number>();
 
 function loginKey(req: Request, username: string): string {
   // Not lowercased. The account lookup is case sensitive, so folding here let
@@ -2455,14 +2497,57 @@ function addressKey(req: Request): string {
   return `addr|${req.ip ?? "unknown"}`;
 }
 
-function loginBlocked(key: string, now: number, limit = LOGIN_MAX_FAILURES): boolean {
+/** A bucket of its own for one's current password, checked to change it: failed sign-ins as a person never keep them from it. */
+function changePasswordKey(req: Request, username: string): string {
+  return `change|${loginKey(req, username)}`;
+}
+
+/** The failures counted under a key in the window; 0 once the window has passed. */
+function failuresCounted(key: string, now: number): number {
   const entry = loginFailures.get(key);
-  if (!entry) return false;
+  if (!entry) return 0;
   if (now - entry.first > LOGIN_WINDOW_MS) {
     loginFailures.delete(key);
-    return false;
+    return 0;
   }
-  return entry.count >= limit;
+  return entry.count;
+}
+
+/**
+ * How a password check ended. "wrong" is counted under every key; "right"
+ * clears the count of a name's own key, and is no failure of any; "not_checked"
+ * -- the store or the hash failed first -- is neither.
+ */
+type SignInCheckEnd = "right" | "wrong" | "not_checked";
+
+/**
+ * Take a place for one password check under every key, or say why there is
+ * none: "failures" when a key's failures have reached its limit, "at_once" when
+ * they reach it only with the checks still in flight. Synchronous, and called
+ * before the check is awaited, so no two attempts take one place. The caller
+ * ends the check it was given exactly once, however the check went.
+ */
+function beginPasswordCheck(
+  places: ReadonlyArray<{ key: string; limit: number; everyName?: true }>, now: number,
+): { refused: "failures" | "at_once" } | { end: (how: SignInCheckEnd) => void } {
+  if (places.some(({ key, limit }) => failuresCounted(key, now) >= limit)) return { refused: "failures" };
+  if (places.some(({ key, limit }) => failuresCounted(key, now) + (passwordChecks.get(key) ?? 0) >= limit)) {
+    return { refused: "at_once" };
+  }
+  for (const { key } of places) passwordChecks.set(key, (passwordChecks.get(key) ?? 0) + 1);
+  return {
+    // The failure is counted in the turn that gives the place back: no attempt finds the place free and the failure uncounted.
+    end: (how) => {
+      for (const { key, everyName } of places) {
+        const others = (passwordChecks.get(key) ?? 1) - 1;
+        if (others > 0) passwordChecks.set(key, others);
+        else passwordChecks.delete(key);
+        if (how === "wrong") recordLoginFailure(key, now);
+        // An address's count holds other names' failures, which one good password says nothing of.
+        else if (how === "right" && !everyName) loginFailures.delete(key);
+      }
+    },
+  };
 }
 
 const LOGIN_MAP_LIMIT = 10_000;
@@ -3383,7 +3468,7 @@ export function registerRoutes(app: Express): void {
     }, retestSlots.pollMs);
     (timer as { unref?: () => void }).unref?.();
   };
-  // Allow the packaged Electron renderer (app://athena) to call the API with cookies.
+  // Another origin's page is told it may call the API only when it is on ALLOWED_ORIGINS, which names none.
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -3420,21 +3505,28 @@ export function registerRoutes(app: Express): void {
       // Per username and per address. Only the first existed, so a flood of
       // distinct usernames from one address never engaged the throttle and
       // each attempt still paid for a key derivation.
-      if (loginBlocked(key, now) || loginBlocked(byAddress, now, LOGIN_MAX_FAILURES_PER_ADDRESS)) {
-        res.status(429).json({ message: "Too many failed sign-in attempts. Try again later." });
+      const check = beginPasswordCheck([
+        { key, limit: LOGIN_MAX_FAILURES }, { key: byAddress, limit: LOGIN_MAX_FAILURES_PER_ADDRESS, everyName: true },
+      ], now);
+      if ("refused" in check) {
+        res.status(429).json({
+          message: check.refused === "failures"
+            ? "Too many failed sign-in attempts. Try again later."
+            : "Too many sign-in attempts at once. Try again in a moment.",
+        });
         return;
       }
 
-      // Counted before the password is verified, not after: the hash now runs
-      // off the loop (server/password.ts), so many concurrent attempts can be
-      // mid-hash at once, and none of them would yet look like a failure to
-      // the next one's check if this ran after theirs resolved -- a flood
-      // limited to 10 or 50 by this counter could otherwise all reach the
-      // hash together. Counting first closes that: a success below undoes it.
-      recordLoginFailure(key, now);
-      recordLoginFailure(byAddress, now);
-
-      let user = await storage.validateUser(parsed.data.username, parsed.data.password);
+      let user: User | undefined;
+      let ended: SignInCheckEnd = "not_checked";
+      try {
+        user = await storage.validateUser(parsed.data.username, parsed.data.password);
+        // An account that may not sign in counts as a wrong password whatever was
+        // sent: a count that told the two apart would say which password was right.
+        ended = user?.isActive ? "right" : "wrong";
+      } finally {
+        check.end(ended);
+      }
       if (!user || !user.isActive) {
         res.status(401).json({ message: "Invalid username or password" });
         return;
@@ -3474,8 +3566,6 @@ export function registerRoutes(app: Express): void {
         console.warn(`[auth] The account "${user.username}" signed in with a legacy default password: it must set a new one.`);
       }
 
-      loginFailures.delete(key);
-      loginFailures.delete(byAddress);
       await regenerateSession(req);
       req.session.userId = user.id;
       req.session.username = user.username;
@@ -3624,7 +3714,8 @@ export function registerRoutes(app: Express): void {
 
   // ==== CHANGING ONE'S OWN PASSWORD ====
   // The one write an account that must change its password may make. The
-  // current password is verified (and failures counted, as a sign-in's are);
+  // current password is verified (and failures counted as a sign-in's are, under
+  // a counter of its own);
   // the new one must meet newPasswordRefusal. Setting it clears
   // mustChangePassword, and ends the account's other sessions: one signed in
   // with the old password -- by whoever else knew it -- holds nothing after.
@@ -3642,12 +3733,15 @@ export function registerRoutes(app: Express): void {
         return;
       }
       const now = Date.now();
-      const key = loginKey(req, user.username);
-      if (loginBlocked(key, now)) {
-        res.status(429).json({ message: "Too many failed attempts. Try again later." });
+      const check = beginPasswordCheck([{ key: changePasswordKey(req, user.username), limit: LOGIN_MAX_FAILURES }], now);
+      if ("refused" in check) {
+        res.status(429).json({
+          message: check.refused === "failures"
+            ? "Too many failed attempts. Try again later."
+            : "Too many attempts at once. Try again in a moment.",
+        });
         return;
       }
-      recordLoginFailure(key, now);
       const { currentPassword, newPassword } = parsed.data;
       // One change at a time per account, verified against the password as it is
       // when this change takes its turn: two changes sent together with the same
@@ -3655,16 +3749,22 @@ export function registerRoutes(app: Express): void {
       // stood while the other was told it had changed (#65 review round 2, N2).
       // (In this process: dashboards sharing a database each serialise their own.)
       await changingPasswordOf(user.id, async () => {
-        const account = await storage.getUser(user.id);
+        let account: User | undefined;
+        let ended: SignInCheckEnd = "not_checked";
+        try {
+          account = await storage.getUser(user.id);
+          if (account?.isActive) ended = (await verifyPassword(currentPassword, account.password)).ok ? "right" : "wrong";
+        } finally {
+          check.end(ended);
+        }
         if (!account || !account.isActive) {
           res.status(401).json({ message: "Authentication required" });
           return;
         }
-        if (!(await verifyPassword(currentPassword, account.password)).ok) {
+        if (ended !== "right") {
           res.status(400).json({ message: "The password was not changed: the current password is incorrect." });
           return;
         }
-        loginFailures.delete(key);
         const refusal = newPasswordRefusal(newPassword, currentPassword, account.username);
         if (refusal !== null) {
           res.status(400).json({ message: `The password was not changed: ${refusal}.` });
@@ -4465,6 +4565,7 @@ export function registerRoutes(app: Express): void {
           error: `${killSwitchStartSentence(stopId, stop)} It could not be recorded here either (${causeOf(cause)}).`,
           reason: "kill_switch", runId: stopId, stopped: stop.stopped,
           ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
         });
       }
       const stop = await sendStop(req, { runId: stopId, target: data.target, testId: null }, "start_not_recorded");
@@ -4477,11 +4578,13 @@ export function registerRoutes(app: Express): void {
             ? "the run was sent a stop, and the engine accepted it"
             : stop.alreadyFinished
               ? "the run was sent a stop, and the engine answered that it had already ended"
+              : stop.notInForce
+              ? `the run was sent a stop, and ${stop.detail}; it may still be running -- stop it with the kill switch or a failsafe pause`
               : `the run was sent a stop and it did not take (${stop.detail}): it may still be running -- ` +
                 "stop it with the kill switch or a failsafe pause"),
         runId: stopId,
         stopped: stop.stopped,
-        ...(stop.alreadyFinished ? { alreadyFinished: true } : {}),
+        ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.notInForce ? { notInForce: true } : {}),
       });
     }
 
@@ -4498,6 +4601,7 @@ export function registerRoutes(app: Express): void {
         error: killSwitchStartSentence(runId, stop),
         reason: "kill_switch", test, runId, stopped: stop.stopped,
         ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
       });
     }
 
@@ -4650,7 +4754,8 @@ export function registerRoutes(app: Express): void {
     }
 
     // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
-    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    // answered, so nothing is added to the stop's path. The engine's own time of taking the stop into force, where
+    // its answer's headers state one, is served beside it as sent (`acceptance`), and is never this one.
     const readAt = new Date().toISOString();
 
     // The engine's answer, not an assumption. Recording "aborted" on a stop
@@ -4665,7 +4770,7 @@ export function registerRoutes(app: Express): void {
     // which is answered as a stop that did not take (scanStopOutcome). Any
     // other 404 is a stop the engine did not accept, as before.
     const stopOutcome = scanStopOutcome(test.findings, outcomeOf(outcome));
-    if (!outcome.accepted && !outcome.alreadyFinished && stopOutcome.unknownRun !== true) {
+    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.notInForce && stopOutcome.unknownRun !== true) {
       res.status(502).json({
         error: "the engine did not accept the stop; the scan may still be running",
       });
@@ -4674,11 +4779,14 @@ export function registerRoutes(app: Express): void {
       void mirrorStopToBackend(who, test, stopOutcome, "stop");
       return;
     }
+    const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, ...accepted, readAt }
       : stopOutcome.unknownRun
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
+        : stopOutcome.notInForce
+        ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
 
     // After the stop and its answer -- the whole of it (answerGone) -- and
     // best-effort: a log write that failed (a full disk, a locked database)
@@ -5171,8 +5279,9 @@ export function registerRoutes(app: Express): void {
         })
         : null,
       scansUnread: scansRead.ok ? null : unreadBecause(scansRead.detail),
-      deployments: deploymentsRead.ok ? deploymentsRead.value : null,
+      deployments: deploymentsRead.ok ? deploymentsRead.value.rows : null,
       deploymentsUnread: deploymentsRead.ok ? null : unreadBecause(deploymentsRead.detail),
+      ...(deploymentsRead.ok ? withUnreadable(deploymentsRead.value.unreadable) : {}),
     });
   }));
 
@@ -5192,14 +5301,21 @@ export function registerRoutes(app: Express): void {
       return void res.json({ clientId: client.id, engagementId: null, deployments: [], findings: [], readAt });
     }
     try {
-      const deployments = (await assurance.listDeployments()).filter((one) => one.engagementId === client.backendEngagementId);
+      const listed = await assurance.listDeployments();
+      const deployments = listed.rows.filter((one) => one.engagementId === client.backendEngagementId);
       const perDeployment = await Promise.all(deployments.map((one) => assurance.listFindings({ deployment: one.uuid })));
+      // Rows of either list that could not be read: which engagement such a deployment is under is not known, so it is said here too.
+      const unreadable: UnreadableRows = { ...listed.unreadable };
+      for (const { unreadable: { findings: unread } } of perDeployment) {
+        if (unread === NOT_A_LIST) unreadable.findings = NOT_A_LIST;
+        else if (unread !== undefined && unreadable.findings !== NOT_A_LIST) unreadable.findings = (unreadable.findings ?? 0) + unread;
+      }
       const testByScan = await testsByBackendScan();
-      const findings = perDeployment.flat().map((one) => {
+      const findings = perDeployment.flatMap((one) => one.rows).map((one) => {
         const test = one.scanUuid === null ? undefined : testByScan.get(one.scanUuid);
         return { ...one, test: test ? testPointerOf(test) : null };
       });
-      res.json({ clientId: client.id, engagementId: client.backendEngagementId, deployments, findings, readAt });
+      res.json({ clientId: client.id, engagementId: client.backendEngagementId, deployments, findings, readAt, ...withUnreadable(unreadable) });
     } catch (cause) {
       if (refuseRecordRead(res, cause, `The backend findings of ${client.name}`)) return;
       throw cause;
@@ -5567,6 +5683,7 @@ export function registerRoutes(app: Express): void {
         reason: "kill_switch", answer: "status", phase: "running", engineRunId: runId, testId: test.id, twinId: data.twinId,
         state: status.state, stopped: stop.stopped, stoppable: true,
         ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.answerUnread ? { answerUnread: true } : {}),
+        ...(stop.notInForce ? { notInForce: true } : {}),
       });
       // After the answer: the watch's note, and the record of the stop.
       const noted = stop.answerUnread ? watcher.stopSentUnread(runId) : stop.stopped ? watcher.stopAccepted(runId) : Promise.resolve(null);
@@ -5702,9 +5819,10 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
     // When this server read the engine's answer (ISO), served with it: a clock read after the stop was sent and
-    // answered, so nothing is added to the stop's path. The engine's own time of taking it is not in its answer.
+    // answered, so nothing is added to the stop's path. The engine's own time of taking the stop into force, where
+    // its answer's headers state one, is served beside it as sent (`acceptance`), and is never this one.
     const readAt = new Date().toISOString();
-    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.unknownRun) {
+    if (!outcome.accepted && !outcome.alreadyFinished && !outcome.notInForce && !outcome.unknownRun) {
       return void res.status(502).json({
         error: "the engine did not accept the stop; the retest may still be running",
       });
@@ -5730,13 +5848,16 @@ export function registerRoutes(app: Express): void {
       const noted = outcome.answerUnread ? watcher.stopSentUnread(runId, gone) : watcher.stopAccepted(runId, gone);
       void noted.then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });
     }
+    const accepted = outcome.acceptance ? { acceptance: outcome.acceptance } : {};
     res.json(outcome.alreadyFinished
-      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, readAt }
+      ? { stopped: false, alreadyFinished: true, runId, state: outcome.state, detail: ALREADY_FINISHED, ...accepted, readAt }
       : stopOutcome.namedOnly
         ? { stopped: false, unknownRun: true, namedOnly: true, mayStillBeRunning: true, runId, detail: UNKNOWN_NAMED_RUN, readAt }
         : outcome.unknownRun
         ? { stopped: false, unknownRun: true, runId, detail: UNKNOWN_RUN, readAt }
-        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), readAt });
+        : stopOutcome.notInForce
+        ? { stopped: false, notInForce: true, mayStillBeRunning: true, runId, detail: stopOutcome.detail, ...accepted, readAt }
+        : { stopped: true, runId, ...(outcome.answerUnread ? { answerUnread: true, detail: ANSWER_UNREAD } : {}), ...accepted, readAt });
     // After the stop and its answer, the whole of it: a write that failed
     // unsends nothing, and a slow one holds no answer.
     await gone;
@@ -6262,13 +6383,16 @@ export function registerRoutes(app: Express): void {
     const refusedNote = refused === null ? {} : { refused: otherFields };
 
     // Counted as the engine answered: accepted, or (said only when there
-    // are any) answered "not running" -- never a run that had ended as accepted.
-    const count = (list: Array<{ stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean }>) => {
+    // are any) answered "not running", or not in force yet -- never a run that
+    // had ended, or one that may still be going, as accepted.
+    const count = (list: Array<{ stopped: boolean; alreadyFinished?: boolean; answerUnread?: boolean; notInForce?: boolean }>) => {
       const notRunning = list.filter((one) => one.alreadyFinished).length;
+      const notInForce = list.filter((one) => one.notInForce === true).length;
       const answerUnread = list.filter((one) => one.answerUnread === true).length;
       return {
         sent: list.length, accepted: list.filter(acceptedStop).length,
         ...(answerUnread > 0 ? { answerUnread } : {}), ...(notRunning > 0 ? { notRunning } : {}),
+        ...(notInForce > 0 ? { notInForce } : {}),
       };
     };
     const notWritten = overtaken ? { notWritten: SUPERSEDED } : {};
@@ -6613,6 +6737,11 @@ export function registerRoutes(app: Express): void {
   const sendUnreadableRows = (res: Response, unreadable: UnreadableRows | undefined): void => {
     const value = unreadable ? unreadableHeaderValue(unreadable) : null;
     if (value !== null) res.setHeader(UNREADABLE_ROWS_HEADER, value);
+  };
+  /** A bare assurance list: the array it always was, and its unreadable rows counted in the header. */
+  const sendList = (res: Response, read: assurance.ListRead<unknown>): void => {
+    sendUnreadableRows(res, read.unreadable);
+    res.json(read.rows);
   };
 
   app.get("/api/failsafe/status", requireAdmin, asyncHandler(async (_req, res) => {
@@ -7003,7 +7132,7 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/deployments", asyncHandler(async (_req, res) => {
     try {
-      res.json(await assurance.listDeployments());
+      sendList(res, await assurance.listDeployments());
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7337,7 +7466,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/findings", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listFindings({
           deployment: qp(req, "deployment"),
           severity: qp(req, "severity"),
@@ -7352,7 +7482,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/unknowns", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listUnknowns({
           deployment: qp(req, "deployment"),
           status: qp(req, "status"),
@@ -7367,7 +7498,8 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/assets", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listAssets({
           deployment: qp(req, "deployment"),
           kind: qp(req, "kind"),
@@ -7382,7 +7514,7 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/providers", asyncHandler(async (_req, res) => {
     try {
-      res.json(await assurance.listProviders());
+      sendList(res, await assurance.listProviders());
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7809,7 +7941,8 @@ export function registerRoutes(app: Express): void {
   // strength. A read, behind requireAuth like the rest of the assurance reads.
   app.get("/api/assurance/claims", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listClaims({
           deployment: qp(req, "deployment"),
           claimType: qp(req, "claimType"),
@@ -7827,7 +7960,7 @@ export function registerRoutes(app: Express): void {
   // made it, from where to where, and why. A read, behind requireAuth.
   app.get("/api/assurance/claims/:uuid/events", asyncHandler(async (req, res) => {
     try {
-      res.json(await assurance.claimEvents(req.params.uuid));
+      sendList(res, await assurance.claimEvents(req.params.uuid));
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7838,7 +7971,7 @@ export function registerRoutes(app: Express): void {
   // version of each claim. A read, behind requireAuth like the rest.
   app.get("/api/assurance/deployments/:uuid/assurance-claims", asyncHandler(async (req, res) => {
     try {
-      res.json(await assurance.deploymentClaims(req.params.uuid));
+      sendList(res, await assurance.deploymentClaims(req.params.uuid));
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7937,10 +8070,12 @@ export function registerRoutes(app: Express): void {
   // ONE PAGE per request (Athena-Backend #241): the first with no parameter, a later
   // one with `?before=<the next of the page before>`. This server adds the filter
   // (`recorded_as=observed_effect`) itself, on every page, and sends the backend
-  // nothing else. `before` is checked here first -- given once, not empty, no longer
-  // than a cursor is -- and any other parameter is refused here, as the backend
-  // refuses it: `?offset=100` is never answered with the first page again. A page the
-  // backend refuses is its 400, passed on with its code and its words, and asked once.
+  // nothing else. `before` is checked here first for its shape alone -- given once, not
+  // empty, no longer than a cursor is -- and any other parameter is refused here, as the
+  // backend refuses it: `?offset=100` is never answered with the first page again.
+  // Whether a cursor of that shape was issued, and for this read, is the backend's to
+  // say: it issued it, and this server keeps none. A page the backend refuses is its
+  // 400, passed on with its code and its words, and asked once.
   app.get("/api/assurance/deployments/:uuid/chain-outcomes", asyncHandler(async (req, res) => {
     const others = Object.keys(req.query).filter((name) => name !== "before").length;
     if (others > 0) {
@@ -8124,6 +8259,12 @@ export function registerRoutes(app: Express): void {
   // refused here and nothing is sent. Never a stop, and never under a read's deadline:
   // the backend call is bounded by its own timeout.
   //
+  // The reason's own rule (one printable line of at most REASON_MOST characters;
+  // shared/scope-declaration.ts reasonProblem) is the form's to check and the backend's
+  // to decide. This route bounds its size only, and more loosely: four UTF-16 units for
+  // each character allowed, where a character is at most two, so no reason the backend
+  // would take is refused here, and one it would not is refused in its own code.
+  //
   // A refusal is passed on with the backend's status and its code alone -- never its
   // detail, so nothing a person typed comes back from here. A 401 is never passed on (it
   // would sign the browser out of this console, away from the kill switch). Sent with
@@ -8185,7 +8326,8 @@ export function registerRoutes(app: Express): void {
   // open; `all=true`/`status=` widen it. A read, behind requireAuth.
   app.get("/api/assurance/retest-requirements", asyncHandler(async (req, res) => {
     try {
-      res.json(
+      sendList(
+        res,
         await assurance.listRetestRequirements({
           deployment: qp(req, "deployment"),
           claim: qp(req, "claim"),
@@ -8603,10 +8745,10 @@ export function registerRoutes(app: Express): void {
   // ==== COMPLIANCE ====
   //
   // "Compliance mapping" is the third of the six advertised deliverables, and
-  // the one with the most room to mislead. The engine's scanners bear on 21 of
+  // the one with the most room to mislead. The engine's scanners bear on 35 of
   // ASVS 4.0.3's 286 requirements. A screen that rendered 286 rows and left
-  // 265 of them looking satisfied would tell a customer something false about
-  // the great majority of the standard -- and convincingly, because the 21 are
+  // 251 of them looking satisfied would tell a customer something false about
+  // the great majority of the standard -- and convincingly, because the 35 are
   // real. So the four states are kept apart all the way to the page, and the
   // untested ones are counted out loud.
 
@@ -8774,7 +8916,8 @@ export function registerRoutes(app: Express): void {
     res.json(classifier);
   }));
 
-  app.post("/api/classifiers", asyncHandler(async (req, res) => {
+  // What a record says is shown to everyone here, so changing one is an administrator's act.
+  app.post("/api/classifiers", requireAdmin, asyncHandler(async (req, res) => {
     const data = insertClassifierSchema.parse(req.body);
     const classifier = await storage.createClassifier(data);
     await storage.createActivityLog({
@@ -8784,7 +8927,7 @@ export function registerRoutes(app: Express): void {
     res.status(201).json(classifier);
   }));
 
-  app.patch("/api/classifiers/:id", asyncHandler(async (req, res) => {
+  app.patch("/api/classifiers/:id", requireAdmin, asyncHandler(async (req, res) => {
     const data = updateClassifierSchema.parse(req.body);
     const classifier = await storage.updateClassifier(req.params.id, data);
     if (!classifier) return notFound(res, "Classifier");
@@ -8794,7 +8937,7 @@ export function registerRoutes(app: Express): void {
     res.json(classifier);
   }));
 
-  app.delete("/api/classifiers/:id", asyncHandler(async (req, res) => {
+  app.delete("/api/classifiers/:id", requireAdmin, asyncHandler(async (req, res) => {
     const success = await storage.deleteClassifier(req.params.id);
     if (!success) return notFound(res, "Classifier");
     await storage.createActivityLog({ action: "deleted", entityType: "classifier", entityId: req.params.id, details: null, ...actor(req) });

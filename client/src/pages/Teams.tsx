@@ -29,6 +29,8 @@ import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import { Divider } from "@/components/mythos/Ornament";
 import { Avatar, Timeline, StatusPill, type TimelineStep } from "@/components/mythos/atoms";
+import UnreadableReads from "@/components/UnreadableReads";
+import { useSomeUnread } from "@/lib/unreadableReads";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -381,7 +383,9 @@ export default function Teams() {
   // never re-fetchable, so it is held only in this component's state.
   const [freshKey, setFreshKey] = useState<{ name: string; secret: string } | null>(null);
 
-  const workflow = approvalWorkflow(findings, findingsLoading, findingsError);
+  // None that could be read is not "no findings".
+  const someFindingsUnread = useSomeUnread(["/api/assurance/findings"]);
+  const workflow = approvalWorkflow(findings, findingsLoading, findingsError || (someFindingsUnread && findings.length === 0));
 
   const createMember = useMutation({
     mutationFn: async (input: { username: string; password: string; role: string; email: string | null }) =>
@@ -616,6 +620,7 @@ export default function Teams() {
               <p className="athena-label">Approval Workflow</p>
               <span className="flex items-center gap-1 text-[11px] text-gold">View workflow <ChevronRight className="h-3 w-3" /></span>
             </div>
+            <UnreadableReads reads={[["findings, so not in these counts", ["/api/assurance/findings"]]]} />
             <Timeline steps={workflow} />
             <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-gold">Human judgment turns insight into impact.</p>
           </GlassCard>

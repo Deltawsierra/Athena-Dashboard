@@ -29,6 +29,7 @@ import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, R
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import { UnreadableLists } from "@/components/authority/parts";
 import AppFileLink from "@/components/AppFileLink";
 import { Divider } from "@/components/mythos/Ornament";
 import { DecisionPill, Label, StatusPill, type Decision, type StatusTone } from "@/components/mythos/atoms";
@@ -99,6 +100,8 @@ interface RecordView {
   scansUnread: string | null;
   deployments: RecordDeployment[] | null;
   deploymentsUnread: string | null;
+  /** Rows of the deployments list that could not be read, by the list; absent when every one was. */
+  unreadable?: Record<string, number | string>;
 }
 
 interface Manifest {
@@ -404,6 +407,7 @@ export default function Engagements() {
         <p className="text-sm text-muted-foreground" data-testid="text-record-reading">{RECORD_READING}</p>
       ) : (
         <>
+          <UnreadableLists from={view} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Engagements" value={view.engagements.length} icon={Handshake} data-testid="stat-engagements" />
             <StatCard

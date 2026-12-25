@@ -19,6 +19,10 @@ export const AI_SYSTEMS = [
 
 export type AiSystemId = (typeof AI_SYSTEMS)[number]["id"];
 
+/** The range Max Concurrent Tests may be set to: what the server takes (server/routes.ts), and what the page offers. */
+export const MIN_CONCURRENT_TESTS = 1;
+export const MAX_CONCURRENT_TESTS = 1000;
+
 /** What an install starts with: every system this build can switch, on. */
 export const DEFAULT_ACTIVE_SYSTEMS: string[] = AI_SYSTEMS.map((one) => one.id);
 

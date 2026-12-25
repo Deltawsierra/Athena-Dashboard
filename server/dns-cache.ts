@@ -1,6 +1,7 @@
 /**
- * A small address cache in front of getaddrinfo, for the two stop-path HTTP
- * clients (server/engine.ts and server/failsafe.ts).
+ * A small address cache in front of getaddrinfo, for the HTTP clients that send
+ * stops: server/engine.ts, server/failsafe.ts, and server/control-plane.ts for
+ * the stops it sends (sendStop).
  *
  * SAFETY: no flood may EVER delay a stop. `crypto.scrypt` (password
  * verification, on every sign-in) runs on libuv's threadpool, and so does
@@ -17,9 +18,12 @@
  * so a Stop never runs a live threadpool getaddrinfo. A cached (even stale)
  * address is returned at once and never blocks; a stale entry only kicks a
  * background refresh. This does NOT weaken address validation or TLS: the
- * cache holds exactly the address getaddrinfo returned, the hostname is
- * unchanged on the request (so TLS SNI and certificate validation still use
- * it), and an IP literal is passed straight through with no resolution.
+ * cache holds exactly the addresses getaddrinfo returned, in its order, the
+ * hostname is unchanged on the request (so TLS SNI and certificate validation
+ * still use it), and an IP literal is passed straight through with no
+ * resolution. Every address is held, not the first alone: a connection tries
+ * each in turn, as it does after a live lookup, so a name whose first address
+ * does not take it still carries a stop.
  */
 
 import dns from "node:dns";
@@ -31,8 +35,8 @@ export const TTL_MS = 30_000;
 type Family = 0 | 4 | 6;
 
 interface Entry {
-  address: string;
-  family: 4 | 6;
+  /** Every address the name has, in the resolver's order. Never empty. */
+  addresses: dns.LookupAddress[];
   storedAt: number;
 }
 
@@ -63,11 +67,10 @@ export function prime(hostname: string, family: Family = 0): Promise<void> {
   if (inFlight.has(k)) return Promise.resolve();
   inFlight.add(k);
   return new Promise<void>((resolve) => {
-    realLookup(hostname, { family, verbatim: true }, (err, address, fam) => {
+    realLookup(hostname, { family, verbatim: true, all: true }, (err, found) => {
       inFlight.delete(k);
-      if (!err && typeof address === "string" && (fam === 4 || fam === 6)) {
-        cache.set(k, { address, family: fam, storedAt: Date.now() });
-      }
+      const addresses = err || !Array.isArray(found) ? [] : found.filter((one) => net.isIP(one.address) !== 0);
+      if (addresses.length > 0) cache.set(k, { addresses, storedAt: Date.now() });
       resolve();
     });
   });
@@ -80,7 +83,7 @@ export function prime(hostname: string, family: Family = 0): Promise<void> {
  *
  *   - An IP literal is returned as-is (no resolution, no threadpool) -- the
  *     fast path an IP-configured engine already had.
- *   - A cached address (fresh or stale) is returned at once; a stale one also
+ *   - The cached addresses (fresh or stale) are returned at once; a stale entry also
  *     kicks a background refresh, but the stop is never made to wait on it.
  *   - A host never yet primed (a cold start-up race) falls back to a real
  *     lookup this once and primes the cache for next time. Warm-up makes this
@@ -102,8 +105,8 @@ export const lookup: LookupFunction = (hostname, options, callback): void => {
   if (entry) {
     if (Date.now() - entry.storedAt >= TTL_MS) void prime(hostname, family);
     process.nextTick(() => (all
-      ? callback(null, [{ address: entry.address, family: entry.family }])
-      : callback(null, entry.address, entry.family)));
+      ? callback(null, entry.addresses.map((one) => ({ ...one })))
+      : callback(null, entry.addresses[0].address, entry.addresses[0].family)));
     return;
   }
 
@@ -116,6 +119,18 @@ export const lookup: LookupFunction = (hostname, options, callback): void => {
     callback as (err: NodeJS.ErrnoException | null, address: string | dns.LookupAddress[], family: number) => void,
   );
 };
+
+/**
+ * Why a connection failed, in words. When a name has several addresses and none
+ * took the connection, the error is one of several with no message of its own:
+ * each address's own is said.
+ */
+export function whyNotConnected(cause: unknown): string {
+  if (!(cause instanceof Error)) return String(cause);
+  const errors = (cause as { errors?: unknown }).errors;
+  if (cause.message !== "" || !Array.isArray(errors)) return cause.message;
+  return errors.map((one) => (one instanceof Error ? one.message : String(one))).join("; ");
+}
 
 /** Test seam: forget every cached address. */
 export function _resetForTests(): void {
