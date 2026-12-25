@@ -294,9 +294,9 @@ describe("3. a stored kill-switch flag that is not exactly false reads as engage
     ["the string \"false\"", "false"], ["0", 0], ["missing from the row", MISSING],
   ];
 
-  /** Store `flag` as the row's kill-switch flag, as data the type does not promise. */
+  /** Store `flag` as the row's kill-switch flag, as data the type does not promise: on the store's own row, which no read hands out. */
   async function storeFlag(flag: unknown): Promise<void> {
-    const row = (await storage.getAIControlSettings()) as unknown as Record<string, unknown>;
+    const row = (storage as unknown as { aiControlSettings: Record<string, unknown> }).aiControlSettings;
     if (flag === MISSING) delete row.killSwitchEnabled;
     else row.killSwitchEnabled = flag;
   }
@@ -367,7 +367,8 @@ describe("every odd field at once: a stop pressed reaches its target within the 
       clientId: client.id, testType: "vulnerability-scan", status: "running",
       findings: { runId: "run-all-odd", target: "https://offline.invalid/", results: [] },
     });
-    const row = (await storage.getAIControlSettings()) as unknown as Record<string, unknown>;
+    // On the store's own row, which no read hands out.
+    const row = (storage as unknown as { aiControlSettings: Record<string, unknown> }).aiControlSettings;
     row.killSwitchEnabled = "true";
     try {
       const reads = [admin.get("/api/failsafe/state"), admin.get("/api/failsafe/commands")];
