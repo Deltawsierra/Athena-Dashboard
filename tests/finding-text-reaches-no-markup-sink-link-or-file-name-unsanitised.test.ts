@@ -112,6 +112,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
   { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },
   {
+    file: "client/src/components/OwedPauses.tsx",
+    text: "href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`}",
+    why: "the app's own assurance screen; the deployment rides only as an encoded query value",
+  },
+  {
     file: "client/src/components/authority/RecoveryRecords.tsx",
     text: "href={`/authority/recovery?deployment=${encodeURIComponent(deployment)}&finding=${encodeURIComponent(incident.finding)}`}",
     why: "the app's own route; the finding's id rides only as an encoded query value",
