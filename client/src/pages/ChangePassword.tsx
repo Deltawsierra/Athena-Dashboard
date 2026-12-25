@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
+import KillSwitchPress from "@/components/KillSwitchPress";
 import StoreNotice from "@/components/StoreNotice";
 import { FailsafeConsole } from "@/pages/Failsafe";
 import { changePassword } from "@/utils/auth";
-import { apiFetch } from "@/lib/queryClient";
 import type { PublicUser } from "@shared/schema";
 
 /** The shortest password the server takes (server/password.ts MIN_PASSWORD_LENGTH). */
@@ -124,7 +124,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
             </div>
           </form>
         </GlassCard>
-        {admin && <KillSwitch />}
+        {admin && <KillSwitchPress about="It works now, before the password is changed." />}
         {admin && (
           <GlassCard>
             <h2 className="text-lg font-semibold mb-2">Failsafe console</h2>
@@ -149,68 +149,5 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
         </div>
       )}
     </div>
-  );
-}
-
-/** What the server said a press of the switch came to: engaged or not, and its sentence. */
-interface Pressed {
-  engaged: boolean;
-  said: string;
-}
-
-/**
- * The AI kill switch, as on the AI Control page: one press engages it, and the
- * server sends a stop to every running scan and retest. Only the switch is
- * sent. The screen says engaged only when the server's answer says so.
- */
-function KillSwitch() {
-  const [pressed, setPressed] = useState<Pressed | null>(null);
-  const [sending, setSending] = useState(false);
-
-  const engage = async () => {
-    setSending(true);
-    try {
-      const response = await apiFetch("PATCH", "/api/ai-control", { killSwitchEnabled: true });
-      const body = (await response.json().catch(() => null)) as
-        { killSwitchEnabled?: unknown; engaged?: unknown; message?: unknown; stops?: { sent?: unknown; accepted?: unknown } } | null;
-      const engaged = body?.engaged === true || (response.ok && body?.killSwitchEnabled === true);
-      const stops = body?.stops && typeof body.stops.sent === "number" && typeof body.stops.accepted === "number"
-        ? ` Scan stops sent: ${body.stops.sent}; accepted by the engine: ${body.stops.accepted}.`
-        : "";
-      const message = typeof body?.message === "string" ? ` ${body.message}` : "";
-      setPressed(engaged
-        ? { engaged: true, said: `The kill switch is engaged.${stops}${message}` }
-        : { engaged: false, said: `The kill switch was not engaged (status ${response.status}).${message} Press it again.` });
-    } catch (err) {
-      setPressed({
-        engaged: false,
-        said: `No answer arrived, so whether the kill switch is engaged is not known: ${
-          err instanceof Error ? err.message : String(err)}. Press it again.`,
-      });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <GlassCard>
-      <h2 className="text-lg font-semibold mb-2">AI kill switch</h2>
-      <p className="text-sm text-muted-foreground mb-4">
-        Stops every running scan and retest. It works now, before the password is changed.
-      </p>
-      {/* Never disabled while a press is out: pressing it twice sends the stops twice, which is harmless. */}
-      <Button variant="destructive" className="w-full" onClick={() => void engage()} data-testid="button-change-password-kill-switch">
-        {sending ? "Engaging..." : "Engage kill switch"}
-      </Button>
-      {pressed && (
-        <p
-          role="status"
-          className={pressed.engaged ? "text-sm mt-3" : "text-sm mt-3 text-destructive"}
-          data-testid="text-change-password-kill-switch"
-        >
-          {pressed.said}
-        </p>
-      )}
-    </GlassCard>
   );
 }

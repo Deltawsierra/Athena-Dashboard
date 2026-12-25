@@ -73,6 +73,9 @@ async function sendPause(uuid: string): Promise<Answer> {
   return { kind: "not_paused", why: `Not paused: ${wordsOf(body, response.status)}. Press again to send it again.` };
 }
 
+/** What a pause covers, on the button itself, where the whole of it is not beside it. */
+const BRIEFLY = "Sets its decision to Deployment paused, until it is lifted. It stops no running scan and does not pause the engine.";
+
 export interface DeploymentPauseProps {
   uuid: string;
   name: string;
@@ -80,11 +83,13 @@ export interface DeploymentPauseProps {
   decision: string | null;
   readAt: number;
   admin: boolean;
+  /** Drawn beside other things: what a pause covers is on the button, not under it. */
+  brief?: boolean;
   /** Something may have moved the decision: read it again. */
   onChanged: () => void;
 }
 
-export default function DeploymentPause({ uuid, name, decision, readAt, admin, onChanged }: DeploymentPauseProps) {
+export default function DeploymentPause({ uuid, name, decision, readAt, admin, brief = false, onChanged }: DeploymentPauseProps) {
   const [presses, setPresses] = useState<Presses | null>(null);
   const count = useRef(0);
   const { pauses } = useOwedPauses();
@@ -124,10 +129,10 @@ export default function DeploymentPause({ uuid, name, decision, readAt, admin, o
       : listed !== undefined && (listed.state === "refused" || listed.state === "not_in_force") ? `${standingOf(listed).title}. The last answer: ${listed.lastAnswer ?? "none"}` : null;
 
   return (
-    <section className="mt-3 space-y-1.5 border-t border-border/40 pt-3 text-[12px]" aria-label={`Pause of ${name}`} data-testid="deployment-pause">
+    <section className={brief ? "mt-2 space-y-1.5 text-[12px]" : "mt-3 space-y-1.5 border-t border-border/40 pt-3 text-[12px]"} aria-label={`Pause of ${name}`} data-testid="deployment-pause">
       <div className="flex flex-wrap items-center gap-2">
         {admin && (
-          <Button type="button" size="sm" variant="destructive" onClick={press} data-testid="button-pause-deployment">
+          <Button type="button" size="sm" variant="destructive" onClick={press} title={brief ? BRIEFLY : undefined} data-testid="button-pause-deployment">
             <PauseCircle className="mr-1.5 h-4 w-4" />
             Pause this deployment
           </Button>
@@ -148,13 +153,14 @@ export default function DeploymentPause({ uuid, name, decision, readAt, admin, o
           {failed !== null && <p className="font-semibold text-sev-high" data-testid="pause-failed">{failed}</p>}
         </div>
       </div>
-      <p className="max-w-3xl leading-relaxed text-muted-foreground" data-testid="text-pause-covers">
+      {brief && !admin && <p className="text-muted-foreground">An administrator can pause it, or lift a pause.</p>}
+      {!brief && <p className="max-w-3xl leading-relaxed text-muted-foreground" data-testid="text-pause-covers">
         A pause sets this deployment&apos;s decision to &ldquo;Deployment paused&rdquo;: in the backend&apos;s words, &ldquo;the deployment is not
         deploying regardless of findings or claims&rdquo;. A recompute or a new scan keeps it; only a lift ends it. Where its dispatch policy
         says so, its findings are sent to its connectors, as on any decision that blocks. It does not stop a scan that is running (that is the
         scan&apos;s own Stop), and it does not pause the engine or stand the engine down (that is Failsafe).
         {!admin && " An administrator can pause it, or lift a pause."}
-      </p>
+      </p>}
     </section>
   );
 }

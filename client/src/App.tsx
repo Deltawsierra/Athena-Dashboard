@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
 import AppShell from "@/components/AppShell";
+import KillSwitchPress from "@/components/KillSwitchPress";
 import WebGLBoundary from "@/components/three/WebGLBoundary";
 import MagneticCursor from "@/components/MagneticCursor";
 import CursorGlow from "@/components/CursorGlow";
@@ -105,30 +106,54 @@ function RecordAdoptionOnSignIn() {
   return null;
 }
 
+/**
+ * Above the sign-in when the session could not be read. This browser may well be signed in as
+ * an administrator, and the server knows: so the kill switch is here, and the server takes it
+ * or refuses it. A session nobody could read is not a reason to hold a stop back.
+ */
+export function SessionUnread({ why, onAgain }: { why: string; onAgain: () => void }) {
+  return (
+    <div className="mx-auto max-w-md space-y-3 p-4" data-testid="session-unread">
+      <p className="text-sm text-foreground">
+        Whether you are signed in could not be read: {why}.{" "}
+        <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={onAgain}>
+          Check again
+        </button>
+      </p>
+      <KillSwitchPress about="It is sent as whoever this browser is signed in as: this server takes it from an administrator, and says so if it does not." />
+    </div>
+  );
+}
+
 function App() {
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<PublicUser | null>(null);
   // Why this browser was signed out, when the server ended its session itself: said on the sign-in page.
   const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
+  /** Why the session could not be read, while it could not: then nobody is known to be signed out. */
+  const [unread, setUnread] = useState<string | null>(null);
 
   // Apply the theme before anything renders so the login screen is themed too.
   useEffect(() => {
     applyStoredTheme();
   }, []);
 
+  const [checks, setChecks] = useState(0);
   useEffect(() => {
     let cancelled = false;
     void checkAuth().then((state) => {
       if (cancelled) return;
       setUser(state.user);
-      setSignedOut(state.signedOut ?? null);
+      // A check that could not be read takes back no reason already known.
+      setSignedOut((known) => state.signedOut ?? (state.unread !== undefined ? known : null));
+      setUnread(state.unread ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [checks]);
 
   // A session can expire, or the server restart, while the app is open. Without
   // this the app stayed in its authenticated state and every screen showed an
@@ -172,6 +197,7 @@ function App() {
     (nextUser: PublicUser) => {
       setUser(nextUser);
       setSignedOut(null);
+      setUnread(null);
       setStatus("authenticated");
       setLocation("/dashboard");
     },
@@ -198,7 +224,12 @@ function App() {
       </div>
     );
   } else if (!user) {
-    content = <Login onAuthenticated={handleAuthenticated} signedOut={signedOut} />;
+    content = (
+      <>
+        {unread !== null && <SessionUnread why={unread} onAgain={() => setChecks((n) => n + 1)} />}
+        <Login onAuthenticated={handleAuthenticated} signedOut={signedOut} />
+      </>
+    );
   } else if (mustChangePassword(user)) {
     // Before anything else. The kill switch is on this screen for an admin:
     // nothing that stops a scan waits on the password being changed.

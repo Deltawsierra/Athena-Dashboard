@@ -105,7 +105,9 @@ export default function RunningScans({ exclude, className }: { exclude: string |
     },
   });
 
-  const retests = engineRuns$.state === "ready" ? engineRuns$.data.runs.filter((run) => run.kind === "retest") : [];
+  // The runs last read, whatever became of the read after it: a Stop goes by the run's id, and
+  // a failed poll says nothing of the run. That they are as last read is said beside them.
+  const retests = (engineRunsQ.data?.runs ?? []).filter((run) => run.kind === "retest");
   const retestList = retests.length > 0 && (
     <>
     <p className="mt-3 text-[11px]">
@@ -160,12 +162,26 @@ export default function RunningScans({ exclude, className }: { exclude: string |
     <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-retests-unread">
       Could not read the engine&apos;s list of live runs ({engineRuns$.message}), so a retest running now may not be
       listed here: the kill switch on the AI Control page stops it.
+      {retests.length > 0 && " Those above are as last read, and each Stop is sent all the same."}
     </p>
   );
 
   // A retest's Stop is drawn as soon as the engine's list is in: it does not
   // wait for this app's own list of tests.
-  if (tests$.state === "loading") {
+  // Which scans are running was never read. Once it has been, a read of it that fails takes no Stop away.
+  if (testsQ.data === undefined) {
+    if (tests$.state === "error") {
+      return (
+        <GlassCard ruling className={className}>
+          <p className="text-[13px] text-muted-foreground" data-testid="text-running-scans-unread">
+            Could not read which scans are running: {tests$.message}. A scan started elsewhere can still be stopped with
+            the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
+          </p>
+          {retestList}
+          {engineUnread}
+        </GlassCard>
+      );
+    }
     if (!retestList && !engineUnread) return null;
     return (
       <GlassCard className={className} data-testid="list-running-scans">
@@ -178,23 +194,18 @@ export default function RunningScans({ exclude, className }: { exclude: string |
       </GlassCard>
     );
   }
-  if (tests$.state === "error") {
-    return (
-      <GlassCard ruling className={className}>
-        <p className="text-[13px] text-muted-foreground" data-testid="text-running-scans-unread">
-          Could not read which scans are running: {tests$.message}. A scan started elsewhere can still be stopped with
-          the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
-        </p>
-        {retestList}
-        {engineUnread}
-      </GlassCard>
-    );
-  }
 
-  const running = tests$.data.filter(
+  const running = testsQ.data.filter(
     (test) => test.id !== exclude && (unfinishedRunOf(test) !== null || failsafeOnly(test)),
   );
-  if (running.length === 0 && retests.length === 0) return null;
+  // The list could not be read again: the scans last read keep their Stops, and are said to be as last read.
+  const scansUnread = tests$.state === "error" && (
+    <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-running-scans-unread">
+      Could not read which scans are running: {tests$.message}. Those below are as last read, and each Stop is sent all the same. A scan
+      started since can be stopped with the kill switch on the AI Control page, or by pausing the engine from the Failsafe console.
+    </p>
+  );
+  if (running.length === 0 && retests.length === 0 && !scansUnread && !engineUnread) return null;
   // A scan adopted from the backend record under an engagement no client here names has none (shared/schema.ts tests.clientId).
   const clientName = (id: string | null) =>
     id === null ? NOT_LINKED_TO_CLIENT
@@ -207,6 +218,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
         Scans recorded as running and not started from this page, and every retest the engine lists as live. Each is
         stopped here, or says what stops it.
       </p>
+      {scansUnread}
       <ul className="mt-3 space-y-2">
         {running.map((test) => {
           const recorded = test.findings as { target?: unknown };

@@ -46,10 +46,12 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
   /** The `backend` variant beside both ways to stop it (components/BackendStops.tsx), and not in place of one. */
   besideStops?: boolean;
 }) {
-  const { data: session } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({
+  const { data: session, isError: sessionUnread } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({
     queryKey: ["/api/auth/check"],
   });
-  const admin = isAdmin(session?.user ?? null);
+  // A role that could not be read is not a reason to hide what stops a scan: the ways are named, and said to be an admin's.
+  const roleUnread = session === undefined && sessionUnread;
+  const admin = isAdmin(session?.user ?? null) || roleUnread;
   return (
     <div
       role="alert"
@@ -57,6 +59,7 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
       data-testid={testId ? `panel-no-stop-${testId}` : "panel-no-stop"}
       data-variant={variant}
     >
+      {roleUnread && <p className="mb-1">Your role could not be read. What is linked here is an administrator&apos;s; if you are not one, ask one.</p>}
       {variant === "backend" ? (
         <>
           <p className="flex items-center gap-2 font-semibold text-destructive">
