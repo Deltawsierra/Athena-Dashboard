@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn, type ChildProcess } from "child_process";
 import express from "express";
+import request from "supertest";
 import fs from "fs";
 import http from "http";
 import os from "os";
@@ -113,11 +114,35 @@ describe("the production server", () => {
   );
 });
 
+/**
+ * The server run from source in production (server/index.ts, server/vite.ts
+ * serveStatic) looked for the client in server/public, where no build writes,
+ * so it never started: "Could not find the build directory", with the build in
+ * dist/public. It serves the folder the build's own configuration names now.
+ */
 describe("the server run from source in production", () => {
-  it("does not start without a client build where it looks for one, and names the directory", async () => {
+  it("serves the folder the client build writes, which the bundled server serves too", async () => {
+    const { BUILT_CLIENT } = await import("../server/vite");
+    const { resolveConfig } = await import("vite");
+    // As `npm run build:client` reads it, by Vite itself.
+    const build = await resolveConfig({ configFile: path.join(ROOT, "vite.config.ts"), logLevel: "silent" }, "build", "production");
+    expect(BUILT_CLIENT).toBe(path.resolve(build.root, build.build.outDir));
+    // The bundled server serves `public` beside itself (server/index-electron.ts).
+    const bundle = /entryPoints: \['server\/index-electron\.ts'\], outfile: '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, "build-electron-server.cjs"), "utf8"))![1];
+    expect(path.join(ROOT, path.dirname(bundle), "public")).toBe(BUILT_CLIENT);
+  });
+
+  it("serves a build's files as themselves, and its page for any other path", async () => {
     const { serveStatic } = await import("../server/vite");
-    const looked = path.join(ROOT, "server", "public");
-    expect(fs.existsSync(looked), "the repository holds no build there").toBe(false);
-    expect(() => serveStatic(express())).toThrow(`Could not find the build directory: ${looked}`);
+    const app = express();
+    serveStatic(app, path.join(made[0], "public"));
+    expect((await request(app).get("/assets/app.js")).text).toBe(SCRIPT);
+    expect((await request(app).get("/tests")).text).toBe(PAGE);
+  });
+
+  it("does not start without a client build, and names the folder it looked in", async () => {
+    const { serveStatic } = await import("../server/vite");
+    const nowhere = path.join(made[0], "never-built");
+    expect(() => serveStatic(express(), nowhere)).toThrow(`Could not find the build directory: ${nowhere}`);
   });
 });
