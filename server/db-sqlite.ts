@@ -34,21 +34,28 @@ type Connection = { sqlite: DatabaseType; db: ReturnType<typeof drizzle> };
 export const BUSY_TIMEOUT_MS = 0;
 
 let connection: Connection | null = null;
+/** The path last said in the log: said once, not at each of the tries a database that does not open is given. */
+let pathSaid: string | null = null;
 
 function connect(): Connection {
   if (connection) return connection;
 
   const dbPath = resolveDbPath();
-  if (dbPath !== ":memory:") {
+  if (dbPath !== ":memory:" && dbPath !== pathSaid) {
     console.log(`[db] SQLite database: ${dbPath}`);
+    pathSaid = dbPath;
   }
 
-  const handle = new Database(dbPath);
-  handle.pragma("journal_mode = WAL");
-  // Opening may wait for the schema; nothing else is running yet.
-  handle.pragma("busy_timeout = 5000");
-
-  createSchema(handle);
+  let handle: DatabaseType;
+  try {
+    handle = openWithItsIndex(dbPath);
+  } catch (cause) {
+    const opened = openAlone(dbPath, cause);
+    if (opened === null) throw cause;
+    alone = true;
+    connection = { sqlite: opened, db: drizzle(opened, { schema }) };
+    return connection;
+  }
   // From here on, a statement never waits for a lock another connection
   // holds (BUSY_TIMEOUT_MS is 0): it is tried once and refused at once.
   // better-sqlite3 is synchronous: its busy wait blocks the whole event loop,
@@ -91,8 +98,99 @@ function connect(): Connection {
   // here may then start the log over and sync, as before.
   handle.pragma("synchronous = NORMAL");
   if (dbPath !== ":memory:") startCheckpointer(handle, dbPath);
+  alone = false;
   connection = { sqlite: handle, db: drizzle(handle, { schema }) };
   return connection;
+}
+
+/** Open the database as it always is: its write-ahead log, and beside it the index of the log that connections share. */
+function openWithItsIndex(dbPath: string): DatabaseType {
+  const handle = new Database(dbPath);
+  try {
+    handle.pragma("journal_mode = WAL");
+    // Opening may wait for the schema; nothing else is running yet.
+    handle.pragma("busy_timeout = 5000");
+    createSchema(handle);
+    return handle;
+  } catch (cause) {
+    handle.close();
+    throw cause;
+  }
+}
+
+/** How often a database opened alone is tried again as it always is. */
+const OPEN_AS_USUAL_EVERY_MS = 10_000;
+/** The connection is the one openAlone made. */
+let alone = false;
+let openingAsUsual: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * SAFETY: open a database whose index cannot be written -- on a full disk -- so
+ * that what is in it can still be read: the accounts above all. SQLite makes the
+ * index before its first read, so a server started on a full disk could read
+ * nothing, nobody could sign in, and no Stop could be pressed in its console.
+ *
+ * A connection that locks the database to itself keeps the index in its own memory
+ * and needs no file for it (SQLite, "WAL without shared memory"). It reads what is
+ * there, the log a server that ended suddenly left included, and its writes are
+ * tried and fail as the disk has it, or are kept once there is room: nothing is
+ * written another way. The checkpointer's own connections have no place beside it,
+ * so its commits are synced when they are made. It is given up for the usual one as
+ * soon as that opens.
+ *
+ * Null when this is no such failure, or it opens nothing that holds accounts: the
+ * caller throws the first cause.
+ */
+function openAlone(dbPath: string, cause: unknown): DatabaseType | null {
+  const code = String((cause as { code?: unknown } | null)?.code);
+  if (dbPath === ":memory:" || !/^SQLITE_(FULL|IOERR|CANTOPEN|READONLY)/.test(code)) return null;
+  let handle: DatabaseType | null = null;
+  try {
+    handle = new Database(dbPath, { fileMustExist: true });
+    handle.pragma("locking_mode = EXCLUSIVE");
+    handle.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    handle.pragma("synchronous = FULL");
+    handle.prepare("SELECT id FROM users LIMIT 1").get();
+  } catch {
+    handle?.close();
+    return null;
+  }
+  const why = cause instanceof Error ? cause.message : String(cause);
+  if (openingAsUsual === null) {
+    console.error(`[db] the database could not be opened as usual (${why}), as on a full disk: it is open for this server alone, so that ` +
+      `what is in it can be read; trying as usual again every ${OPEN_AS_USUAL_EVERY_MS / 1000} s`);
+    // A turn of its own, between two calls: no statement or transaction of theirs is on the connection it closes.
+    openingAsUsual = setInterval(openAsUsual, OPEN_AS_USUAL_EVERY_MS);
+    openingAsUsual.unref();
+  }
+  try {
+    // A newer release's additions, when there is room for them; what they are for fails until there is.
+    createSchema(handle);
+  } catch (failed) {
+    console.error(`[db] the schema could not be brought up to date: ${failed instanceof Error ? failed.message : String(failed)}`);
+  }
+  return handle;
+}
+
+/** Give the connection that is alone up for the usual one, if that opens now; else have it back (connect). */
+function openAsUsual(): void {
+  if (connection?.sqlite.inTransaction) return;
+  try {
+    connection?.sqlite.close();
+  } catch {
+    // Already closed.
+  }
+  connection = null;
+  try {
+    connect();
+  } catch {
+    // Not at all, now: the next call tries, and so does the next turn of this.
+    return;
+  }
+  if (alone) return;
+  if (openingAsUsual !== null) clearInterval(openingAsUsual);
+  openingAsUsual = null;
+  console.log("[db] the database is open as usual again");
 }
 
 /** How often the checkpointer moves the write-ahead log into the database, off the loop. */
@@ -207,6 +305,8 @@ export async function closeDatabase(): Promise<void> {
     }
     // terminate() settles once the thread has stopped, and with it the connection it held.
     await Promise.all(ending);
+    if (openingAsUsual !== null) clearInterval(openingAsUsual);
+    openingAsUsual = null;
     const open = connection;
     connection = null;
     try {

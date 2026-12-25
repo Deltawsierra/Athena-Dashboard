@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
+import StoreNotice from "@/components/StoreNotice";
 import { FailsafeConsole } from "@/pages/Failsafe";
 import { changePassword } from "@/utils/auth";
 import { apiFetch } from "@/lib/queryClient";
@@ -59,6 +60,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden athena-horizon">
       <div className="w-full max-w-md relative z-10 space-y-4">
+        <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
           <h1 className="text-2xl font-bold mb-2">Set a new password</h1>
           <p className="text-sm text-muted-foreground mb-6" data-testid="text-change-password-reason">

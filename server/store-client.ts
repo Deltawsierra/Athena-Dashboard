@@ -5,6 +5,7 @@ import type { InsertTest, SampleDataCounts, Test } from "@shared/schema";
 import type { IStorage } from "./storage";
 import { checkpointer, checkpointerTurns, noteStoreThread, openReport } from "./db-report";
 import { errorFromMessage, patiently, readsOnly, STORE_NOT_ANSWERED, STORE_PAGE_ROWS, withAnswerToCome, type StoreErrorMessage } from "./store-protocol";
+import { noteStoreAnswer, whyTheStoreFailed } from "./store-health";
 import type { StoreWorkerFile } from "./store-worker-file";
 
 /**
@@ -495,6 +496,7 @@ export class StoreClient {
     const answered = why.includes("ended") ? "the store did not answer" : "the store did not answer in time";
     const left = !call.write ? "nothing was read" : sent ? "it is not known whether this was written" : "nothing was written";
     const refused = refusal(`${why}: ${call.method}, ${what}`, `${answered}; ${left}`);
+    noteStoreAnswer(call.method, call.write, refused);
     // A read still on the thread: its answer, when it comes, for a caller that waits it out (patiently).
     if (answerToCome) {
       withAnswerToCome(refused, new Promise((resolve, reject) => {
@@ -546,6 +548,14 @@ export class StoreClient {
     } else if (said.error) {
       thread.pending.delete(call.id);
       const failed = errorFromMessage(said.error);
+      noteStoreAnswer(call.method, call.write, failed);
+      // Said to a person where nothing better is (app.ts): what became of what was asked, and why.
+      const why = whyTheStoreFailed(failed);
+      if (why !== null) {
+        Object.assign(failed, { said: call.write
+          ? `this was not saved, or not all of it: this server's store failed: ${why}`
+          : `this could not be read: this server's store failed: ${why}` });
+      }
       if (!call.settled) {
         call.settled = true;
         call.reject(failed);
@@ -557,6 +567,7 @@ export class StoreClient {
       result = said.result;
     }
     thread.pending.delete(call.id);
+    noteStoreAnswer(call.method, call.write, null);
     this.learn(result);
     if (!call.settled) {
       call.settled = true;

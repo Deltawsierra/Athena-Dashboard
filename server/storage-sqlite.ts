@@ -151,12 +151,19 @@ export class SqliteStorage implements StoreCalls {
       // the old password stood again, and this sign-in's session held the
       // account's current stamp. A sign-in whose hash was replaced under it
       // verified a password the account no longer has, and is refused.
-      const written = db
-        .update(schema.users)
-        .set({ password: rehashed })
-        .where(and(eq(schema.users.id, user.id), eq(schema.users.password, user.password)))
-        .run();
-      if (written.changes === 0) {
+      let written = 0;
+      try {
+        written = db
+          .update(schema.users)
+          .set({ password: rehashed })
+          .where(and(eq(schema.users.id, user.id), eq(schema.users.password, user.password)))
+          .run().changes;
+      } catch (cause) {
+        // SAFETY: a full disk keeps the hash that is there, and refuses nobody whose password is right against it (read
+        // below): the next sign-in rehashes. A lock is waited out, as every write's is (withBusyRetry).
+        if (isBusy(cause)) throw cause;
+      }
+      if (written === 0) {
         // Replaced under it: by another sign-in's rehash of this same password
         // (the password is still the account's), or by a change (it is not). The
         // hash in force decides, as a sign-in would (#65 review round 4, F3).

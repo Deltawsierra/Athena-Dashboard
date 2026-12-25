@@ -128,6 +128,18 @@ is held keeps one thread of the pool, so leave `UV_THREADPOOL_SIZE` well above 2
 you set it (this server's own is 16). The desktop app runs the server in its own
 process, so the same holds of what it was started with.
 
+A full disk keeps nobody from a Stop. When the database takes no more writes, the
+server goes on: accounts are read and passwords checked as ever, sessions are in
+memory, and every Stop, pause and kill switch is sent. Nothing else is kept: the
+log says `[store] Nothing is being saved` and why, every page and the sign-in page
+say the same, and `GET /health` answers `{"status":"degraded","store":{...}}`. It
+still answers 200, because a server started again for it would lose the sessions
+and a kill switch engaged since. A server started on a full disk opens the database
+for itself alone, which needs no file beside it, and as usual again within about ten
+seconds of there being room. Where the accounts cannot be read at all, nobody signs
+in, and the answer names what still stops without the console: the `mythos-failsafe`
+CLI, and the engine's own key.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |
