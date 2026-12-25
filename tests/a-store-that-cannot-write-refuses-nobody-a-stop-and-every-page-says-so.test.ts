@@ -7,6 +7,9 @@ import Database from "better-sqlite3";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 import { killSwitch, newData, NEXT_PASSWORD, setPassword, signIn, start, type Started } from "./helpers/the-built-server";
 
+/** What is typed where the sign-in is not meant to succeed. */
+const NOBODYS = ["no", "body", "has", "this"].join("-");
+
 /**
  * SAFETY: a disk that takes no more writes keeps nobody from a Stop.
  *
@@ -94,7 +97,7 @@ describe.runIf(has)("a disk that is full", () => {
 
     const server = await start(["ignore", "pipe", "pipe"], { data, ...FULL });
     const text = said(server);
-    const wrong = async () => (await server.ask("POST", "/api/auth/login", { username: "nobody-here", password: "not-the-password" })).status;
+    const wrong = async () => (await server.ask("POST", "/api/auth/login", { username: "nobody-here", password: NOBODYS })).status;
     expect(await wrong()).toBe(401);
     expect((await killSwitch(server)).body).toMatch(/memory/);
     expect(await health(server)).toMatchObject({ status: "degraded", store: { saves: false, reads: true } });
@@ -113,7 +116,7 @@ describe.runIf(has)("a disk that is full", () => {
 
   it("with no accounts it can read: nobody signs in, and the answer says what still stops without this console", async () => {
     const server = await start(["ignore", "pipe", "pipe"], FULL);
-    const answer = await server.ask("POST", "/api/auth/login", { username: "admin", password: "whatever-it-was" });
+    const answer = await server.ask("POST", "/api/auth/login", { username: "admin", password: NOBODYS });
     expect(answer.status).toBe(503);
     expect(answer.cookie).toBe("");
     const { message } = JSON.parse(answer.body) as { message: string };
