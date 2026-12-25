@@ -749,7 +749,10 @@ function relaxTestsClientColumn(handle: DatabaseType): void {
  * index, and creating it anyway would fail the open -- and a dashboard that
  * cannot open stops nothing. So duplicates are looked for first, reported
  * (openReport, and the log), and the index is left off until they are dealt
- * with; the claim on the watch still files each run once.
+ * with. A trigger keeps the rule there meanwhile: it refuses a check for a run
+ * that has one, in the index's own words, and reads only the rows already
+ * filed, so the ones filed twice stay as they are. It goes when the index is
+ * created.
  */
 function createCheckRunIndex(handle: DatabaseType): void {
   const duplicates = handle.prepare(
@@ -760,14 +763,26 @@ function createCheckRunIndex(handle: DatabaseType): void {
   if (duplicates.length > 0) {
     console.error(
       `[db] finding_checks holds more than one check for engine run(s) ${openReport.duplicateEngineRunIds.join(", ")}; ` +
-      "the index that files one check per engine run was not created. Remove the extra checks to create it.",
+      "the index that files one check per engine run was not created. Remove the extra checks to create it. " +
+      "Until then a further check for a run that has one is refused.",
     );
+    try {
+      handle.exec(`
+        CREATE TRIGGER IF NOT EXISTS trg_checks_engine_run BEFORE INSERT ON finding_checks
+        WHEN NEW.engine_run_id IS NOT NULL AND EXISTS (SELECT 1 FROM finding_checks WHERE engine_run_id = NEW.engine_run_id)
+        BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: finding_checks.engine_run_id'); END;
+      `);
+    } catch (cause) {
+      // Never the reason the open fails: the claim on the watch still files each run once.
+      console.error(`[db] a further check for a run that has one could not be refused: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
     return;
   }
   handle.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_checks_engine_run ON finding_checks(engine_run_id) " +
     "WHERE engine_run_id IS NOT NULL",
   );
+  handle.exec("DROP TRIGGER IF EXISTS trg_checks_engine_run");
 }
 
 /**
