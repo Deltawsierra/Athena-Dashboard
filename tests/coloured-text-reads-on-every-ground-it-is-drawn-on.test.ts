@@ -9,9 +9,12 @@
  *
  * The ground is what the same class list says it is: a solid background, each
  * stop of a gradient, or a tint laid over every surface a panel can have. A
- * list that names none is held on every surface. What is out of reach: a colour
- * set by a style attribute, and a settings module, which is not opened (the
- * repo's rule for its own scans).
+ * list that names none is held on every surface.
+ *
+ * So text is coloured by a class and never by a style attribute, which this
+ * could not measure; and a colour is the theme's (a token of the palette), never
+ * a value of its own, but for the files named below with why. What is out of
+ * reach: a settings module, which is not opened (the repo's rule for its own scans).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -170,6 +173,38 @@ function lists(source: string): string[] {
   return found;
 }
 
+/** A colour written as its own value, where a token of the palette belongs. */
+const RAW = /\b(?:hsl|rgb)a?\(\s*[\d.]|^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+/** The files that may hold one, and why. */
+const RAW_ALLOWED = new Map([
+  ["components/three/ThreatField.tsx", "a WebGL material takes a value, not a token of the page"],
+  ["components/CursorGlow.tsx", "the glow that follows the pointer: no text, and nothing is read from it"],
+  ["components/MagneticCursor.tsx", "the ring that follows the pointer: no text, and nothing is read from it"],
+  ["components/ThreatBadge.tsx", "a shadow that pulses behind the badge"],
+  ["components/GlassCard.tsx", "a card's shadow, black in both themes"],
+]);
+/** A chart's tooltip takes its words' colour as a style object alone: this one, the foreground. */
+const STYLED_ALLOWED = ['pages/Overview.tsx: labelStyle color: "hsl(var(--foreground))"'];
+
+/** What a source file colours outside its class lists: text by a style attribute, and any colour written as its own value. */
+function outsideClasses(file: string, source: string): { styled: string[]; raw: string[] } {
+  const styled: string[] = [], raw: string[] = [];
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const colourIn = (node: ts.Node, attribute: string): void => {
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && node.name.getText(parsed) === "color") styled.push(`${file}: ${attribute} ${node.getText(parsed)}`);
+    ts.forEachChild(node, (child) => colourIn(child, attribute));
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxAttribute(node) && /style$/i.test(node.name.getText(parsed)) && node.initializer) colourIn(node.initializer, node.name.getText(parsed));
+    const text = ts.isStringLiteralLike(node) ? node.text
+      : ts.isTemplateExpression(node) ? [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(" ") : null;
+    if (text !== null && RAW.test(text)) raw.push(`${file}: ${text}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return { styled, raw };
+}
+
 /** Every distinct use in the client. */
 function uses(): Use[] {
   const found = new Map<string, Use>();
@@ -209,6 +244,28 @@ describe("a class list is read for its text and the ground it is on", () => {
     const [full, half] = usesIn("text-black bg-white").concat(usesIn("text-black/50 bg-white"));
     expect(worst(full, "light").ratio).toBeCloseTo(21, 1);
     expect(worst(half, "light").ratio).toBeCloseTo(3.98, 1);
+  });
+});
+
+describe("a colour is a class of the theme, so it can be measured", () => {
+  const found = sources(SRC).map((file) => outsideClasses(file.slice(SRC.length + 1).split("\\").join("/"), readFileSync(file, "utf8")));
+
+  it("no text is coloured by a style attribute", () => {
+    expect(found.flatMap((one) => one.styled)).toEqual(STYLED_ALLOWED);
+  });
+
+  it("no colour is written as its own value outside the files named, and each of those holds one", () => {
+    const raw = found.flatMap((one) => one.raw);
+    expect(raw.filter((one) => !RAW_ALLOWED.has(one.split(": ")[0]))).toEqual([]);
+    expect(Array.from(RAW_ALLOWED.keys()).filter((file) => !raw.some((one) => one.startsWith(`${file}: `)))).toEqual([]);
+  });
+
+  it("the rule catches each way of writing one, and passes a token", () => {
+    const read = (source: string) => outsideClasses("x.tsx", source);
+    expect(read('const a = <p style={{ color: bad ? "red" : tone }} />;').styled).toEqual(['x.tsx: style color: bad ? "red" : tone']);
+    expect(read('const a = <p style={{ borderColor: "hsl(var(--gold) / 0.4)" }} />;')).toEqual({ styled: [], raw: [] });
+    for (const value of ["hsl(40 20% 30% / 0.35)", "0 0 6px rgba(6, 182, 212, 0.08)", "#22d3ee", "#fff"]) expect(read(`const a = "${value}";`).raw, value).toHaveLength(1);
+    for (const value of ["hsl(var(--gold))", "#main", "see #249", "text-sev-high"]) expect(read(`const a = "${value}";`).raw, value).toEqual([]);
   });
 });
 

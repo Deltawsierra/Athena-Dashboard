@@ -82,9 +82,9 @@ function ReadinessDonut({ rate }: { rate: RateCounts | string }) {
   return (
     <div className="relative h-[140px] w-[140px] shrink-0">
       <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(40 20% 30% / 0.35)" strokeWidth="12" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(var(--track) / 0.35)" strokeWidth="12" />
         <circle cx="70" cy="70" r={r} fill="none" stroke="hsl(var(--gold))" strokeWidth="12" strokeLinecap="round"
-          strokeDasharray={`${share * c} ${c}`} style={{ filter: "drop-shadow(0 0 6px hsl(44 88% 62% / 0.6))" }} />
+          strokeDasharray={`${share * c} ${c}`} style={{ filter: "drop-shadow(0 0 6px hsl(var(--gold) / 0.6))" }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         {typeof rate === "string" ? (
@@ -177,7 +177,7 @@ export default function Compliance() {
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard layout="tile" label={`ASVS ${version} Requirements`} value={count((v) => v.summary.total)} icon={Layers} />
         <StatCard layout="tile" label="Tested" value={count((v) => v.summary.tested)} icon={FileCheck2} />
-        <StatCard layout="tile" label="Open Gaps" value={count((v) => v.summary.failing)} icon={AlertTriangle} accent="var(--sev-high)" />
+        <StatCard layout="tile" label="Open Gaps" value={count((v) => v.summary.failing)} icon={AlertTriangle} accent="high" />
         <StatCard layout="tile" label="Not Run" value={count((v) => v.summary.notRun)} icon={CircleSlash} />
         <StatCard layout="tile" label="Tests Considered" value={count((v) => v.testsConsidered)} icon={Box} />
       </div>

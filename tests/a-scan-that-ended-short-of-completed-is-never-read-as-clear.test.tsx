@@ -199,7 +199,7 @@ describe("Athena: a scan that ended short of completed, with nothing gradable on
     await waitFor(() => expect(screen.getByTestId("text-not-completed")).toBeTruthy());
     expect(screen.getByTestId("text-risk-band").textContent).toBe("Not assessed");
     // Muted, as "Not read" and "Not rated" are: not Clear's colour.
-    expect(screen.getByTestId("text-risk-band").getAttribute("style")).toMatch(/--muted-foreground/);
+    expect(screen.getByTestId("text-risk-band").className).toMatch(/\btext-muted-foreground\b/);
     expect(screen.getByTestId("text-risk-basis").textContent).toBe(NOT_ASSESSED_BASIS);
     expect(notFinishedText()).toBe(`The scan did not finish: ${STOP_REASON}. ${NOTHING_HERE}`);
     expect(screen.queryByTestId("text-engine-error")).toBeNull();

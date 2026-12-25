@@ -16,6 +16,13 @@ interface DeltaSpec {
   note?: string;
 }
 
+/** The ring's border, tint and icon for each accent a card takes. */
+const RING = {
+  critical: "border-sev-critical/40 bg-sev-critical/[0.08] text-sev-critical",
+  high: "border-sev-high/40 bg-sev-high/[0.08] text-sev-high",
+};
+export type Accent = keyof typeof RING;
+
 interface StatCardProps {
   label: string;
   value: string | number;
@@ -23,8 +30,8 @@ interface StatCardProps {
   layout?: "stat" | "tile";
   delta?: DeltaSpec;
   sublabel?: string;
-  /** Optional tint for the ringed icon, e.g. a severity colour. */
-  accent?: string;
+  /** The severity the ringed icon is tinted for; gold where there is none. */
+  accent?: Accent;
   className?: string;
   /**
    * Rendered above everything else in the card -- e.g. the sample-data label,
@@ -34,16 +41,9 @@ interface StatCardProps {
   "data-testid"?: string;
 }
 
-function Ring({ icon: Icon, accent }: { icon: LucideIcon; accent?: string }) {
+function Ring({ icon: Icon, accent }: { icon: LucideIcon; accent?: Accent }) {
   return (
-    <span
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"
-      style={{
-        borderColor: accent ? `hsl(${accent} / 0.4)` : "hsl(var(--gold-dim) / 0.5)",
-        color: accent ? `hsl(${accent})` : "hsl(var(--gold))",
-        background: accent ? `hsl(${accent} / 0.08)` : "hsl(var(--gold) / 0.05)",
-      }}
-    >
+    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full border", accent ? RING[accent] : "border-gold-dim/50 bg-gold/5 text-gold")}>
       <Icon className="h-5 w-5" />
     </span>
   );

@@ -108,9 +108,8 @@ function Change({ now, before, testId }: { now: number; before: number | null; t
   }
   return (
     <p
-      className="mt-1 text-xs"
+      className={`mt-1 text-xs ${change > 0 ? "text-primary" : "text-sev-critical"}`}
       data-testid={testId}
-      style={{ color: change > 0 ? "hsl(var(--primary))" : "hsl(var(--sev-critical))" }}
     >
       {change > 0 ? "▲" : "▼"} {signedPoints(change)} since the measurement before
     </p>
@@ -282,7 +281,7 @@ function EngineDetection({ reading, unmeasured }: {
             </tbody>
           </table>
           {said.map((sentence) => (
-            <p key={sentence} className="mt-3 text-sm" style={{ color: "hsl(var(--sev-critical))" }} data-testid="text-detection-trade-off">
+            <p key={sentence} className="mt-3 text-sm text-sev-critical" data-testid="text-detection-trade-off">
               {sentence}
             </p>
           ))}
@@ -443,13 +442,7 @@ export default function AIHealth() {
                       ) : (
                         <>
                           <div
-                            className="athena-figure mt-1 text-3xl"
-                            style={{
-                              color:
-                                (latest.guardsFailing ?? 0) > 0
-                                  ? "hsl(var(--sev-critical))"
-                                  : "hsl(var(--primary))",
-                            }}
+                            className={`athena-figure mt-1 text-3xl ${(latest.guardsFailing ?? 0) > 0 ? "text-sev-critical" : "text-primary"}`}
                           >
                             {latest.guardsChecked - (latest.guardsFailing ?? 0)}
                             <span className="text-lg text-muted-foreground">
