@@ -1456,6 +1456,23 @@ Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
 `tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
 recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
 
+### Time and wrong alarms
+
+`/authority/outcomes` draws how long it took to find a weakness, how long to answer it, and how
+many alarms were wrong, as Athena-Backend serves them
+(`GET /api/assurance/deployments/<uuid>/outcome-measures`, with `from` and `to` as days).
+
+- **Each figure with its count**, and "not known" where nothing was measured, never 0.
+- **Each beside what it cannot be read without**: the time between scans beside the time to
+  find, what is still open beside the time to answer, the undecided beside the wrong alarms,
+  and the attacks still caught beside a change in them.
+- **"Fewer wrong alarms" is the backend's word**, and is drawn only where it says it. A share is
+  its counts, never a percentage.
+
+It writes nothing and is on no stop's path. Tests:
+`tests/a-time-that-was-not-measured-reads-not-known.test.tsx`, over what the backend's own
+rules make of a made-up deployment.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

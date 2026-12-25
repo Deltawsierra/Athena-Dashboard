@@ -6,6 +6,9 @@
  *   GET /api/assurance/deployments/<d>/measured-runs[?family=&offset=]
  *       -> GET .../deployments/<d>/measured-runs/   the runs, the newest first, 20 a page,
  *          each with the metric set its counts make (mythos.metric-set/v1)
+ *   GET /api/assurance/deployments/<d>/outcome-measures[?from=&to=]
+ *       -> GET .../deployments/<d>/outcome-measures/   time to find, time to answer and wrong
+ *          alarms, each with its count, and "not known" where nothing was measured
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relay`): 200 and JSON or none of it, as the signed-in
@@ -54,4 +57,21 @@ export const measuredRunsHandler = asyncHandler((req, res) =>
   relay(req, res, "what the deployment's runs measured", () => {
     const query = filtersOf(req, { family: NAME });
     return { path: `/api/assurance/deployments/${deployment(req)}/measured-runs/${query}`, download: null };
+  }));
+
+/** A day, as the backend takes one for an end of a window (api.py `_day`); whether it is a real one is the backend's to say. */
+const DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+/** Time to find, time to answer and wrong alarms, for the findings first recorded from one day up to another; the backend's own last 90 days where none is named. */
+export const outcomeMeasuresHandler = asyncHandler((req, res) =>
+  relay(req, res, "this deployment's times and wrong alarms", () => {
+    const asked = new URLSearchParams();
+    for (const name of ["from", "to"]) {
+      const value = req.query[name];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !DAY.test(value)) throw new Refused(`${name} is one day, YYYY-MM-DD`);
+      asked.set(name, value);
+    }
+    const query = asked.size === 0 ? "" : `?${asked}`;
+    return { path: `/api/assurance/deployments/${deployment(req)}/outcome-measures/${query}`, download: null };
   }));
