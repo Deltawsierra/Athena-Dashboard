@@ -8,7 +8,7 @@ export async function pressKillSwitch(): Promise<Pressed> {
     return saidOfPress(response.status, await response.json().catch(() => null));
   } catch (cause) {
     return {
-      engaged: false,
+      engaged: false, took: false,
       said: `No answer arrived, so whether the kill switch is engaged is not known: ${cause instanceof Error ? cause.message : String(cause)}. Press it again.`,
     };
   }

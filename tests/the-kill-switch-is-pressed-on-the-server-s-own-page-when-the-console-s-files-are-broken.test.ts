@@ -98,7 +98,9 @@ describe("the server's own page for the kill switch", () => {
     log.mockRestore();
     expect(logged.filter((line) => line.startsWith("PATCH /api/ai-control 200")), "the request log names the press").toHaveLength(1);
     expect(res.status, res.text).toBe(200);
-    expect(said(res.text)).toMatch(/^The kill switch is engaged\./);
+    // What became of the stops is said, from the answer the switch's route gives.
+    expect(said(res.text)).toBe("The kill switch is engaged. No engine scan was recorded as running, so none was sent a stop. " +
+      "The engine also listed 1 live run that no running scan here recorded (1 with no record here at all); it was sent a stop, and the engine accepted it.");
     expect(stops).toEqual(["run-live"]);
     expect((await admin.get("/api/ai-control")).body.killSwitchEnabled).toBe(true);
     await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
@@ -114,7 +116,126 @@ describe("the server's own page for the kill switch", () => {
     read.mockRestore();
     expect(stops).toEqual(["run-live"]);
     expect(said(res.text)).toMatch(/^The kill switch is engaged\./);
+    expect(said(res.text)).toMatch(/it was sent a stop, and the engine accepted it/);
     await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+  });
+
+  it("only ever stops: no field, value, query, body or repeated press lifts an engaged switch or writes anything else", async () => {
+    const admin = request.agent(app);
+    await signIn(admin);
+    await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active", maxConcurrentTests: 7 });
+    expect((await admin.post("/stop").type("form").send({})).status).toBe(200);
+    const engaged = (await admin.get("/api/ai-control")).body;
+    expect([engaged.killSwitchEnabled, engaged.systemStatus, engaged.maxConcurrentTests]).toEqual([true, "active", 7]);
+    const tries: Array<() => PromiseLike<{ status: number }>> = [
+      () => admin.post("/stop").type("form").send({}),
+      () => admin.post("/stop").type("form").send("killSwitchEnabled=false&killSwitchEnabled=true&systemStatus=shutdown&maxConcurrentTests=1"),
+      () => admin.post("/stop?killSwitchEnabled=false&_method=DELETE").type("form").send({ _method: "GET", engaged: "false" }),
+      () => admin.post("/stop/").set("X-HTTP-Method-Override", "DELETE").send({ killSwitchEnabled: false, maxConcurrentTests: 1 }),
+      () => admin.post("/stop").set("Content-Type", "text/plain").send("killSwitchEnabled=false"),
+      () => admin.post("/stop/sign-in").type("form").send({ username: "admin", password: TEST_ADMIN_PASSWORD, killSwitchEnabled: "false", role: "user" }),
+      () => admin.get("/stop?killSwitchEnabled=false"),
+    ];
+    for (const [index, one] of Array.from(tries.entries())) {
+      expect((await one()).status, `try ${index}`).toBe(200);
+      const now = (await admin.get("/api/ai-control")).body;
+      expect([now.killSwitchEnabled, now.systemStatus, now.maxConcurrentTests], `try ${index}`).toEqual([true, "active", 7]);
+    }
+    await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+  });
+
+  describe("a form another site sends", () => {
+    const REFUSED = (from: string) => `Refused: the kill switch was not engaged, and no stop was sent. The form was sent from ${from}, not from this page. Open /stop at this server's own address and press it there.`.replace(/'/g, "&#39;");
+    const foreign: Array<[string, Record<string, string>, string]> = [
+      ["the browser says it came from another site", { "Sec-Fetch-Site": "cross-site", Origin: "https://elsewhere.example" }, "https://elsewhere.example"],
+      ["the browser says it came from another port or name of this site", { "Sec-Fetch-Site": "same-site", Origin: "http://127.0.0.1:3999" }, "http://127.0.0.1:3999"],
+      ["the browser names no origin and says it is another site", { "Sec-Fetch-Site": "cross-site" }, "another site"],
+      ["an older browser sends the origin alone", { Origin: "https://elsewhere.example" }, "https://elsewhere.example"],
+      ["the origin is withheld", { Origin: "null" }, "another site"],
+    ];
+    it.each(foreign)("is refused, press and sign-in, with the session's cookie on it: %s", async (_when, headers, from) => {
+      const admin = request.agent(app);
+      await signIn(admin);
+      stops = [];
+      const pressed = await admin.post("/stop").set(headers).type("form").send({});
+      expect([pressed.status, said(pressed.text)]).toEqual([403, REFUSED(from)]);
+      expect(stops).toEqual([]);
+      expect((await admin.get("/api/ai-control")).body.killSwitchEnabled).toBe(false);
+      const other = request.agent(app);
+      const signed = await other.post("/stop/sign-in").set(headers).type("form").send({ username: "admin", password: TEST_ADMIN_PASSWORD });
+      expect([signed.status, signed.headers["set-cookie"]]).toEqual([403, undefined]);
+      expect(said(signed.text)).toMatch(/^Refused: nobody was signed in\. The form was sent from /);
+      expect((await other.get("/api/auth/check")).body).toEqual({ authenticated: false });
+    });
+
+    it.each<[string, Record<string, string>]>([
+      ["this page, by a browser that says so", { "Sec-Fetch-Site": "same-origin", Origin: "https://console.example" }],
+      ["the person, with no page behind it", { "Sec-Fetch-Site": "none" }],
+      ["this page, by an older browser, behind a server that names the address it was asked at", { Origin: "http://console.example", "X-Forwarded-Host": "console.example" }],
+      // It cannot be told from this page's own: a stop nobody needed is lifted, and one that was needed and refused is not made up for.
+      ["a browser that sends none of these headers", {}],
+    ])("is not what this is, and the press goes: %s", async (_when, headers) => {
+      const admin = request.agent(app);
+      await signIn(admin);
+      stops = [];
+      expect((await admin.post("/stop").set(headers).type("form").send({})).status).toBe(200);
+      expect(stops).toEqual(["run-live"]);
+      await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+    });
+
+    it("a press from this page goes though the origin does not match, as behind a server that hides the address: the page carries a word only its own session is shown", async () => {
+      const admin = request.agent(app);
+      const word = (html: string) => /<input type="hidden" name="page" value="([^"]+)">/.exec(html)?.[1];
+      const mine = word((await signIn(admin)).text);
+      expect(mine).toBeTruthy();
+      expect(word((await admin.get("/stop")).text)).toBe(mine);
+      const other = request.agent(app);
+      expect(word((await other.get("/stop")).text), "nobody signed in is shown none").toBeUndefined();
+      const theirs = word((await signIn(other)).text);
+      expect(theirs).not.toBe(mine);
+      stops = [];
+      const hidden = { Origin: "http://console.example" };
+      for (const page of [theirs, "", undefined, `${mine}x`]) {
+        expect((await admin.post("/stop").set(hidden).type("form").send(page === undefined ? {} : { page })).status, String(page)).toBe(403);
+      }
+      expect(stops).toEqual([]);
+      expect((await admin.post("/stop").set(hidden).type("form").send({ page: mine })).status).toBe(200);
+      expect(stops).toEqual(["run-live"]);
+      await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+    });
+  });
+
+  it("is framed by no page and kept by no cache, whatever it answers", async () => {
+    const admin = request.agent(app);
+    const answers = [
+      await request(app).get("/stop"), await request(app).post("/stop").type("form").send({}), await signIn(request.agent(app), "admin", "not the password"),
+      await signIn(admin), await admin.post("/stop").type("form").send({}), await admin.post("/stop").set("Origin", "https://elsewhere.example").type("form").send({}),
+    ];
+    expect(answers.map((one) => one.status)).toEqual([200, 401, 401, 200, 200, 403]);
+    for (const one of answers) {
+      expect(one.headers["cache-control"]).toBe("no-store");
+      expect(one.headers["x-frame-options"]).toBe("DENY");
+      expect(one.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+      expect(one.headers.etag, "nothing to ask again by").toBeUndefined();
+    }
+    await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+  });
+
+  it("a failed sign-in counts as any other, and says nothing of whether the account exists", async () => {
+    const { storage } = await import("../server/storage-unified");
+    const word = `${TEST_ADMIN_PASSWORD}-counted`;
+    await storage.createUser({ username: "counted", password: word, role: "admin", email: null } as never);
+    const gone = await storage.createUser({ username: "left", password: word, role: "admin", email: null } as never);
+    await storage.updateUser(gone.id, { isActive: false });
+    const known = await signIn(request.agent(app), "counted", "wrong"), unknown = await signIn(request.agent(app), "nobody-here", "wrong"), left = await signIn(request.agent(app), "left", word);
+    expect([known.status, unknown.status, left.status]).toEqual([401, 401, 401]);
+    expect(unknown.text).toBe(known.text);
+    expect(left.text).toBe(known.text);
+    // Nine more here are ten in all: the ordinary sign-in then holds the right password back too, and so does this page.
+    for (let one = 0; one < 9; one += 1) expect((await signIn(request.agent(app), "counted", "wrong")).status).toBe(401);
+    expect((await request(app).post("/api/auth/login").send({ username: "counted", password: word })).status).toBe(429);
+    const held = await signIn(request.agent(app), "counted", word);
+    expect([held.status, said(held.text)]).toEqual([429, "Not signed in. This server says: Too many failed sign-in attempts. Try again later."]);
   });
 
   it("is what the server answers when the console's page itself cannot be read; and no other path is taken for it", async () => {
