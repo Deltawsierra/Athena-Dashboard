@@ -1403,6 +1403,30 @@ Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-admin
 `tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
 `tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
+### What a deployment's runs measured
+
+`/authority/runs` draws what Athena-Backend records of a deployment's measured runs
+(`GET /api/assurance/deployments/<uuid>/measured-runs`), newest first, each with the metric
+set its counts make. The answer is passed on as the backend's bytes
+(`server/assurance-records.ts`), and no figure is made here.
+
+- **A bound is drawn whole or not at all**: with what it covers, what its runs were made
+  under, what of that is not recorded, by name, and what it assumes. The sentence about no
+  failure is the backend's own; where the backend withholds it, its reason stands there.
+- **Counts, never percentages.** A figure is "0 of 300 campaigns", beside how many different
+  cases those were and how many outcomes are not known. Each system has its own times to a
+  stop, and one that was never measured says so by name. There is no chart, no total over
+  families or runs, and no sign that a figure is good.
+- **What it rests on** stands beside every figure: observed (an engine signed it), reported,
+  or from a lab, which is never this deployment's own.
+- **On no stop's path.** No file a stop goes through imports it, and a scan's Stop, a pause
+  and the kill switch each go at once while the backend takes the read and never answers.
+
+Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
+`tests/the-assurance-records-are-read-as-the-person-and-passed-on-as-served.test.ts` and
+`tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
+recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
+
 ## Known gaps
 
 - Scans started from the Athena and Penetration Testing pages start through

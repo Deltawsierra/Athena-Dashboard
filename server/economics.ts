@@ -145,7 +145,8 @@ export function _setEconomicsDeadlineForTests(ms: number | null): void {
 /** The only query parameters read; any other is dropped, never forwarded. */
 const FORWARDED = ["deployment", "scenario", "simulation"] as const;
 
-class Refused extends Error {}
+/** A request that names something these routes do not take: answered 400, and nothing is asked of the backend. */
+export class Refused extends Error {}
 
 function one(req: Request, name: (typeof FORWARDED)[number], required: boolean): string | null {
   const value = req.query[name];
@@ -247,7 +248,7 @@ interface Answer {
 async function refusal(what: string, upstream: globalThis.Response): Promise<Answer> {
   const status = upstream.status;
   if (status >= 500) {
-    console.warn(`[economics] Athena-Backend answered ${status} for ${what}: ${await quoted(upstream)}`);
+    console.warn(`[backend document] Athena-Backend answered ${status} for ${what}: ${await quoted(upstream)}`);
     return {
       status: status === 503 ? 503 : 502,
       error: `Athena-Backend could not serve ${what} (a server error); the cause is in this server's log`,
@@ -313,7 +314,7 @@ function guarded(res: Response): void {
 /** The 503 of a server with no control plane configured: before a request is read. */
 function unconfigured(res: Response): boolean {
   if (isConfigured()) return false;
-  res.status(503).json({ error: "no Athena control plane is configured, so there is no economics to read", code: "backend_unavailable" });
+  res.status(503).json({ error: "no Athena control plane is configured, so there is nothing of its record to read", code: "backend_unavailable" });
   return true;
 }
 
@@ -359,7 +360,7 @@ async function backendRead(path: string, what: string, res: Response): Promise<g
       return null;
     }
     if (cause instanceof ControlPlaneUnavailable) {
-      console.warn(`[economics] the read of ${what} reached no backend: ${cause.message}`);
+      console.warn(`[backend document] the read of ${what} reached no backend: ${cause.message}`);
       res.status(503).json({ error: `Athena-Backend could not be reached for ${what}`, code: "backend_unavailable" });
       return null;
     }
@@ -384,7 +385,7 @@ async function answeredJson(upstream: globalThis.Response, what: string, res: Re
     // A 200 that is not JSON is not a document these views read: none of its bytes
     // is sent on, so it can never run as a page on this server's origin.
     void upstream.body.cancel().catch(() => undefined);
-    console.warn(`[economics] Athena-Backend answered ${what} with ${upstream.headers.get("content-type") ?? "no content type"}: refused`);
+    console.warn(`[backend document] Athena-Backend answered ${what} with ${upstream.headers.get("content-type") ?? "no content type"}: refused`);
     res.status(502).json({ error: `Athena-Backend did not answer ${what} as JSON: refused`, code: "backend_not_json" });
     return false;
   }
@@ -394,9 +395,10 @@ async function answeredJson(upstream: globalThis.Response, what: string, res: Re
 /**
  * One economics read: the backend's document streamed through as its bytes, or
  * why not. `plan` reads the request (Refused: 400) into the backend path and, for
- * a download, the file name.
+ * a download, the file name. The assurance records' reads go through it too
+ * (server/assurance-records.ts).
  */
-async function relay(req: Request, res: Response, what: string, plan: () => { path: string; download: string | null }): Promise<void> {
+export async function relay(req: Request, res: Response, what: string, plan: () => { path: string; download: string | null }): Promise<void> {
   guarded(res);
   if (unconfigured(res)) return;
   const planned = readRequest(res, plan);

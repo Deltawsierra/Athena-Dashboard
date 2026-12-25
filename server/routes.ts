@@ -26,6 +26,7 @@ import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type Ado
 import * as failsafe from "./failsafe";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
+import { measuredRunsHandler } from "./assurance-records";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -7728,6 +7729,9 @@ export function registerRoutes(app: Express): void {
   // requireAuth; nothing totals scenarios, and nothing here is on a stop's path
   // (server/economics.ts).
   registerEconomicsRoutes(app);
+  // The assurance records: what runs measured, and the lists fixed before they are answered
+  // (server/assurance-records.ts). Reads as the person, under the read deadline above.
+  app.get("/api/assurance/deployments/:uuid/measured-runs", measuredRunsHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //
