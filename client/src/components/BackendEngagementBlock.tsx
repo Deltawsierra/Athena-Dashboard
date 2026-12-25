@@ -18,6 +18,7 @@ import { CalendarClock, RefreshCw } from "lucide-react";
 import GlassCard from "@/components/GlassCard";
 import { Label, StatusPill } from "@/components/mythos/atoms";
 import { Button } from "@/components/ui/button";
+import { dayWords } from "@/lib/timeWords";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -53,9 +54,9 @@ interface EngagementRead {
   } | null;
 }
 
-const day = (value: string | null | undefined) => (value ? new Date(value).toLocaleDateString() : null);
+const day = (value: string | null | undefined) => (value ? dayWords(value) : null);
 
-function windowLine(start: string | null | undefined, end: string | null | undefined): string | null {
+export function windowLine(start: string | null | undefined, end: string | null | undefined): string | null {
   const from = day(start);
   const to = day(end);
   if (!from && !to) return null;

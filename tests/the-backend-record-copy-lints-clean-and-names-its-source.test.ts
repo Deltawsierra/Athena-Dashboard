@@ -15,7 +15,7 @@ import {
   COLLECTING, NOT_YET_IN_RECORD, NO_VERDICT_DID_NOT_FINISH, MIRRORED, NOT_MIRRORED, RECORD_PENDING_PILL, allBackendRecordStrings,
   engagementLine, recordPill,
   ADOPTED_FROM_RECORD, LAUNCH_ANSWER_AWAITED, NOT_LINKED_TO_CLIENT, NO_SCANS_RECORDED, RECORD_COULD_NOT_BE_READ, RECORD_NEEDS_SIGN_IN,
-  SCANS_COULD_NOT_BE_READ, WINDOW_ENDED, adoptionOutcomeLine, failedOnEngine, scanCountsLine, stoppedOnEngine, windowRemaining,
+  SCANS_COULD_NOT_BE_READ, WINDOW_ENDED, adoptionOutcomeLine, failedOnEngine, scanCountsLine, stoppedOnEngine, WINDOW_REMAINING,
   RETEST_CHECK_ASKING, RETEST_CHECK_DIRECT_SCAN_REASON, RETEST_CHECK_RECORDED, RETEST_CHECK_STOPPED_ASKING, RETEST_CHECKS_NONE,
   retestCheckLine, retestCheckNotInRecord, retestCheckRecordLine, retestChecksCount,
 } from "@/lib/backendRecordCopy";
@@ -63,8 +63,7 @@ describe("backend record copy: every authored string lints clean", () => {
     expect(scanCountsLine(3, [["pending", 2], ["completed", 1]])).toBe("3 scans in the record · pending 2 · completed 1");
     expect(scanCountsLine(1, [["completed", 1]])).toBe("1 scan in the record · completed 1");
     expect(WINDOW_ENDED).toBe("Window ended");
-    expect(windowRemaining(1)).toBe("1 day remaining");
-    expect(windowRemaining(30)).toBe("30 days remaining");
+    expect(WINDOW_REMAINING).toBe("remaining");
     expect(LAUNCH_ANSWER_AWAITED).toBe("The launch's answer is still awaited: the engine has not named this scan's run.");
     expect(stoppedOnEngine("stopped by an operator")).toBe("Stopped on the engine: stopped by an operator");
     expect(failedOnEngine(null)).toBe("Failed on the engine: no detail recorded");

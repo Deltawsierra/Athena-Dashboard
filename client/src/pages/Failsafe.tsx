@@ -38,6 +38,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { loaded } from "@/lib/loaded";
+import { momentWords, timeLeft } from "@/lib/timeWords";
 import {
   Snowflake,
   Play,
@@ -588,15 +589,6 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function relativeExpiry(expiresAt: string): string {
-  const ms = new Date(expiresAt).getTime() - Date.now();
-  if (Number.isNaN(ms)) return "";
-  if (ms <= 0) return "expired";
-  const mins = Math.floor(ms / 60000);
-  const secs = Math.floor((ms % 60000) / 1000);
-  return mins > 0 ? `${mins}m ${secs}s left` : `${secs}s left`;
-}
-
 /* ---- the co-sign console for one command ------------------------------ */
 //
 // Reused for a command the operator just drafted AND for one picked out of the
@@ -832,7 +824,7 @@ function CommandConsole({
           <div>
             <div className="font-serif text-xl">{actionLabel(command.action)}</div>
             <div className="athena-mono text-xs text-muted-foreground">
-              {command.engineId} · {command.inForce === undefined ? relativeExpiry(command.expiresAt) : "in force whatever its window"}
+              {command.engineId} · {command.inForce === undefined ? timeLeft(command.expiresAt) : "in force whatever its window"}
             </div>
           </div>
         </div>
@@ -1625,7 +1617,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                     <span className="athena-mono text-xs text-muted-foreground">· {cmd.engineId}</span>
                   </div>
                   <div className="athena-mono text-xs text-muted-foreground">
-                    {cmd.signers.length}/{needOf(cmd)} signed · {cmd.inForce === undefined ? relativeExpiry(cmd.expiresAt) : "in force whatever its window"}
+                    {cmd.signers.length}/{needOf(cmd)} signed · {cmd.inForce === undefined ? timeLeft(cmd.expiresAt) : "in force whatever its window"}
                   </div>
                 </div>
               </div>
@@ -1712,7 +1704,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                   )}
                 </div>
                 <span className="athena-mono shrink-0 text-xs text-muted-foreground">
-                  {new Date(event.timestamp).toLocaleString()}
+                  {momentWords(event.timestamp)}
                 </span>
               </div>
             ))}

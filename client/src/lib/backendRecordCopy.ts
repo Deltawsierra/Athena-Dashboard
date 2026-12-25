@@ -133,9 +133,9 @@ export const DEPLOYMENTS_COULD_NOT_BE_READ = "The record's deployments could not
 /** The testing window, by the record's dates. */
 export const WINDOW_ENDED = "Window ended";
 export const WINDOW_NOT_RECORDED = "No testing window recorded";
-export function windowRemaining(days: number): string {
-  return days === 1 ? "1 day remaining" : `${days} days remaining`;
-}
+export const WINDOW_UNREADABLE = "The end of its testing window could not be read";
+/** The word for what is left of a window (lib/timeWords.ts timeLeft): "12 days remaining, until <when>". */
+export const WINDOW_REMAINING = "remaining";
 export const SCOPE_NONE = "No scope hosts recorded";
 /** A pending scan the engine has not named a run for: nothing here can poll or stop it yet. */
 export const LAUNCH_ANSWER_AWAITED = "The launch's answer is still awaited: the engine has not named this scan's run.";
@@ -360,8 +360,8 @@ export function allBackendRecordStrings(): string[] {
     DEPLOYMENTS_COULD_NOT_BE_READ,
     WINDOW_ENDED,
     WINDOW_NOT_RECORDED,
-    windowRemaining(1),
-    windowRemaining(12),
+    WINDOW_UNREADABLE,
+    WINDOW_REMAINING,
     SCOPE_NONE,
     LAUNCH_ANSWER_AWAITED,
     stoppedOnEngine("stopped by an operator"),
