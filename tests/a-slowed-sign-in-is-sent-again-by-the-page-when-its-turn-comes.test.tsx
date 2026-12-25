@@ -50,7 +50,7 @@ describe("a sign-in that is slowed", () => {
     await pass(1_100);
     expect(sent).toHaveLength(2);
     await pass(30_100);
-    expect(sent).toEqual([1, 2, 3].map(() => ({ username: "admin", password: "the-right-one" })));
+    expect(sent).toEqual([1, 2, 3].map(() => ({ username: "admin", password: "the-right-one" }))); // pragma: allowlist secret
     expect(onAuthenticated).toHaveBeenCalledWith(USER);
   });
 
@@ -72,7 +72,7 @@ describe("a sign-in that is slowed", () => {
     expect(sent).toHaveLength(1);
     fireEvent.click(screen.getByTestId("button-signin"));
     await pass(0);
-    expect(sent.at(-1)).toEqual({ username: "admin", password: "another" });
+    expect(sent.at(-1)).toEqual({ username: "admin", password: "another" }); // pragma: allowlist secret
     expect(onAuthenticated).toHaveBeenCalledTimes(1);
   });
 
