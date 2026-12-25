@@ -1158,6 +1158,14 @@ Every page of a failsafe read is followed, off the stop path:
 (`tests/a-failsafe-read-follows-every-page-and-no-stop-waits-on-one.test.ts`,
 `tests/a-failsafe-command-too-large-to-read-and-a-walk-cut-short-are-said-on-the-console.test.tsx`).
 
+An engine that holds itself takes no work while its state can read `running`: at
+start-up, until the stops in force are back, and for a terminate it can no longer
+apply. The control plane says so beside the state (`engine_hold`), and the console
+shows "Held" first, with the engine's own reasons. Where the engine does not say
+whether it is holding, the console says that, and draws no state as a good one.
+Nothing is decided from it
+(`tests/an-engine-that-holds-itself-is-shown-held-and-never-as-running-freely.test.tsx`).
+
 Who declared each approval version is shown where Athena-Backend serves it
 (`declared_by`) and reads "not recorded" where it does not. A per-build release
 decision with a result for each gate is Minotaur-Backend's, which this console does

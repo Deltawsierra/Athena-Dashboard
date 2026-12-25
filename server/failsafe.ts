@@ -995,6 +995,45 @@ export interface FailsafeAuditEvent {
   detail: Record<string, unknown>;
 }
 
+/**
+ * Whether the engine says it holds itself, as the control plane passes it on
+ * beside the state (athena-backend failsafe/views.py `_engine_hold`). A held
+ * engine takes no work while its state can read "running". `not_held` only where
+ * the control plane says so in full; anything not said, or not readable, is
+ * `not_said`, never taken for not held. Shown, and nothing else: nothing here
+ * decides anything from it.
+ */
+export interface EngineHold {
+  said: "held" | "not_held" | "not_said";
+  /** What it waits for, and why in the engine's words; `why` null when it gave none that can be read. */
+  waiting: Array<{ condition: string; why: string | null }>;
+  /** How many conditions past the ones here were sent. */
+  more?: number;
+}
+
+/** The control plane shows 20 conditions and one line of how many more; and 500 characters of each reason. */
+const HOLD_CONDITIONS = 21;
+const HOLD_WHY = 540;
+
+/** `engine_hold` as it was sent; undefined when it was not (a control plane from before the field). Never throws. */
+function engineHoldOf(payload: Record<string, unknown>): { engineHold?: EngineHold } {
+  if (!("engine_hold" in payload)) return {};
+  const raw = payload.engine_hold;
+  const hold = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const conditions = hold.waiting;
+  const readable = conditions !== null && typeof conditions === "object" && !Array.isArray(conditions);
+  const named = readable ? Object.entries(conditions as Record<string, unknown>) : [];
+  if (hold.said !== "held" && named.length === 0) {
+    return { engineHold: { said: hold.said === "not_held" && readable ? "not_held" : "not_said", waiting: [] } };
+  }
+  const waiting = named.slice(0, HOLD_CONDITIONS).map(([condition, why]) => ({
+    condition: condition.slice(0, 100),
+    why: typeof why !== "string" || why.trim() === "" ? null
+      : why.length <= HOLD_WHY ? why : `${why.slice(0, HOLD_WHY - 40)}… (${why.length} characters)`,
+  }));
+  return { engineHold: { said: "held", waiting, ...(named.length > HOLD_CONDITIONS ? { more: named.length - HOLD_CONDITIONS } : {}) } };
+}
+
 export interface FailsafeStateView {
   /**
    * When this server read the control plane for this answer (ISO): when its
@@ -1009,6 +1048,8 @@ export interface FailsafeStateView {
    *  fact, not "running". */
   engineState: string | null;
   engineStateAvailable: boolean;
+  /** Whether the engine holds itself. Absent from a control plane that sends nothing of it: then it is not said. */
+  engineHold?: EngineHold;
   awaitingSignatures: FailsafeCommand[];
   ready: FailsafeCommand[];
   recent: FailsafeCommand[];
@@ -1558,6 +1599,7 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
     engineId: typeof payload.engine_id === "string" ? payload.engine_id : null,
     engineState: typeof payload.engine_state === "string" ? payload.engine_state : null,
     engineStateAvailable: payload.engine_state_available === true,
+    ...engineHoldOf(payload),
     awaitingSignatures,
     ready,
     recent,
