@@ -34,7 +34,7 @@ import AIControlPanel from "@/pages/AIControlPanel";
 import AIChat from "@/pages/AIChat";
 import DeletionManagement from "@/pages/DeletionManagement";
 import Classifiers from "@/pages/Classifiers";
-import Failsafe from "@/pages/Failsafe";
+import Failsafe, { FailsafeConsole } from "@/pages/Failsafe";
 import Assurance from "@/pages/Assurance";
 import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
@@ -124,6 +124,16 @@ export function SessionUnread({ why, onAgain }: { why: string; onAgain: () => vo
     </div>
   );
 }
+
+/** The Failsafe console by itself, for the screen shown when a page crashed: its own providers, and its answers' toasts. */
+const failsafeAlone = () => (
+  <QueryClientProvider client={queryClient}>
+    <TooltipProvider>
+      <Toaster />
+      <FailsafeConsole showActivity={false} />
+    </TooltipProvider>
+  </QueryClientProvider>
+);
 
 function App() {
   const [, setLocation] = useLocation();
@@ -248,7 +258,7 @@ function App() {
   }
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary failsafe={failsafeAlone}>
       <QueryClientProvider client={queryClient}>
         {/* "user": honour the OS prefers-reduced-motion setting for every
             Framer Motion animation (page reveals, the custom cursor, hovers).
