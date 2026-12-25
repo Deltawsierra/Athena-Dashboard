@@ -230,7 +230,7 @@ export function NotInHand({ source, what }: { source: Loaded<unknown>; what: str
   );
 }
 
-// ---- the six-state decision, in the backend's own labels ----
+// ---- the seven-state decision, in the backend's own labels ----
 
 /** athena-backend assurance/models.py Deployment.Decision, value -> label. */
 export const DECISION_LABELS: Record<string, string> = {

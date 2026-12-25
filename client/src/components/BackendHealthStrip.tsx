@@ -137,7 +137,7 @@ export const STATE_WORDS: Record<BackendHealthState, string> = {
 };
 
 const TONE: Record<BackendHealthState, string> = {
-  ok: "text-green-600 dark:text-green-400",
+  ok: "text-green-800 dark:text-green-400",
   degraded: "text-sev-high",
   unknown: "text-sev-medium",
   unreachable: "text-sev-medium",

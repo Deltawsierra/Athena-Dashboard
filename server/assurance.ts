@@ -4261,6 +4261,13 @@ export interface ClaimEvent {
   toStatus: string;
   toStatusLabel: string;
   actor: string | null;
+  /**
+   * Whose step it is (ClaimEventSerializer.get_attribution): kind "machine" (a derive,
+   * an invalidation, the evidence audit) or "account", and whether that account was
+   * removed since. Carried only where the backend served the field: null when it served
+   * a shape this server cannot read. Without it a null actor says nothing of a machine.
+   */
+  attribution?: { kind: string; accountRemoved: boolean | null } | null;
   note: string;
   createdAt: string | null;
 }
@@ -4348,6 +4355,13 @@ function claimStanding(raw: unknown): ClaimStanding | null {
   };
 }
 
+function claimEventAttribution(raw: unknown): ClaimEvent["attribution"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { kind, account_removed: removed } = raw as Record<string, unknown>;
+  if (typeof kind !== "string" || kind === "") return null;
+  return { kind, accountRemoved: typeof removed === "boolean" ? removed : null };
+}
+
 function claimEvent(raw: Record<string, unknown>): ClaimEvent {
   return {
     uuid: str(raw.uuid),
@@ -4356,6 +4370,7 @@ function claimEvent(raw: Record<string, unknown>): ClaimEvent {
     toStatus: str(raw.to_status),
     toStatusLabel: str(raw.to_status_label),
     actor: strOrNull(raw.actor),
+    ...(raw.attribution === undefined ? {} : { attribution: claimEventAttribution(raw.attribution) }),
     note: str(raw.note),
     createdAt: strOrNull(raw.created_at),
   };

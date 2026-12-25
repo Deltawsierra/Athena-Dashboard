@@ -352,7 +352,7 @@ export default function Deployments() {
           <span className="text-[11px] font-medium text-muted-foreground">Search</span>
           <span className="flex items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-muted-foreground">
             <Search className="h-3.5 w-3.5" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deployments…" className="w-full bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deployments…" className="w-full bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
           </span>
         </label>
         {filtersActive && <button onClick={clearFilters} className="pb-2 text-[12px] font-medium text-gold hover:text-primary">Clear filters</button>}
@@ -436,7 +436,7 @@ export default function Deployments() {
             <Timeline steps={readiness} />
             <p className="mt-4 border-t border-border/40 pt-3 font-serif text-[13px] italic text-muted-foreground">
               "Trust is earned in the details before it reaches the world."
-              <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-gold-dim">— Mythos</span>
+              <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-gold">— Mythos</span>
             </p>
           </GlassCard>
 
@@ -495,7 +495,7 @@ export default function Deployments() {
                       <span className="block text-[12px] capitalize text-foreground">{a.title}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{a.note}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground/70">{a.when}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground/80">{a.when}</span>
                   </li>
                 ))}
               </ul>
