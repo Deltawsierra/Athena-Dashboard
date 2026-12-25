@@ -178,7 +178,7 @@ describe("SQLite storage", () => {
   });
 
   it("reports deletion of a missing row as false rather than throwing", async () => {
-    expect(await storage.deleteClient("no-such-id")).toBe(false);
+    expect(await storage.deleteClient("no-such-id", { tests: [], runsEnded: [], unwatchedSince: new Date() })).toEqual({ removed: null, appeared: 0, activityLines: 0 });
     expect(await storage.deleteTest("no-such-id")).toBe(false);
     expect(await storage.deleteDocument("no-such-id")).toBe(false);
     expect(await storage.deleteClassifier("no-such-id")).toBe(false);

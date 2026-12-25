@@ -20,9 +20,29 @@ import {
 import { randomUUID } from "crypto";
 import { DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
 import { ratingOf } from "@shared/latest-scans";
-import { backendScanIdOf } from "@shared/engine-record";
+import { backendScanIdOf, isEngineRecord } from "@shared/engine-record";
+import type { ClientHoldings, LeftBehind } from "@shared/client-removal";
 import { hashPassword, verifyPassword, dummyVerify } from "./password";
 import { generateApiKey, hashApiKey, apiKeyPrefix } from "./api-keys";
+
+/** What is on record of a client (IStorage.getClientHoldings). */
+export interface ClientOnRecord { goes: ClientHoldings; activityLines: number }
+/** What a caller that deletes a client knows of what runs for it (IStorage.deleteClient). */
+export interface ClientSeen {
+  tests: readonly string[];
+  /** The retests' runs the engine has said have ended. */
+  runsEnded: readonly string[];
+  /** A retest no longer watched since before then is taken to have ended (as getOpenRetestWatches). */
+  unwatchedSince: Date;
+}
+export type ClientRemoval = { removed: ClientHoldings; activityLines: number } | { removed: null; appeared: number; activityLines: number };
+
+/** Whether a retest's run may still be going, by its watch: what the kill switch sends a stop by its id. */
+const mayRunStill = (one: RetestWatch, unwatchedSince: Date): boolean =>
+  one.state === "running" || (one.state === "unwatched" && one.endedAt !== null && one.endedAt >= unwatchedSince);
+const idsOf = <T>(rows: ReadonlyMap<string, T>, which: (one: T) => boolean): Set<string> =>
+  new Set(Array.from(rows.entries()).filter(([, one]) => which(one)).map(([key]) => key));
+const drop = <T>(rows: Map<string, T>, which: (one: T) => boolean): void => { for (const key of Array.from(idsOf(rows, which))) rows.delete(key); };
 
 /**
  * The single storage contract. Both the SQLite backend (production) and the
@@ -45,7 +65,19 @@ export interface IStorage {
   getAllClients(): Promise<Client[]>;
   createClient(client: InsertClient): Promise<Client>;
   updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
-  deleteClient(id: string): Promise<boolean>;
+  /** What is on record of a client: what its delete takes, and the lines of the activity log about it, which stay. */
+  getClientHoldings(id: string): Promise<ClientOnRecord>;
+  /**
+   * Delete a client and every row that hangs on it, all or nothing, and answer with what went.
+   * Nothing goes, and `appeared` counts why, where an engine scan of the client is on record that the
+   * caller had not `seen`, or a retest of it that may still be running and is not among `runsEnded`: such a
+   * row is that run's Stop, and what it finds would be filed for a client that is gone. Asked in the
+   * same step as the delete, so nothing that starts meanwhile is missed.
+   */
+  deleteClient(id: string, seen: ClientSeen): Promise<ClientRemoval>;
+  /** Rows left by deletes that did not take them: of a client, or a test, no longer on record. None that a run still needs. */
+  countLeftBehind(unwatchedSince: Date): Promise<LeftBehind>;
+  removeLeftBehind(unwatchedSince: Date): Promise<LeftBehind>;
 
   // Sites
   getSite(id: string): Promise<Site | undefined>;
@@ -183,9 +215,11 @@ export interface IStorage {
   /**
    * End one still owed that was first pressed no later than `at`. This is the
    * claim: only the first end answers true, so of two consoles that send the same
-   * pause, one records what became of it.
+   * pause, one records what became of it. `late`: the store did not take this
+   * end when it came. One that was sent after `at` is not ended then: somebody has
+   * pressed it since, or is still sending it, and learns its end from the backend.
    */
-  endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean>;
+  endOwedPause(deploymentUuid: string, state: string, at: Date, late?: boolean): Promise<boolean>;
 
   // Documents
   getDocument(id: string): Promise<Document | undefined>;
@@ -210,6 +244,8 @@ export interface IStorage {
   getAllActivityLogs(): Promise<ActivityLog[]>;
   getActivityLogsByEntity(entityType: string, entityId: string): Promise<ActivityLog[]>;
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  /** Of the lines of one action keep the newest `keep`, and remove those before them. How many it removed. */
+  trimActivityLogs(action: string, keep: number): Promise<number>;
 
   // AI health
   getLatestAIHealthMetric(): Promise<AIHealthMetric | undefined>;
@@ -468,18 +504,59 @@ export class MemStorage implements IStorage {
     this.clients.set(id, copy(updated));
     return updated;
   }
-  async deleteClient(id: string) {
-    // Match the SQLite backend, which removes the client's children with it.
-    for (const [testId, test] of Array.from(this.tests.entries())) {
-      if (test.clientId === id) this.tests.delete(testId);
-    }
-    for (const [siteId, site] of Array.from(this.sites.entries())) {
-      if (site.clientId === id) this.sites.delete(siteId);
-    }
-    for (const [docId, doc] of Array.from(this.documents.entries())) {
-      if (doc.clientId === id) this.documents.delete(docId);
-    }
-    return this.clients.delete(id);
+  async getClientHoldings(id: string): Promise<ClientOnRecord> { return this.countOnRecordOf(id); }
+  private countOnRecordOf(id: string): ClientOnRecord {
+    const tests = idsOf(this.tests, (one) => one.clientId === id);
+    const findings = idsOf(this.findings, (one) => one.clientId === id);
+    const sites = idsOf(this.sites, (one) => one.clientId === id);
+    const documents = idsOf(this.documents, (one) => one.clientId === id);
+    const about: Record<string, ReadonlySet<string>> = { client: new Set([id]), test: tests, finding: findings, site: sites, document: documents };
+    return {
+      goes: {
+        findings: findings.size, tests: tests.size, sites: sites.size, documents: documents.size,
+        sightings: this.sightings.filter((one) => findings.has(one.findingId)).length,
+        checks: this.checks.filter((one) => findings.has(one.findingId)).length,
+        retests: idsOf(this.retestWatches, (one) => one.clientId === id).size,
+        collections: idsOf(this.collectWatches, (one) => tests.has(one.testId)).size,
+      },
+      activityLines: Array.from(this.activityLogs.values()).filter((one) => one.entityId !== null && about[one.entityType]?.has(one.entityId)).length,
+    };
+  }
+  async deleteClient(id: string, seen: ClientSeen): Promise<ClientRemoval> {
+    // Nothing here is awaited: one step, as the SQLite store's transaction is.
+    const { goes, activityLines } = this.countOnRecordOf(id);
+    if (!this.clients.has(id)) return { removed: null, appeared: 0, activityLines };
+    const tests = idsOf(this.tests, (one) => one.clientId === id);
+    const appeared = idsOf(this.tests, (one) => one.clientId === id && !seen.tests.includes(one.id) && isEngineRecord(one.findings)).size
+      + idsOf(this.retestWatches, (one) => one.clientId === id && mayRunStill(one, seen.unwatchedSince) && !seen.runsEnded.includes(one.engineRunId)).size;
+    if (appeared > 0) return { removed: null, appeared, activityLines };
+    const findings = idsOf(this.findings, (one) => one.clientId === id);
+    this.sightings = this.sightings.filter((one) => !findings.has(one.findingId));
+    this.checks = this.checks.filter((one) => !findings.has(one.findingId));
+    drop(this.retestWatches, (one) => one.clientId === id);
+    drop(this.collectWatches, (one) => tests.has(one.testId));
+    for (const rows of [this.findings, this.tests, this.sites, this.documents]) drop(rows as Map<string, { clientId: string | null }>, (one) => one.clientId === id);
+    this.clients.delete(id);
+    return { removed: goes, activityLines };
+  }
+  async countLeftBehind(unwatchedSince: Date): Promise<LeftBehind> {
+    const kept = idsOf(this.findings, (one) => this.clients.has(one.clientId));
+    return {
+      findings: this.findings.size - kept.size,
+      sightings: this.sightings.filter((one) => !kept.has(one.findingId)).length,
+      checks: this.checks.filter((one) => !kept.has(one.findingId)).length,
+      retests: idsOf(this.retestWatches, (one) => !this.clients.has(one.clientId) && !mayRunStill(one, unwatchedSince)).size,
+      collections: idsOf(this.collectWatches, (one) => !this.tests.has(one.testId) && one.state !== "running").size,
+    };
+  }
+  async removeLeftBehind(unwatchedSince: Date): Promise<LeftBehind> {
+    const left = await this.countLeftBehind(unwatchedSince);
+    drop(this.findings, (one) => !this.clients.has(one.clientId));
+    this.sightings = this.sightings.filter((one) => this.findings.has(one.findingId));
+    this.checks = this.checks.filter((one) => this.findings.has(one.findingId));
+    drop(this.retestWatches, (one) => !this.clients.has(one.clientId) && !mayRunStill(one, unwatchedSince));
+    drop(this.collectWatches, (one) => !this.tests.has(one.testId) && one.state !== "running");
+    return left;
   }
 
   // Sites
@@ -703,10 +780,10 @@ export class MemStorage implements IStorage {
     if (kept?.state === "owed") Object.assign(kept, copy(note), { timesSent: Math.max(kept.timesSent, note.timesSent) });
     return copy(kept);
   }
-  async endOwedPause(deploymentUuid: string, state: string, at: Date) {
+  async endOwedPause(deploymentUuid: string, state: string, at: Date, late = false) {
     // Synchronous from the read to the write: the check-and-set is the claim.
     const kept = this.owedPauses.get(deploymentUuid);
-    if (kept?.state !== "owed" || kept.firstPressedAt > at) return false;
+    if (kept?.state !== "owed" || kept.firstPressedAt > at || (late && kept.lastSentAt > at)) return false;
     Object.assign(kept, { state, endedAt: new Date(at) });
     return true;
   }
@@ -755,7 +832,10 @@ export class MemStorage implements IStorage {
     this.tests.set(id, copy(updated));
     return updated;
   }
-  async deleteTest(id: string) { return this.tests.delete(id); }
+  async deleteTest(id: string) {
+    drop(this.collectWatches, (one) => one.testId === id);
+    return this.tests.delete(id);
+  }
 
   // Documents
   async getDocument(id: string) { return copy(this.documents.get(id)); }
@@ -839,6 +919,12 @@ export class MemStorage implements IStorage {
     };
     this.activityLogs.set(log.id, copy(log));
     return log;
+  }
+  async trimActivityLogs(action: string, keep: number): Promise<number> {
+    // In the order they were written, which a Map keeps.
+    const old = Array.from(this.activityLogs.values()).filter((log) => log.action === action).slice(0, -keep || undefined);
+    for (const { id } of old) this.activityLogs.delete(id);
+    return old.length;
   }
 
   // AI health

@@ -102,10 +102,8 @@ describe.runIf(has)("a disk that is full", () => {
     expect(await wrong()).toBe(401);
     expect((await killSwitch(server)).body).toMatch(/memory/);
     expect(await health(server)).toMatchObject({ status: "degraded", store: { saves: false, reads: true } });
-    // The limit on wrong passwords counts as ever: in memory.
-    const answers: number[] = [];
-    for (let i = 0; i < 12; i += 1) answers.push(await wrong());
-    expect(answers).toContain(429);
+    // Wrong passwords are counted as ever: in memory.
+    expect(await Promise.all(Array.from({ length: 12 }, wrong))).toContain(429);
 
     // With room again the database is opened as it always is, and saves.
     disk(server, true);

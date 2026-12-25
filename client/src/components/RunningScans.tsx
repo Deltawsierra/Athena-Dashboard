@@ -31,12 +31,14 @@ import GlassCard from "@/components/GlassCard";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
+import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
 import ReadingAge, { STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
+import { cn } from "@/lib/utils";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
 import type { Client, Test } from "@shared/schema";
 
@@ -236,34 +238,45 @@ export default function RunningScans({ exclude, className }: { exclude: string |
               </li>
             );
           }
+          const stopDirectly = () => {
+            // The stop first; the press is recorded after it has been started, never before.
+            stop.mutate(test.id);
+            scanStops.pressed(test.id);
+          };
+          const stopReport = (
+            <StopReport
+              report={scanStops.reports[test.id]}
+              status={`its record says ${test.status}`}
+              readAt={readAtOf(testsQ.dataUpdatedAt)}
+              testId={`stop-report-scan-${test.id}`}
+            />
+          );
+          const both = backendOnly(test);
           return (
-            <li key={test.id} className="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid={`running-scan-${test.id}`}>
+            <li key={test.id} className={cn("gap-3 rounded-lg border p-3", both ? "space-y-2" : "flex items-center justify-between")} data-testid={`running-scan-${test.id}`}>
               <div className="min-w-0 text-[13px]">
                 <p className="break-all font-medium text-foreground">{target}</p>
                 <p className="text-muted-foreground">
                   {clientName(test.clientId)} · engine run {runId} · {test.status} · started{" "}
                   {new Date(test.startedAt).toLocaleString()}
                 </p>
-                <StopReport
-                  report={scanStops.reports[test.id]}
-                  status={`its record says ${test.status}`}
-                  readAt={readAtOf(testsQ.dataUpdatedAt)}
-                  testId={`stop-report-scan-${test.id}`}
-                />
+                {!both && stopReport}
               </div>
-              {backendOnly(test) ? (
-                // Only the backend's Stop reaches this run until a direct read of it succeeds (decision 7).
-                <NoStopPanel variant="backend" testId={test.id} className="max-w-md" />
+              {both ? (
+                // The backend's Stop reaches this run; a direct one may not, until a direct read of it succeeds. Both are here.
+                <BackendStops
+                  testId={test.id}
+                  findings={test.findings}
+                  onDirect={stopDirectly}
+                  directPending={stop.isPending && stop.variables === test.id}
+                  directReport={stopReport}
+                />
               ) : (
                 <Button
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => {
-                    // The stop first; the press is recorded after it has been started, never before.
-                    stop.mutate(test.id);
-                    scanStops.pressed(test.id);
-                  }}
+                  onClick={stopDirectly}
                   data-testid={`button-stop-scan-${test.id}`}
                 >
                   <Square className="mr-2 h-4 w-4" />

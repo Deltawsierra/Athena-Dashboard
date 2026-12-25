@@ -248,7 +248,7 @@ describe("the scan's own Stop", () => {
     expect((await admin.post(`/api/scans/${testId}/abort`)).status).toBe(200);
   });
 
-  it("a run this dashboard's engine key cannot read (marked stop: backend): the engine's 404 to its stop is no end, and the stop is mirrored", async () => {
+  it("a run this dashboard's engine key cannot read (marked stop: backend): the engine's 404 to its stop is no end, and the backend is asked for its own beside it, once", async () => {
     engine.control.tenantBound = true;
     const { testId, scanId } = await aRunningScan();
     expect((await storage.getTest(testId))!.findings).toMatchObject({ stop: "backend" });
@@ -257,7 +257,7 @@ describe("the scan's own Stop", () => {
     expect(stopped.status).toBe(502);
     const mirror = await hybrid.waitFor((one) => one.method === "POST" && one.path === `/api/pentest/scans/${scanId}/stop/`);
     expect(mirror).toMatchObject({ stop: true, by: "service token" });
-    expect(mirror.json).toMatchObject({ reason: expect.stringContaining("the engine did not accept the stop") });
+    expect(mirror.json).toMatchObject({ reason: expect.stringContaining("sent to the engine at the same moment") });
     await until(() => mirrorReading(testId), (one) => one !== undefined);
     const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
     expect(logs).toHaveLength(1);
@@ -343,14 +343,22 @@ describe("deleting a running scan", () => {
     expect(hybrid.scans.get(scanId)!.stop_requested_at).not.toBeNull();
   });
 
-  it("deleting the client stops and mirrors each of its running scans the same way", async () => {
+  it("deleting the client stops and mirrors each of its running scans the same way, and mirrors no retest's stop as its scan's", async () => {
     const { clientId, testId, scanId } = await aRunningScan();
+    const ended = await aRunningScan(clientId);
+    await storage.updateTest(ended.testId, { status: "completed" });
+    app.locals.retestWatcher.start({
+      engineRunId: "retest-of-an-ended-scan", testId: ended.testId, clientId, twinId: 1, engagementRef: null, requestedBy: null, requestedFrom: null, engineState: "running",
+    });
     hybrid.seen.length = 0;
-    const deleted = await admin.delete(`/api/clients/${clientId}`);
-    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
-    expect(deleted.body.stops).toMatchObject([{ testId, stopped: true }]);
+    const pressed = await admin.delete(`/api/clients/${clientId}`);
+    // Its runs have their stops and have not ended: nothing is deleted yet, and the stop is on the record all the same.
+    expect(pressed.status, JSON.stringify(pressed.body)).toBe(409);
+    expect(pressed.body.stops.map((one: { runId: string }) => one.runId)).toContain("retest-of-an-ended-scan");
     const logs = await until(() => mirrorLogs(scanId), (list) => list.length > 0);
-    expect(logs[0]).toMatchObject({ action: "abort_mirrored", details: { via: "delete" } });
+    expect(logs[0]).toMatchObject({ action: "abort_mirrored", entityId: testId, details: { via: "delete" } });
     expect(mirrorsOf(scanId)[0]).toMatchObject({ stop: true, by: "service token" });
+    expect(mirrorsOf(ended.scanId)).toEqual([]);
+    app.locals.retestWatcher.forgetClient(clientId);
   });
 });

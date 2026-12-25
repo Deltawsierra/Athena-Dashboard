@@ -152,8 +152,6 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   },
   { file: "client/src/pages/Authority.tsx", text: "href={hrefFor(screen.key, deployment)}", why: "the app's own route for each authority screen (hrefFor)" },
   { file: "client/src/components/economics/sections.tsx", text: "href={href}", why: "the app's own report route (pages/Economics.tsx downloadUrl), never a served URL" },
-  { file: "client/src/components/ErrorBoundary.tsx", text: "window.location.href = '/'", why: "the app's own root" },
-  { file: "client/src/components/ErrorBoundary.tsx", text: "window.location.href = '/dashboard'", why: "the app's own dashboard route" },
   { file: "client/src/lib/appFile.ts", text: "link.href = url", why: "a Blob URL this page made from the bytes it read" },
   { file: "client/src/components/economics/ReceiptDownload.tsx", text: "link.href = url", why: "a Blob URL this page made from the receipt's bytes" },
   { file: "client/src/pages/Assurance.tsx", text: "a.href = url", why: "a Blob URL this page made from a JSON export (three exports, one text)" },

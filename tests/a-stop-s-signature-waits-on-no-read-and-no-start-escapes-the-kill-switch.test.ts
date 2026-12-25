@@ -1217,7 +1217,7 @@ describe("the branches the round-four review found untested", () => {
     expect(await storage.getClient(client.id)).toBeDefined();
   });
 
-  it("a single test's delete that fails after a stop whose answer was not read says so in its 500; a client's says its wording", async () => {
+  it("a single test's delete that fails after a stop whose answer was not read says so in its 500; a client's says that its runs have ended", async () => {
     timeouts().abortBodyMs = 200;
     const t = await runningTest(`r5-del500-${Date.now()}`);
     const runId = (t.findings as { runId: string }).runId;
@@ -1227,12 +1227,21 @@ describe("the branches the round-four review found untested", () => {
     expect(one.status).toBe(500);
     expect(one.body.message).toMatch(new RegExp(`^Engine run ${runId} was sent a stop whose answer was not read \\(stop sent, answer unread\\), but the test could not be deleted: disk I/O error`));
 
+    // A client goes only once its runs have ended, and a stop whose answer was not read says nothing of that.
     const t2 = await runningTest(`r5-delc500-${Date.now()}`);
-    stallAbortFor.add((t2.findings as { runId: string }).runId);
-    vi.spyOn(storage, "deleteClient").mockRejectedValue(new Error("disk I/O error"));
+    const run2 = (t2.findings as { runId: string }).runId;
+    stallAbortFor.add(run2);
+    const deleting = vi.spyOn(storage, "deleteClient").mockRejectedValue(new Error("disk I/O error"));
+    const unread = await admin.delete(`/api/clients/${t2.clientId}`);
+    expect([unread.status, unread.body.reason]).toEqual([409, "still_ending"]);
+    expect(unread.body.message).toMatch(/The answer to 1 of these stops was not read \(stop sent, answer unread\): whether the engine took it is not known\.$/);
+    expect(deleting).not.toHaveBeenCalled();
+    stallAbortFor.delete(run2);
+    eng.abortByRun.set(run2, { status: 200, body: { state: "aborted", detail: "not running" } });
     const whole = await admin.delete(`/api/clients/${t2.clientId}`);
     expect(whole.status).toBe(500);
-    expect(whole.body.message).toMatch(/or was answered 2xx with the rest of its answer unread \(stop sent, answer unread\), but the client could not be deleted: disk I\/O error/);
+    expect(whole.body.message).toBe('Every run of this client has ended (the engine answered "not running", or that it does not know the run), ' +
+      "but the client could not be deleted: disk I/O error");
   });
 
   it("a scan started but not recorded, whose stop's answer was not read, says so", async () => {

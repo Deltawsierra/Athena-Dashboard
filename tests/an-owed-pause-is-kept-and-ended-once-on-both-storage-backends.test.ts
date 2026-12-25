@@ -97,4 +97,20 @@ describe.each(BACKENDS)("an owed pause on the $name store", ({ open }) => {
     expect(await storage.saveOwedPause(again)).toEqual(again);
     expect(await owed(row.deploymentUuid)).toEqual(again);
   });
+
+  it("an end written late ends what was not sent since, and nothing that was: a press after a lift stands", async () => {
+    const quiet = pressed({ lastSentAt: at(20) });
+    await storage.saveOwedPause(quiet);
+    expect(await storage.endOwedPause(quiet.deploymentUuid, "lifted", at(20), true)).toBe(true);
+    expect(await owed(quiet.deploymentUuid)).toBeUndefined();
+
+    const again = pressed({ lastSentAt: at(20) });
+    await storage.saveOwedPause(again);
+    // Lifted at 25, which the store did not take; pressed on another console at 30, which joined the row.
+    await storage.saveOwedPause({ ...again, firstPressedAt: at(30), presses: 1, timesSent: 1, lastSentAt: at(31), userId: "user-2" });
+    expect(await storage.endOwedPause(again.deploymentUuid, "lifted", at(25), true)).toBe(false);
+    expect(await owed(again.deploymentUuid)).toMatchObject({ state: "owed", presses: 2, endedAt: null });
+    // One written when it came is an end for every console, one that sent it a moment later too.
+    expect(await storage.endOwedPause(again.deploymentUuid, "lifted", at(25))).toBe(true);
+  });
 });

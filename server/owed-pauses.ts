@@ -36,10 +36,17 @@
  * while one is owed is sent at once like any other. The store is written in the
  * background, one write at a time for each deployment and tried until it lands
  * (`store`); no press and no send waits for it, so a store that is locked, slow or
- * gone costs only what a restart would have remembered.
+ * gone costs only what a restart would have remembered. A row that could not be
+ * written is tried again as soon as the store saves anything (store-health.ts); until
+ * then the page says the pause is in this server's memory only, and so does the log
+ * when the server ends first (held-in-memory.ts). An end that could not be written is
+ * tried again too, or a restart would send a pause that was lifted; but that late, it
+ * ends nothing that was sent since (`late`): a pause pressed after a lift stands.
  */
 
+import { heldInMemory } from "./held-in-memory";
 import type { OwedPauseNote } from "./storage";
+import { untilItSaves } from "./store-health";
 import type { OwedPauseRow } from "@shared/schema";
 
 /** The backend's answer to a pause it did not save. */
@@ -75,6 +82,9 @@ export interface OwedPauseView {
   /** The decision the last answer named, when it named one. */
   decision: string | null;
   endedAt: string | null;
+  /** Why it is in this server's memory only, once it could not be stored; and when it was stored after that. */
+  notStored: string | null;
+  storedAt: string | null;
 }
 
 export interface Presser {
@@ -99,7 +109,7 @@ export interface OwedPauseStore {
   saveOwedPause(row: OwedPauseRow): Promise<OwedPauseRow>;
   getOwedPauses(): Promise<OwedPauseRow[]>;
   noteOwedPause(deploymentUuid: string, note: OwedPauseNote): Promise<OwedPauseRow | undefined>;
-  endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean>;
+  endOwedPause(deploymentUuid: string, state: string, at: Date, late?: boolean): Promise<boolean>;
 }
 
 interface Hooks {
@@ -153,6 +163,7 @@ export class OwedPauses {
       who, retryMs: owedPauseTiming.retryMs, onRecord: false, noting: false,
       view: {
         deploymentUuid, state: "owed", firstPressedAt: at, presses: 1, timesSent: 1, lastSentAt: at, lastAnswer: null, decision: null, endedAt: null,
+        notStored: null, storedAt: null,
       },
     };
     this.kept.set(deploymentUuid, one);
@@ -178,6 +189,7 @@ export class OwedPauses {
           view: {
             deploymentUuid: row.deploymentUuid, state: "owed", firstPressedAt: row.firstPressedAt.toISOString(), presses: row.presses, timesSent: row.timesSent,
             lastSentAt: row.lastSentAt.toISOString(), lastAnswer: row.lastAnswer, decision: row.decision, endedAt: null,
+            notStored: null, storedAt: null,
           },
         };
         this.kept.set(row.deploymentUuid, one);
@@ -211,7 +223,15 @@ export class OwedPauses {
     this.kept.delete(deploymentUuid);
     // Another console on this store may be sending it.
     const at = new Date();
-    this.write(deploymentUuid, async () => { await this.hooks.store.endOwedPause(deploymentUuid, "lifted", at); });
+    let late = false;
+    this.write(deploymentUuid, async () => {
+      try {
+        await this.hooks.store.endOwedPause(deploymentUuid, "lifted", at, late);
+      } catch (cause) {
+        late = true;
+        throw cause;
+      }
+    });
   }
 
   /** Every pause owed now, and each that ended a short while ago. From memory. */
@@ -241,10 +261,23 @@ export class OwedPauses {
   /** Keep its row, and take up what the store already knew of it: an earlier press, made to a console before this one. */
   private save(one: Kept): void {
     const { view } = one;
+    if (!one.onRecord) {
+      heldInMemory(`pause ${view.deploymentUuid}`, () => `the pause of deployment ${view.deploymentUuid}, pressed at ${view.firstPressedAt} and ` +
+        "still owed: no server sends it from now on; pause it again on the server that starts next");
+    }
     this.write(view.deploymentUuid, async () => {
       if (view.state !== "owed") return;
-      const row = await this.hooks.store.saveOwedPause(rowOf(one));
+      let row: OwedPauseRow;
+      try {
+        row = await this.hooks.store.saveOwedPause(rowOf(one));
+      } catch (cause) {
+        if (!one.onRecord) view.notStored = wordsOf(cause);
+        throw cause;
+      }
       one.onRecord = true;
+      heldInMemory(`pause ${view.deploymentUuid}`, null);
+      if (view.notStored !== null) view.storedAt = new Date().toISOString();
+      view.notStored = null;
       view.firstPressedAt = row.firstPressedAt.toISOString();
       view.presses = Math.max(view.presses, row.presses);
       view.timesSent = Math.max(view.timesSent, row.timesSent);
@@ -288,7 +321,7 @@ export class OwedPauses {
         return;
       } catch (cause) {
         console.error(`[pause] ${otherwise}: ${wordsOf(cause)}; trying again in ${wait / 1_000} s`);
-        await later(wait);
+        await untilItSaves(wait);
       }
     }
   }
@@ -321,6 +354,11 @@ export class OwedPauses {
     const at = new Date();
     one.view.state = state;
     one.view.endedAt = at.toISOString();
+    one.view.notStored = null;
+    // What a server that ends now takes along is no longer the pause, but its end: the row says it is owed.
+    heldInMemory(`pause ${one.view.deploymentUuid}`, one.onRecord && !late
+      ? () => `the end of the owed pause of deployment ${one.view.deploymentUuid} (${state}): the server that starts next sends that pause again`
+      : null);
     const ended = () => this.hooks.ended({ ...one.view, state, endedAt: at.toISOString() }, one.who);
     if (late) {
       // In force after an end was said and claimed: nothing on the record is owed any more, and this is news.
@@ -332,7 +370,8 @@ export class OwedPauses {
       // The claim. One never written, or not known to be written, is this console's own to record.
       const mine = !one.onRecord || failed;
       try {
-        if ((await this.hooks.store.endOwedPause(one.view.deploymentUuid, state, at)) || mine) ended();
+        if ((await this.hooks.store.endOwedPause(one.view.deploymentUuid, state, at, failed)) || mine) ended();
+        heldInMemory(`pause ${one.view.deploymentUuid}`, null);
       } catch (cause) {
         failed = true;
         throw cause;
