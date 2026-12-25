@@ -1,10 +1,11 @@
-import express, { type Express } from "express";
+import type { Express } from "express";
 import fs from "fs";
 import path from "path";
 import { createServer as createViteServer, createLogger, normalizePath } from "vite";
 import { type Server } from "http";
 import viteConfig from "../vite.config";
 import { nanoid } from "nanoid";
+import { serveBuiltClient } from "./built-client";
 
 const viteLogger = createLogger();
 
@@ -144,10 +145,5 @@ export function serveStatic(app: Express, distPath: string = BUILT_CLIENT) {
     );
   }
 
-  app.use(express.static(distPath));
-
-  // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
-  });
+  serveBuiltClient(app, distPath);
 }

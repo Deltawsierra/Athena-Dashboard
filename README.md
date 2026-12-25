@@ -125,6 +125,7 @@ fails if it returns.
 | ------------------------- | ------------------------------ | ------- |
 | `PORT`                    | `5000`                         | API port |
 | `HOST`                    | `127.0.0.1`                    | Bind address. Loopback by default; set it deliberately to expose the API. |
+| `ATHENA_CONTENT_POLICY`   | enforced                       | The console's page is served with a Content-Security-Policy: its own scripts, styles and answers, and nothing else (`server/built-client.ts`). `report-only` has browsers say on their console what it would refuse, and refuse nothing. No API answer, and so no stop, carries it. |
 | `SESSION_SECRET`          | per-install file, or random    | Signs session cookies. Required in production when not running under Electron. |
 | `ATHENA_DB_PATH`          | see below                      | SQLite file, or `:memory:` |
 | `ATHENA_USER_DATA`        | Electron user-data directory   | Where the database and session secret live |
