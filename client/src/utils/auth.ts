@@ -1,5 +1,6 @@
 import type { PublicUser } from "@shared/schema";
 import { signedOutFrom, type SignedOut } from "@shared/signed-out";
+import { OWN_PAGE } from "@shared/own-page";
 
 /**
  * Session-based authentication.
@@ -68,7 +69,7 @@ export async function login(
 ): Promise<PublicUser> {
   const res = await fetch(apiUrl("/api/auth/login"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", [OWN_PAGE]: "1" },
     credentials: "include",
     body: JSON.stringify({ username, password }),
     signal,
@@ -103,7 +104,7 @@ export async function login(
 export async function changePassword(currentPassword: string, newPassword: string): Promise<PublicUser> {
   const res = await fetch(apiUrl("/api/auth/change-password"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", [OWN_PAGE]: "1" },
     credentials: "include",
     body: JSON.stringify({ currentPassword, newPassword }),
   });
@@ -123,7 +124,7 @@ export function mustChangePassword(user: PublicUser | null): boolean {
 export async function logout(): Promise<void> {
   // Clearing local state matters more than the network result, so failures here
   // are deliberately ignored.
-  await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" }).catch(() => undefined);
+  await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include", headers: { [OWN_PAGE]: "1" } }).catch(() => undefined);
 }
 
 export function isAdmin(user: PublicUser | null): boolean {

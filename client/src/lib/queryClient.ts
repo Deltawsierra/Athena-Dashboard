@@ -1,6 +1,7 @@
 import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-query";
 import { noteUnreadableRows } from "@/lib/unreadableReads";
 import { signedOutFrom, type SignedOut } from "@shared/signed-out";
+import { OWN_PAGE } from "@shared/own-page";
 import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableFromHeader, type UnreadableRows } from "@shared/unreadable-rows";
 
 // The page and the API are served from the same origin, in development and in
@@ -160,7 +161,7 @@ export async function apiFetch(
 ): Promise<Response> {
   return fetch(getApiUrl(url), {
     method,
-    headers: data !== undefined ? { ...headers, "Content-Type": "application/json" } : headers,
+    headers: { ...headers, [OWN_PAGE]: "1", ...(data !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: data !== undefined ? JSON.stringify(data) : undefined,
     credentials: "include",
   });

@@ -102,7 +102,7 @@ export function passwordStamp(hash: string): string {
  * ordinary bearer token (a session, a third party's token) is never mistaken for
  * one.
  */
-function presentedApiKey(req: Request): string | undefined {
+export function presentedApiKey(req: Request): string | undefined {
   const header = req.headers["x-api-key"];
   const fromHeader = Array.isArray(header) ? header[0] : header;
   if (typeof fromHeader === "string" && fromHeader.startsWith(API_KEY_PREFIX)) {

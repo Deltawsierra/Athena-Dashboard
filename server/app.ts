@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import { registerRoutes } from "./routes";
 import { registerStopPage } from "./stop-page";
+import { SESSION_COOKIE, onlyOwnWrites, readAKeysForm } from "./own-page";
 import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
@@ -14,7 +15,6 @@ import { forgetPerson } from "./person-credential";
 import { sessionGone, sessionUsed } from "./session-cap";
 import { whyTheStoreFailed } from "./store-health";
 
-const SESSION_COOKIE = "athena.sid";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -116,7 +116,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   app.use(express.json({ limit: "100kb" }));
-  app.use(express.urlencoded({ extended: false }));
+  // A write the session's cookie carries is taken from this console's own pages alone, and a body is read as
+  // JSON: a page on another port of this host can send the cookie with a form (server/own-page.ts).
+  app.use(readAKeysForm);
+  app.use(onlyOwnWrites);
   // The kill switch on a page of this server's own, for a console whose files do not load (server/stop-page.ts).
   // Before the request log, which so names a press there as what it is.
   registerStopPage(app);

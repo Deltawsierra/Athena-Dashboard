@@ -146,14 +146,19 @@ describe("the server's own page for the kill switch", () => {
 
   describe("a form another site sends", () => {
     const REFUSED = (from: string) => `Refused: the kill switch was not engaged, and no stop was sent. The form was sent from ${from}, not from this page. Open /stop at this server's own address and press it there.`.replace(/'/g, "&#39;");
-    const foreign: Array<[string, Record<string, string>, string]> = [
-      ["the browser says it came from another site", { "Sec-Fetch-Site": "cross-site", Origin: "https://elsewhere.example" }, "https://elsewhere.example"],
-      ["the browser says it came from another port or name of this site", { "Sec-Fetch-Site": "same-site", Origin: "http://127.0.0.1:3999" }, "http://127.0.0.1:3999"],
-      ["the browser names no origin and says it is another site", { "Sec-Fetch-Site": "cross-site" }, "another site"],
-      ["an older browser sends the origin alone", { Origin: "https://elsewhere.example" }, "https://elsewhere.example"],
-      ["the origin is withheld", { Origin: "null" }, "another site"],
-    ];
-    it.each(foreign)("is refused, press and sign-in, with the session's cookie on it: %s", async (_when, headers, from) => {
+    const refusesTheSignIn = async (headers: Record<string, string>) => {
+      const other = request.agent(app);
+      const signed = await other.post("/stop/sign-in").set(headers).type("form").send({ username: "admin", password: TEST_ADMIN_PASSWORD });
+      expect([signed.status, signed.headers["set-cookie"]]).toEqual([403, undefined]);
+      expect(said(signed.text)).toMatch(/^Refused: nobody was signed in\. The form was sent from /);
+      expect((await other.get("/api/auth/check")).body.authenticated).toBe(false);
+    };
+
+    it.each<[string, Record<string, string>, string]>([
+      ["another site", { "Sec-Fetch-Site": "cross-site", Origin: "https://elsewhere.example" }, "https://elsewhere.example"],
+      ["another port or name of this site", { "Sec-Fetch-Site": "same-site", Origin: "http://127.0.0.1:3999" }, "http://127.0.0.1:3999"],
+      ["another site, and names no origin", { "Sec-Fetch-Site": "cross-site" }, "another site"],
+    ])("is refused, press and sign-in, with the session's cookie on it, when the browser says it came from %s", async (_when, headers, from) => {
       const admin = request.agent(app);
       await signIn(admin);
       stops = [];
@@ -161,47 +166,26 @@ describe("the server's own page for the kill switch", () => {
       expect([pressed.status, said(pressed.text)]).toEqual([403, REFUSED(from)]);
       expect(stops).toEqual([]);
       expect((await admin.get("/api/ai-control")).body.killSwitchEnabled).toBe(false);
-      const other = request.agent(app);
-      const signed = await other.post("/stop/sign-in").set(headers).type("form").send({ username: "admin", password: TEST_ADMIN_PASSWORD });
-      expect([signed.status, signed.headers["set-cookie"]]).toEqual([403, undefined]);
-      expect(said(signed.text)).toMatch(/^Refused: nobody was signed in\. The form was sent from /);
-      expect((await other.get("/api/auth/check")).body).toEqual({ authenticated: false });
+      await refusesTheSignIn(headers);
     });
 
-    it.each<[string, Record<string, string>]>([
-      ["this page, by a browser that says so", { "Sec-Fetch-Site": "same-origin", Origin: "https://console.example" }],
-      ["the person, with no page behind it", { "Sec-Fetch-Site": "none" }],
-      ["this page, by an older browser, behind a server that names the address it was asked at", { Origin: "http://console.example", "X-Forwarded-Host": "console.example" }],
-      // It cannot be told from this page's own: a stop nobody needed is lifted, and one that was needed and refused is not made up for.
-      ["a browser that sends none of these headers", {}],
-    ])("is not what this is, and the press goes: %s", async (_when, headers) => {
+    it.each<[string, Record<string, string>, boolean]>([
+      ["this page, by a browser that says so", { "Sec-Fetch-Site": "same-origin", Origin: "https://console.example" }, true],
+      ["the person, with no page behind it", { "Sec-Fetch-Site": "none" }, true],
+      ["this page, by an older browser, behind a server that names the address it was asked at", { Origin: "http://console.example", "X-Forwarded-Host": "console.example" }, true],
+      ["a browser that sends none of these headers", {}, true],
+      // It may be this page, by an older browser behind a server that hides the address: a stop nobody needed is lifted. A sign-in is no stop.
+      ["an older browser, at an address that is not this server's", { Origin: "http://console.example" }, false],
+      ["an older browser that withholds the origin", { Origin: "null" }, false],
+    ])("the press goes when it is from %s", async (_when, headers, signsIn) => {
       const admin = request.agent(app);
       await signIn(admin);
       stops = [];
       expect((await admin.post("/stop").set(headers).type("form").send({})).status).toBe(200);
       expect(stops).toEqual(["run-live"]);
       await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
-    });
-
-    it("a press from this page goes though the origin does not match, as behind a server that hides the address: the page carries a word only its own session is shown", async () => {
-      const admin = request.agent(app);
-      const word = (html: string) => /<input type="hidden" name="page" value="([^"]+)">/.exec(html)?.[1];
-      const mine = word((await signIn(admin)).text);
-      expect(mine).toBeTruthy();
-      expect(word((await admin.get("/stop")).text)).toBe(mine);
-      const other = request.agent(app);
-      expect(word((await other.get("/stop")).text), "nobody signed in is shown none").toBeUndefined();
-      const theirs = word((await signIn(other)).text);
-      expect(theirs).not.toBe(mine);
-      stops = [];
-      const hidden = { Origin: "http://console.example" };
-      for (const page of [theirs, "", undefined, `${mine}x`]) {
-        expect((await admin.post("/stop").set(hidden).type("form").send(page === undefined ? {} : { page })).status, String(page)).toBe(403);
-      }
-      expect(stops).toEqual([]);
-      expect((await admin.post("/stop").set(hidden).type("form").send({ page: mine })).status).toBe(200);
-      expect(stops).toEqual(["run-live"]);
-      await admin.patch("/api/ai-control").send({ killSwitchEnabled: false, systemStatus: "active" });
+      if (signsIn) expect((await request.agent(app).post("/stop/sign-in").set(headers).type("form").send({ username: "admin", password: TEST_ADMIN_PASSWORD })).status).toBe(200);
+      else await refusesTheSignIn(headers);
     });
   });
 
@@ -209,7 +193,7 @@ describe("the server's own page for the kill switch", () => {
     const admin = request.agent(app);
     const answers = [
       await request(app).get("/stop"), await request(app).post("/stop").type("form").send({}), await signIn(request.agent(app), "admin", "not the password"),
-      await signIn(admin), await admin.post("/stop").type("form").send({}), await admin.post("/stop").set("Origin", "https://elsewhere.example").type("form").send({}),
+      await signIn(admin), await admin.post("/stop").type("form").send({}), await admin.post("/stop").set({ Origin: "https://elsewhere.example", "Sec-Fetch-Site": "cross-site" }).type("form").send({}),
     ];
     expect(answers.map((one) => one.status)).toEqual([200, 401, 401, 200, 200, 403]);
     for (const one of answers) {

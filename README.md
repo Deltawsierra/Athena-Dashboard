@@ -1461,12 +1461,8 @@ too, because a server that restarted has signed everybody out. A console that ha
 after five seconds says where that page is, and when the console's own page cannot be read the
 server answers with that one.
 
-`/stop` only ever engages the switch: nothing its form carries is passed on. A form sent by
-another site, or by a page on another port of the same host, is refused for the press and for the
-sign-in, by what the browser says of its sender (`Sec-Fetch-Site`, else `Origin`). A form with
-neither header, from an old browser, is judged by its session alone and so goes: a stop nobody
-needed can be lifted. So does one that carries the word only that session's own page was shown,
-for a server that hides the address behind another. No page may frame it and no cache keeps it.
+`/stop` only ever engages the switch: nothing of its form is read for a press. Who sent a form is
+asked as for every write (below). No page may frame it and no cache keeps it.
 
 Wherever the switch is pressed, what the engine answered to each stop is said in the same words
 (`shared/kill-switch-said.ts`).
@@ -1477,6 +1473,30 @@ its reason in `tests/no-control-of-a-stop-hangs-under-the-success-of-a-read.test
 reads the source and refuses any other;
 `tests/no-failed-read-takes-the-control-of-a-stop-away.test.tsx` fails each page's reads one at
 a time and presses each control.
+
+## A write comes from this console's own pages
+
+A browser sends the session's cookie with whatever a page on another port of the same host asks
+of this server, so every write that carries it is asked where it came from before any route is
+reached (`server/own-page.ts`):
+
+1. `Sec-Fetch-Site`, which the browser works out itself: `same-origin` and `none` are taken, any
+   other is refused. A server in front that rewrites the address does not disturb it.
+2. Without it: the console's own word (`X-Console-Page`, sent with every write), or an `Origin`
+   that is the address asked at (`Host`) or the one a server in front names (`X-Forwarded-Host`).
+3. With no `Origin` either, as from a script, it is taken.
+
+A refused write answers 403 with `reason: "sent_from_elsewhere"`. **A stop is refused only by the
+first**: an `Origin` that does not match refuses none, because it may be this console, by an old
+browser, behind a server that hides the address. A caller with an API key and no cookie is not
+asked.
+
+A body is read as JSON (`Content-Type: application/json`); any other is answered 415 and nothing
+is done. A form is read in two places alone: the sign-in on `/stop`, and a request that presents an
+API key, which no page's form can carry.
+
+`tests/a-write-is-taken-from-this-console-s-own-pages-and-no-stop-is-lost-to-it.test.ts` tries every
+write in the server's route table as another page would send it, and every stop.
 
 ## Known gaps
 
