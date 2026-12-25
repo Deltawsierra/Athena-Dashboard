@@ -21,6 +21,7 @@ import * as settings from "./settings";
 import * as dnsCache from "./dns-cache";
 import { readAcceptance, saysNothing, saysNotInForce, type StopAcceptance } from "@shared/stop-acceptance";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
+import { withoutBlanksAround, withoutTrailingSlashes } from "@shared/trim";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { coverageOf } from "@shared/scan-coverage";
 import type { LoadedModel } from "@shared/schema";
@@ -306,7 +307,7 @@ interface RunsNamed {
 function headerRunIds(response: EngineAnswer): string[] {
   const ids = response.headerValues("x-run-id")
     .flatMap((value) => value.split(","))
-    .map((part) => headerId(part.replace(/^[ \t]+|[ \t]+$/g, "")))
+    .map((part) => headerId(withoutBlanksAround(part)))
     .filter((one): one is string => one !== null);
   return ids.filter((one, at) => ids.indexOf(one) === at);
 }
@@ -578,7 +579,7 @@ function baseUrl(): string | null {
   // shell to set a variable in, and a settings screen whose changes need one
   // is a settings screen that does not work.
   const raw = settings.get("engineUrl");
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {

@@ -44,6 +44,7 @@ import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
 import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
 import { BAD_CURSOR } from "@shared/observed-effect";
 import { DECLARABLE_KINDS, EVIDENCE_MOST, ITEMS_MOST, REASON_MOST } from "@shared/scope-declaration";
+import { withoutTrailingSlashes } from "@shared/trim";
 import { deploymentSummary } from "./summary";
 import * as lifecycle from "./findings";
 import type { RetestFiling } from "./storage";
@@ -2380,7 +2381,7 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   // control route arrives here as "/ai-control", not "/api/ai-control".
   // Comparing the full path silently exempted nothing, which would have left
   // no way to switch the kill switch back off.
-  const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, "") || req.path;
+  const fullPath = withoutTrailingSlashes(`${req.baseUrl}${req.path}`) || req.path;
   if (killSwitchExempt.has(fullPath)) {
     next();
     return;

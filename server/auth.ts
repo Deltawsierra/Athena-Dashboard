@@ -3,6 +3,7 @@ import type { Request, RequestHandler } from "express";
 import "express-session";
 import { storage } from "./storage-unified";
 import type { ApiKey, User } from "@shared/schema";
+import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
 import { patiently } from "./store-protocol";
 
@@ -402,7 +403,7 @@ export function endOtherSessions(
  * withdrawal, and a command whose action is never learnt at all.
  */
 export function isStopRequest(req: Request): boolean {
-  const path = `${req.baseUrl}${req.path}`.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   if (req.method === "POST" && /^\/api\/(scans|retests)\/[^/]+\/abort$/i.test(path)) return true;
   if (req.method === "PATCH" && /^\/api\/ai-control$/i.test(path)) {
     const body = req.body && typeof req.body === "object" ? (req.body as { killSwitchEnabled?: unknown }) : {};
@@ -437,7 +438,7 @@ export function sessionUser(req: Request): { id: string; role: string | null } |
  * action is one (requireAdminUnlessStop decides, with the route's own uuid).
  */
 function isSignatureRelay(req: Request): boolean {
-  const path = `${req.baseUrl}${req.path}`.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   return req.method === "POST" && /^\/api\/failsafe\/commands\/[^/]+\/signatures$/i.test(path);
 }
 
@@ -447,7 +448,7 @@ function isSignatureRelay(req: Request): boolean {
  * requireAdminUnlessStop).
  */
 function isWithdrawal(req: Request): boolean {
-  const path = `${req.baseUrl}${req.path}`.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   return req.method === "POST" && /^\/api\/failsafe\/commands\/[^/]+\/cancel$/i.test(path);
 }
 
@@ -478,7 +479,7 @@ const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
  */
 export function isStopFromTheRequest(req: Request): boolean {
   if (isStopRequest(req)) return true;
-  const path = `${req.baseUrl}${req.path}`.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
   if (req.method === "GET" && /^\/api\/failsafe\/(status|state|commands|commands\/[^/]+)$/i.test(path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/recompute$/i.test(path)) return body.paused === true;
@@ -503,7 +504,7 @@ export function refusePasswordChangeRequired(res: import("express").Response): v
  * named here so the list is the whole of it.)
  */
 function allowedBeforePasswordChange(req: Request): boolean {
-  const path = `${req.baseUrl}${req.path}`.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(`${req.baseUrl}${req.path}`);
   if (req.method === "POST" && /^\/api\/auth\/(change-password|logout)$/i.test(path)) return true;
   if (req.method === "GET" && /^\/api\/auth\/check$/i.test(path)) return true;
   return false;

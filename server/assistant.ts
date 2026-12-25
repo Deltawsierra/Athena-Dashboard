@@ -21,6 +21,7 @@
  */
 
 import * as settings from "./settings";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const ASSISTANT_URL = settings.FIELDS.assistantUrl.env;
 const ASSISTANT_KEY = settings.FIELDS.assistantKey.env;
@@ -61,7 +62,7 @@ function baseUrl(): string | null {
   // Through settings, for the same reason engine.ts is: a packaged build has
   // no shell, so the settings screen has to be able to reach this.
   const raw = settings.get("assistantUrl");
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 function model(): string {

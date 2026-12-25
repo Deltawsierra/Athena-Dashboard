@@ -53,6 +53,7 @@ import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { currentReadSignal } from "./read-deadline";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 const URL_ENV = "ATHENA_FAILSAFE_URL";
 const USER_ENV = "ATHENA_FAILSAFE_USER";
@@ -131,7 +132,7 @@ function personFailure(cause: unknown): unknown {
 /** The configured backend base URL with any trailing slash removed, or null. */
 export function baseUrl(): string | null {
   const raw = (process.env[URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 export function isConfigured(): boolean {

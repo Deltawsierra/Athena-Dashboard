@@ -18,6 +18,7 @@
  * revokeBlobUrlLater, and nowhere else.
  */
 import { throwIfResNotOk } from "@/lib/queryClient";
+import { withoutTrailing } from "@shared/trim";
 
 /**
  * The path of `stored` when it names a file on this app's own origin -- a path
@@ -61,6 +62,9 @@ export function fileNameOf(path: string, fallback: string): string {
 /** The longest file name a save is given: long enough to read, short of every file system's limit. */
 export const FILE_NAME_MAX = 120;
 
+/** White space or a dot: what Windows drops from the end of a file name. */
+const blankOrDot = (character: string): boolean => /[\s.]/.test(character);
+
 /**
  * A name a saved file may be given, from text that may have come from a target,
  * an engine or a finding (a deployment's name, a finding's id, a document's
@@ -89,13 +93,13 @@ export function safeFileName(name: string, fallback = "download"): string {
     .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (found) => (found.length === 2 ? found : ""))
     .replace(/[<>:"/\\|?*]/g, "_")
     .replace(/\s+/g, " ")
-    .replace(/^[\s.\-=+@]+/, "")
-    .replace(/[\s.]+$/, "");
+    .replace(/^[\s.\-=+@]+/, "");
+  clean = withoutTrailing(clean, blankOrDot);
   if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(clean)) clean = `_${clean}`;
   if (clean.length > FILE_NAME_MAX) {
     const dot = clean.lastIndexOf(".");
     const extension = dot > 0 && clean.length - dot <= 9 ? clean.slice(dot) : "";
-    clean = clean.slice(0, FILE_NAME_MAX - extension.length).replace(/[\s.]+$/, "") + extension;
+    clean = withoutTrailing(clean.slice(0, FILE_NAME_MAX - extension.length), blankOrDot) + extension;
   }
   if (clean === "") return fallback === "download" ? "download" : safeFileName(fallback, "download");
   return clean;

@@ -54,6 +54,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
+import { withoutTrailingSlashes } from "@shared/trim";
 
 /** The backend's address: the same variable the control-plane clients read (server/control-plane.ts). */
 const URL_ENV = "ATHENA_FAILSAFE_URL";
@@ -107,7 +108,7 @@ const persons = new AsyncLocalStorage<{ sessionId: string | null }>();
 
 function baseUrl(): string | null {
   const raw = (process.env[URL_ENV] ?? "").trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  return raw ? withoutTrailingSlashes(raw) : null;
 }
 
 const NO_SESSION =
