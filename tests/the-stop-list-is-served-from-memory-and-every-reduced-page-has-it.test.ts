@@ -70,8 +70,8 @@ describe("the stop list", () => {
     await vi.waitFor(async () => expect(await storage.getKnownDeployments()).toHaveLength(1));
     expect(save).toHaveBeenCalledTimes(1);
     stopList.noteDeployments([{ ...orders, name: "Order desk 2" }]);
-    expect(save.mock.calls.length + 0).toBeLessThanOrEqual(2);
     await vi.waitFor(async () => expect((await storage.getKnownDeployments())[0].name).toBe("Order desk 2"));
+    expect(save).toHaveBeenCalledTimes(2);
     stopList._resetStopListForTests();
     expect(stopList.knownDeployments()).toEqual([]);
     await stopList.learnKnownDeployments();
