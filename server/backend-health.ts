@@ -34,6 +34,7 @@ import http from "node:http";
 import https from "node:https";
 import type { Express } from "express";
 import * as dnsCache from "./dns-cache";
+import { toItsOwnHttps } from "./same-address";
 import { withoutTrailingSlashes } from "@shared/trim";
 import {
   interpretHealth,
@@ -99,6 +100,26 @@ export function nextReadInMs(): number | null {
   return nextInMs;
 }
 
+let lastSaidOf = "";
+/**
+ * What to change when the backend's http address sends its callers to its own https; null when it does not. This read
+ * follows no redirect, and a person's reads there fail: fetch holds their sign-in back from an address with another
+ * scheme. Stops are taken there with their credentials (same-address.ts). Said in the log once for each address.
+ */
+function itsOwnHttps(base: string, asked: URL, location: string | undefined): string | null {
+  if (location === undefined) return null;
+  try {
+    if (!toItsOwnHttps(asked, new URL(location, asked))) return null;
+  } catch {
+    return null;
+  }
+  const words = `Athena-Backend at ${base} sends its callers to its own https address: set ${FAILSAFE_URL_ENV} to ${base.replace(/^http:/i, "https:")}. ` +
+    "Until then what people read there as themselves fails; stops are taken there";
+  if (lastSaidOf !== base) console.warn(`[health] ${words}`);
+  lastSaidOf = base;
+  return words;
+}
+
 /**
  * One read of `${base}/api/health/`, bounded by the deadline. Never throws:
  * every outcome is a reading, and whether it counts as a failure for back-off.
@@ -151,6 +172,8 @@ export function readOnce(base: string): Promise<{ reading: BackendHealthReading;
       });
       res.on("end", () => {
         const reading = interpretHealth(status, Buffer.concat(chunks).toString("utf8"));
+        const toSet = status >= 300 && status < 400 ? itsOwnHttps(base, target, res.headers.location) : null;
+        if (toSet !== null) reading.reasons = [toSet, ...reading.reasons];
         // An HTTP error, or an answer with no status that can be read, is a failure to read: back off.
         finish(reading, status < 200 || status > 299 || reading.backendStatus === null);
       });
