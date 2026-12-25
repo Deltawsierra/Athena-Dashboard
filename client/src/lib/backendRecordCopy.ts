@@ -118,6 +118,14 @@ export const RECORD_READING = "Reading the Athena-Backend record…";
 export const NO_ENGAGEMENTS = "Athena-Backend lists no engagement you can see.";
 /** The scans list read whole, with no row under this engagement: a measurement, said as one. */
 export const NO_SCANS_RECORDED = "No scans recorded for this engagement.";
+/** The same three, of a list with rows that could not be read: one of those may be what is not listed. */
+export const NO_ENGAGEMENT_THAT_COULD_BE_READ = "No engagement in the record could be read.";
+export const NO_SCAN_THAT_COULD_BE_READ = "No scan that could be read is under this engagement.";
+export const NO_DEPLOYMENT_THAT_COULD_BE_READ = "No deployment that could be read is under this engagement.";
+/** Beside a figure counted from a list's rows: the rows it does not count. */
+export function moreUnread(count: number): string {
+  return `${count} more could not be read`;
+}
 /** The scans list could not be read: no count is drawn, and the reason is shown. */
 export const SCANS_COULD_NOT_BE_READ = "The record's scans could not be read";
 export const NO_DEPLOYMENTS = "No deployments ingested under this engagement.";
@@ -154,7 +162,8 @@ export const SCANS_UNDER_NO_ENGAGEMENT_SHOWN = "Scans the record lists under no 
  * the answer's own fields and never from silence: a scan the record lists that
  * has no row here yet -- awaiting the launch's answer, a finished scan whose
  * detail could not be read now, the scans after a row that could not be
- * written, the candidates left for the next sync -- is said as such, and
+ * written, the candidates left for the next sync, a row of the list that could
+ * not be read -- is said as such, and
  * "every scan has its row" only when none of those stands.
  */
 export interface AdoptionOutcomeView {
@@ -163,6 +172,8 @@ export interface AdoptionOutcomeView {
   awaitingRun: number;
   detailUnread: number;
   writeFailed: string | null;
+  /** Rows of the record's scans list that could not be read. */
+  unreadable?: number;
 }
 export const ADOPTION_EVERY_ROW = "Every scan the record lists has its row in this dashboard.";
 export const ADOPTION_NONE_THIS_SYNC = "No scan was adopted this sync.";
@@ -179,6 +190,11 @@ export function detailUnreadLine(count: number): string {
     ? "1 finished scan could not be read now; it is adopted whole on the next sync."
     : `${count} finished scans could not be read now; each is adopted whole on the next sync.`;
 }
+export function unreadableScansLine(count: number): string {
+  return count === 1
+    ? "1 row of the record's scans list could not be read: whether it has a row here is not known."
+    : `${count} rows of the record's scans list could not be read: whether each has a row here is not known.`;
+}
 export function writeFailedLine(reason: string): string {
   return `A row could not be written: ${reason}; the scans after it wait for the next sync.`;
 }
@@ -186,11 +202,12 @@ export function remainingLine(count: number): string {
   return `${count} more await the next sync.`;
 }
 export function adoptionOutcomeLine(outcome: AdoptionOutcomeView): string {
-  const { adopted, remaining, awaitingRun, detailUnread, writeFailed } = outcome;
-  if (adopted === 0 && remaining === 0 && awaitingRun === 0 && detailUnread === 0 && writeFailed === null) return ADOPTION_EVERY_ROW;
+  const { adopted, remaining, awaitingRun, detailUnread, writeFailed, unreadable = 0 } = outcome;
+  if (adopted === 0 && remaining === 0 && awaitingRun === 0 && detailUnread === 0 && writeFailed === null && unreadable === 0) return ADOPTION_EVERY_ROW;
   const parts = [adopted > 0 ? adoptedCountLine(adopted) : ADOPTION_NONE_THIS_SYNC];
   if (awaitingRun > 0) parts.push(awaitingRunLine(awaitingRun));
   if (detailUnread > 0) parts.push(detailUnreadLine(detailUnread));
+  if (unreadable > 0) parts.push(unreadableScansLine(unreadable));
   if (writeFailed !== null) parts.push(writeFailedLine(writeFailed));
   if (remaining > 0) parts.push(remainingLine(remaining));
   return parts.join(" ");
@@ -334,6 +351,10 @@ export function allBackendRecordStrings(): string[] {
     RECORD_READING,
     NO_ENGAGEMENTS,
     NO_SCANS_RECORDED,
+    NO_ENGAGEMENT_THAT_COULD_BE_READ,
+    NO_SCAN_THAT_COULD_BE_READ,
+    NO_DEPLOYMENT_THAT_COULD_BE_READ,
+    moreUnread(2),
     SCANS_COULD_NOT_BE_READ,
     NO_DEPLOYMENTS,
     DEPLOYMENTS_COULD_NOT_BE_READ,
@@ -361,6 +382,8 @@ export function allBackendRecordStrings(): string[] {
     awaitingRunLine(2),
     detailUnreadLine(1),
     detailUnreadLine(4),
+    unreadableScansLine(1),
+    unreadableScansLine(2),
     writeFailedLine("the database is locked"),
     remainingLine(3),
     adoptionOutcomeLine({ adopted: 2, remaining: 3, awaitingRun: 1, detailUnread: 1, writeFailed: "the database is locked" }),

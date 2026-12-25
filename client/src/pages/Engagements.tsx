@@ -13,7 +13,8 @@
  * person's own backend sign-in, or the backend's refusal in its words) and
  * shows no empty list. The scans and the deployments are read alongside, and
  * a part that could not be read shows the reason where its figures would be
- * -- "no scans recorded" is said only of a list read whole. A scan the record
+ * -- "no scans recorded" is said only of a list read whole, and a figure drawn
+ * from a list with rows that could not be read says how many it leaves out. A scan the record
  * lists as pending with no run id yet is said to await the launch's answer; a
  * stopped or failed record is read in the backend's own words.
  *
@@ -29,7 +30,7 @@ import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, R
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
-import { UnreadableLists } from "@/components/authority/parts";
+import { UnreadableLists, notAListIn, unreadableIn } from "@/components/authority/parts";
 import AppFileLink from "@/components/AppFileLink";
 import { Divider } from "@/components/mythos/Ornament";
 import { DecisionPill, Label, StatusPill, type Decision, type StatusTone } from "@/components/mythos/atoms";
@@ -40,12 +41,12 @@ import { BACKEND_RECORD } from "@/lib/sourceLabels";
 import {
   ADOPTION_COULD_NOT_BE_READ, ADOPTION_RECENT, ADOPTION_SYNCING, DEPLOYMENTS_COULD_NOT_BE_READ, ENGAGEMENTS_PAGE_SOURCE, ENGAGEMENTS_PAGE_SUBTITLE,
   ENGAGEMENTS_PAGE_TITLE, HIDE_DETAIL, LAUNCH_ANSWER_AWAITED, LINKED_CLIENT, MANIFEST_COULD_NOT_BE_READ, MANIFEST_READING,
-  DEPLOYMENTS_SECTION, LINKED_SECTION, NOT_LINKED_TO_CLIENT, NO_DEPLOYMENTS, NO_ENGAGEMENTS, NO_REASON_GIVEN, NO_SCANS_RECORDED,
+  DEPLOYMENTS_SECTION, LINKED_SECTION, NOT_LINKED_TO_CLIENT, NO_DEPLOYMENTS, NO_DEPLOYMENT_THAT_COULD_BE_READ, NO_ENGAGEMENTS, NO_ENGAGEMENT_THAT_COULD_BE_READ, NO_REASON_GIVEN, NO_SCANS_RECORDED, NO_SCAN_THAT_COULD_BE_READ,
   NO_VERDICT_SERVED, OPEN_DEPLOYMENT, OPEN_SCAN, PDF_LINK, RECORD_COULD_NOT_BE_READ, RECORD_NEEDS_SIGN_IN, RECORD_READING,
   REPORT_AFTER_ADOPTION, RUNNING_NOW_LABEL, RUNNING_NOW_SUBLABEL, SCANS_COULD_NOT_BE_READ, SCANS_SECTION, SCANS_UNDER_NO_ENGAGEMENT_SHOWN,
   SCOPE_LABEL, SCOPE_NONE, SHOW_DETAIL, WINDOW_ENDED, WINDOW_LABEL, WINDOW_NOT_RECORDED, adoptionOutcomeLine, collectedLine, engagementRef,
   engineRunRef, failedOnEngine, findingsInRecord, manifestLine, readAtLine, scanCountsLine, stopAskedReading, stoppedOnEngine,
-  verdictCountsLine, windowRemaining,
+  moreUnread, verdictCountsLine, windowRemaining,
 } from "@/lib/backendRecordCopy";
 
 /* ---- the record's shapes, as GET /api/record/engagements answers them ---- */
@@ -100,7 +101,7 @@ interface RecordView {
   scansUnread: string | null;
   deployments: RecordDeployment[] | null;
   deploymentsUnread: string | null;
-  /** Rows of the deployments list that could not be read, by the list; absent when every one was. */
+  /** Rows of the engagements, scans and deployments lists that could not be read, by the list; absent when every one was. */
   unreadable?: Record<string, number | string>;
 }
 
@@ -231,7 +232,7 @@ function DeploymentRow({ deployment }: { deployment: RecordDeployment }) {
 }
 
 function EngagementCard({
-  engagement, scans, scansUnread, deployments, deploymentsUnread, open, now,
+  engagement, scans, scansUnread, deployments, deploymentsUnread, noScans, noDeployments, open, now,
 }: {
   engagement: RecordEngagement;
   /** This engagement's rows, or null when the list could not be read. */
@@ -239,6 +240,9 @@ function EngagementCard({
   scansUnread: string | null;
   deployments: RecordDeployment[] | null;
   deploymentsUnread: string | null;
+  /** Of an engagement with none of either listed: the plain word that it has none, or that none could be read. */
+  noScans: string;
+  noDeployments: string;
   open: boolean;
   now: number;
 }) {
@@ -301,7 +305,7 @@ function EngagementCard({
             {scans === null
               ? <span className="text-muted-foreground">{SCANS_COULD_NOT_BE_READ}: {scansUnread ?? NO_REASON_GIVEN}</span>
               : scans.length === 0
-                ? <span className="text-muted-foreground">{NO_SCANS_RECORDED}</span>
+                ? <span className="text-muted-foreground">{noScans}</span>
                 : (
                   <>
                     <span>{scanCountsLine(scans.length, byStatus)}</span>
@@ -329,7 +333,7 @@ function EngagementCard({
             {scans === null ? (
               <p className="mt-2 text-[12px] text-muted-foreground">{SCANS_COULD_NOT_BE_READ}: {scansUnread ?? NO_REASON_GIVEN}</p>
             ) : scans.length === 0 ? (
-              <p className="mt-2 text-[12px] text-muted-foreground">{NO_SCANS_RECORDED}</p>
+              <p className="mt-2 text-[12px] text-muted-foreground">{noScans}</p>
             ) : (
               <ul className="mt-2">{scans.map((scan) => <ScanRow key={scan.uuid} scan={scan} />)}</ul>
             )}
@@ -339,7 +343,7 @@ function EngagementCard({
             {deployments === null ? (
               <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-deployments-unread">{DEPLOYMENTS_COULD_NOT_BE_READ}: {deploymentsUnread ?? NO_REASON_GIVEN}</p>
             ) : deployments.length === 0 ? (
-              <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-no-deployments">{NO_DEPLOYMENTS}</p>
+              <p className="mt-2 text-[12px] text-muted-foreground" data-testid="text-no-deployments">{noDeployments}</p>
             ) : (
               <ul className="mt-2">{deployments.map((one) => <DeploymentRow key={one.uuid} deployment={one} />)}</ul>
             )}
@@ -379,6 +383,14 @@ export default function Engagements() {
   const unlinked = (view?.engagements ?? []).filter((one) => one.client === null);
   const runningNow = view?.scans == null ? null : view.scans.filter((row) => row.status === "pending" && row.engineRunId !== null).length;
 
+  // Rows of each list that could not be read: said beside every figure drawn from the rest.
+  const unreadOf = (list: string): number => unreadableIn(view, list);
+  const besideCount = (list: string): string | undefined => (unreadOf(list) > 0 ? moreUnread(unreadOf(list)) : undefined);
+  // An answer that was no list at all: no count is drawn.
+  const noDeploymentsList = view?.deployments == null || notAListIn(view, "deployments");
+  const noScans = unreadOf("scans") > 0 ? NO_SCAN_THAT_COULD_BE_READ : NO_SCANS_RECORDED;
+  const noDeployments = unreadOf("deployments") > 0 ? NO_DEPLOYMENT_THAT_COULD_BE_READ : NO_DEPLOYMENTS;
+
   return (
     <div className="space-y-6 p-6" data-testid="page-engagements">
       <PageHero
@@ -409,33 +421,33 @@ export default function Engagements() {
         <>
           <UnreadableLists from={view} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Engagements" value={view.engagements.length} icon={Handshake} data-testid="stat-engagements" />
+            <StatCard label="Engagements" value={view.engagements.length} icon={Handshake} sublabel={besideCount("engagements")} data-testid="stat-engagements" />
             <StatCard
               label={SCANS_SECTION}
               value={view.scans === null ? "—" : view.scans.length}
               icon={ListChecks}
-              sublabel={view.scans === null ? `${SCANS_COULD_NOT_BE_READ}: ${view.scansUnread ?? NO_REASON_GIVEN}` : undefined}
+              sublabel={view.scans === null ? `${SCANS_COULD_NOT_BE_READ}: ${view.scansUnread ?? NO_REASON_GIVEN}` : besideCount("scans")}
               data-testid="stat-record-scans"
             />
             <StatCard
               label={RUNNING_NOW_LABEL}
               value={runningNow === null ? "—" : runningNow}
               icon={Radar}
-              sublabel={runningNow === null ? `${SCANS_COULD_NOT_BE_READ}: ${view.scansUnread ?? NO_REASON_GIVEN}` : RUNNING_NOW_SUBLABEL}
+              sublabel={runningNow === null ? `${SCANS_COULD_NOT_BE_READ}: ${view.scansUnread ?? NO_REASON_GIVEN}` : [RUNNING_NOW_SUBLABEL, besideCount("scans")].filter(Boolean).join("; ")}
               data-testid="stat-record-running"
             />
             <StatCard
               label="Deployments"
-              value={view.deployments === null ? "—" : view.deployments.length}
+              value={view.deployments === null || noDeploymentsList ? "—" : view.deployments.length}
               icon={Boxes}
-              sublabel={view.deployments === null ? `${DEPLOYMENTS_COULD_NOT_BE_READ}: ${view.deploymentsUnread ?? NO_REASON_GIVEN}` : undefined}
+              sublabel={noDeploymentsList ? `${DEPLOYMENTS_COULD_NOT_BE_READ}: ${view.deploymentsUnread ?? NO_REASON_GIVEN}` : besideCount("deployments")}
               data-testid="stat-record-deployments"
             />
           </div>
 
           {view.engagements.length === 0 ? (
             <GlassCard hover={false} glow={false} data-testid="panel-no-engagements">
-              <p className="text-sm text-muted-foreground">{NO_ENGAGEMENTS}</p>
+              <p className="text-sm text-muted-foreground">{unreadOf("engagements") > 0 ? NO_ENGAGEMENT_THAT_COULD_BE_READ : NO_ENGAGEMENTS}</p>
             </GlassCard>
           ) : null}
 
@@ -453,6 +465,8 @@ export default function Engagements() {
                   scansUnread={view.scansUnread}
                   deployments={deploymentsOf(one.id)}
                   deploymentsUnread={view.deploymentsUnread}
+                  noScans={noScans}
+                  noDeployments={noDeployments}
                   open={index === 0}
                   now={now}
                 />
@@ -472,6 +486,8 @@ export default function Engagements() {
                   scansUnread={view.scansUnread}
                   deployments={deploymentsOf(one.id)}
                   deploymentsUnread={view.deploymentsUnread}
+                  noScans={noScans}
+                  noDeployments={noDeployments}
                   open={linked.length === 0}
                   now={now}
                 />

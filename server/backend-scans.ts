@@ -46,6 +46,7 @@ import {
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf } from "@shared/idempotency";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { coverageOf } from "@shared/scan-coverage";
+import { readEach, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { RetestCheckView } from "@shared/backend-record";
 
 /** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
@@ -233,7 +234,8 @@ export function readEngagement(raw: unknown): BackendEngagement | null {
   };
 }
 
-export async function listEngagements(): Promise<BackendEngagement[]> {
+/** The engagements the backend lists for the person, and how many of its rows could not be read. */
+export async function listEngagements(): Promise<ListRead<BackendEngagement>> {
   const response = await call("/api/pentest/engagements/");
   if (!response.ok) throw await refused(response, "the engagements list");
   const text = await textWithin(response);
@@ -245,7 +247,8 @@ export async function listEngagements(): Promise<BackendEngagement[]> {
   }
   const rows = Array.isArray(parsed) ? parsed : Array.isArray(objectOf(parsed)?.results) ? (objectOf(parsed)!.results as unknown[]) : null;
   if (rows === null) throw new ControlPlaneUnavailable("Athena-Backend answered the engagements list with something that is not a list");
-  return rows.map(readEngagement).filter((one): one is BackendEngagement => one !== null);
+  const unreadable: UnreadableRows = {};
+  return { rows: readEach(rows, unreadable, "engagements", readEngagement), unreadable };
 }
 
 /** One engagement, as the person: a 404 is the backend saying it is not theirs to see, or gone (ControlPlaneRefused). */
@@ -554,8 +557,8 @@ export interface BackendScanListRow {
   engineRunId: string | null;
 }
 
-/** The scans the backend lists for the person (its first page, newest first), for adopting a launch whose answer was lost. */
-export async function listScans(): Promise<BackendScanListRow[]> {
+/** The scans the backend lists for the person (its first page, newest first), for adopting a launch whose answer was lost, and how many of its rows could not be read. */
+export async function listScans(): Promise<ListRead<BackendScanListRow>> {
   const response = await call("/api/pentest/scans/");
   if (!response.ok) throw await refused(response, "the scans list");
   const text = await textWithin(response);
@@ -567,20 +570,19 @@ export async function listScans(): Promise<BackendScanListRow[]> {
   }
   const rows = Array.isArray(parsed) ? parsed : Array.isArray(objectOf(parsed)?.results) ? (objectOf(parsed)!.results as unknown[]) : null;
   if (rows === null) throw new ControlPlaneUnavailable("Athena-Backend answered the scans list with something that is not a list");
-  const out: BackendScanListRow[] = [];
-  for (const row of rows) {
-    const object = objectOf(row);
-    const uuid = textOf(object?.uuid);
-    if (object === null || uuid === null) continue;
-    out.push({
+  const unreadable: UnreadableRows = {};
+  const read = readEach(rows, unreadable, "scans", (row): BackendScanListRow | null => {
+    const uuid = textOf(row.uuid);
+    if (uuid === null) return null;
+    return {
       uuid,
-      targetUrl: textOf(object.target_url),
-      status: textOf(object.status) ?? "unknown",
-      createdAt: textOf(object.created_at),
-      engineRunId: runIdFrom(object.engine_run_id),
-    });
-  }
-  return out;
+      targetUrl: textOf(row.target_url),
+      status: textOf(row.status) ?? "unknown",
+      createdAt: textOf(row.created_at),
+      engineRunId: runIdFrom(row.engine_run_id),
+    };
+  });
+  return { rows: read, unreadable };
 }
 
 // ==== The record's list, whole ====
@@ -661,13 +663,15 @@ function nextPathOf(page: Record<string, unknown>): string | null {
  * Every scan the backend lists for the person, following each page's `next`
  * (DRF pagination) up to MAX_LIST_PAGES: a list read WHOLE, or refused -- never
  * a first page read as the whole, and never an unreadable list read as an empty
- * one. Bounded: the control plane's TIMEOUT_MS for each page to begin and, when served
+ * one. A row of it that could not be read is counted (`unreadable.scans`): it may
+ * be a scan that is running. Bounded: the control plane's TIMEOUT_MS for each page to begin and, when served
  * under the read deadline (server/read-deadline.ts), cancelled with it. A read, on no
  * stop's path. `listScans` (above) stays the first-page read the launch route
  * adopts a lost answer from.
  */
-export async function listScanRows(): Promise<BackendScanRow[]> {
+export async function listScanRows(): Promise<ListRead<BackendScanRow>> {
   const rows: BackendScanRow[] = [];
+  const unreadable: UnreadableRows = {};
   let path: string | null = "/api/pentest/scans/";
   for (let page = 0; path !== null; page += 1) {
     if (page >= MAX_LIST_PAGES) {
@@ -688,23 +692,17 @@ export async function listScanRows(): Promise<BackendScanRow[]> {
       if (page > 0) {
         throw new ControlPlaneUnavailable("Athena-Backend answered a later page of the scans list with a bare list, not a page; the list was not read whole");
       }
-      for (const row of parsed) {
-        const one = readScanRow(row);
-        if (one !== null) rows.push(one);
-      }
-      return rows;
+      rows.push(...readEach(parsed, unreadable, "scans", readScanRow));
+      return { rows, unreadable };
     }
     const pageOf = objectOf(parsed);
     if (pageOf === null || !Array.isArray(pageOf.results)) {
       throw new ControlPlaneUnavailable("Athena-Backend answered the scans list with something that is not a list");
     }
-    for (const row of pageOf.results) {
-      const one = readScanRow(row);
-      if (one !== null) rows.push(one);
-    }
+    rows.push(...readEach(pageOf.results, unreadable, "scans", readScanRow));
     path = nextPathOf(pageOf);
   }
-  return rows;
+  return { rows, unreadable };
 }
 
 // ==== Collect ====

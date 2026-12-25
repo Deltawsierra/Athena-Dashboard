@@ -131,8 +131,10 @@ export interface AdoptionOutcome {
   at: string;
   /** This answer is the last sync's, within adoption.minIntervalMs of it: nothing was read or written now. */
   throttled: boolean;
-  /** How many scans the backend listed for the person. */
+  /** How many scans the backend listed for the person that could be read. */
   listed: number;
+  /** Rows of its list that could not be read: whether one is a scan with no row here is not known. */
+  unreadable: number;
   adopted: AdoptedRow[];
   /** Listed scans a row here already named (this dashboard's launches, earlier syncs, another dashboard's). */
   alreadyRecorded: number;
@@ -243,14 +245,14 @@ export async function adoptBackendScans(
 async function sync(deps: AdoptionDeps, who: { userId: string | null; ipAddress: string | null }): Promise<AdoptionOutcome> {
   const now = new Date();
   // The backend's list first and whole: a read that fails changes nothing here.
-  const rows = await backendScans.listScanRows();
+  const { rows, unreadable } = await backendScans.listScanRows();
   const [tests, clients, sites] = await Promise.all([deps.storage.getAllTests(), deps.storage.getAllClients(), deps.storage.getAllSites()]);
   const known = new Set(tests.map((one) => backendScanIdOf(one.findings)).filter((id): id is string => id !== null));
   const clientByEngagement = new Map(
     clients.filter((one) => one.backendEngagementId !== null).map((one) => [one.backendEngagementId as number, one]),
   );
   const outcome: AdoptionOutcome = {
-    at: now.toISOString(), throttled: false, listed: rows.length, adopted: [], alreadyRecorded: 0, awaitingRun: 0, unlinked: 0,
+    at: now.toISOString(), throttled: false, listed: rows.length, unreadable: Number(unreadable.scans ?? 0), adopted: [], alreadyRecorded: 0, awaitingRun: 0, unlinked: 0,
     remaining: 0, detailUnread: [], writeFailed: null, endedFromRecord: 0,
   };
   const candidates: backendScans.BackendScanRow[] = [];

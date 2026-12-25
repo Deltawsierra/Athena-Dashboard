@@ -24,7 +24,7 @@ import {
 } from "./control-plane";
 import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
-import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { NOT_A_LIST, readEach, rowsOf, textsOf, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
 import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
 export { NOT_A_LIST, type UnreadableRows };
@@ -2683,32 +2683,10 @@ function listServed(payload: unknown): unknown[] | null {
   return Array.isArray(results) ? results : null;
 }
 
-/**
- * A list this server answers as a bare array: the rows that could be read, and
- * how many could not, by the list's name. The route sends the count in a header
- * (shared/unreadable-rows.ts UNREADABLE_ROWS_HEADER), so the body stays the
- * array it always was.
- */
-export interface ListRead<T> {
-  rows: T[];
-  unreadable: UnreadableRows;
-}
-
 /** A list's rows, each read by `map`, and those that could not be counted under `list`. A body that is not a list is said to be one that could not be read. */
 function listRead<T>(served: unknown[] | null, list: string, map: (raw: Record<string, unknown>) => T): ListRead<T> {
   const unreadable: UnreadableRows = served === null ? { [list]: NOT_A_LIST } : {};
   return { rows: rowsOf(served, unreadable, list).map(map), unreadable };
-}
-
-/** The rows of a list inside a row, each read by `read`; one that is no record, or that `read` cannot read (null), is counted under `list`. */
-function readEach<T>(served: unknown, unreadable: UnreadableRows, list: string, read: (raw: Record<string, unknown>) => T | null): T[] {
-  const got: T[] = [];
-  for (const raw of rowsOf(served, unreadable, list)) {
-    const one = read(raw);
-    if (one !== null) got.push(one);
-    else unreadable[list] = Number(unreadable[list] ?? 0) + 1;
-  }
-  return got;
 }
 
 function queryString(params: Record<string, string | undefined>): string {

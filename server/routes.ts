@@ -38,7 +38,7 @@ import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailabl
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
-import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
 import { notInForceDetail, type StopAcceptance } from "@shared/stop-acceptance";
@@ -298,12 +298,13 @@ const ADOPT_WITHIN_MS = 10 * 60_000;
  * list is read once, as the person, for a scan of this target, under this
  * engagement, made in the last ADOPT_WITHIN_MS and recorded by no row here; its
  * detail is read for the run it names. Null when none fits, or the backend
- * cannot be read: the caller then says the outcome is not known.
+ * cannot be read: the caller then says the outcome is not known. (A row of the
+ * list that could not be read is never taken for the one.)
  */
 async function adoptLostLaunch(target: string, engagementId: number): Promise<backendScans.LaunchAnswer | null> {
   let rows: backendScans.BackendScanListRow[];
   try {
-    rows = await backendScans.listScans();
+    ({ rows } = await backendScans.listScans());
   } catch {
     return null;
   }
@@ -5251,7 +5252,7 @@ export function registerRoutes(app: Express): void {
   app.get("/api/record/engagements", asyncHandler(async (_req, res) => {
     // The engagements first: with none readable there is no record to show,
     // and the page is told why rather than shown an empty one.
-    let engagements: backendScans.BackendEngagement[];
+    let engagements: ListRead<backendScans.BackendEngagement>;
     try {
       engagements = await backendScans.listEngagements();
     } catch (cause) {
@@ -5267,12 +5268,12 @@ export function registerRoutes(app: Express): void {
     const testByScan = await testsByBackendScan();
     res.json({
       readAt: new Date().toISOString(),
-      engagements: engagements.map((one) => {
+      engagements: engagements.rows.map((one) => {
         const client = clientByEngagement.get(one.id);
         return { ...one, client: client ? { id: client.id, name: client.name, company: client.company } : null };
       }),
       scans: scansRead.ok
-        ? scansRead.value.map((row) => {
+        ? scansRead.value.rows.map((row) => {
           const test = testByScan.get(row.uuid);
           return { ...row, test: test ? testPointerOf(test) : null };
         })
@@ -5280,7 +5281,12 @@ export function registerRoutes(app: Express): void {
       scansUnread: scansRead.ok ? null : unreadBecause(scansRead.detail),
       deployments: deploymentsRead.ok ? deploymentsRead.value.rows : null,
       deploymentsUnread: deploymentsRead.ok ? null : unreadBecause(deploymentsRead.detail),
-      ...(deploymentsRead.ok ? withUnreadable(deploymentsRead.value.unreadable) : {}),
+      // The rows of each list that could not be read: counted, never left out unsaid.
+      ...withUnreadable({
+        ...engagements.unreadable,
+        ...(scansRead.ok ? scansRead.value.unreadable : {}),
+        ...(deploymentsRead.ok ? deploymentsRead.value.unreadable : {}),
+      }),
     });
   }));
 
@@ -6738,7 +6744,7 @@ export function registerRoutes(app: Express): void {
     if (value !== null) res.setHeader(UNREADABLE_ROWS_HEADER, value);
   };
   /** A bare assurance list: the array it always was, and its unreadable rows counted in the header. */
-  const sendList = (res: Response, read: assurance.ListRead<unknown>): void => {
+  const sendList = (res: Response, read: ListRead<unknown>): void => {
     sendUnreadableRows(res, read.unreadable);
     res.json(read.rows);
   };

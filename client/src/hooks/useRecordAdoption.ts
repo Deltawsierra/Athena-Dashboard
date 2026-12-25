@@ -31,6 +31,8 @@ export type RecordAdoption =
     /** Finished scans whose detail could not be read now, and the server's reasons: adopted whole next time. */
     detailUnread: number;
     detailUnreadReasons: string[];
+    /** Rows of the record's scans list that could not be read: whether each has its row here is not known. */
+    unreadable: number;
     /** A row that could not be written stopped the sync there, in the server's words; null when every row was written. */
     writeFailed: string | null;
     throttled: boolean;
@@ -49,6 +51,7 @@ export function readAdoptionAnswer(body: Record<string, unknown> | null): Record
   if (typeof body.remaining !== "number") return unread("how many scans await the next sync");
   if (typeof body.awaitingRun !== "number") return unread("how many scans await the launch's answer");
   if (!Array.isArray(body.detailUnread)) return unread("how many finished scans could not be read");
+  if (typeof body.unreadable !== "number") return unread("how many rows of the record's scans list could not be read");
   if (body.writeFailed !== null && typeof body.writeFailed !== "string") return unread("whether a row could not be written");
   if (typeof body.throttled !== "boolean") return unread("whether this answer is the last sync's");
   return {
@@ -60,6 +63,7 @@ export function readAdoptionAnswer(body: Record<string, unknown> | null): Record
     detailUnreadReasons: body.detailUnread
       .map((one) => (one && typeof one === "object" ? (one as { reason?: unknown }).reason : undefined))
       .filter((one): one is string => typeof one === "string"),
+    unreadable: body.unreadable,
     writeFailed: body.writeFailed,
     throttled: body.throttled,
   };

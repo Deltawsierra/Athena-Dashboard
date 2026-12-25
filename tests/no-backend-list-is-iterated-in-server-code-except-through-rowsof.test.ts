@@ -43,10 +43,6 @@ const ALLOWED: Record<string, { times: number; why: string }> = {
   // backend-scans.ts: each reader takes the row as unknown and cannot throw.
   "server/backend-scans.ts object.scope_hosts.filter": { times: 1, why: "an engagement's scope hosts: a list of strings, filtered by typeof; cannot throw" },
   "server/backend-scans.ts object!.candidates.filter": { times: 1, why: "a list of strings, filtered by typeof; cannot throw" },
-  "server/backend-scans.ts rows.map": { times: 1, why: "the engagements list: readEngagement reads each row as unknown and cannot throw; one it cannot read is left out. PLANNED (DASH-ROWS phase 2): counted" },
-  "server/backend-scans.ts for…of rows": { times: 1, why: "the scans list: each row read with objectOf, cannot throw; one it cannot read is left out. PLANNED (DASH-ROWS phase 2): counted" },
-  "server/backend-scans.ts for…of parsed": { times: 1, why: "the scans list read whole: readScanRow reads each as unknown, cannot throw; one it cannot read is left out. PLANNED (DASH-ROWS phase 2): counted" },
-  "server/backend-scans.ts for…of pageOf.results": { times: 1, why: "the same, page by page" },
   // failsafe.ts: the state's lists, the command list and the audit trail are read through rowsOf (DASH-FAILSAFE-ROWS).
   "server/failsafe.ts raw.signers.map": { times: 1, why: "a command's signers: String(s) on each, cannot throw" },
 };
