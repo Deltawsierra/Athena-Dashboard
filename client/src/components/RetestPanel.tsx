@@ -552,9 +552,17 @@ export default function RetestPanel({ testId }: { testId: string }) {
     },
   });
 
-  if (decisions$.state === "loading") return null;
-
   const decisions = data?.decisions ?? [];
+  // A retest of a finding that is not listed above -- the engine's decisions could not be read, or are still being
+  // read -- is listed on its own, with its Stop: what a run is of does not decide whether it can be stopped.
+  const listed = new Set(decisions.map((twin) => twin.id));
+  const apart = [
+    ...Object.entries(results).flatMap(([, one]) => (isStatus(one) ? [one] : [])),
+    ...Array.from(openByTwin.values()).flat(),
+    ...Object.values(remembered),
+  ].filter((one, at, all) => !listed.has(one.twinId) && all.findIndex((other) => other.engineRunId === one.engineRunId && other.twinId === one.twinId) === at);
+
+  if (decisions$.state === "loading" && apart.length === 0) return null;
 
   return (
     <GlassCard>
@@ -596,6 +604,23 @@ export default function RetestPanel({ testId }: { testId: string }) {
           The engine kept more decisions for this run than are listed here.
           These are the most recent {decisions.length}.
         </p>
+      )}
+
+      {apart.length > 0 && (
+        <div data-testid="list-retests-apart">
+          <p className="mt-3 text-sm text-muted-foreground">
+            Retests of this scan&apos;s findings, listed apart: the findings themselves are not in hand here. Each Stop is sent all the same.
+          </p>
+          {apart.map((status) => (
+            <RetestStatusPanel
+              key={status.engineRunId ?? `no-run-${status.twinId}`}
+              twinId={status.twinId}
+              initial={status}
+              onVerdict={() => { void invalidateTestsAndFindings(); void open$.refetch(); }}
+              onStopAnswered={() => void open$.refetch()}
+            />
+          ))}
+        </div>
       )}
 
       <ul className="space-y-3" data-testid="list-decisions">

@@ -305,15 +305,14 @@ function ApiKeysPanel({
         </button>
       </div>
 
-      {failure !== null ? (
-        <p className="text-[12px] text-muted-foreground">{microcopy.error.couldNotLoad("API keys", failure)}</p>
-      ) : loading ? (
-        <p className="text-[12px] text-muted-foreground">{microcopy.progress.loading("keys")}</p>
-      ) : keys.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">
-          No API keys yet. A key grants programmatic access with the role of the admin who created it.
+      {failure !== null && (
+        <p className="mb-2 text-[12px] text-muted-foreground">
+          {microcopy.error.couldNotLoad("API keys", failure)}
+          {keys.length > 0 && " The keys below are as last read; each can still be revoked."}
         </p>
-      ) : (
+      )}
+      {/* The keys there are, whatever became of the last read of them. */}
+      {keys.length > 0 ? (
         <ul className="space-y-2">
           {[...live, ...revoked].map((k) => (
             <li
@@ -331,18 +330,24 @@ function ApiKeysPanel({
                 created {whenLabel(k.createdAt)} · last used {whenLabel(k.lastUsedAt)}
               </span>
               {!k.revokedAt && (
+                // Never disabled: a revoke is a stop, and one that hangs is sent again by a second press.
                 <button
-                  className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground hover:text-sev-high disabled:opacity-50"
-                  disabled={revokingId === k.id}
+                  className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground hover:text-sev-high"
                   onClick={() => onRevoke(k.id)}
                   title="Revoke this key"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Revoke
+                  <Trash2 className="h-3.5 w-3.5" /> {revokingId === k.id ? "Revoking… (press to resend)" : "Revoke"}
                 </button>
               )}
             </li>
           ))}
         </ul>
+      ) : failure !== null ? null : loading ? (
+        <p className="text-[12px] text-muted-foreground">{microcopy.progress.loading("keys")}</p>
+      ) : (
+        <p className="text-[12px] text-muted-foreground">
+          No API keys yet. A key grants programmatic access with the role of the admin who created it.
+        </p>
       )}
     </div>
   );
@@ -595,19 +600,22 @@ export default function Teams() {
                     })}
                   </tbody>
                 </table>
-                <div className="border-t border-border/50">
-                  <ApiKeysPanel
-                    keys={apiKeys}
-                    loading={keysLoading}
-                    failure={keysFailed ? errorMessage(keysError) : null}
-                    fresh={freshKey}
-                    onCreate={(n) => createApiKey.mutate(n)}
-                    creating={createApiKey.isPending}
-                    onRevoke={(id) => revokeApiKey.mutate(id)}
-                    revokingId={revokeApiKey.isPending ? revokeApiKey.variables ?? null : null}
-                    onDismissFresh={() => setFreshKey(null)}
-                  />
-                </div>
+              </div>
+            )}
+            {/* Its own read and its own control of a stop: a key is revoked whatever becomes of the list of members. */}
+            {tab === "Access & Permissions" && (
+              <div className="border-t border-border/50">
+                <ApiKeysPanel
+                  keys={apiKeys}
+                  loading={keysLoading}
+                  failure={keysFailed ? errorMessage(keysError) : null}
+                  fresh={freshKey}
+                  onCreate={(n) => createApiKey.mutate(n)}
+                  creating={createApiKey.isPending}
+                  onRevoke={(id) => revokeApiKey.mutate(id)}
+                  revokingId={revokeApiKey.isPending ? revokeApiKey.variables ?? null : null}
+                  onDismissFresh={() => setFreshKey(null)}
+                />
               </div>
             )}
           </GlassCard>

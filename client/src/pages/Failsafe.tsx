@@ -777,7 +777,25 @@ function CommandConsole({
     </div>
   ) : null;
 
-  if (command$.state === "error" && !relayStale) return notices ? <div className="space-y-4">{notices}{unread}</div> : unread;
+  // Withdrawing a resume or a release keeps the engine stopped: one last read as a start still open keeps its Cancel,
+  // and the control plane, which knows the command, decides.
+  const cancelStale = stale !== undefined && isStart(stale.command.action) && ["awaiting_signatures", "ready"].includes(stale.command.status);
+  if (command$.state === "error" && !relayStale) {
+    return (
+      <div className="space-y-4">
+        {notices}
+        {unread}
+        {cancelStale && (
+          <div className="text-center" data-testid="cancel-as-last-read">
+            <p className="text-sm text-muted-foreground">Last read as a start that is not in force yet ({actionLabel(stale.command.action).toLowerCase()}). It can still be canceled.</p>
+            <Button type="button" variant="outline" className="mt-2 gap-2" onClick={() => cancel.mutate()} data-testid="button-cancel-command">
+              <Ban className="h-4 w-4" /> Cancel command
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
   const shown = data ?? (relayStale ? stale : undefined);
   if (!shown) {
     return notices ? (
@@ -973,7 +991,8 @@ function CommandConsole({
             variant="ghost"
             className="gap-2 text-muted-foreground"
             onClick={() => cancel.mutate()}
-            disabled={cancel.isPending}
+            // Withdrawing a start is a stop: a request that hangs must not hold back the next press.
+            disabled={cancel.isPending && !isStart(command.action)}
             data-testid="button-cancel-command"
           >
             <Ban className="h-4 w-4" /> Cancel command
@@ -990,7 +1009,8 @@ function CommandConsole({
               type="button"
               className="gap-2"
               onClick={() => submit.mutate()}
-              disabled={submit.isPending}
+              // A stop's is never disabled: a request that hangs must not hold back the signature it waits for.
+              disabled={submit.isPending && !isStop(command.action)}
               data-testid="button-submit-signature"
             >
               <KeyRound className="h-4 w-4" />
@@ -1774,7 +1794,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
             <AlertDialogCancel data-testid="button-cancel-draft">Cancel</AlertDialogCancel>
             <AlertDialogAction
               className={cn(pending?.weight === "critical" && "bg-sev-critical text-background hover:bg-sev-critical hover:brightness-110")}
-              disabled={!pending || !operable(pending.key) || !terminateArmed || draft.isPending}
+              disabled={!pending || !operable(pending.key) || !terminateArmed || (draft.isPending && !isStop(pending.key))}
               onClick={(e) => {
                 // Keep the dialog logic ours; only fire when armed. A stop is
                 // not held back by a status read: the draft route decides.

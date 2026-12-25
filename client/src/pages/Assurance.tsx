@@ -84,6 +84,7 @@ import { cn } from "@/lib/utils";
 import { ASSURANCE_SCOPE, BACKEND_RECORD } from "@/lib/sourceLabels";
 import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/authority/parts";
 import DeploymentPause from "@/components/DeploymentPause";
+import { PauseById, PausesApart } from "@/components/PausesApart";
 import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
@@ -6452,6 +6453,31 @@ export function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
  * ledger; an admin transitions a claim (the backend enforces the state machine
  * and the verified-evidence gate) or recomputes the whole register. Self-fetching.
  */
+/**
+ * What a person may move a claim to. Revoking or contradicting one is a stop, so it is never
+ * disabled: neither while another claim's move is unanswered, nor while its own is.
+ */
+function ClaimMove({ status, note, onMove }: { status: string; note: { value: string; set: (words: string) => void }; onMove: (toStatus: string) => void }) {
+  // Own keys only: a status named like an object key ("constructor") has no moves.
+  const nextStates = Object.hasOwn(CLAIM_TRANSITIONS, status) ? CLAIM_TRANSITIONS[status] : [];
+  if (nextStates.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/30 pt-2">
+      <input className={cn(fieldInput, "w-40")} placeholder="Note (optional)" value={note.value} onChange={(e) => note.set(e.target.value)} />
+      <select className={fieldInput} value="" aria-label="Move claim to" onChange={(e) => { if (e.target.value) onMove(e.target.value); }}>
+        <option value="" disabled>
+          Move to…
+        </option>
+        {nextStates.map((s) => (
+          <option key={s} value={s}>
+            {CLAIM_STATUS_LABEL[s] || s}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string; admin: boolean }) {
   const { toast } = useToast();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -6557,21 +6583,40 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
     </div>
   );
 
-  if (isLoading) {
+  const note = (uuid: string) => ({ value: noteFor[uuid] ?? "", set: (words: string) => setNoteFor((p) => ({ ...p, [uuid]: words })) });
+  const moveTo = (uuid: string) => (toStatus: string) => transition.mutate({ uuid, toStatus, note: noteFor[uuid] ?? "" });
+  const unread = <>Could not load the assurance claims{error instanceof Error ? `: ${error.message}` : "."}</>;
+  if (!data) {
     return (
       <section>
         {heading}
-        <p className="text-[12px] text-muted-foreground">Loading the assurance claims…</p>
+        <p className="text-[12px] text-muted-foreground">{isLoading ? "Loading the assurance claims…" : unread}</p>
       </section>
     );
   }
-  if (isError || !data) {
+  if (isError) {
     return (
       <section>
         {heading}
-        <p className="text-[12px] text-muted-foreground">
-          Could not load the assurance claims{error instanceof Error ? `: ${error.message}` : "."}
-        </p>
+        <p className="text-[12px] text-muted-foreground">{unread}</p>
+        {/* Taking a claim down is a stop: the claims last read keep theirs, and nothing is said of how they stand now. */}
+        {data.length > 0 && (
+          <>
+            <p className="mt-1 text-[12px] text-muted-foreground">Each claim as last read, which may not be how it stands now. It can still be moved: Athena-Backend decides.</p>
+            <ul className="mt-2 space-y-2">
+              {data.map((c) => (
+                <li key={c.uuid} className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
+                  <p className="text-[12px] text-foreground">
+                    <span className="font-semibold">{c.claimTypeLabel}</span>{" "}
+                    <span className="text-muted-foreground">last read as {c.statusLabel || c.status}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{c.statement}</p>
+                  {admin && <ClaimMove status={c.status} note={note(c.uuid)} onMove={moveTo(c.uuid)} />}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
     );
   }
@@ -6597,8 +6642,6 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
         <ul className="space-y-2">
           {data.map((c) => {
             const isOpen = expanded.has(c.uuid);
-            // Own keys only: a status named like an object key ("constructor") has no moves.
-            const nextStates = Object.hasOwn(CLAIM_TRANSITIONS, c.status) ? CLAIM_TRANSITIONS[c.status] : [];
             const strengthInput = { ...c, retestDue: retestDue(c) };
             // A withdrawn or superseded claim supports nothing: it shows no strength, whatever its status reads.
             const { value: strength, basis: strengthBasis } = claimGone(c.standing)
@@ -6669,36 +6712,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                       </div>
                     )}
                     <ClaimEventLedger claimUuid={c.uuid} />
-                    {admin && nextStates.length > 0 && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/30 pt-2">
-                        <input
-                          className={cn(fieldInput, "w-40")}
-                          placeholder="Note (optional)"
-                          value={noteFor[c.uuid] ?? ""}
-                          onChange={(e) => setNoteFor((p) => ({ ...p, [c.uuid]: e.target.value }))}
-                        />
-                        <select
-                          className={fieldInput}
-                          value=""
-                          disabled={transition.isPending}
-                          aria-label="Move claim to"
-                          onChange={(e) => {
-                            if (e.target.value) {
-                              transition.mutate({ uuid: c.uuid, toStatus: e.target.value, note: noteFor[c.uuid] ?? "" });
-                            }
-                          }}
-                        >
-                          <option value="" disabled>
-                            Move to…
-                          </option>
-                          {nextStates.map((s) => (
-                            <option key={s} value={s}>
-                              {CLAIM_STATUS_LABEL[s] || s}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    {admin && <ClaimMove status={c.status} note={note(c.uuid)} onMove={moveTo(c.uuid)} />}
                   </div>
                 )}
               </li>
@@ -8376,6 +8390,12 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
   const registryFailure = registries.find(([, q]) => q.isError);
   const registriesLoading = registries.some(([, q]) => q.data === undefined);
   const someDeploymentsUnread = useSomeUnread(["/api/assurance/deployments"]);
+  // A Pause waits for none of that (components/PausesApart.tsx). Where the cards and the
+  // tables are not drawn, each deployment this page has read is listed with its Pause; where
+  // the list is not in hand, or not whole, a deployment is paused by its id.
+  const viewsDrawn = reachable && registryFailure === undefined && !registriesLoading && deployments.length > 0;
+  const deploymentsWhole = reachable && deploymentsQ.isSuccess && !someDeploymentsUnread;
+  const [claimsOf, setClaimsOf] = useState<string | null>(null);
   // Who a finding's remediation may be assigned to. Only an admin sees the
   // picker, so this is fetched only for an admin; the endpoint returns just an
   // id and username, and the assign write sends the username the backend knows.
@@ -8708,6 +8728,24 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
         </GlassCard>
       )}
 
+      {!viewsDrawn && deployments.length > 0 && (
+        <PausesApart
+          deployments={orderedDeployments}
+          readAt={deploymentsQ.dataUpdatedAt}
+          admin={admin}
+          onChanged={(uuid) => invalidateAssuranceComputed(uuid)}
+          more={(uuid) => (
+            <div className="mt-2">
+              <button type="button" className="text-[12px] text-primary hover:underline" aria-expanded={claimsOf === uuid} onClick={() => setClaimsOf(claimsOf === uuid ? null : uuid)}>
+                {claimsOf === uuid ? "Hide its claims" : "Show its claims"}
+              </button>
+              {claimsOf === uuid && <ClaimsPanel deploymentUuid={uuid} admin={admin} />}
+            </div>
+          )}
+        />
+      )}
+      {!deploymentsWhole && <PauseById admin={admin} onChanged={(uuid) => invalidateAssuranceComputed(uuid)} />}
+
       {reachable && (
         <>
           <div className="flex items-center justify-between">
@@ -8726,7 +8764,8 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
               <p className="text-[13px] text-muted-foreground" data-testid="assurance-registry-failed">
                 Could not load the {registryFailure[0]}:{" "}
                 {registryFailure[1].error instanceof Error ? registryFailure[1].error.message : "request failed"}.
-                Nothing is drawn below, since a deployment shown without its {registryFailure[0]} would look complete.
+                No card or table is drawn, since a deployment shown without its {registryFailure[0]} would look complete. A Pause waits
+                for none of it, and is above.
               </p>
             </GlassCard>
           ) : registriesLoading ? (
@@ -8826,17 +8865,16 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                       )}
                     </div>
 
-                    {/* Its pause, beside the decision a pause sets. */}
-                    {!isCollapsed && (
-                      <DeploymentPause
-                        uuid={d.uuid}
-                        name={d.name}
-                        decision={d.decision}
-                        readAt={deploymentsQ.dataUpdatedAt}
-                        admin={admin}
-                        onChanged={() => invalidateAssuranceComputed(d.uuid)}
-                      />
-                    )}
+                    {/* Its pause, beside the decision a pause sets: on a collapsed card as on an open one. */}
+                    <DeploymentPause
+                      uuid={d.uuid}
+                      name={d.name}
+                      decision={d.decision}
+                      readAt={deploymentsQ.dataUpdatedAt}
+                      admin={admin}
+                      brief={isCollapsed}
+                      onChanged={() => invalidateAssuranceComputed(d.uuid)}
+                    />
 
                     {!isCollapsed && (
                       <div className="mt-4 space-y-5">
@@ -9142,6 +9180,15 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                                 Recompute
                               </button>
                             )}
+                            <DeploymentPause
+                              uuid={d.uuid}
+                              name={d.name}
+                              decision={d.decision}
+                              readAt={deploymentsQ.dataUpdatedAt}
+                              admin={admin}
+                              brief
+                              onChanged={() => invalidateAssuranceComputed(d.uuid)}
+                            />
                           </td>
                         </tr>
                       ))}
