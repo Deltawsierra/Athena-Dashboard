@@ -16,7 +16,10 @@ import type { AddressInfo } from "node:net";
  *     read -- may have started a run, and is said so (BackendLaunchUnanswered);
  *   - the press key goes as `Idempotency-Key`; `consent: true` and
  *     `wait_seconds: 0` go on every launch; `recipient_email` only when given;
- *   - the person's role is read from the backend's own `me` route;
+ *   - the person's role is read from the backend's own `me` route, and a word
+ *     that is none of its roles is no role;
+ *   - an answer longer than the most this client reads is let go there, never
+ *     received whole and cut afterwards;
  *   - an engagement is created running, widened by PATCH, and never narrowed
  *     here (refused before anything is sent); a 404 is the backend's refusal;
  *   - collect's 202 / 200 / 409 / 503 are four answers, each its own;
@@ -32,7 +35,7 @@ const TOKEN = "a".repeat(32) + "b".repeat(32);
 const SCAN = "11111111-2222-4333-8444-555555555555";
 const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD", "ATHENA_FAILSAFE_SERVICE_TOKEN"];
 
-type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | "hold";
+type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | "hold" | { floodMiB: number };
 interface Seen { method: string; path: string; body: Record<string, unknown> | null; raw: string; key: string | null; serviceToken: string | null; account: string | null; by: "service token" | "bearer" | null }
 
 // The stand-in's accounts: fixtures of this test alone, no install is seeded with them.
@@ -47,6 +50,8 @@ function standIn() {
   const held: ServerResponse[] = [];
   const access = new Map<string, string>();
   const engagements = new Map<number, Record<string, unknown>>();
+  /** How the last flood ended: sent whole, or let go by the client first. */
+  const flood: { ended: "sent whole" | "let go" | null } = { ended: null };
   let nextEngagement = 100;
   let issued = 0;
   const settings = {
@@ -94,6 +99,24 @@ function standIn() {
       };
       const answer = (one: Answer) => {
         if (one === "hold") { held.push(res); return; }
+        if ("floodMiB" in one) {
+          // A record that goes on for floodMiB, sent only as fast as it is taken.
+          flood.ended = null;
+          res.on("close", () => { flood.ended = res.writableFinished ? "sent whole" : "let go"; });
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.write(`{"uuid":"${SCAN}","padding":"`);
+          const piece = Buffer.alloc(1024 * 1024, "x");
+          let left = one.floodMiB;
+          const pump = (): void => {
+            while (left > 0) {
+              left -= 1;
+              if (!res.write(piece)) { res.once("drain", pump); return; }
+            }
+            res.end('"}');
+          };
+          pump();
+          return;
+        }
         if (one.status === 200 && one.body === undefined && path.endsWith("/pdf/")) {
           res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="pentest_${SCAN}.pdf"` });
           res.end("%PDF-1.4 stand-in");
@@ -162,7 +185,7 @@ function standIn() {
     });
   });
   return {
-    server, seen, settings, engagements,
+    server, seen, settings, engagements, flood,
     close: async () => {
       for (const res of held) res.destroy();
       server.closeAllConnections?.();
@@ -291,10 +314,46 @@ describe("a launch", () => {
   });
 });
 
+describe("an answer longer than this client reads", () => {
+  it("is let go once the most it reads is in, and is no record", async () => {
+    const detail = backend.settings.detail;
+    backend.settings.detail = () => ({ floodMiB: 64 });
+    try {
+      await expect(asAlice(() => client.readScan(SCAN))).rejects.toThrow(/something that is not a scan record/);
+      await vi.waitFor(() => expect(backend.flood.ended).not.toBeNull(), { timeout: 10_000 });
+      expect(backend.flood.ended).toBe("let go");
+    } finally {
+      backend.settings.detail = detail;
+    }
+  }, 30_000);
+
+  it("a long record inside the bound is still read whole", async () => {
+    const detail = backend.settings.detail;
+    backend.settings.detail = () => ({ floodMiB: 3 });
+    try {
+      const record = await asAlice(() => client.readScan(SCAN));
+      expect(record.uuid).toBe(SCAN);
+      expect(String(record.raw.padding).length).toBe(3 * 1024 * 1024);
+    } finally {
+      backend.settings.detail = detail;
+    }
+  }, 30_000);
+});
+
 describe("the person and the engagements", () => {
   it("reads the person's role from the backend's own me route", async () => {
     expect(await asAlice(() => client.whoAmI())).toEqual({ id: 1, username: "alice", email: "alice@example.test", role: "admin" });
     expect((await persons.runAsPerson("sess-viewer", () => client.whoAmI())).role).toBe("viewer");
+  });
+
+  it.each(["owner", "Admin", "admin ", "administrator"])("reads the role word %j, which is none of the backend's, as no role", async (word) => {
+    const was = ACCOUNTS.viewer.role;
+    ACCOUNTS.viewer.role = word;
+    try {
+      expect((await persons.runAsPerson("sess-viewer", () => client.whoAmI())).role).toBeNull();
+    } finally {
+      ACCOUNTS.viewer.role = was;
+    }
   });
 
   it("creates an engagement running with both window dates, widens its scope, and never narrows it here", async () => {

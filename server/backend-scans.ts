@@ -49,7 +49,7 @@ import type { RetestCheckView } from "@shared/backend-record";
 /** How long a launch may take, headers and body. Tests shorten it. Not a stop path. */
 export const launchTimeouts = { launchMs: 25_000 };
 
-/** The most of an answer body read as text (a refusal, a record) that is quoted or parsed. */
+/** The most of an answer body, in characters, that is read (a refusal, a record). What follows it is let go unread. */
 const MAX_BODY = 4 * 1024 * 1024;
 
 /** The backend's role words (athena-backend accounts/models.py CustomUser.Roles). */
@@ -71,11 +71,25 @@ function numberOf(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
-/** The answer's body, as text, bounded; "" when it cannot be read. */
+/**
+ * The answer's body, as text, bounded; "" when it cannot be read. Read a piece
+ * at a time and let go at MAX_BODY: reading it whole and cutting it after held
+ * all of it in memory first, however long it was.
+ */
 async function textWithin(response: Response): Promise<string> {
   try {
-    const text = await response.text();
-    return text.length > MAX_BODY ? text.slice(0, MAX_BODY) : text;
+    // Throws, and so reads "", for a body already read.
+    const reader = response.body?.getReader();
+    if (reader === undefined) return "";
+    const decoder = new TextDecoder();
+    let text = "";
+    while (text.length < MAX_BODY) {
+      const next = await reader.read();
+      if (next.done) return (text + decoder.decode()).slice(0, MAX_BODY);
+      text += decoder.decode(next.value, { stream: true });
+    }
+    void reader.cancel().catch(() => undefined);
+    return text.slice(0, MAX_BODY);
   } catch {
     return "";
   }
@@ -145,7 +159,8 @@ export interface BackendPerson {
 /**
  * Who the backend says the signed-in person is, and their role there
  * (`GET /api/accounts/users/me/`, athena-backend accounts/views.py `me`).
- * This is what grounds the admin-only launcher (decision 3).
+ * This is what grounds the admin-only launcher (decision 3). A role word that is
+ * not one of BACKEND_ROLES reads null, never as a role.
  */
 export async function whoAmI(): Promise<BackendPerson> {
   const response = await call("/api/accounts/users/me/");
@@ -157,7 +172,7 @@ export async function whoAmI(): Promise<BackendPerson> {
     id: typeof object.id === "number" || typeof object.id === "string" ? object.id : null,
     username: textOf(object.username),
     email: textOf(object.email),
-    role: role !== null && (BACKEND_ROLES as readonly string[]).includes(role) ? role : role,
+    role: role !== null && (BACKEND_ROLES as readonly string[]).includes(role) ? role : null,
   };
 }
 
