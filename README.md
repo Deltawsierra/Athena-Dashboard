@@ -134,7 +134,13 @@ memory, and every Stop, pause and kill switch is sent. Nothing else is kept: the
 log says `[store] Nothing is being saved` and why, every page and the sign-in page
 say the same, and `GET /health` answers `{"status":"degraded","store":{...}}`. It
 still answers 200, because a server started again for it would lose the sessions
-and a kill switch engaged since. A server started on a full disk opens the database
+and a kill switch engaged since: whoever watches it must read `status` in the
+answer's body, not the HTTP status alone. That kill switch, and a pause still owed,
+are stored by themselves as soon as the database takes writes, and the page says
+which of the two it is, in memory only or stored and when. Never the reverse: a
+release that could not be stored is not stored later, and a lift recorded late ends
+no pause sent since. If the server ends first, by an exit or a signal, its log names
+what was in its memory only. A server started on a full disk opens the database
 for itself alone, which needs no file beside it, and as usual again within about ten
 seconds of there being room. Where the accounts cannot be read at all, nobody signs
 in, and the answer names what still stops without the console: the `mythos-failsafe`

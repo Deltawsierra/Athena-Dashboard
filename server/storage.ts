@@ -183,9 +183,11 @@ export interface IStorage {
   /**
    * End one still owed that was first pressed no later than `at`. This is the
    * claim: only the first end answers true, so of two consoles that send the same
-   * pause, one records what became of it.
+   * pause, one records what became of it. `late`: the store did not take this
+   * end when it came. One that was sent after `at` is not ended then: somebody has
+   * pressed it since, or is still sending it, and learns its end from the backend.
    */
-  endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean>;
+  endOwedPause(deploymentUuid: string, state: string, at: Date, late?: boolean): Promise<boolean>;
 
   // Documents
   getDocument(id: string): Promise<Document | undefined>;
@@ -703,10 +705,10 @@ export class MemStorage implements IStorage {
     if (kept?.state === "owed") Object.assign(kept, copy(note), { timesSent: Math.max(kept.timesSent, note.timesSent) });
     return copy(kept);
   }
-  async endOwedPause(deploymentUuid: string, state: string, at: Date) {
+  async endOwedPause(deploymentUuid: string, state: string, at: Date, late = false) {
     // Synchronous from the read to the write: the check-and-set is the claim.
     const kept = this.owedPauses.get(deploymentUuid);
-    if (kept?.state !== "owed" || kept.firstPressedAt > at) return false;
+    if (kept?.state !== "owed" || kept.firstPressedAt > at || (late && kept.lastSentAt > at)) return false;
     Object.assign(kept, { state, endedAt: new Date(at) });
     return true;
   }
