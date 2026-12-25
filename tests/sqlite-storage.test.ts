@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import type { IStorage } from "../server/storage";
 
 /**
@@ -118,6 +118,29 @@ describe("SQLite storage", () => {
     const scoped = await storage.getActivityLogsByEntity("test", "1");
     expect(scoped).toHaveLength(1);
     expect(scoped[0].action).toBe("first");
+  });
+
+  it("lists log entries written in one millisecond newest first, for one record as for all, as the in-memory store does", async () => {
+    const { MemStorage } = await import("../server/storage");
+    // The backend itself, in this thread: the store's own thread has a clock this test cannot hold still.
+    const { SqliteStorage } = await import("../server/storage-sqlite");
+    const at = Date.now() + 60_000;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at);
+    try {
+      for (const store of [new SqliteStorage(), new MemStorage()]) {
+        for (const action of ["first", "second", "third"]) {
+          await store.createActivityLog({ action, entityType: "burst", entityId: "same-ms" });
+        }
+        const newestFirst = ["third", "second", "first"];
+        const all = (await store.getAllActivityLogs()).filter((one) => one.entityType === "burst");
+        expect(all.map((one) => one.action), store.constructor.name).toEqual(newestFirst);
+        expect(new Set(all.map((one) => one.timestamp.getTime())), "written in one millisecond").toEqual(new Set([at]));
+        expect((await store.getActivityLogsByEntity("burst", "same-ms")).map((one) => one.action), store.constructor.name).toEqual(newestFirst);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns AI health metrics newest first and honours the limit", async () => {
