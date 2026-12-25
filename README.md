@@ -1420,8 +1420,15 @@ answer's `reason` says which it was:
 | `backend_refused` | Athena-Backend does not show the engagement to this person |
 | `backend_unavailable` | no answer in 5 seconds, or none that can be read |
 
+Before any of that, a retest is refused with `system_off` while its kind of testing is switched off
+on the AI Control page, as a scan is.
+
 The kill switch is asked again after that read and before the send. No stop asks any of it or
 waits for it.
+
+A retest goes to the engine under the engagement's own number, the same text a scan's launch
+puts there, so a stop of that engagement at the engine reaches both. Records made before this
+keep the client's id they were made with; it is only ever shown, never matched on.
 
 ## No failed read takes a stop away
 

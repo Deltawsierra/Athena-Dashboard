@@ -7,7 +7,9 @@
  * signed-in person: it is running, its testing window is open, and its scope names every host
  * the retest goes to (athena-backend pentest/views.py authorise_target). Anything else -- none
  * linked, one not shown to this person, no answer, an answer that cannot be read -- is a
- * refusal: nothing is sent, and the sentence says which it was and what to do.
+ * refusal: nothing is sent, and the sentence says which it was and what to do. A retest that is
+ * authorised goes under that engagement's own number, as a scan's launch does, so one call at the
+ * engine stops both.
  *
  * NEVER WIDER THAN THE BACKEND. The engagement's answer carries its status, its window's two
  * ends and its hosts, and no word of its own on "open now" or "covers this host". So the two are
@@ -29,16 +31,19 @@ export interface RetestRefusal {
   body: { error: string; reason: string; backendStatus?: number; code?: string; renewTestingWindow?: true };
 }
 
+/** What the question comes to: a refusal, or the reference the retest is sent to the engine under. */
+export type RetestAnswerOfAuthority = { refused: RetestRefusal } | { engagementRef: string };
+
 /** A host as it is compared: its case and a closing dot aside. */
 const named = (host: string) => host.trim().toLowerCase().replace(/\.$/, "");
 
-const refusal = (status: number, reason: string, why: string, act: string, more: Partial<RetestRefusal["body"]> = {}): RetestRefusal =>
-  ({ status, body: { error: `Not started: ${why}. Nothing was sent. ${act}`, reason, ...more } });
+const refusal = (status: number, reason: string, why: string, act: string, more: Partial<RetestRefusal["body"]> = {}): { refused: RetestRefusal } =>
+  ({ refused: { status, body: { error: `Not started: ${why}. Nothing was sent. ${act}`, reason, ...more } } });
 
-const unread = (why: string): RetestRefusal =>
+const unread = (why: string): { refused: RetestRefusal } =>
   refusal(503, "backend_unavailable", `whether this testing is authorised could not be read from Athena-Backend (${why.replace(/\.$/, "")})`, "Retest it again once it answers.");
 
-async function whyNot(client: { name: string; backendEngagementId: number | null }, hosts: string[]): Promise<RetestRefusal | null> {
+async function ask(client: { name: string; backendEngagementId: number | null }, hosts: string[]): Promise<RetestAnswerOfAuthority> {
   if (client.backendEngagementId === null) {
     return refusal(409, "engagement_not_linked", `${client.name} is linked to no engagement at Athena-Backend, so nothing there authorises testing its systems`,
       "Start a scan of this client first: that makes its engagement.");
@@ -79,8 +84,10 @@ async function whyNot(client: { name: string; backendEngagementId: number | null
     const [is, them] = beyond.length === 1 ? ["is", "it"] : ["are", "them"];
     return refusal(409, "host_not_in_scope", `${beyond.join(", ")} ${is} not named in the scope of e${it} at Athena-Backend`, `Start a scan of ${them} first, or add ${them} to the scope there.`);
   }
-  return null;
+  // As Athena-Backend names it to the engine when it launches a scan (pentest/views.py, str(engagement.pk)):
+  // the engine stops the runs of one engagement by this text, so a scan's and a retest's are the same.
+  return { engagementRef: String(at) };
 }
 
 /** The question, and how long its read may take, headers and body together. One object, so that a test can shorten or answer it. */
-export const retestAuthority = { readMs: 5_000, whyNot };
+export const retestAuthority = { readMs: 5_000, ask };

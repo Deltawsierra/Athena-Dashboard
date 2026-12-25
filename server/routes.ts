@@ -20,7 +20,7 @@ import * as assistant from "./assistant";
 import * as settings from "./settings";
 import * as engine from "./engine";
 import * as backendScans from "./backend-scans";
-import { retestAuthority, type RetestRefusal } from "./retest-authority";
+import { retestAuthority, type RetestAnswerOfAuthority } from "./retest-authority";
 import * as retests from "./retests";
 import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
@@ -178,6 +178,23 @@ const startScanSchema = z.object({
    */
   recipientEmail: z.string().trim().email().max(254).or(z.literal("")).nullish(),
 });
+
+/**
+ * Why a scan or a retest is not started where the AI Control page has its kind of testing
+ * switched off; null where it is on. No settings stored yet reads as the page draws it: the
+ * defaults.
+ */
+function systemOff(control: { activeSystems: string[] | null } | null | undefined, testType: string, what: "scan" | "retest") {
+  const system = systemOfScan(testType);
+  const active = control ? control.activeSystems ?? [] : DEFAULT_ACTIVE_SYSTEMS;
+  if (active.includes(system)) return null;
+  const label = AI_SYSTEMS.find((one) => one.id === system)!.label;
+  return {
+    error: `${label} is switched off on the AI Control page, so this ${what} was not started. Switch it on there to start it.`,
+    reason: "system_off",
+    system,
+  };
+}
 
 /** The backend's own sentence for a launch without consent (athena-backend pentest/views.py), quoted as it is. */
 const CONSENT_REQUIRED = "User consent required. Include 'consent': true.";
@@ -4218,17 +4235,8 @@ export function registerRoutes(app: Express): void {
     // starting. A settings read that fails refuses the start (asyncHandler's
     // 500); it never touches a stop.
     const control = await storage.getAIControlSettings();
-    const system = systemOfScan(data.testType);
-    const active = control ? control.activeSystems ?? [] : DEFAULT_ACTIVE_SYSTEMS;
-    if (!active.includes(system)) {
-      const label = AI_SYSTEMS.find((one) => one.id === system)!.label;
-      return void res.status(409).json({
-        error: `${label} is switched off on the AI Control page, so this scan was not started. Switch it on there to ` +
-          "start it.",
-        reason: "system_off",
-        system,
-      });
-    }
+    const off = systemOff(control, data.testType, "scan");
+    if (off !== null) return void res.status(409).json(off);
     // Counted from the engine's own list of live runs: a row reads
     // "running" until someone polls its status, so rows alone would count
     // scans that finished long ago and refuse every start once enough pages
@@ -5507,12 +5515,10 @@ export function registerRoutes(app: Express): void {
     if (!client) return notFound(res, "Client");
     const site = test.siteId ? await storage.getSite(test.siteId) : null;
 
-    // Composed here, from the engagement this test was filed under -- not
-    // taken from the twin. A retest touches the customer's system, and the
-    // engine used to derive its scope from the twin's own recorded target,
-    // which is a check whose only possible answer is yes. The side holding
-    // the site list is the side that has to send it.
-    const engagementRef = site ? `${client.id}:${site.id}` : client.id;
+    // The hosts are the recorded sites', not taken from the twin. A retest
+    // touches the customer's system, and the engine used to derive its scope
+    // from the twin's own recorded target, which is a check whose only possible
+    // answer is yes. The side holding the site list is the side that has to send it.
     const engagementSites = site ? [site] : await storage.getSitesByClient(client.id);
     const scope = engagementSites
       .map((one) => hostOf(one.url))
@@ -5525,6 +5531,13 @@ export function registerRoutes(app: Express): void {
           `authorises going back to that target. Add the site to the client first.`,
       });
     }
+
+    // What the AI Control page says about starting this kind of testing, as a
+    // scan's start is held to it: at the start and only there, so no stop asks
+    // it. A settings read that fails refuses the retest (asyncHandler's 500),
+    // before a place is taken for it.
+    const off = systemOff(await storage.getAIControlSettings(), test.testType, "retest");
+    if (off !== null) return void res.status(409).json(off);
 
     // One retest of a finding at a time: a second, while the first is still
     // being asked for, watched, or run by an engine that stopped answering, is
@@ -5582,19 +5595,20 @@ export function registerRoutes(app: Express): void {
     // every host this goes to (server/retest-authority.ts). Refused, or not
     // known, nothing is sent and its slot is free at once.
     const ticket = startTickets.get(req) ?? null;
-    let refusal: RetestRefusal | null;
+    let authority: RetestAnswerOfAuthority;
     try {
-      refusal = await retestAuthority.whyNot(client, scope);
+      authority = await retestAuthority.ask(client, scope);
       // The kill switch is asked after again: it may have been pressed while that was read.
-      if (refusal === null) await markIfEngagedElsewhere(ticket);
+      if (!("refused" in authority)) await markIfEngagedElsewhere(ticket);
     } catch (cause) {
       retestsInFlight.delete(key);
       throw cause;
     }
-    if (refusal !== null) {
+    if ("refused" in authority) {
       retestsInFlight.delete(key);
-      return void res.status(refusal.status).json(refusal.body);
+      return void res.status(authority.refused.status).json(authority.refused.body);
     }
+    const { engagementRef } = authority;
 
     // The kill switch pressed since this retest arrived, or held engaged in
     // memory: nothing is sent, and its slot is free at once.

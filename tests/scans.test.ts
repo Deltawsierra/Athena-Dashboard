@@ -208,7 +208,7 @@ describe("what authorises a scan", () => {
     // The engine is asked once, by the backend, with the engagement's scope and reference.
     expect(sent).toHaveLength(1);
     expect(sent[0].scope).toEqual(["one.example", "two.example"]);
-    expect(sent[0].engagement_ref).toBe(`athena-backend:engagement:${engagement.id}`);
+    expect(sent[0].engagement_ref).toBe(String(engagement.id));
   });
 
   it("a chosen site is kept on the record; the engagement's scope stays the client's whole site list, never narrowed to it", async () => {

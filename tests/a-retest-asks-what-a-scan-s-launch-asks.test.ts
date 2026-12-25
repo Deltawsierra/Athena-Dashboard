@@ -30,6 +30,8 @@ const saved = Object.fromEntries(ENV.map((key) => [key, process.env[key]]));
 let engine: http.Server;
 /** What reached the engine, and when. */
 let reached: Array<{ line: string; at: number }> = [];
+/** The engagement each start named to the engine, by what it started. */
+let named: Array<[line: string, engagement: unknown]> = [];
 let hybrid: HybridBackendStandIn;
 /** The backend as the console reaches it: the stand-in, with what stands in the way of one engagement's read. */
 let front: http.Server;
@@ -47,7 +49,8 @@ const listen = async (server: http.Server) => { await new Promise<void>((ready) 
 
 beforeAll(async () => {
   engine = http.createServer((req, res) => {
-    req.resume();
+    let raw = "";
+    req.on("data", (part) => { raw += part; }).on("end", () => { if (req.method === "POST" && raw !== "") named.push([req.url ?? "", (JSON.parse(raw) as { engagement_ref?: unknown }).engagement_ref]); });
     reached.push({ line: `${req.method} ${req.url}`, at: Date.now() });
     const json = (code: number, body: unknown) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
     if (req.url === "/api/scans/active") return json(200, { active: [{ run_id: "run-live", target: "", kind: "scan", state: "running" }] });
@@ -135,6 +138,14 @@ describe("a retest", () => {
     expect(asked.map((one) => [one.method, one.by, one.account, one.serviceToken])).toEqual([["GET", "bearer", "admin", undefined]]);
   });
 
+  it("goes under the engagement's own number, the very text a scan's launch puts to the engine, so one stop there reaches both", async () => {
+    named = [];
+    await press();
+    await admin.post("/api/scans").send({ clientId, target: `https://${HOST}/login`, consent: true });
+    await until(() => named.length === 2, "both starts at the engine");
+    expect(named).toEqual([["/api/remediation/retest", String(engagement.id)], ["/api/scan", String(engagement.id)]]);
+  });
+
   it("is refused where the client is linked to no engagement", async () => {
     await storage.updateClient(clientId, { backendEngagementId: null } as never);
     await refused(409, "engagement_not_linked", /Acme is linked to no engagement at Athena-Backend.*Start a scan of this client first/);
@@ -211,11 +222,31 @@ describe("a retest", () => {
     expect(sent()).toBe(0);
   });
 
+  it.each([["vulnerability-scan", "vulnerability-scanner", "Vulnerability Scanner"], ["penetration_test", "penetration-testing", "Penetration Testing"]])(
+    "of a %s is refused, before anything is asked, while that kind of testing is switched off on the AI Control page, in a scan's words", async (testType, system, label) => {
+      await storage.updateTest(testId, { testType } as never);
+      const others = ["vulnerability-scanner", "penetration-testing"].filter((one) => one !== system);
+      expect((await admin.patch("/api/ai-control").send({ activeSystems: others })).status).toBe(200);
+      const from = hybrid.seen.length;
+      const [res, scan] = [await press(), await admin.post("/api/scans").send({ clientId, target: `https://${HOST}/login`, testType, consent: true })];
+      expect([res.status, res.body.reason, res.body.system]).toEqual([409, "system_off", system]);
+      expect(res.body.error).toBe(`${label} is switched off on the AI Control page, so this retest was not started. Switch it on there to start it.`);
+      expect(res.body.error).toBe(scan.body.error.replace("this scan", "this retest"));
+      expect(sent()).toBe(0);
+      expect(hybrid.seen.slice(from).filter((one) => one.path.includes("engagements"))).toEqual([]);
+      // Its Stop is asked nothing of the kind.
+      expect((await admin.post("/api/retests/rt-live/abort")).status).toBe(200);
+      // The other kind's switch is not this one's.
+      await admin.patch("/api/ai-control").send({ activeSystems: [system] });
+      expect((await press()).status).toBe(200);
+      await admin.patch("/api/ai-control").send({ activeSystems: ["vulnerability-scanner", "penetration-testing"] });
+    });
+
   it("gives its place back whatever goes wrong while it asks", async () => {
-    const asks = authority.whyNot;
-    authority.whyNot = async () => { throw new TypeError("a fault here"); };
+    const asks = authority.ask;
+    authority.ask = async () => { throw new TypeError("a fault here"); };
     expect((await press()).status).toBe(500);
-    authority.whyNot = asks;
+    authority.ask = asks;
     expect(sent()).toBe(0);
     expect((await press()).status).toBe(200);
   });
