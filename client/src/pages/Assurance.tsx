@@ -2434,7 +2434,7 @@ export function RouteMapPanel({ deploymentUuid }: { deploymentUuid: string }) {
             {populated.map((layer, i) => (
               <div key={layer.key} className="flex flex-wrap items-center gap-2">
                 <span className="w-20 shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {i > 0 && <span className="mr-1 text-primary/60">→</span>}
+                  {i > 0 && <span className="mr-1 text-primary">→</span>}
                   {layer.label}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -2467,7 +2467,7 @@ export function RouteMapPanel({ deploymentUuid }: { deploymentUuid: string }) {
               {data.edges.map((e, i) => (
                 <li key={`${e.source}-${e.target}-${e.kind}-${i}`} className="text-[11px] text-muted-foreground">
                   <span className="text-foreground">{nameOf.get(e.source) ?? "?"}</span>
-                  <span className="mx-1 text-primary/60">→</span>
+                  <span className="mx-1 text-primary">→</span>
                   <span className="text-foreground">{nameOf.get(e.target) ?? "?"}</span>
                   <span className="ml-1">{e.label}</span>
                   <span
@@ -2829,7 +2829,7 @@ export function CapabilityPanel({ deploymentUuid }: { deploymentUuid: string }) 
                       {s.assetName}
                     </span>{" "}
                     <span className="text-muted-foreground/80">{s.kindLabel}</span>
-                    {s.detail && <span className="text-muted-foreground/70"> · {s.detail}</span>}
+                    {s.detail && <span className="text-muted-foreground/80"> · {s.detail}</span>}
                   </li>
                 ))}
               </ul>
@@ -2903,7 +2903,7 @@ function BoundaryForm({
     <div className="mt-3 space-y-2.5 rounded-lg border border-primary/30 bg-surface-1/40 p-3">
       <label className="block text-[11px] text-muted-foreground">
         Approved data regions{" "}
-        <span className="text-muted-foreground/70">(comma-separated, e.g. eu, eu-west-1)</span>
+        <span className="text-muted-foreground/80">(comma-separated, e.g. eu, eu-west-1)</span>
         <input
           className={cn(fieldInput, "mt-1 block w-full")}
           value={allowedRegions}
@@ -3411,7 +3411,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                     className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-surface-0/50 px-2 py-1 text-[11px] text-muted-foreground"
                     title={e.findingTypes.join(", ")}
                   >
-                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground/70">
+                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">
                       {e.taxonomy}
                     </span>
                     <span className="font-mono text-foreground">{e.id}</span>
@@ -3706,7 +3706,7 @@ function SignatureStatus({ signed, reason }: { signed: boolean | null; reason: s
 function DigestValue({ value }: { value: string }) {
   const { toast } = useToast();
   if (!value) {
-    return <span className="text-[11px] text-muted-foreground/70">not computed</span>;
+    return <span className="text-[11px] text-muted-foreground/80">not computed</span>;
   }
   const shown = value.length > 24 ? `${value.slice(0, 12)}…${value.slice(-8)}` : value;
   return (
@@ -4915,7 +4915,7 @@ function ViaPath({ via }: { via: string[] }) {
     <span className="inline-flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
       {via.map((hop, i) => (
         <span key={i} className="inline-flex items-center gap-1">
-          {i > 0 && <span className="text-muted-foreground/50">→</span>}
+          {i > 0 && <span className="text-muted-foreground/80">→</span>}
           <span className="rounded bg-surface-1/50 px-1 py-0.5 text-foreground/80">{hop}</span>
         </span>
       ))}
@@ -5795,7 +5795,7 @@ export function DataLifecyclePanel({ deploymentUuid }: { deploymentUuid: string 
                     title={c.how}
                   >
                     <span className="text-foreground/80">{c.name}</span>
-                    <span className="text-muted-foreground/70">{c.kindLabel}</span>
+                    <span className="text-muted-foreground/80">{c.kindLabel}</span>
                   </li>
                 ))}
               </ul>
@@ -8100,7 +8100,7 @@ export function RemediationDetailView({ findingUuid }: { findingUuid: string }) 
                 {REMEDIATION_LABEL[ev.toState] || ev.toState}
               </span>
               <span className="text-muted-foreground">· {ev.actor ? ev.actor : "system"}</span>
-              <span className="text-muted-foreground/70">· {whenLabel(ev.createdAt)}</span>
+              <span className="text-muted-foreground/80">· {whenLabel(ev.createdAt)}</span>
               {ev.note && <span className="w-full text-muted-foreground/90">“{ev.note}”</span>}
             </li>
           ))}

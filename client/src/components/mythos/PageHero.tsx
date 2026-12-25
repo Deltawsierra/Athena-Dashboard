@@ -81,7 +81,7 @@ export default function PageHero({
 
         <div className="flex items-start gap-8 pt-1">
           {verbs && (
-            <ul className="hidden space-y-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground/70 sm:block">
+            <ul className="hidden space-y-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground/80 sm:block">
               {verbs.map((v) => (
                 <li key={v}>{v}</li>
               ))}
@@ -93,7 +93,7 @@ export default function PageHero({
                 {g}
               </p>
             ))}
-            <p className="pt-1 text-muted-foreground/70">{signoff.muted}</p>
+            <p className="pt-1 text-muted-foreground/80">{signoff.muted}</p>
           </div>
         </div>
       </div>

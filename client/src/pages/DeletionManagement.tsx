@@ -114,7 +114,7 @@ export default function DeletionManagement() {
       type: "tests",
       items: tests,
       query: testsQ,
-      color: "text-purple",
+      color: "text-violet-400",
       getName: (item: any) => item.testType,
       getDescription: (item: any) => item.status,
     },
@@ -256,7 +256,7 @@ export default function DeletionManagement() {
                 </div>
                 <div className="text-center space-y-1">
                   <p className="text-sm text-muted-foreground">Total Tests</p>
-                  <p className="text-3xl font-bold text-purple" data-testid="text-total-tests">
+                  <p className="text-3xl font-bold text-violet-400" data-testid="text-total-tests">
                     {countOf(testsQ)}
                   </p>
                 </div>

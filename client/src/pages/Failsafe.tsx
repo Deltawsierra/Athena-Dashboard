@@ -842,7 +842,7 @@ function CommandConsole({
             ? `${signed} signed; how many operator signatures it needs is not known (the control plane did not say)`
             : `${signed} of ${need} operator ${need === 1 ? "signature" : "signatures"}`}
           {command.signers.length > 0 && (
-            <span className="athena-mono ml-2 text-xs text-gold-dim">({command.signers.join(", ")})</span>
+            <span className="athena-mono ml-2 text-xs text-gold">({command.signers.join(", ")})</span>
           )}
         </span>
       </div>
@@ -905,7 +905,7 @@ function CommandConsole({
               </pre>
               <p className="mt-1 text-xs text-muted-foreground">
                 Signing bytes (for cross-checking):{" "}
-                <span className="athena-mono break-all text-gold-dim">{signingBytes}</span>
+                <span className="athena-mono break-all text-gold">{signingBytes}</span>
               </p>
             </div>
 
@@ -1083,7 +1083,7 @@ function UnopenedDraft({
         {drafted.signingBytes && (
           <p className="mt-1 text-xs text-muted-foreground">
             Signing bytes (for cross-checking):{" "}
-            <span className="athena-mono break-all text-gold-dim">{drafted.signingBytes}</span>
+            <span className="athena-mono break-all text-gold">{drafted.signingBytes}</span>
           </p>
         )}
       </div>
@@ -1430,7 +1430,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                 variant={spec.weight === "recover" ? "outline" : "default"}
                 className={cn(
                   "w-full gap-2",
-                  spec.weight === "critical" && "bg-sev-critical text-white hover:bg-sev-critical/90",
+                  spec.weight === "critical" && "bg-sev-critical text-background hover:bg-sev-critical hover:brightness-110",
                 )}
                 disabled={!operable(spec.key)}
                 onClick={() => {
@@ -1727,7 +1727,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-draft">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className={cn(pending?.weight === "critical" && "bg-sev-critical text-white hover:bg-sev-critical/90")}
+              className={cn(pending?.weight === "critical" && "bg-sev-critical text-background hover:bg-sev-critical hover:brightness-110")}
               disabled={!pending || !operable(pending.key) || !terminateArmed || draft.isPending}
               onClick={(e) => {
                 // Keep the dialog logic ours; only fire when armed. A stop is

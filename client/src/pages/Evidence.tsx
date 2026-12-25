@@ -166,7 +166,7 @@ export default function Evidence() {
               </div>
               <label className="ml-auto flex items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground">
                 <Search className="h-3.5 w-3.5" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
               </label>
             </div>
             {empty ? (
@@ -298,7 +298,7 @@ export default function Evidence() {
                       <span className="block text-[12px] text-foreground">{d.title}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground/70">{new Date(d.createdAt).toLocaleDateString()}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground/80">{new Date(d.createdAt).toLocaleDateString()}</span>
                   </li>
                 ))}
               </ul>

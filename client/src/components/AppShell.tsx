@@ -189,7 +189,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
             </span>
           </div>
         </Link>
-        <p className="px-5 pb-5 text-[10px] uppercase leading-relaxed tracking-[0.22em] text-muted-foreground/70">
+        <p className="px-5 pb-5 text-[10px] uppercase leading-relaxed tracking-[0.22em] text-muted-foreground/80">
           AI security for
           <br />a more human tomorrow.
         </p>
@@ -214,10 +214,10 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-8 -right-6 h-40 w-auto opacity-[0.22] [mask-image:linear-gradient(to_top,transparent,black_45%)]"
           />
-          <div className="relative flex flex-col gap-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/60">
+          <div className="relative flex flex-col gap-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/80">
             <span>Wisdom</span>
             <span>finds</span>
-            <span className="text-gold-dim">a way.</span>
+            <span className="text-gold">a way.</span>
           </div>
         </div>
       </aside>
@@ -232,7 +232,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
             <input
               type="search"
               placeholder="Search deployments, scans, or findings…"
-              className="h-9 w-full rounded-lg border border-border/70 bg-surface-1/50 pl-9 pr-14 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary/40"
+              className="h-9 w-full rounded-lg border border-border/70 bg-surface-1/50 pl-9 pr-14 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary/40"
               data-testid="input-global-search"
             />
             <kbd className="pointer-events-none absolute right-3 hidden items-center gap-1 rounded border border-border/70 bg-surface-2/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:flex">

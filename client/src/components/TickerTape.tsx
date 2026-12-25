@@ -72,8 +72,8 @@ export default function TickerTape({ items, speed = 50 }: TickerTapeProps) {
                 <IconComponent 
                   className={`w-4 h-4 ${
                     item.type === 'threat' ? 'text-destructive' :
-                    item.type === 'warning' ? 'text-yellow-500' :
-                    'text-cyan'
+                    item.type === 'warning' ? 'text-yellow-800 dark:text-yellow-500' :
+                    'text-primary'
                   }`}
                 />
                 <span className="text-sm font-mono text-foreground/80">

@@ -61,11 +61,13 @@ export function severityFrom(value: unknown): Severity {
 }
 export function SeverityPill({ severity }: { severity: Severity }) {
   const tone = severity === "unrated" ? "--muted-foreground" : `--sev-${severity}`;
+  // The word takes the text colour of its severity where the palette has one (styles/athena.css).
+  const word = severity === "unrated" ? tone : `--text-sev-${severity}, var(${tone})`;
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
       style={{
-        color: `hsl(var(${tone}))`,
+        color: `hsl(var(${word}))`,
         borderColor: `hsl(var(${tone}) / 0.4)`,
         background: `hsl(var(${tone}) / 0.1)`,
       }}

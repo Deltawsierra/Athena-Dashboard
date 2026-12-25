@@ -142,7 +142,7 @@ function Donut({ segments, center, sub }: { segments: { value: number; color: st
 }
 
 function HeatCell({ hue, count }: { hue: string; count: number }) {
-  if (count === 0) return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] text-muted-foreground/40">0</td>;
+  if (count === 0) return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] text-muted-foreground/80">0</td>;
   const alpha = 0.2 + Math.min(count, 5) / 5 * 0.55;
   return <td className="border border-border/30 px-3 py-2.5 text-center text-[12px] font-semibold text-foreground" style={{ background: `hsl(var(${hue}) / ${alpha})` }}>{count}</td>;
 }
@@ -449,7 +449,7 @@ export default function Risks() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search findings…"
-            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/70"
+            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/80"
           />
         </label>
         {filtersActive && (

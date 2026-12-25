@@ -805,7 +805,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                 <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] text-muted-foreground">{p.name}</span>
-                    {p.detail && <span className="block text-[11px] text-muted-foreground/70">{p.detail}</span>}
+                    {p.detail && <span className="block text-[11px] text-muted-foreground/80">{p.detail}</span>}
                   </span>
                   {p.pct === null || p.rate === null ? (
                     <span className="text-[12px] text-muted-foreground">—</span>

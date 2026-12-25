@@ -24,7 +24,7 @@ const severityConfig = {
   },
   medium: {
     bg: "bg-yellow-500/10 border-yellow-500/30",
-    text: "text-yellow-600 dark:text-yellow-400",
+    text: "text-yellow-800 dark:text-yellow-400",
     icon: AlertTriangle,
     pulse: false,
   },
