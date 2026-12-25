@@ -2,6 +2,7 @@ import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-qu
 import { noteUnreadableRows } from "@/lib/unreadableReads";
 import { signedOutFrom, type SignedOut } from "@shared/signed-out";
 import { OWN_PAGE } from "@shared/own-page";
+import { trailPageOf, type TrailPage } from "@shared/trail-page";
 import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableFromHeader, type UnreadableRows } from "@shared/unreadable-rows";
 
 // The page and the API are served from the same origin, in development and in
@@ -222,7 +223,10 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     // the rows, and the count, together.
     const list = context.meta?.unreadableRows;
     if (typeof list === "string") {
-      const read: RowsRead<unknown> = { rows: body as unknown[], unreadable: unreadableFromHeader(res.headers.get(UNREADABLE_ROWS_HEADER), list) };
+      const read: RowsRead<unknown> = {
+        rows: body as unknown[], unreadable: unreadableFromHeader(res.headers.get(UNREADABLE_ROWS_HEADER), list),
+        ...(context.meta?.trailPage === true ? { page: trailPageOf((name) => res.headers.get(name)) } : {}),
+      };
       return read as never;
     }
     // Any other bare list keeps its shape, and its count is noted beside it (lib/unreadableReads.ts).
@@ -239,6 +243,8 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
 export interface RowsRead<T> {
   rows: T[];
   unreadable?: UnreadableRows;
+  /** How much of its list a page is, for a query with `meta: { trailPage: true }` (shared/trail-page.ts). */
+  page?: TrailPage;
 }
 
 /**
@@ -251,7 +257,7 @@ export function rowsRead<T>(data: unknown, list: string): RowsRead<T> {
   if (Array.isArray(data)) return { rows: data as T[] };
   if (data && typeof data === "object" && Array.isArray((data as { rows?: unknown }).rows)) {
     const held = data as RowsRead<T>;
-    return held.unreadable ? { rows: held.rows, unreadable: held.unreadable } : { rows: held.rows };
+    return { rows: held.rows, ...(held.unreadable ? { unreadable: held.unreadable } : {}), ...(held.page ? { page: held.page } : {}) };
   }
   return { rows: [], unreadable: { [list]: NOT_A_LIST } };
 }

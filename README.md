@@ -1432,6 +1432,30 @@ Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-admin
 `tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
 `tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
+### What a deployment's runs measured
+
+`/authority/runs` draws what Athena-Backend records of a deployment's measured runs
+(`GET /api/assurance/deployments/<uuid>/measured-runs`), newest first, each with the metric
+set its counts make. The answer is passed on as the backend's bytes
+(`server/assurance-records.ts`), and no figure is made here.
+
+- **A bound is drawn whole or not at all**: with what it covers, what its runs were made
+  under, what of that is not recorded, by name, and what it assumes. The sentence about no
+  failure is the backend's own; where the backend withholds it, its reason stands there.
+- **Counts, never percentages.** A figure is "0 of 300 campaigns", beside how many different
+  cases those were and how many outcomes are not known. Each system has its own times to a
+  stop, and one that was never measured says so by name. There is no chart, no total over
+  families or runs, and no sign that a figure is good.
+- **What it rests on** stands beside every figure: observed (an engine signed it), reported,
+  or from a lab, which is never this deployment's own.
+- **On no stop's path.** No file a stop goes through imports it, and a scan's Stop, a pause
+  and the kill switch each go at once while the backend takes the read and never answers.
+
+Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
+`tests/the-assurance-records-are-read-as-the-person-and-passed-on-as-served.test.ts` and
+`tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
+recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever
@@ -1489,11 +1513,28 @@ read from Athena-Backend. The Deletion page counts them first
   a delete.
 - **What stays.** The activity log's lines about it, every stop in force or still owed, and its
   engagement at Athena-Backend, which is marked `completed`. Athena-Backend, the scan engine and
-  Achilles keep their own records: this console asks none of them to remove any. So does a copy of
-  this console's database, and SQLite gives deleted rows' space back to its file before anything is
-  written over it.
+  Achilles keep their own records: this console asks none of them to remove any. A copy of this
+  console's database keeps what it held, and deleted text can stay in the database's file until
+  SQLite writes over it.
 - **What earlier deletes left.** Findings used to stay behind. The page names how many rows have
   no client or scan any more, and an administrator removes them there (`/api/left-behind`).
+
+## The stop trail, whole
+
+The Failsafe console draws the newest 20 events of the trail, says of how many, and offers the
+rest (`client/src/components/FailsafeTrail.tsx`). Athena-Backend answers a list of at most 200, and
+says how much of the trail that is in three headers, which this server passes on
+(`shared/trail-page.ts`):
+
+| Header | What it says |
+| --- | --- |
+| `X-Failsafe-Total` | how many events the trail holds |
+| `X-Failsafe-More` | whether any are left after this page |
+| `X-Failsafe-Next` | the `cursor` that reads on from here |
+
+An older Athena-Backend sends none of them. The page then says that it shows what it was given,
+and that it may not be all. While earlier events are open the pages are held as they were read,
+and events recorded since are counted beside them.
 
 ## A write comes from this console's own pages
 
