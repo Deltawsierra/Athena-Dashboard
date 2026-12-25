@@ -72,7 +72,8 @@ describe.runIf(has)("a disk that is full", () => {
     disk(server, true);
     await signIn(server, NEXT_PASSWORD);
     await vi.waitFor(async () => expect(await health(server)).toEqual({ status: "ok" }), { timeout: 15_000 });
-    expect(text()).toMatch(/\[store\] Saving again: \d+ writes? .*not saved/);
+    // Said from the output's own queue, so it may come after the answer that all is well.
+    await vi.waitFor(() => expect(text()).toMatch(/\[store\] Saving again: \d+ writes? .*not saved/), { timeout: 15_000 });
   });
 
   it("full before the server starts: the accounts are read, a sign-in is let in and its stop goes; no check is weaker", async () => {
