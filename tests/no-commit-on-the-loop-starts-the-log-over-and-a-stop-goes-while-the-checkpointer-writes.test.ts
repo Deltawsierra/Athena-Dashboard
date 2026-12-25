@@ -7,6 +7,7 @@ import request from "supertest";
 import Database from "better-sqlite3";
 import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
 import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
+import { LOCK_TURN_MS } from "./helpers/hold-the-write-lock";
 
 /** The temporary directories this file made, each removed when the file is done -- passed or failed. Only these. */
 const madeDirs: string[] = [];
@@ -210,7 +211,7 @@ describe("no commit on the event loop starts the write-ahead log over", () => {
         const lock = new Database(dbPath);
         let before: string;
         try {
-          lock.pragma("busy_timeout = 0");
+          lock.pragma(`busy_timeout = ${LOCK_TURN_MS}`);
           lock.exec("BEGIN IMMEDIATE");
           // At least one of the thread's turns falls while the lock is held.
           await sleep(1_300);
@@ -280,7 +281,7 @@ describe("the checkpointer thread writes nothing while the database is idle, and
       // The thread's turn for those writes, then more: its next turn has work to do.
       await sleep(1_300);
       await someWrites(storage, "under-lock");
-      lock.pragma("busy_timeout = 0");
+      lock.pragma(`busy_timeout = ${LOCK_TURN_MS}`);
       lock.exec("BEGIN IMMEDIATE");
       const before = restartedAt();
       const skipped = dbm.checkpointerTurns.counts["skipped: busy"] ?? 0;
