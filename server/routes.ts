@@ -2517,7 +2517,7 @@ function failuresCounted(key: string, now: number): number {
  * clears the count of a name's own key, and is no failure of any; "not_checked"
  * -- the store or the hash failed first -- is neither.
  */
-type PasswordCheckEnd = "right" | "wrong" | "not_checked";
+type SignInCheckEnd = "right" | "wrong" | "not_checked";
 
 /**
  * Take a place for one password check under every key, or say why there is
@@ -2528,7 +2528,7 @@ type PasswordCheckEnd = "right" | "wrong" | "not_checked";
  */
 function beginPasswordCheck(
   places: ReadonlyArray<{ key: string; limit: number; everyName?: true }>, now: number,
-): { refused: "failures" | "at_once" } | { end: (how: PasswordCheckEnd) => void } {
+): { refused: "failures" | "at_once" } | { end: (how: SignInCheckEnd) => void } {
   if (places.some(({ key, limit }) => failuresCounted(key, now) >= limit)) return { refused: "failures" };
   if (places.some(({ key, limit }) => failuresCounted(key, now) + (passwordChecks.get(key) ?? 0) >= limit)) {
     return { refused: "at_once" };
@@ -3517,7 +3517,7 @@ export function registerRoutes(app: Express): void {
       }
 
       let user: User | undefined;
-      let ended: PasswordCheckEnd = "not_checked";
+      let ended: SignInCheckEnd = "not_checked";
       try {
         user = await storage.validateUser(parsed.data.username, parsed.data.password);
         // An account that may not sign in counts as a wrong password whatever was
@@ -3749,7 +3749,7 @@ export function registerRoutes(app: Express): void {
       // (In this process: dashboards sharing a database each serialise their own.)
       await changingPasswordOf(user.id, async () => {
         let account: User | undefined;
-        let ended: PasswordCheckEnd = "not_checked";
+        let ended: SignInCheckEnd = "not_checked";
         try {
           account = await storage.getUser(user.id);
           if (account?.isActive) ended = (await verifyPassword(currentPassword, account.password)).ok ? "right" : "wrong";
