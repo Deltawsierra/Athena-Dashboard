@@ -71,6 +71,8 @@ describe("a version 5 record", () => {
     expect(one.getAttribute("data-effect-served")).toBe("reading");
     expect(text(within(one).getByTestId("effect-schema"))).toBe("mythos.observed-effect/v5");
     expect(text(within(one).getByTestId("effect-version"))).toBe("version 5");
+    // The two are words apart, as drawn: "v5 version 5", not "v5version 5".
+    expect(within(one).getByTestId("effect-version").parentElement?.textContent).toBe("mythos.observed-effect/v5 version 5");
     const binding = within(one).getByTestId("effect-binding");
     expect(binding.getAttribute("data-binding")).toBe("recorded");
     expect(text(within(binding).getByTestId("effect-binding-reading"))).toBe(WORDS.within);

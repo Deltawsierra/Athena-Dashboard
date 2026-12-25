@@ -517,7 +517,7 @@ export function EffectReadingView({ reading }: { reading: EffectReading }) {
         </p>
       )}
       <Fact label="Record">
-        <Served value={reading.schema} from={reading} field="schema" testId="effect-schema" code />
+        <Served value={reading.schema} from={reading} field="schema" testId="effect-schema" code />{" "}
         {reading.schema !== null && (
           <span className="text-muted-foreground" data-testid="effect-version">
             {version === null ? "a schema not read here as a version" : `version ${version}`}
