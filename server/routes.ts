@@ -27,6 +27,7 @@ import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
+import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
@@ -6633,6 +6634,12 @@ export function registerRoutes(app: Express): void {
 
     res.json(result);
   }));
+
+  // ==== THE ACTION GATE ====
+  // The approvals a stop cancelled, for their approvers to sign again (server/action-gate.ts):
+  // the one thing read from the gate, for an administrator, as the Failsafe console is. A GET
+  // that shares nothing with a stop and that no stop reads or waits for.
+  app.get("/api/action-gate/reapprovals", requireAdmin, reapprovalsHandler);
 
   // ==== EVIDENCE ====
   // "Evidence Pack" is one of the six things this product says it produces.

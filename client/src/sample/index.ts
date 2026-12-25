@@ -14,6 +14,7 @@ import { SETTINGS_SAMPLE } from "./settings";
 import { SHELL_SAMPLE } from "./shell";
 import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
+import { REAPPROVALS_SAMPLE } from "./reapprovals";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 export { SAMPLE_LABEL, SampleModeBanner, SamplePanelLabel } from "./labels";
@@ -46,4 +47,8 @@ export function reachSample() {
 
 export function effectsSample() {
   return guarded("observed effects", EFFECTS_SAMPLE);
+}
+
+export function reapprovalsSample() {
+  return guarded("re-approvals", REAPPROVALS_SAMPLE);
 }

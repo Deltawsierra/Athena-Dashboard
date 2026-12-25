@@ -36,6 +36,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { loaded } from "@/lib/loaded";
 import {
   Snowflake,
@@ -1491,6 +1492,14 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
             </GlassCard>
           ))}
         </div>
+        {/* A link and nothing more: this page reads nothing of that list, and no control here waits for it. */}
+        <p className="mt-3 text-[12px] text-muted-foreground">
+          A pause, stand-down or terminate cancels every approval granted before it.{" "}
+          <Link href="/authority/reapprovals" className="text-primary underline-offset-2 hover:underline" data-testid="link-reapprovals">
+            See the approvals a stop cancelled
+          </Link>
+          , for their approvers to sign again.
+        </p>
       </div>
 
       {/* in-flight commands */}

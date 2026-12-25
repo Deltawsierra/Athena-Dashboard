@@ -142,6 +142,8 @@ fails if it returns.
 | `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
+| `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
+| `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads that one list. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
 Database location, in order: `ATHENA_DB_PATH`, then `ATHENA_USER_DATA/athena.db`,
@@ -173,7 +175,8 @@ every affected panel carries the label "Sample data — not from your
 environment". The sample figures live only in `client/src/sample/`; pages reach
 them through `@/sample`, whose accessors refuse when sample mode is off. Of the
 authority screens, the reach map and the chains screen (one observed effect and
-the chains that cite it) draw their sample in place of a deployment's records.
+the chains that cite it) draw their sample in place of a deployment's records, and
+the Re-approvals screen draws three sample entries.
 
 ### Seeded sample rows (demo installs only)
 
@@ -1346,6 +1349,34 @@ starts again. Tests:
 (against answers the engine sent at 79ba4af,
 `tests/fixtures/engine-idempotency/`) and
 `tests/a-press-keeps-its-key-only-while-its-outcome-is-unknown.test.ts`.
+
+### Re-approvals: the approvals a stop cancelled
+
+A pause, a stand-down or a terminate cancels every approval granted before it, and a resume
+revives none. `/authority/reapprovals` lists what a stop cancelled, as the action gate
+(Achilles) serves it at `GET /action-gate/reapprovals`, for each approver to sign again. It
+approves nothing and offers no way to. An administrator reads it; it needs no deployment and
+no sign-in to Athena-Backend.
+
+- **Straight from the gate** (`server/action-gate.ts`, `GET /api/action-gate/reapprovals`),
+  with the gate's `reviewer` key: one GET, on a connection of its own and never more than one,
+  5 s in all, 1 MB at most, no redirect and no retry. Presses made while a read is open share
+  it. It is read on opening and on "Read again"; nothing polls and nothing is stored.
+- **On no stop's path.** No file a stop goes through imports it, and a pause, a scan's Stop
+  and the kill switch each go at once while the gate never answers, or while its name is
+  never looked up. The Failsafe console links to the list and reads nothing of it.
+- **Not known is never none.** "The gate lists no approval" is said only when the gate read
+  its rows and counts none. An entry the gate could not read in full is listed as not known
+  and counted; rows it could not read, a key it refused, a gate that does not serve the list,
+  one that did not answer and an answer longer than is read each have their own words.
+- **What it cannot show.** A cancelled approval stays listed after it is signed again, until
+  it expires, is spent or is revoked. One nobody had presented to the gate before the stop is
+  cancelled too, and is not listed. A gate that keeps its rows in memory lists nothing from
+  before it last started, and says so.
+
+Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-administrator.test.ts`,
+`tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
+`tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
 
 ## Known gaps
 
