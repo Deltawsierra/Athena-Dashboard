@@ -29,6 +29,14 @@
  *     by the password only when that fails. A person's credential, stale or
  *     not, plays no part in a stop.
  *
+ * How a stop goes (SAFETY): over node:http, its address read from the cache the
+ * failsafe client keeps warm for this same host (server/dns-cache.ts;
+ * failsafe.ts warmUp and primeNow, both started before the first request is
+ * accepted), so it waits on no live name lookup and on no thread of the pool one
+ * runs on, which a flood of sign-ins fills (sendStop). So does the sign-in or
+ * refresh of the service account a stop may wait on. Everything else goes by
+ * fetch, as it did.
+ *
  * Configured from the environment (ATHENA_FAILSAFE_*), not the in-app settings
  * row: the backend address and the stop credential are a property of the
  * deployment, set once by whoever stands the backend up. The assurance API and
@@ -36,6 +44,12 @@
  * one stop credential rather than duplicating the configuration.
  */
 
+import http from "node:http";
+import https from "node:https";
+import type { LookupFunction } from "node:net";
+import { Readable } from "node:stream";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { currentReadSignal } from "./read-deadline";
@@ -150,6 +164,136 @@ export async function body(response: Response): Promise<string> {
   }
 }
 
+/** Answers that carry no body: a Response made with one for them is refused. */
+const NO_BODY = new Set([101, 204, 205, 304]);
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+/** As fetch follows them. */
+const MAX_REDIRECTS = 20;
+
+/** How long a stop's connection to the addresses held is waited for before the name is looked up again. */
+const STOP_CONNECT_MS = 2_000;
+
+interface StopRequest {
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+  signal: AbortSignal;
+}
+
+/** The connection was never made, so nothing was sent on it. */
+class NeverConnected extends Error {
+  constructor(readonly why: Error) {
+    super(why.message);
+  }
+}
+
+/**
+ * One request on a connection of its own, answered with its headers. Rejects
+ * with NeverConnected when none was made: refused, or, given `connectWithinMs`,
+ * not made within it.
+ */
+function sendOnce(url: URL, init: StopRequest, lookup: LookupFunction | undefined, connectWithinMs?: number): Promise<Response> {
+  const secure = url.protocol === "https:";
+  return new Promise<Response>((resolve, reject) => {
+    let connected = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const req = (secure ? https : http).request(url, {
+      method: init.method,
+      headers: { ...init.headers, ...(init.body !== undefined ? { "Content-Length": Buffer.byteLength(init.body) } : {}) },
+      signal: init.signal,
+      // A connection of its own: none the backend is closing, and none a read is on.
+      agent: false,
+      lookup,
+    }, (res) => {
+      const headers = new Headers();
+      for (let i = 0; i + 1 < res.rawHeaders.length; i += 2) {
+        try {
+          headers.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
+        } catch {
+          // A header this runtime will not carry is left out: never why a stop's answer is lost.
+        }
+      }
+      const status = res.statusCode ?? 0;
+      if (NO_BODY.has(status)) {
+        res.resume();
+        resolve(new Response(null, { status, headers }));
+        return;
+      }
+      try {
+        resolve(new Response(Readable.toWeb(res) as NodeReadableStream<Uint8Array> as ReadableStream<Uint8Array>, { status, headers }));
+      } catch (cause) {
+        // A status no answer has (outside 200 to 599).
+        req.destroy();
+        reject(cause);
+      }
+    });
+    req.on("socket", (socket) => socket.once("connect", () => { connected = true; clearTimeout(timer); }));
+    req.on("error", (cause) => {
+      clearTimeout(timer);
+      reject(connected || init.signal.aborted ? cause : new NeverConnected(cause));
+    });
+    if (connectWithinMs !== undefined) {
+      // Judged after the loop has read what came in: a connection made while the loop was held is not given up on.
+      timer = setTimeout(() => setImmediate(() => {
+        if (!connected) req.destroy(new Error(`no connection was made within ${connectWithinMs / 1000} s`));
+      }), connectWithinMs);
+    }
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
+}
+
+/**
+ * Send a stop -- or the service account's sign-in or refresh, which a stop may
+ * wait on -- and answer as fetch would.
+ *
+ * SAFETY: the address comes from the cache, so no live getaddrinfo is run for
+ * it, and none queues behind a sign-in flood's hashes on the thread pool.
+ * fetch looks a name up each time it opens a connection and takes no `lookup`
+ * of ours: behind a flood of 48 failed sign-ins a claim's revocation left only
+ * once nearly all of them had been hashed.
+ *
+ * Only when no connection could be made to any address held, or not within
+ * STOP_CONNECT_MS -- the backend has moved since they were read; nothing was
+ * sent -- is the name looked up live, and the request sent once more: fetch
+ * looked it up every time, and without this a stop would be refused where it
+ * used to go through.
+ *
+ * A redirect is followed as fetch follows one: 307 and 308 with the same method
+ * and body; 301 and 302 as a GET when the request was a POST, and 303 as a GET;
+ * the bearer token not to another origin; to http or https only.
+ */
+async function sendStop(target: string, init: StopRequest): Promise<Response> {
+  let url = new URL(target);
+  let request = init;
+  for (let hops = 0; ; hops += 1) {
+    let response: Response;
+    try {
+      response = await sendOnce(url, request, dnsCache.lookup, STOP_CONNECT_MS);
+    } catch (cause) {
+      if (!(cause instanceof NeverConnected)) throw cause;
+      try {
+        response = await sendOnce(url, request, undefined);
+      } catch (again) {
+        throw again instanceof NeverConnected ? again.why : again;
+      }
+    }
+    const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
+    if (location === null) return response;
+    void response.body?.cancel().catch(() => undefined);
+    const next = new URL(location, url);
+    if (next.protocol !== "http:" && next.protocol !== "https:") throw new Error(`answered ${response.status} to ${next.protocol}, not followed`);
+    if (hops + 1 > MAX_REDIRECTS) throw new Error(`redirected more than ${MAX_REDIRECTS} times`);
+    const asGet = response.status === 303 ? request.method !== "GET" && request.method !== "HEAD"
+      : (response.status === 301 || response.status === 302) && request.method === "POST";
+    const headers = { ...request.headers };
+    if (next.origin !== url.origin) delete headers.Authorization;
+    if (asGet) delete headers["Content-Type"];
+    request = { ...request, headers, ...(asGet ? { method: "GET", body: undefined } : {}) };
+    url = next;
+  }
+}
+
 /** An access token, and the refresh token that renews it (null when the answer carried none). */
 interface Tokens {
   access: string;
@@ -207,14 +351,14 @@ async function refreshTokens(base: string, refresh: string): Promise<Tokens> {
   try {
     let response: Response;
     try {
-      response = await fetch(`${base}/api/token/refresh/`, {
+      response = await sendStop(`${base}/api/token/refresh/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh }),
         signal: controller.signal,
       });
     } catch (cause) {
-      const why = cause instanceof Error ? cause.message : String(cause);
+      const why = dnsCache.whyNotConnected(cause);
       throw new ControlPlaneUnavailable(`could not reach the Athena control plane at ${base}: ${why}`);
     }
     if (!response.ok) {
@@ -247,14 +391,14 @@ async function signIn(base: string): Promise<Tokens> {
   try {
     let response: Response;
     try {
-      response = await fetch(`${base}/api/token/`, {
+      response = await sendStop(`${base}/api/token/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
         signal: controller.signal,
       });
     } catch (cause) {
-      const why = cause instanceof Error ? cause.message : String(cause);
+      const why = dnsCache.whyNotConnected(cause);
       throw new ControlPlaneUnavailable(`could not reach the Athena control plane at ${base}: ${why}`);
     }
     if (response.status === 401) {
@@ -286,6 +430,7 @@ async function signIn(base: string): Promise<Tokens> {
  * configured, and waits on no sign-in. Never set on anything else.
  */
 export type CallInit = RequestInit & {
+  /** With a body, one that is text: every stop's is (sendStop sends no other). */
   stop?: boolean;
   /**
    * How long this one call may wait for its answer to begin (its status and
@@ -375,18 +520,21 @@ export async function call(path: string, init: CallInit = {}, retryAuth = true):
   const timer = setTimeout(() => controller.abort(), !stop && timeoutMs !== undefined ? timeoutMs : TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`${base}${path}`, {
-      ...request,
-      headers: {
-        "Content-Type": "application/json",
-        ...(access !== null ? { Authorization: `Bearer ${access}` } : {}),
-        ...(request.headers ?? {}),
-        ...(presented !== null ? { [SERVICE_TOKEN_HEADER]: presented } : {}),
-      },
-      signal: read ? eitherSignal(controller.signal, read) : controller.signal,
-    });
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(access !== null ? { Authorization: `Bearer ${access}` } : {}),
+      ...(request.headers as Record<string, string> | undefined ?? {}),
+      ...(presented !== null ? { [SERVICE_TOKEN_HEADER]: presented } : {}),
+    };
+    // SAFETY: a stop waits on no live name lookup and on no thread of its pool (sendStop).
+    response = stop
+      ? await sendStop(`${base}${path}`, {
+        method: request.method ?? "GET", headers, signal: controller.signal,
+        ...(typeof request.body === "string" ? { body: request.body } : {}),
+      })
+      : await fetch(`${base}${path}`, { ...request, headers, signal: read ? eitherSignal(controller.signal, read) : controller.signal });
   } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
+    const why = dnsCache.whyNotConnected(cause);
     throw new ControlPlaneUnanswered(`could not reach the Athena control plane at ${base}: ${why}`);
   } finally {
     clearTimeout(timer);

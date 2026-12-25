@@ -354,6 +354,10 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
     signIns: () => seen.filter((one) => one.path === "/api/token/").length,
     /** Whether a sign-in or a refresh is being held unanswered now. */
     holding: () => held.some((res) => !res.writableEnded),
+    /** Every connection kept open and idle is closed, as a server closes one that has been quiet: the next request opens its own. */
+    closeIdle(): void { server.closeIdleConnections(); },
+    /** How many connections are open now. */
+    connections: () => new Promise<number>((done) => server.getConnections((_err, count) => done(count))),
     close: async () => {
       waiters = [];
       for (const res of held) res.destroy();

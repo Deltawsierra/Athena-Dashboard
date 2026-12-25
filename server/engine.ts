@@ -732,7 +732,7 @@ function failure(cause: unknown, base: string, timedOut: () => EngineTimedOut): 
   if (cause instanceof EngineUnavailable) return cause;
   if (cause === TIMED_OUT) return timedOut();
   const error = (cause instanceof StaleConnection ? cause.error : cause) as Error & { code?: string };
-  const message = error instanceof Error ? error.message : String(error);
+  const message = dnsCache.whyNotConnected(error);
   if (refusedBeforeSending(error)) {
     return new EngineConnectionRefused(`could not reach the engine at ${base}: ${message}` +
       (typeof error.code === "string" && !message.includes(error.code) ? ` (${error.code})` : ""));
