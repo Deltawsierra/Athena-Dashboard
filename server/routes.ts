@@ -2434,13 +2434,26 @@ const ALLOWED_ORIGINS = new Set<string>([]);
  *
  * There was none: 200 failed sign-ins in seven seconds all answered 401 and the
  * account still worked afterwards. Failures are counted per address and
- * username; a successful sign-in clears the counter.
+ * username; a successful sign-in clears the counter. Changing one's own
+ * password checks the current one under a counter of its own.
+ *
+ * A failure is a password that was wrong. Every attempt used to be counted as
+ * one before its password was checked, so ten sign-ins the store could not
+ * answer locked out the right password for a quarter of an hour. The count
+ * cannot simply wait for the check: the hash runs off the loop
+ * (server/password.ts), so many attempts can be mid-check at once, and a burst
+ * would all be let in before the first of them had failed. So each check in
+ * flight holds one of the same places a failure does (passwordChecks), from
+ * before it is awaited until it is answered (beginPasswordCheck): however many
+ * arrive at once, no more are checked than the limit less the failures counted.
  */
 const LOGIN_MAX_FAILURES = 10;
 // Higher than the per-username limit: several people can share one address.
 const LOGIN_MAX_FAILURES_PER_ADDRESS = 50;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const loginFailures = new Map<string, { count: number; first: number }>();
+/** Password checks begun and not answered yet, under the same keys. Holds no more than there are requests in flight. */
+const passwordChecks = new Map<string, number>();
 
 function loginKey(req: Request, username: string): string {
   // Not lowercased. The account lookup is case sensitive, so folding here let
@@ -2454,14 +2467,55 @@ function addressKey(req: Request): string {
   return `addr|${req.ip ?? "unknown"}`;
 }
 
-function loginBlocked(key: string, now: number, limit = LOGIN_MAX_FAILURES): boolean {
+/** A bucket of its own for one's current password, checked to change it: failed sign-ins as a person never keep them from it. */
+function changePasswordKey(req: Request, username: string): string {
+  return `change|${loginKey(req, username)}`;
+}
+
+/** The failures counted under a key in the window; 0 once the window has passed. */
+function failuresCounted(key: string, now: number): number {
   const entry = loginFailures.get(key);
-  if (!entry) return false;
+  if (!entry) return 0;
   if (now - entry.first > LOGIN_WINDOW_MS) {
     loginFailures.delete(key);
-    return false;
+    return 0;
   }
-  return entry.count >= limit;
+  return entry.count;
+}
+
+/**
+ * How a password check ended. "wrong" is counted; "right" clears the count;
+ * "not_checked" -- the store or the hash failed first -- is neither.
+ */
+type PasswordCheckEnd = "right" | "wrong" | "not_checked";
+
+/**
+ * Take a place for one password check under every key, or say why there is
+ * none: "failures" when a key's failures have reached its limit, "at_once" when
+ * they reach it only with the checks still in flight. Synchronous, and called
+ * before the check is awaited, so no two attempts take one place. The caller
+ * ends the check it was given exactly once, however the check went.
+ */
+function beginPasswordCheck(
+  places: ReadonlyArray<{ key: string; limit: number }>, now: number,
+): { refused: "failures" | "at_once" } | { end: (how: PasswordCheckEnd) => void } {
+  if (places.some(({ key, limit }) => failuresCounted(key, now) >= limit)) return { refused: "failures" };
+  if (places.some(({ key, limit }) => failuresCounted(key, now) + (passwordChecks.get(key) ?? 0) >= limit)) {
+    return { refused: "at_once" };
+  }
+  for (const { key } of places) passwordChecks.set(key, (passwordChecks.get(key) ?? 0) + 1);
+  return {
+    // The failure is counted in the turn that gives the place back: no attempt finds the place free and the failure uncounted.
+    end: (how) => {
+      for (const { key } of places) {
+        const others = (passwordChecks.get(key) ?? 1) - 1;
+        if (others > 0) passwordChecks.set(key, others);
+        else passwordChecks.delete(key);
+        if (how === "wrong") recordLoginFailure(key, now);
+        else if (how === "right") loginFailures.delete(key);
+      }
+    },
+  };
 }
 
 const LOGIN_MAP_LIMIT = 10_000;
@@ -3419,21 +3473,28 @@ export function registerRoutes(app: Express): void {
       // Per username and per address. Only the first existed, so a flood of
       // distinct usernames from one address never engaged the throttle and
       // each attempt still paid for a key derivation.
-      if (loginBlocked(key, now) || loginBlocked(byAddress, now, LOGIN_MAX_FAILURES_PER_ADDRESS)) {
-        res.status(429).json({ message: "Too many failed sign-in attempts. Try again later." });
+      const check = beginPasswordCheck([
+        { key, limit: LOGIN_MAX_FAILURES }, { key: byAddress, limit: LOGIN_MAX_FAILURES_PER_ADDRESS },
+      ], now);
+      if ("refused" in check) {
+        res.status(429).json({
+          message: check.refused === "failures"
+            ? "Too many failed sign-in attempts. Try again later."
+            : "Too many sign-in attempts at once. Try again in a moment.",
+        });
         return;
       }
 
-      // Counted before the password is verified, not after: the hash now runs
-      // off the loop (server/password.ts), so many concurrent attempts can be
-      // mid-hash at once, and none of them would yet look like a failure to
-      // the next one's check if this ran after theirs resolved -- a flood
-      // limited to 10 or 50 by this counter could otherwise all reach the
-      // hash together. Counting first closes that: a success below undoes it.
-      recordLoginFailure(key, now);
-      recordLoginFailure(byAddress, now);
-
-      let user = await storage.validateUser(parsed.data.username, parsed.data.password);
+      let user: User | undefined;
+      let ended: PasswordCheckEnd = "not_checked";
+      try {
+        user = await storage.validateUser(parsed.data.username, parsed.data.password);
+        // An account that may not sign in counts as a wrong password whatever was
+        // sent: a count that told the two apart would say which password was right.
+        ended = user?.isActive ? "right" : "wrong";
+      } finally {
+        check.end(ended);
+      }
       if (!user || !user.isActive) {
         res.status(401).json({ message: "Invalid username or password" });
         return;
@@ -3473,8 +3534,6 @@ export function registerRoutes(app: Express): void {
         console.warn(`[auth] The account "${user.username}" signed in with a legacy default password: it must set a new one.`);
       }
 
-      loginFailures.delete(key);
-      loginFailures.delete(byAddress);
       await regenerateSession(req);
       req.session.userId = user.id;
       req.session.username = user.username;
@@ -3623,7 +3682,8 @@ export function registerRoutes(app: Express): void {
 
   // ==== CHANGING ONE'S OWN PASSWORD ====
   // The one write an account that must change its password may make. The
-  // current password is verified (and failures counted, as a sign-in's are);
+  // current password is verified (and failures counted as a sign-in's are, under
+  // a counter of its own);
   // the new one must meet newPasswordRefusal. Setting it clears
   // mustChangePassword, and ends the account's other sessions: one signed in
   // with the old password -- by whoever else knew it -- holds nothing after.
@@ -3641,12 +3701,15 @@ export function registerRoutes(app: Express): void {
         return;
       }
       const now = Date.now();
-      const key = loginKey(req, user.username);
-      if (loginBlocked(key, now)) {
-        res.status(429).json({ message: "Too many failed attempts. Try again later." });
+      const check = beginPasswordCheck([{ key: changePasswordKey(req, user.username), limit: LOGIN_MAX_FAILURES }], now);
+      if ("refused" in check) {
+        res.status(429).json({
+          message: check.refused === "failures"
+            ? "Too many failed attempts. Try again later."
+            : "Too many attempts at once. Try again in a moment.",
+        });
         return;
       }
-      recordLoginFailure(key, now);
       const { currentPassword, newPassword } = parsed.data;
       // One change at a time per account, verified against the password as it is
       // when this change takes its turn: two changes sent together with the same
@@ -3654,16 +3717,22 @@ export function registerRoutes(app: Express): void {
       // stood while the other was told it had changed (#65 review round 2, N2).
       // (In this process: dashboards sharing a database each serialise their own.)
       await changingPasswordOf(user.id, async () => {
-        const account = await storage.getUser(user.id);
+        let account: User | undefined;
+        let ended: PasswordCheckEnd = "not_checked";
+        try {
+          account = await storage.getUser(user.id);
+          if (account?.isActive) ended = (await verifyPassword(currentPassword, account.password)).ok ? "right" : "wrong";
+        } finally {
+          check.end(ended);
+        }
         if (!account || !account.isActive) {
           res.status(401).json({ message: "Authentication required" });
           return;
         }
-        if (!(await verifyPassword(currentPassword, account.password)).ok) {
+        if (ended !== "right") {
           res.status(400).json({ message: "The password was not changed: the current password is incorrect." });
           return;
         }
-        loginFailures.delete(key);
         const refusal = newPasswordRefusal(newPassword, currentPassword, account.username);
         if (refusal !== null) {
           res.status(400).json({ message: `The password was not changed: ${refusal}.` });
