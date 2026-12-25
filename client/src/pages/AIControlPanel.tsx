@@ -439,8 +439,8 @@ export default function AIControlPanel() {
   // nothing -- this build does no threat detection -- so it is not offered.
   const ICONS: Record<string, typeof Shield> = { "penetration-testing": Shield, "vulnerability-scanner": Activity };
   const EFFECT: Record<string, string> = {
-    "penetration-testing": "Off: no penetration test (the scan screens' scans) can be started.",
-    "vulnerability-scanner": "Off: no vulnerability scan can be started.",
+    "penetration-testing": "Off: no penetration test (the scan screens' scans) can be started, and no finding of one retested.",
+    "vulnerability-scanner": "Off: no vulnerability scan can be started, and no finding of one retested.",
   };
   const systemOptions = AI_SYSTEMS.map((one) => ({ ...one, icon: ICONS[one.id] ?? Shield, effect: EFFECT[one.id] ?? "" }));
   // Ids on record that are not a system this build switches (the installer's

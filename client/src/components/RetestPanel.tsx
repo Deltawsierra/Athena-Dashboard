@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, keptStops, mayStillBeRunning } from "@/lib/queryClient";
+import { ApiError, apiRequest, keptStops, mayStillBeRunning } from "@/lib/queryClient";
 import { isKeyBug, useKeyedPress } from "@/lib/keyedPress";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { SEVERITY_TEXT } from "@/lib/severityTone";
@@ -469,6 +469,8 @@ export function notStoppedNotice(reason: string): string {
 export default function RetestPanel({ testId }: { testId: string }) {
   const { toast } = useToast();
   const [results, setResults] = useState<Record<number, RetestAnswer>>({});
+  /** Why a finding's last retest was not sent, in the server's words, until it is pressed again. */
+  const [refused, setRefused] = useState<Record<number, string>>({});
 
   // Read error-first: a failed read is not "the engine kept no decisions",
   // and a refetch that failed does not leave the last list standing as current.
@@ -511,6 +513,7 @@ export default function RetestPanel({ testId }: { testId: string }) {
         press.headersFor({ testId, twinId }));
       return (await response.json()) as RetestAnswer;
     },
+    onMutate: (twinId) => setRefused(({ [twinId]: _gone, ...others }) => others),
     onSuccess: (result, twinId) => {
       press.answered();
       // Read `answer` first: a status is where the run is, not a verdict, and
@@ -525,8 +528,10 @@ export default function RetestPanel({ testId }: { testId: string }) {
         setResults((previous) => ({ ...previous, [result.twinId as number]: result }));
       }
     },
-    onError: (error: Error) => {
+    onError: (error: Error, twinId) => {
       press.failed(error);
+      // Beside its button as well: what to do about it is there when the notice has gone.
+      if (error instanceof ApiError && !mayStillBeRunning(error) && !isKeyBug(error)) setRefused((others) => ({ ...others, [twinId]: error.message }));
       // Refused because one is already running (maybe started elsewhere): show it.
       void open$.refetch();
       if (isKeyBug(error)) {
@@ -678,13 +683,19 @@ export default function RetestPanel({ testId }: { testId: string }) {
               </div>
 
               {run.isPending && run.variables === twin.id && (
-                // The engine holds the request for up to 30 s for the verdict
-                // before it answers with a run id. Until then the run is on
-                // its live list: Scans running now lists it with a Stop, and
-                // the kill switch stops it.
+                // Athena-Backend is asked first, for a few seconds at most. Then the
+                // engine holds the request for up to 30 s for the verdict before it
+                // answers with a run id: until then the run is on its live list, where
+                // Scans running now lists it with a Stop, and the kill switch stops it.
                 <p className="mt-3 border-t border-border/60 pt-3 text-xs text-muted-foreground" data-testid={`text-retest-waiting-${twin.id}`}>
-                  Waiting for the engine to answer. While it does, this retest is on the engine&apos;s list of live
-                  runs: Scans running now lists it with its Stop, and the kill switch stops it.
+                  Asking Athena-Backend whether this testing is authorised, then the engine. Once it is sent, this retest is on
+                  the engine&apos;s list of live runs: Scans running now lists it with its Stop, and the kill switch stops it.
+                </p>
+              )}
+
+              {refused[twin.id] !== undefined && (
+                <p role="status" className="mt-3 border-t border-border/60 pt-3 text-sm text-foreground" data-testid={`text-retest-refused-${twin.id}`}>
+                  {refused[twin.id]}
                 </p>
               )}
 

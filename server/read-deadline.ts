@@ -91,6 +91,39 @@ export function currentReadSignal(): AbortSignal | undefined {
   return reads.getStore()?.signal;
 }
 
+/** A read that an act waits for did not end in the time it was given (readWithin). */
+export class ReadTooLate extends Error {
+  constructor(readonly ms: number) {
+    super(`no answer came in ${ms} ms`);
+    this.name = "ReadTooLate";
+  }
+}
+
+/**
+ * Run `work` -- reads of a backend that an act waits for before it does anything
+ * (server/retest-authority.ts) -- for `ms` at most, headers and bodies together.
+ * Past that it is refused with ReadTooLate and every backend READ it made is
+ * cancelled, so its caller goes on at once whatever the backend does. Nothing is
+ * answered here: that is the caller's.
+ *
+ * Never for a stop, as runBoundedRead below: a stop made meanwhile is refused the signal.
+ */
+export async function readWithin<T>(ms: number, work: () => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, refuse) => {
+    timer = setTimeout(() => {
+      refuse(new ReadTooLate(ms));
+      controller.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([reads.run({ signal: controller.signal }, work), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Middleware: bound every GET (or HEAD) it sees by the read deadline. Any other
  * method passes untouched -- a stop is never a GET. Once the deadline has

@@ -43,9 +43,9 @@ it("offers no threshold, no override mode and no threat detection -- only switch
     expect(screen.queryByTestId(id), id).toBeNull();
   }
   expect(screen.getByTestId("system-penetration-testing").textContent)
-    .toBe("Penetration TestingOff: no penetration test (the scan screens' scans) can be started.");
+    .toBe("Penetration TestingOff: no penetration test (the scan screens' scans) can be started, and no finding of one retested.");
   expect(screen.getByTestId("system-vulnerability-scanner").textContent)
-    .toBe("Vulnerability ScannerOff: no vulnerability scan can be started.");
+    .toBe("Vulnerability ScannerOff: no vulnerability scan can be started, and no finding of one retested.");
   expect(text).toMatch(/Enforced when a scan starts: a scan whose system is switched off is refused\. A scan already running is not stopped by a switch/);
   expect(screen.getByTestId("text-max-tests-effect").textContent)
     .toBe("A scan is refused while this many engine scans are running (as the engine lists them; as recorded here when it cannot be asked).");
