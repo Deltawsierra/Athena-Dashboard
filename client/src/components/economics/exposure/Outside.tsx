@@ -14,8 +14,8 @@ const FIX: Record<string, string> = { not_known: "not known", out: "out", instal
 
 /** The three reads of this page, one after the other. */
 export function useOutside(at: At, enabled = true) {
-  const since = useRead(economicsAt(at.deployment, `scenarios/${encodeURIComponent(at.scenario ?? "")}/exploited-holes`), "what became known since this was stated", { enabled: enabled && at.scenario !== null });
-  const outages = useRead(economicsAt(at.deployment, "provider-outages"), "the outages of the declared providers", { enabled: enabled && (since.over || at.scenario === null) });
+  const since = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/scenarios/${encodeURIComponent(at.scenario ?? "")}/exploited-holes`], "what became known since this was stated", { enabled: enabled && at.scenario !== null });
+  const outages = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/provider-outages`], "the outages of the declared providers", { enabled: enabled && (since.over || at.scenario === null) });
   return { since, outages };
 }
 
@@ -81,7 +81,7 @@ function Outages({ doc }: { doc: Doc }) {
 }
 
 export default function Outside({ at }: { at: At }) {
-  const { since, outages } = useOutside(at), holes = useRead(economicsAt(at.deployment, "exploited-holes"), "which holes are being exploited", { enabled: outages.over });
+  const { since, outages } = useOutside(at), holes = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/exploited-holes`], "which holes are being exploited", { enabled: outages.over });
   return (
     <>
       <Panel title="Has anything changed since the figure was stated?" id="outside" says="A figure is only as fresh as what it was given. If a weakness of your system became known to be exploited afterwards, somebody should look again. Nothing here changes a figure by itself.">

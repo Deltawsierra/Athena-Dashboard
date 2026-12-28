@@ -43,7 +43,7 @@ function Found({ line }: { line: Doc }) {
 }
 
 export default function Lines({ at }: { at: At }) {
-  const url = economicsAt(at.deployment, "tolerance"), read = useRead(url, "the lines somebody accepts"), report = useReport({ ...at, scenario: read.over ? at.scenario : null });
+  const url = economicsAt(at.deployment, "tolerance"), read = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/tolerance`], "the lines somebody accepts"), report = useReport({ ...at, scenario: read.over ? at.scenario : null });
   const forms = useForms({ what: "this", recorded: recordedAs, feeds: [url, "/api/economics/report"], refused: {} });
   const result = list(read.doc?.results).map(obj).find((one) => one?.scenario === at.scenario), held = obj(result?.held);
   const lines = list(held?.lines).map(obj).filter((one): one is Doc => one !== null), waiting = list(read.doc?.not_counted).map(obj);

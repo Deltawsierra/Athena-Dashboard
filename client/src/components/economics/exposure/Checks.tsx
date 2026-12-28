@@ -106,7 +106,7 @@ function Forecasts({ of, url, forms, none }: { of: Doc | null; url: string; form
 
 export default function Checks({ at }: { at: At }) {
   const lossesAt = economicsAt(at.deployment, "losses"), forecastsAt = economicsAt(at.deployment, "forecasts");
-  const losses = useRead(lossesAt, "the ledger of real losses"), forecasts = useRead(forecastsAt, "the forecasts that were kept", { enabled: losses.over });
+  const losses = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/losses`], "the ledger of real losses"), forecasts = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/forecasts`], "the forecasts that were kept", { enabled: losses.over });
   const forms = useForms({ what: "this", recorded: recordedAs, feeds: [lossesAt, forecastsAt], refused: {} });
   return (
     <>

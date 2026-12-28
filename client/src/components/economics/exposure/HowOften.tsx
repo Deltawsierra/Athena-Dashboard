@@ -90,7 +90,7 @@ function Levels({ report }: { report: Doc }) {
 }
 
 export default function HowOften({ at }: { at: At }) {
-  const report = useReport(at), evidence = useRead(economicsAt(at.deployment, `scenarios/${encodeURIComponent(at.scenario ?? "")}/frequency-evidence`), "the frequency counted from records", { enabled: at.scenario !== null && report.over });
+  const report = useReport(at), evidence = useRead([`/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/scenarios/${encodeURIComponent(at.scenario ?? "")}/frequency-evidence`], "the frequency counted from records", { enabled: at.scenario !== null && report.over });
   return (
     <>
       <Panel title="How often does each event come?" id="often" says="A small mishap that comes often can make most of an ordinary year, and a rare event most of a bad one. This is counted in simulated years; it is not a count of anything that happened.">

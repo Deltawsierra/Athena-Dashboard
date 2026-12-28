@@ -89,7 +89,7 @@ function Rounds({ doc }: { doc: Doc }) {
 }
 
 export default function Desk() {
-  const admin = useAdmin(), sources = useRead(`${AT}sources`, "the sources of the reading desk", { enabled: admin }), rounds = useRead(`${AT}rounds`, "the rounds of the reading desk", { enabled: admin && sources.over });
+  const admin = useAdmin(), sources = useRead([`${AT}sources`], "the sources of the reading desk", { enabled: admin }), rounds = useRead([`${AT}rounds`], "the rounds of the reading desk", { enabled: admin && sources.over });
   const forms = useForms({ what: "this", recorded: "Athena-Backend recorded it. The sources are read again from it.", feeds: AT, refused: {} });
   const rows = rowsOf(sources.doc?.sources), read = rows.filter((one) => one.read === true).length, live = sources.doc?.live_reading;
   if (!admin) return <Panel title="Reading desk" id="desk"><p className={TEXT}>The reading desk is for administrators of this console.</p></Panel>;

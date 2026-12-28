@@ -77,9 +77,12 @@ export function Notes({ of, testId }: { of: Array<string | null>; testId?: strin
 }
 
 export interface ReadOf { doc: Doc | null; over: boolean; instead: ReactNode }
-/** One read by its address: the document, or what stands in its place. `over`: the next read may begin. */
-export function useRead(url: string, what: string, { query, enabled = true }: { query?: Record<string, string | undefined>; enabled?: boolean } = {}): ReadOf {
-  const read = useQuery<unknown>({ queryKey: query === undefined ? [url] : [url, query], enabled });
+/**
+ * One read by its key, which each caller writes out (a test walks every key to its route): the
+ * document, or what stands in its place. `over`: the next read may begin.
+ */
+export function useRead(key: [string] | [string, Record<string, string | undefined>], what: string, { enabled = true }: { enabled?: boolean } = {}): ReadOf {
+  const read = useQuery<unknown>({ queryKey: key, enabled });
   const doc = read.isSuccess ? obj(read.data) : null;
   const instead = read.isError
     ? notKeptYet(read.error) ? <p className={NOTE} data-testid="not-kept-yet">Not known: this Athena-Backend does not keep this yet ({what}).</p>
@@ -91,7 +94,7 @@ export function useRead(url: string, what: string, { query, enabled = true }: { 
 
 /** The report of one stored result, by the same address the whole report is read from. */
 export const useReport = ({ deployment, scenario, simulation }: At) =>
-  useRead("/api/economics/report", "the report of this scenario", { query: { deployment, scenario: scenario ?? undefined, simulation: simulation ?? undefined }, enabled: scenario !== null });
+  useRead(["/api/economics/report", { deployment, scenario: scenario ?? undefined, simulation: simulation ?? undefined }], "the report of this scenario", { enabled: scenario !== null });
 
 /**
  * A report's figures, or why none is shown: a refused run has none, and the counterfactual run of

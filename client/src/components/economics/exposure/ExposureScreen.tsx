@@ -40,7 +40,7 @@ const runOf = (entry: Doc | null | undefined) => text(obj(entry?.latest_exposure
 
 export default function ExposureScreen({ view, deployment, scenario, simulation }: { view: Exclude<View, "report">; deployment: string } & Omit<At, "deployment">) {
   const [, setLocation] = useLocation();
-  const listed = useRead("/api/economics/scenarios", "the scenarios of this deployment", { query: { deployment }, enabled: deployment !== "" && view !== "desk" });
+  const listed = useRead(["/api/economics/scenarios", { deployment }], "the scenarios of this deployment", { enabled: deployment !== "" && view !== "desk" });
   const entries = list(listed.doc?.scenarios).map(obj).filter((one): one is Doc => one !== null && text(one.uuid) !== null);
   const chosen = scenario ?? text((entries.find((one) => obj(one.latest_exposure_run)?.status === "completed") ?? entries[0])?.uuid);
   const at: At = { deployment, scenario: chosen, simulation: simulation ?? runOf(entries.find((one) => one.uuid === chosen)) };
