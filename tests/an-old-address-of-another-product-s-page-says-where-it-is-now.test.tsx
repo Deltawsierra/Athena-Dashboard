@@ -34,7 +34,7 @@ function open(path: string, consoles: unknown) {
 }
 
 const OLD = [
-  ...["/replicas", "/replicas/new", "/replicas/saved/0123456789abcdef0123456789abcdef", "/replicas/companies/0123456789abcdef0123456789abcdef"].map((path) => [path, "minotaur", "Minotaur's own console"]),
+  ...["/replicas", "/replicas/new", "/replicas/saved/0123456789abcdef0123456789abcdef", "/replicas/companies/0123456789abcdef0123456789abcdef"].map((path) => [path, "minotaur", "Minotaur's own console"]), // pragma: allowlist secret
   ...["/authority/exercises", "/authority/reapprovals"].map((path) => [path, "achilles", "Achilles' own console"]),
 ];
 
