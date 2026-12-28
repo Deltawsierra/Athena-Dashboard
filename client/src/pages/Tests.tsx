@@ -40,7 +40,8 @@ import SampleDataNotice from "@/components/SampleDataNotice";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import NoStopPanel from "@/components/NoStopPanel";
-import { backendOnly, failsafeOnly, noStopCanBeSent, notKnownToEngine, unfinishedRunOf } from "@/lib/engineRuns";
+import { backendOnly, failsafeOnly, noStopCanBeSent, notKnownToEngine, unfinishedRunOf, whileRunsAreOpen } from "@/lib/engineRuns";
+import { RunningSince } from "@/components/ReadingAge";
 import { NOT_KNOWN_LABEL, readingNote, recordedBy } from "@/lib/notKnownCopy";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
@@ -167,6 +168,7 @@ export default function Tests() {
     dataUpdatedAt: testsReadAt,
   } = useQuery<Test[]>({
     queryKey: ["/api/tests"],
+    refetchInterval: whileRunsAreOpen,
   });
 
   const { data: clients = [] } = useQuery<Client[]>({
@@ -702,6 +704,7 @@ export default function Tests() {
                                 </span>
                               )}
                             </div>
+                            <RunningSince test={test} testId={`text-running-since-${test.id}`} />
                             {test.summary && (
                               <p className="text-muted-foreground" data-testid={`text-summary-${test.id}`}>
                                 {test.summary}

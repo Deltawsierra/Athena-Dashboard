@@ -82,7 +82,7 @@ import { Label, SeverityPill, severityFrom, type Severity } from "@/components/m
 import { isSampleMode, overviewSample, SampleModeBanner, SamplePanelLabel } from "@/sample";
 import { cn } from "@/lib/utils";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
-import { notKnownToEngine } from "@/lib/engineRuns";
+import { notKnownToEngine, whileRunsAreOpen } from "@/lib/engineRuns";
 import Rate from "@/components/Rate";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { RateCounts } from "@/lib/rate";
@@ -264,7 +264,7 @@ function recentMeta(test: ApiTest): string {
 function useLiveOverview(): OverviewModel {
   const clients = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const sites = loaded(useQuery<ApiSite[]>({ queryKey: ["/api/sites"] }));
-  const tests = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"] }));
+  const tests = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"], refetchInterval: whileRunsAreOpen }));
   const deployments = loaded(useQuery<ApiDeployment[]>({ queryKey: ["/api/assurance/deployments"] }));
   // A deployment that could not be read is in neither figure drawn from the list: each says so.
   const uncounted = useSomeUnread(["/api/assurance/deployments"]) ? " · some deployments could not be read, and are not counted" : "";

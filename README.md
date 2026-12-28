@@ -283,8 +283,8 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_ASSISTANT_URL`, `ATHENA_ASSISTANT_KEY`, `ATHENA_ASSISTANT_MODEL` | unset | An OpenAI-compatible endpoint, its key and its model, for AI Chat. With none set, AI Chat records the message and answers nothing. Same two places. |
 | `ATHENA_MAX_INFLIGHT_RETESTS` | `4`                        | The most retests this dashboard asks of the engine at once. |
 | `ATHENA_FAILSAFE_URL`     | unset                          | Base URL of the failsafe control plane (Athena-Backend). Enables the Failsafe console, the assurance screens and the financial views. Each person reaches it as themselves: see [Each person reaches Athena-Backend as themselves](#each-person-reaches-athena-backend-as-themselves). |
-| `ATHENA_FAILSAFE_USER`    | unset                          | The stop credential's username: the service account every stop goes as (beside the service token, or alone without it). Nothing else uses it: every read and every other write goes as the signed-in person. |
-| `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops. |
+| `ATHENA_FAILSAFE_USER`    | unset                          | The stop credential's username: the service account every stop goes as (beside the service token, or alone without it), and with a service token set the account that reads a resume or a release for the Failsafe console. Nothing else uses it: every other read and every other write goes as the signed-in person. Keep it set beside the service token. |
+| `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops and by that read. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
 | `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
@@ -394,7 +394,10 @@ written by older builds are verified once and transparently upgraded.
   server), and this server only relays the signatures. Stand-down and terminate
   require two distinct operators, terminate also requires typing the engine id,
   and the engine verifies every signature itself before acting. So neither a
-  compromised server nor the engine itself can trigger a failsafe.
+  compromised server nor the engine itself can trigger a failsafe. A terminate
+  ends an engine for good and deletes nothing: its data and evidence stay on its
+  machine until a separate wipe, done there with two operators' signatures of
+  its own (athena-engine `tools/preserve_and_wipe.py`).
 
 ## Stops and the failsafe service token
 
@@ -421,6 +424,14 @@ relays, and sends the stop at once without waiting for a sign-in:
 | A claim revoked or contradicted | `claim-transition` |
 | A Stop's mirror into the backend's record of a scan started through it, sent after the engine's answer and never awaited by it (see [Scans start through Athena-Backend](#scans-start-through-athena-backend-the-hybrid)) | `POST /api/pentest/scans/<uuid>/stop/` |
 | A deleted client's engagement withdrawn (moved off `running`; never deleted) | `PATCH /api/pentest/engagements/<id>/` with a status |
+
+The control plane shows that token the stops in flight and nothing else. A
+resume, a release, or a command that is over is then read as the service
+account (`ATHENA_FAILSAFE_USER`), without the token and only once the token had
+nothing to show, so a release can be found, read and signed in the console with
+the token set. No stop waits for that read. When neither can read a command, the
+console says which failed and what to check. Signing a resume or a release still
+goes as the signed-in person.
 
 The header goes on nothing else: not on a resume or a release or a signature on
 one, the withdrawal of a stop, a lift or a routine recompute, any other claim

@@ -26,6 +26,11 @@
  * A body is a stop only in canonical form: an object carrying the predicate's
  * fields and nothing else but a text `note` or `reason` (stops.py `_fields`).
  *
+ * What the service token READS is the stops in flight and nothing else
+ * (failsafe/views.py command_detail, _Read): the detail of a resume, a release
+ * or a command that is over is 404 to it, and its lists leave them out. An
+ * operator's session reads them all.
+ *
  * Every request is recorded with the moment it had arrived, on the monotonic
  * clock (performance.now()), in the order it arrived, and with the ACCOUNT it
  * was made as: each token is issued to the username that signed in for it, so a
@@ -206,6 +211,10 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
     created_at: null, updated_at: null, signing_bytes: "00",
   });
 
+  /** Whether a read made `by` this credential shows the command: to the service token, a stop in flight alone. */
+  const shownTo = (by: Seen["by"], one: { action: string; status: string }) =>
+    by !== "service token" || (STOP_ACTIONS.has(one.action) && (one.status === "pending" || one.status === "ready"));
+
   const server = http.createServer((req, res) => {
     let raw = "";
     req.setEncoding("utf8");
@@ -284,10 +293,10 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
       if (opts.echoHeaders) return json(400, { detail: "refused", headers: req.headers });
 
       if (path === "/api/failsafe/state/") {
-        const inFlight = [...commands.values()].filter((c) => c.status === "pending").map(commandJson);
+        const inFlight = [...commands.values()].filter((c) => c.status === "pending" && shownTo(by, c)).map(commandJson);
         return json(200, { engine_id: "engine-1", engine_state: null, engine_state_available: false, awaiting_signatures: inFlight, ready: [], recent: [] });
       }
-      if (path === "/api/failsafe/commands/" && method === "GET") return json(200, [...commands.values()].map(commandJson));
+      if (path === "/api/failsafe/commands/" && method === "GET") return json(200, [...commands.values()].filter((c) => shownTo(by, c)).map(commandJson));
       if (path === "/api/failsafe/commands/" && method === "POST") {
         const action = String((canonical(raw) ?? {}).action ?? "");
         const made = { uuid: randomUUID(), action, status: "pending", signers: [] as string[] };
@@ -298,7 +307,7 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
       if (command) {
         if (!command[2] && method === "GET" && stalledReads.has(command[1])) { held.push(res); return; }
         const known = commands.get(command[1]);
-        if (!known) return json(404, { detail: "Not found." });
+        if (!known || (!command[2] && !shownTo(by, known))) return json(404, { detail: "Not found." });
         if (command[2] === "signatures/" && method === "POST") { known.status = "ready"; known.signers.push("k1"); }
         if (command[2] === "cancel/" && method === "POST") known.status = "canceled";
         return json(200, commandJson(known));
@@ -329,9 +338,9 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
     /** Whether a refresh token would still be taken by a refresh. */
     refreshValid: (token: string): boolean => validRefresh.has(token),
     /** A command this control plane holds, of the given action. */
-    command(action: string): string {
+    command(action: string, status = "pending"): string {
       const uuid = randomUUID();
-      commands.set(uuid, { uuid, action, status: "pending", signers: [] });
+      commands.set(uuid, { uuid, action, status, signers: [] });
       return uuid;
     },
     /** Every read of this command from now on is held unanswered (a stalled control plane). */

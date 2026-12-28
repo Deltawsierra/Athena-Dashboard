@@ -69,3 +69,10 @@ export function noStopCanBeSent(test: { findings: unknown; status: string }): bo
 export function backendOnly(test: { findings: unknown; status: string }): boolean {
   return unfinishedRunOf(test) !== null && stoppedOnlyAtBackend(test.findings);
 }
+
+/** How often a list of tests is read again while it holds a run that may still be going (ms); false when it holds none. */
+export const RUNNING_LIST_MS = 10_000;
+export const whileRunsAreOpen = (query: { state: { data?: unknown } }): number | false => {
+  const rows = query.state.data;
+  return Array.isArray(rows) && rows.some((row) => unfinishedRunOf(row as { findings: unknown; status: string }) !== null) ? RUNNING_LIST_MS : false;
+};

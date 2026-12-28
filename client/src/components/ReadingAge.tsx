@@ -28,6 +28,8 @@ export const STALE_AFTER_MS = {
   backendHealth: 60_000,
   /** The engine's list of live runs, read every 5 s. */
   engineRuns: 30_000,
+  /** One run's own state, heard as the server looks for the runs its lists call running (server/routes.ts followRunsLeftRunning). */
+  runState: 60_000,
   /** The failsafe's engine state (the governor and the command counts), read every 5 s. */
   failsafeState: 30_000,
 } as const;
@@ -112,6 +114,26 @@ export function readingAgeWords(readAt: number | string | null | undefined, read
     default:
       return `read ${clock}, ${ageWords(read.ageMs as number)} ago`;
   }
+}
+
+/**
+ * Beside a scan a list calls running: from when that word is, once it is old,
+ * or that the engine has not named the run since this console's server started.
+ * Nothing while it is current or the scan has only just begun, and nothing from a server that does not say.
+ */
+export function RunningSince({ test, testId }: { test: { startedAt: string | Date; engineReadAt?: string | null }; testId: string }) {
+  const now = useNow(5_000);
+  if (test.engineReadAt === undefined) return null;
+  const read = readingAgeOf(test.engineReadAt, now, STALE_AFTER_MS.runState);
+  const begun = now - new Date(test.startedAt).getTime();
+  if (isCurrent(read) || (read.state === "not-read" && begun < STALE_AFTER_MS.runState)) return null;
+  return (
+    <p className="text-[12px] text-sev-medium" data-testid={testId}>
+      {read.state === "not-read"
+        ? "This is as last recorded: the engine has not been heard on this run since this console's server started."
+        : `This is as last recorded: the engine was last heard on this run ${read.ageMs === null ? "at a time ahead of this machine's clock" : `${ageWords(read.ageMs)} ago`}.`}
+    </p>
+  );
 }
 
 export default function ReadingAge({ readAt, staleAfterMs, now, className, testId }: {

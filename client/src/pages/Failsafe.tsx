@@ -182,6 +182,10 @@ interface FailsafeStateView {
   awaitingSignatures: FailsafeCommand[];
   ready: FailsafeCommand[];
   recent: FailsafeCommand[];
+  /** The state was read with the service token, which shows stops alone: the resumes and releases are read apart (FailsafeStarts). */
+  startsApart?: true;
+  /** Set by this page: the resumes and releases in flight are not in hand, so the lists here are not known to be all. */
+  startsUnread?: true;
   /**
    * Rows of a list the server could not read, by list (server/failsafe.ts state;
    * shared/unreadable-rows.ts); or "not a list". Only when one could not be. Such
@@ -222,6 +226,31 @@ interface FailsafeStateView {
   planeUnreadable?: number | null;
   /** How many audit rows of stops the control plane could not write (its header on this read); null: not readably said. Only when not 0. */
   auditMissed?: number | null;
+}
+
+/** The resumes and releases in flight, when the state could not hold them (server/failsafe.ts startsInFlight). */
+interface FailsafeStarts {
+  awaitingSignatures: FailsafeCommand[];
+  ready: FailsafeCommand[];
+  /** One may be missing: the control plane did not give the lists whole, or gave a row that could not be read. */
+  partial?: true;
+}
+
+/**
+ * The state with the resumes and releases read apart from it: the stops first,
+ * as they were. Not in hand (or not whole), and that is marked: a count is then
+ * at least what was read, and nothing says that none is in flight.
+ */
+function withStarts(view: FailsafeStateView, starts: FailsafeStarts | undefined): FailsafeStateView {
+  if (view.startsApart !== true) return view;
+  const seen = new Set([...view.awaitingSignatures, ...view.ready].map((one) => one.uuid));
+  const more = (list: FailsafeCommand[]) => list.filter((one) => isStart(one.action) && !seen.has(one.uuid));
+  return {
+    ...view,
+    awaitingSignatures: [...view.awaitingSignatures, ...more(starts?.awaitingSignatures ?? [])],
+    ready: [...view.ready, ...more(starts?.ready ?? [])],
+    ...(starts === undefined || starts.partial ? { startsUnread: true as const } : {}),
+  };
 }
 
 /** Whether the in-flight lists may not be all there is: cut at the control plane's page, or not said (`more`). */
@@ -277,7 +306,7 @@ function listFigure(view: FailsafeStateView, list: "awaitingSignatures" | "ready
   if (notAListIn(view, list)) return "?";
   // A list cut at the control plane's page (or not said to be whole) is at least what was read, never exactly it.
   // A command too large to read may be in either list: each is then at least what was read, never exactly it.
-  return unreadableIn(view, list) > 0 || maybePartial(view) || tooLargeIn(view) > 0 ? `${view[list].length}+` : view[list].length;
+  return unreadableIn(view, list) > 0 || maybePartial(view) || tooLargeIn(view) > 0 || view.startsUnread ? `${view[list].length}+` : view[list].length;
 }
 
 /** What the tile says under its count when rows of its list could not be read. */
@@ -289,6 +318,7 @@ function listUnread(view: FailsafeStateView | undefined, list: "awaitingSignatur
   if (view.more === true) return "More were left out than were listed";
   if (view.more === null) return "Not said to be all of them";
   if (tooLargeIn(view) > 0) return "A command too large to read may be among them";
+  if (view.startsUnread) return "Resumes and releases may be missing";
   return undefined;
 }
 
@@ -343,7 +373,7 @@ const ACTIONS: ActionSpec[] = [
   {
     key: "terminate",
     label: "Terminate",
-    gloss: "Destroy the engine completely and irreversibly on the spot. Two operators, and you must type the engine id.",
+    gloss: "End the engine at once and for good. Its data and evidence are kept where they are. Two operators, and you must type the engine id.",
     icon: Skull,
     signatures: 2,
     weight: "critical",
@@ -488,6 +518,8 @@ const STATUS_RETRY_MS = 3_000;
  * ["/api/failsafe/state"] still matches both for invalidation.
  */
 export const failsafeStateKey = (engineId: string) => ["/api/failsafe/state", { engineId }] as const;
+/** GET /api/failsafe/starts: the resumes and releases in flight, when the state holds the stops alone. */
+export const failsafeStartsKey = (engineId: string) => ["/api/failsafe/starts", { engineId }] as const;
 /** GET /api/failsafe/commands/:uuid -- a path segment, as the server serves it. */
 export const failsafeCommandKey = (uuid: string) => ["/api/failsafe/commands", uuid] as const;
 
@@ -653,6 +685,7 @@ function CommandConsole({
       setHeld(null);
       client.invalidateQueries({ queryKey: failsafeCommandKey(uuid) });
       client.invalidateQueries({ queryKey: ["/api/failsafe/state"] });
+      client.invalidateQueries({ queryKey: ["/api/failsafe/starts"] });
       client.invalidateQueries({ queryKey: ["/api/failsafe/audit"] });
       toast(
         command.status === "ready"
@@ -683,6 +716,7 @@ function CommandConsole({
     },
     onSuccess: (answer) => {
       client.invalidateQueries({ queryKey: ["/api/failsafe/state"] });
+      client.invalidateQueries({ queryKey: ["/api/failsafe/starts"] });
       client.invalidateQueries({ queryKey: ["/api/failsafe/audit"] });
       toast({ title: "Command canceled" });
       setRefused(null);
@@ -1279,11 +1313,27 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
   const state$ = loaded(stateQ);
   // Shown only while the status and the state are both in hand: a state read
   // under a status nobody can read now is not shown as current.
-  const state = stateReadable && state$.state === "ready" ? state$.data : undefined;
+  //
+  // A state read with the service token holds the stops alone. The resumes and
+  // releases, which a second operator signs too, are then a read of their own
+  // (GET /api/failsafe/starts): slow or failing, it holds back no stop here.
+  const startsApart = stateQ.data?.startsApart === true;
+  const startsQ = useQuery<FailsafeStarts>({
+    queryKey: failsafeStartsKey(effectiveEngineId),
+    enabled: engineNamed && startsApart,
+    refetchInterval: 5_000,
+  });
+  const starts$ = loaded(startsQ);
+  const starts = starts$.state === "ready" ? starts$.data : undefined;
+  const state = useMemo(
+    () => (stateReadable && state$.state === "ready" ? withStarts(state$.data, starts) : undefined),
+    [stateReadable, state$.state, stateQ.data, starts],
+  );
   const stateFailed = stateReadable && state$.state === "error";
   // The commands the last state read listed as in flight, kept reachable while
   // that read is not shown as current. Each one's console reads it afresh.
-  const lastInFlight = !state && stateQ.data ? [...stateQ.data.awaitingSignatures, ...stateQ.data.ready] : [];
+  const lastRead = !state && stateQ.data ? withStarts(stateQ.data, startsQ.data) : undefined;
+  const lastInFlight = lastRead ? [...lastRead.awaitingSignatures, ...lastRead.ready] : [];
 
   // The command counts and the governor state come from the engine's state
   // read. Until it has answered -- the control plane not ready, no engine
@@ -1319,6 +1369,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
       setReason("");
       setTypedId("");
       pageClient.invalidateQueries({ queryKey: ["/api/failsafe/state"] });
+      pageClient.invalidateQueries({ queryKey: ["/api/failsafe/starts"] });
       pageClient.invalidateQueries({ queryKey: ["/api/failsafe/audit"] });
       // The draft route answered with the whole command -- the draft to sign
       // and its signing bytes -- and the console used to throw that away and
@@ -1500,8 +1551,20 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
             </GlassCard>
           ) : inFlight.length === 0 && !inFlightUnread && !inFlightPartial && state.planeUnreadable === undefined && (
             <GlassCard bodyClassName="py-8 text-center text-sm text-muted-foreground">
-              No commands awaiting signatures or waiting on the engine.
+              {state.startsUnread
+                ? "No pause, stand-down or terminate is awaiting signatures or waiting on the engine."
+                : "No commands awaiting signatures or waiting on the engine."}
             </GlassCard>
+          )}
+          {/* The resumes and releases are a read of their own under the service token: not in hand, it is said. */}
+          {state?.startsUnread && (
+            <p className={cn("text-[12px]", starts$.state === "loading" ? "text-muted-foreground" : "text-amber-400")} data-testid="text-starts-unread">
+              {starts$.state === "error"
+                ? `The resumes and releases in flight could not be read: ${starts$.message}. No stop waits for that read.`
+                : starts$.state === "loading"
+                  ? "Reading the resumes and releases in flight…"
+                  : "The control plane did not give the resumes and releases in flight whole: one may be missing here."}
+            </p>
           )}
           {/* A list the control plane cut at its page, or did not say is whole: said, never shown as whole. */}
           {state && state.more !== undefined && (
@@ -1680,8 +1743,10 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                 </p>
                 {pending?.weight === "critical" && (
                   <div className="rounded-lg border border-sev-critical/40 bg-sev-critical/5 p-3 text-sm text-foreground/90">
-                    Terminate is <strong>irreversible</strong>: it destroys the engine completely, with a kill
-                    attestation but nothing recoverable. Type the engine id to confirm.
+                    Terminate <strong>cannot be undone</strong>: it ends this engine for good, and no resume or
+                    release brings it back. It deletes nothing: the engine's data and evidence stay on its machine.
+                    Wiping them is a separate step, done there once a custodian elsewhere holds a sealed copy, and it needs
+                    two operators' signatures of its own. Type the engine id to confirm.
                   </div>
                 )}
               </div>

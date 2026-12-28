@@ -2235,10 +2235,10 @@ type ActionRead = Awaited<ReturnType<typeof failsafe.readActionWithin>>;
 
 /** The one read of a request's command's action: its guard and its handler share it, so the command is never read twice. */
 const actionReads = new WeakMap<Request, Promise<ActionRead>>();
-function actionOfRequest(req: Request): Promise<ActionRead> {
+function actionOfRequest(req: Request, kind: "relay" | "cancel"): Promise<ActionRead> {
   let read = actionReads.get(req);
   if (!read) {
-    read = failsafe.readActionWithin(req.params.uuid, failsafe.failsafeTimeouts.commandReadMs);
+    read = failsafe.readActionWithin(req.params.uuid, failsafe.failsafeTimeouts.commandReadMs, kind);
     actionReads.set(req, read);
   }
   return read;
@@ -4423,12 +4423,55 @@ export function registerRoutes(app: Express): void {
   }));
 
   // ==== TESTS ====
+  //
+  // A row's status is written when its run is read (readScanRow), and that was
+  // only while somebody kept the scan's own page open: every list went on saying
+  // "running" of a run that had ended. So a read of the list has the runs it
+  // calls running looked for in the engine's own list, off the request's path
+  // and once every FOLLOW_RUNS_MS at most, and reads each one that is no longer
+  // there as its page would. The list read next has its end.
+  //
+  // `engineReadAt` is on every row still called running: when this server last
+  // heard the engine name that run, null when it has not since it started. The
+  // lists say from when an old "running" is (client lib/engineRuns.ts).
+  //
+  // SAFETY: nothing awaits this, and it sends no stop and holds none: a read of
+  // the engine's list, then one bounded read a run, one at a time.
+  const FOLLOW_RUNS_MS = 5_000;
+  const FOLLOW_RUNS_AT_ONCE = 20;
+  const runReadAt = new Map<string, string>();
+  let runsFollowed: { at: number; from: number; going: boolean } = { at: -Infinity, from: 0, going: false };
+  const followed = (row: Test): boolean => isEngineRecord(row.findings) && unfinishedRunOf(row) !== null;
+  function followRunsLeftRunning(rows: Test[], sessionId: string | null): void {
+    if (runsFollowed.going || performance.now() - runsFollowed.at < FOLLOW_RUNS_MS || !engine.isConfigured()) return;
+    const open = rows.filter(followed);
+    if (open.length === 0) return;
+    runsFollowed = { ...runsFollowed, at: performance.now(), going: true };
+    void (async () => {
+      const live = new Set((await engine.activeRuns()).map((run) => run.runId));
+      const now = new Date().toISOString();
+      const gone = open.filter((row) => {
+        if (!live.has(unfinishedRunOf(row))) return true;
+        runReadAt.set(row.id, now);
+        return false;
+      });
+      // More than are read at once: the next look goes on after them, so none waits for good.
+      const from = runsFollowed.from < gone.length ? runsFollowed.from : 0;
+      runsFollowed.from = from + FOLLOW_RUNS_AT_ONCE;
+      for (const row of gone.slice(from, from + FOLLOW_RUNS_AT_ONCE)) await readScanRow(row, sessionId);
+    })().catch((cause) => {
+      // The rows stay as they were, and say from when they are; the engine's own state is said by its health.
+      if (!(cause instanceof engine.EngineUnavailable)) console.warn(`[scans] the runs left running could not be followed: ${causeOf(cause)}`);
+    }).finally(() => { runsFollowed.going = false; });
+  }
+
   app.get("/api/tests", asyncHandler(async (req, res) => {
     const clientId = typeof req.query.clientId === "string" ? req.query.clientId : undefined;
     const siteId = typeof req.query.siteId === "string" ? req.query.siteId : undefined;
-    if (clientId) return void res.json(await storage.getTestsByClient(clientId));
-    if (siteId) return void res.json(await storage.getTestsBySite(siteId));
-    res.json(await storage.getAllTests());
+    const rows = clientId ? await storage.getTestsByClient(clientId)
+      : siteId ? await storage.getTestsBySite(siteId) : await storage.getAllTests();
+    res.json(rows.map((row) => followed(row) ? { ...row, engineReadAt: runReadAt.get(row.id) ?? null } : row));
+    followRunsLeftRunning(rows, req.session?.userId ? req.sessionID : null);
   }));
 
   app.get("/api/tests/:id", asyncHandler(async (req, res) => {
@@ -5360,9 +5403,14 @@ export function registerRoutes(app: Express): void {
     const test = await storage.getTest(req.params.testId);
     if (!test) {
       forgetRunNotKnown(req.params.testId);
+      runReadAt.delete(req.params.testId);
       return notFound(res, "Test");
     }
+    res.json(await readScanRow(test, req.session?.userId ? req.sessionID : null));
+  }));
 
+  /** Read a scan's run where it can be read, write what was heard onto its row, and give the scan page's answer. */
+  async function readScanRow(test: Test, sessionId: string | null): Promise<Record<string, unknown>> {
     const recorded = (test.findings ?? {}) as Record<string, unknown>;
     const runId = runIdOf(test);
     // The engine's coverage manifest the record carries (shared/scan-coverage.ts
@@ -5374,7 +5422,6 @@ export function registerRoutes(app: Express): void {
     // for a scan this dashboard dispatched to the engine itself, which keeps
     // today's answer to the letter.
     const backendScanId = backendScanIdOf(test.findings);
-    const sessionId = req.session?.userId ? req.sessionID : null;
     /**
      * The answer for a row recorded at its end: the findings recorded when the
      * run completed, or -- for a hybrid row whose record is collected -- the
@@ -5408,7 +5455,7 @@ export function registerRoutes(app: Express): void {
      * stands); the first such read starts it, and it asks the backend as this
      * person, off the request's path (backendRecordView).
      */
-    const answer = async (row: Test, payload: Record<string, unknown>, start: WatchStart | null) => {
+    const answer = async (row: Test, payload: Record<string, unknown>, start: WatchStart | null): Promise<Record<string, unknown>> => {
       const backend = backendScanId === null ? null
         : await backendRecordView(collectWatcher, row, backendScanId, sessionId, start);
       // A record the watch collected while this read was on its way was filed
@@ -5431,7 +5478,7 @@ export function registerRoutes(app: Express): void {
           said = recordedPayload(latest, true);
         }
       }
-      res.json({ ...said, backend, ...(stoppedOnlyAtBackend(current.findings) ? { stop: "backend" as const } : {}) });
+      return { ...said, backend, ...(stoppedOnlyAtBackend(current.findings) ? { stop: "backend" as const } : {}) };
     };
     /** This read saw the run's end: the watch's reason, when it starts one. */
     const sawTheEnd: WatchStart = { engineRunId: runId, because: "finished" };
@@ -5441,10 +5488,10 @@ export function registerRoutes(app: Express): void {
     // rule the edit guard and the Tests screen use (shared/engine-record.ts):
     // only the scan route writes a run id, a target or a run's results.
     if (!isEngineRecord(test.findings)) {
-      return void res.json({
+      return {
         test, state: test.status, engine: null, detail: "this test has no engine run recorded against it",
         coverage: null,
-      });
+      };
     }
     // A hybrid scan whose record the backend has collected is read from that
     // record, whatever state the engine ended the run in: the record's results
@@ -5511,6 +5558,8 @@ export function registerRoutes(app: Express): void {
 
     const finished = current.state === "completed" || current.state === "aborted"
       || current.state === "failed";
+    if (finished) runReadAt.delete(test.id);
+    else runReadAt.set(test.id, new Date().toISOString());
     // Counted from what came back, never from what was asked for. Results the
     // engine sent that could not be read (null: not a list) are recorded as
     // unread and not counted. While the run goes on, the counts stay as the last
@@ -5589,7 +5638,7 @@ export function registerRoutes(app: Express): void {
     return answer(updated ?? test, {
       test: updated ?? test, state: current.state, engine: current, filed, coverage: current.coverage ?? carried,
     }, finished ? sawTheEnd : null);
-  }));
+  }
 
   /**
    * The backend's PDF report of a hybrid scan, relayed as the person: the
@@ -6938,6 +6987,12 @@ export function registerRoutes(app: Express): void {
           console.warn(`[failsafe] the kill switch's read of the failsafe commands failed (${causeOf(cause)}); ` +
             "a command not known here is read when its signature is relayed");
         });
+        // With a service token that list holds the stops alone: the resumes and releases are learnt from a read of
+        // their own, as the console's own account (failsafe.startsInFlight). Never awaited either.
+        failsafe.startsInFlight().catch((cause) => {
+          console.warn(`[failsafe] the kill switch's read of the resumes and releases in flight failed (${causeOf(cause)}); ` +
+            "one not known here is read when its signature is relayed, and withdrawn when the switch is engaged");
+        });
       });
     }
 
@@ -7406,6 +7461,18 @@ export function registerRoutes(app: Express): void {
     }
   }));
 
+  // The resumes and releases in flight, when the state could not hold them: it was read with the service token,
+  // which shows stops alone (`startsApart`). Apart from the state, so no stop on the page waits for this read.
+  app.get("/api/failsafe/starts", requireAdmin, asyncHandler(async (req, res) => {
+    const engineId = typeof req.query.engineId === "string" ? req.query.engineId : undefined;
+    try {
+      res.json((await failsafe.startsInFlight(engineId)) ?? { inState: true, awaitingSignatures: [], ready: [] });
+    } catch (cause) {
+      if (failsafeUnavailable(res, cause)) return;
+      throw cause;
+    }
+  }));
+
   app.get("/api/failsafe/commands", requireAdmin, asyncHandler(async (req, res) => {
     const engineId = typeof req.query.engineId === "string" ? req.query.engineId : undefined;
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
@@ -7480,7 +7547,7 @@ export function registerRoutes(app: Express): void {
   // or the relay's own answer naming its action -- is withdrawn at once when
   // it would have been refused (possibleStopLearnt).
   const relayKind = async (req: Request): Promise<StopKind> => {
-    const read = await actionOfRequest(req);
+    const read = await actionOfRequest(req, "relay");
     if (read.action === null) return "possible_stop";
     return FAILSAFE_STOP_ACTIONS.has(read.action) ? "stop" : "not_stop";
   };
@@ -7587,7 +7654,7 @@ export function registerRoutes(app: Express): void {
   }
 
   app.post("/api/failsafe/commands/:uuid/signatures", requireAdminUnlessStop(relayKind), asyncHandler(async (req, res) => {
-    const read = await actionOfRequest(req);
+    const read = await actionOfRequest(req, "relay");
     if (await killSwitchRefusesCommand(res, "relay", read)) return;
     const data = submitSignatureSchema.parse(req.body);
     const uuid = req.params.uuid;
@@ -7669,13 +7736,13 @@ export function registerRoutes(app: Express): void {
   // be taken back: it needs the account, read now.
   const withdrawalKind = async (req: Request): Promise<StopKind> => {
     // Never a rejection: requireAdminUnlessStop reads one as a possible stop.
-    const read = await actionOfRequest(req).catch(() => ({ action: null }));
+    const read = await actionOfRequest(req, "cancel").catch(() => ({ action: null }));
     if (read.action === null) return "unread";
     return FAILSAFE_RECOVER_ACTIONS.has(read.action) ? "stop" : "not_stop";
   };
 
   app.post("/api/failsafe/commands/:uuid/cancel", requireAdminUnlessStop(withdrawalKind), asyncHandler(async (req, res) => {
-    const read = await actionOfRequest(req);
+    const read = await actionOfRequest(req, "cancel");
     if (await killSwitchRefusesCommand(res, "cancel", read)) return;
     // Withdrawing a resume or a release keeps an engine stopped: a stop, which
     // an account that must change its password may send. Withdrawing a pause,
