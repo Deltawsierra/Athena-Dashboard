@@ -3,6 +3,7 @@ import type { Request, RequestHandler } from "express";
 import "express-session";
 import { storage } from "./storage-unified";
 import type { ApiKey, User } from "@shared/schema";
+import { CLIENT_CHANGES_REFUSED, changesClients } from "@shared/roles";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
 import { endedByCap } from "./session-cap";
@@ -706,6 +707,24 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
         return;
       }
       adminFromAccount(req, res, next);
+    })
+    .catch(next);
+};
+
+/**
+ * Rejects with 401 when anonymous and 403 when the account neither administers nor operates: the
+ * guard of what adds or changes a client. The role is the account's as it is now. Never put on a
+ * stop: what takes authority away stays open to every signed-in account.
+ */
+export const requireClientChanger: RequestHandler = (req, res, next) => {
+  loadSessionUser(req)
+    .then((user) => {
+      if (!user) return refuseNotSignedIn(req, res);
+      if (!changesClients(user.role)) {
+        res.status(403).json({ message: CLIENT_CHANGES_REFUSED, reason: "role_changes_no_clients" });
+        return;
+      }
+      next();
     })
     .catch(next);
 };

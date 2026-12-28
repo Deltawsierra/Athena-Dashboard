@@ -41,6 +41,7 @@ import BackendEngagementBlock from "@/components/BackendEngagementBlock";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { Divider, Emblem } from "@/components/mythos/Ornament";
 import { SeverityPill, StatusPill, Timeline, type StatusTone, type TimelineStep } from "@/components/mythos/atoms";
+import { useChangesClients } from "@/hooks/use-changes-clients";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
 import type { FindingsSummary } from "@shared/findings-summary";
@@ -201,6 +202,7 @@ function readinessSteps(
 
 
 export default function Deployments() {
+  const mayChangeClients = useChangesClients();
   const clientsQ = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const testsQ = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"] }));
   const summaryQ = loaded(useQuery<FindingsSummary>({ queryKey: ["/api/findings/summary"] }));
@@ -363,9 +365,11 @@ export default function Deployments() {
             <p className="athena-label">AI Deployments</p>
             <span className="flex flex-wrap items-center justify-end gap-3 text-[11px] text-muted-foreground">
               {viewRows.length}{filtersActive ? ` of ${clients.length}` : ""} system{viewRows.length === 1 ? "" : "s"}
-              <Link href="/clients/new" className="flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline" data-testid="link-add-client">
-                <Plus className="h-3.5 w-3.5" /> Add a client
-              </Link>
+              {mayChangeClients && (
+                <Link href="/clients/new" className="flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline" data-testid="link-add-client">
+                  <Plus className="h-3.5 w-3.5" /> Add a client
+                </Link>
+              )}
             </span>
           </div>
           {empty ? (

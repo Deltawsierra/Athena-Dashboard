@@ -2,6 +2,9 @@ import { sqliteTable, text, integer, customType, unique } from "drizzle-orm/sqli
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "./password-rules";
+import { USER_ROLES } from "./roles";
+
+export { USER_ROLES, type UserRole } from "./roles";
 
 /**
  * Athena data model.
@@ -52,8 +55,6 @@ const jsonColumn = customType<{ data: unknown; driverData: string }>({
 
 const json = <T>(name: string) => jsonColumn(name).$type<T>();
 
-export const USER_ROLES = ["admin", "user"] as const;
-export type UserRole = (typeof USER_ROLES)[number];
 
 export const users = sqliteTable("users", {
   id: id(),

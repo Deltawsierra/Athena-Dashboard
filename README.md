@@ -363,6 +363,9 @@ written by older builds are verified once and transparently upgraded.
 
 - The API binds to loopback. Every route except `/api/auth/*` requires a session,
   and user administration additionally requires the `admin` role.
+  Adding and changing clients, their sites and testing windows takes the `admin` or the
+  `operator` role. Taking a site out and closing a window are stops: every signed-in
+  account may.
 - The Electron renderer runs with `contextIsolation`, `sandbox`, no
   `nodeIntegration`, and a CSP without `unsafe-eval`.
 - Target URLs are text, with a copy button: a URL the scanned target supplied (a
