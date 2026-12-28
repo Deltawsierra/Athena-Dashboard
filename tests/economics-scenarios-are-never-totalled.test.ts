@@ -64,6 +64,8 @@ describe("no economics route totals scenarios", () => {
     ...["exploited-holes", "forecasts", "losses", "provider-outages", "tolerance"].map((one) => `${D}/${one}`),
     ...["exploited-holes", "frequency-evidence", "occurrence"].map((one) => `${D}/scenarios/:scenario/${one}`),
     ...["forecasts", "forecasts/:forecast/complete", "forecasts/complete/:statement/confirm", "losses", "losses/:entry/confirm", "tolerance", "tolerance/:line/confirm"].map((one) => `${D}/${one}`),
+    ...["dates-ahead", "duties", "insurance-check", "insurance-watch", "provider-concentration", "repairs", "repairs", "repairs/:list/best"].map((one) => `${D}/${one}`),
+    ...["incidents", "incidents/use", "incidents/reports/:report/accept", "watches"].map((one) => `/api/assurance/economics/${one}`),
     ...["rounds", "sources", "sources/:key/licence-reviews", "sources/:key/switch"].map((one) => `${DESK}/${one}`),
   ];
 
