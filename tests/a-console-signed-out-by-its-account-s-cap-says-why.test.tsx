@@ -26,8 +26,8 @@ const USER = { id: "u1", username: "admin", role: "admin", email: null, isActive
 let ended: boolean;
 function serve(check: () => unknown) {
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    // As a network: an answer in the same turn is followed by the next read before the page is ever drawn again.
-    await new Promise((later) => setTimeout(later, 2));
+    // The hardest case: every answer is there at once, so a page that reads again before it is drawn again never
+    // comes to its sign-in page. A slow device beside a quick server is such a case.
     const url = String(input);
     const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
     if (url === "/api/auth/check") return answer(200, check());

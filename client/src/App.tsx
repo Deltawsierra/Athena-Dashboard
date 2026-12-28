@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import AppShell from "@/components/AppShell";
 import KillSwitchPress from "@/components/KillSwitchPress";
@@ -171,11 +172,16 @@ function App() {
   useEffect(
     () =>
       onUnauthorized((why) => {
+        // The signed-in screens leave the page now, and only then is what they read let go. Emptied first,
+        // each of them read again, was refused again and emptied it again, and with answers quicker than the
+        // page is drawn the sign-in page never came.
+        flushSync(() => {
+          // Every read of a page is refused at once: one that says nothing of it takes no reason back.
+          setSignedOut((known) => why ?? known);
+          setUser(null);
+          setStatus("anonymous");
+        });
         queryClient.clear();
-        // Every read of a page is refused at once: one that says nothing of it takes no reason back.
-        setSignedOut((known) => why ?? known);
-        setUser(null);
-        setStatus("anonymous");
         setLocation("/login");
       }),
     [setLocation],
