@@ -19,6 +19,7 @@ import { controlPlaneStandIn, type ControlPlaneStandIn } from "./helpers/control
  */
 const ALLOWED: Record<string, { writes: string[]; why: string }> = {
   "/api/scans/:testId": { writes: ["createActivityLog", "updateTestWith"], why: "files what the engine or the backend answered of this scan's own run into its own row, once" },
+  "/api/tests": { writes: ["createActivityLog", "updateTestWith"], why: "has the runs its rows call running looked for at the engine, and files the end of one that is over as that scan's own read does" },
   "/api/assurance/rule-map/export": { writes: ["createActivityLog"], why: "records which administrator took an export, before it is handed over" },
   "/api/auth/oidc/start": { writes: ["createActivityLog"], why: "records a sign-in that could not begin: one line for each reason in ten minutes" },
   "/api/auth/oidc/callback": {

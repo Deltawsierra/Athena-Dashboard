@@ -35,7 +35,7 @@ import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
-import ReadingAge, { STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
+import ReadingAge, { RunningSince, STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
 import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
@@ -260,6 +260,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                   {clientName(test.clientId)} · engine run {runId} · {test.status} · started{" "}
                   {new Date(test.startedAt).toLocaleString()}
                 </p>
+                <RunningSince test={test} testId={`text-running-since-${test.id}`} />
                 {!both && stopReport}
               </div>
               {both ? (

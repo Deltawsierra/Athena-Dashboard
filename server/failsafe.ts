@@ -90,8 +90,11 @@ interface ControlPlaneResponse {
  * routes safety/service_token.py leaves out of SERVICE_ROUTES) -- so it
  * presents the failsafe service token, when one is configured, and waits on no
  * sign-in (call). Never set on anything the control plane does not stop on.
+ * `account`: a READ of the stop lane made as the service account alone,
+ * without the service token (asOwnAccount). Never set on a draft, a signature
+ * or a withdrawal.
  */
-type CallInit = { method?: string; headers?: Record<string, string>; body?: string; stop?: boolean };
+type CallInit = { method?: string; headers?: Record<string, string>; body?: string; stop?: boolean; account?: boolean };
 
 type Outgoing = {
   method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal;
@@ -161,10 +164,11 @@ function sendOnce(url: URL, init: Outgoing, lookup: LookupFunction, connectWithi
  * relaying a signature), which has already been sent by then. `commandReadMs`:
  * the whole of the read a signature relay makes to learn its command's action
  * (connect, headers and body together) when the action is not already known
- * here -- a relay never waits on that read longer (readActionWithin). Tests
- * shorten these.
+ * here -- a relay never waits on that read longer (readActionWithin).
+ * `accountReadMs`: the whole of a read made as the console's own account, its
+ * sign-in included (asOwnAccount). Tests shorten these.
  */
-export const failsafeTimeouts = { callMs: 15_000, bodyMs: 15_000, stopBodyMs: 2_000, commandReadMs: 250 };
+export const failsafeTimeouts = { callMs: 15_000, bodyMs: 15_000, stopBodyMs: 2_000, commandReadMs: 250, accountReadMs: 5_000 };
 
 /** The most of the control plane's error body we will quote back. */
 const MAX_ERROR_BODY = 500;
@@ -290,6 +294,8 @@ let cachedRefresh: string | null = null;
  */
 export const tokenRefresh = { maxEarlyMs: 60_000, unknownMs: 4 * 60_000, retryMs: 30_000, minMs: 1_000 };
 let tokenInFlight: Promise<string> | null = null;
+/** The last failed attempt to obtain a token, until one is obtained: when, and why. Read by asOwnAccount alone, never by a stop. */
+let tokenFailed: { at: number; why: string } | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 /** Bumped by _resetForTests: a token obtained for an earlier generation is not cached. */
 let generation = 0;
@@ -304,6 +310,7 @@ function freshToken(base: string): Promise<string> {
         if (mine === generation) {
           cachedAccess = tokens.access;
           cachedRefresh = tokens.refresh;
+          tokenFailed = null;
           scheduleRefresh(tokens.access);
         }
         return tokens.access;
@@ -311,6 +318,7 @@ function freshToken(base: string): Promise<string> {
       (cause: unknown) => {
         // The refresh token was refused (and the password after it): it is not tried again.
         if (mine === generation && refresh !== null && cachedRefresh === refresh) cachedRefresh = null;
+        if (mine === generation) tokenFailed = { at: Date.now(), why: cause instanceof Error ? cause.message : String(cause) };
         throw cause;
       },
     );
@@ -398,7 +406,7 @@ export function warmUp(): void {
     warmTimer.unref?.();
   }
   freshToken(base)
-    .then(() => listCommands())
+    .then(() => Promise.all([listCommands(), startsInFlight()]))
     .catch((cause) => {
       console.warn(`[failsafe] the control plane could not be reached at start-up (${cause instanceof Error ? cause.message : String(cause)}); ` +
         "the first call will try again");
@@ -783,7 +791,7 @@ async function call(path: string, init: CallInit = {}, retryAuth = true, signal?
   }
   // SAFETY: a stop with the service token waits on no sign-in and no refresh --
   // failing, throttled, locked or hung -- so none of them holds it back or drops it.
-  const presented = init.stop ? serviceToken() : null;
+  const presented = init.stop && !init.account ? serviceToken() : null;
   // A stop: exactly as before, and never the person's credential. Anything else
   // (a resume or release drafted, a signature on one, a stop withdrawn, the audit
   // trail): the signed-in person's own, and never the service account's (T6).
@@ -827,6 +835,51 @@ async function call(path: string, init: CallInit = {}, retryAuth = true, signal?
     return call(path, init, false, signal);
   }
   return response;
+}
+
+// ==== What the service token may not read ====
+//
+// The service token is stop-only on the control plane, and rightly so: it reads
+// the pauses, stand-downs and terminates in flight, and nothing else (athena-
+// backend failsafe/views.py command_detail, _Read). A resume, a release, or a
+// command that is over is answered 404, or left out of the list. Those are read
+// as the console's own account (ATHENA_FAILSAFE_USER), which read all of them
+// before there was a service token, and only once the token has been asked and
+// had nothing to show. The account's rights are the control plane's to judge.
+//
+// SAFETY: only reads are made this way, and no stop waits on one. The draft and
+// the signature of a stop, and the read of one in flight, are answered to the
+// service token, and end there. An account that cannot sign in, or whose
+// sign-in hangs, holds back the resumes and releases alone.
+
+/**
+ * Make `read` as the console's own account, within accountReadMs, sign-in
+ * included. A failure says that both ways were tried, which failed how, and
+ * what to do. The pages ask every few seconds, and the control plane throttles
+ * and locks a sign-in that keeps failing: one that failed is not tried again
+ * for these reads until tokenRefresh.retryMs later.
+ */
+async function asOwnAccount<T>(what: string, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), failsafeTimeouts.accountReadMs);
+  try {
+    if (cachedAccess === null && tokenInFlight === null && tokenFailed !== null && Date.now() - tokenFailed.at < tokenRefresh.retryMs) {
+      throw new FailsafeUnavailable(`${tokenFailed.why} (its sign-in is tried again every ${Math.ceil(tokenRefresh.retryMs / 1000)} seconds at most)`);
+    }
+    return await read(controller.signal);
+  } catch (cause) {
+    const why = controller.signal.aborted
+      ? `it was not signed in and answered within ${failsafeTimeouts.accountReadMs / 1000} seconds`
+      : cause instanceof Error ? cause.message : String(cause);
+    throw new FailsafeUnavailable(
+      `the failsafe service token shows this console the stops in flight only, and ${what} is not among them. ` +
+        `This console's own account, which reads the rest, could not read it: ${why}. ` +
+        `Check ${FAILSAFE_USER_ENV} and ${FAILSAFE_PASSWORD_ENV} on this console and that the control plane takes ` +
+        "that account's sign-in, then read it again. Stops do not need that account",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ==== The actions of the commands this dashboard has proxied ====
@@ -904,11 +957,22 @@ export interface ActionRead {
  * says why); the relay is never held longer. A read still going at `ms` is
  * not cut off: it goes on in the background (`later`), and whatever it
  * learns is remembered -- and its token, if it was obtaining one, cached.
+ *
+ * SAFETY: a command the service token does not show is read as the console's own
+ * account (getCommand), and a signature does not wait for that: it may still be
+ * a stop's (one superseded can be signed), so it goes as soon as the token's
+ * answer is in, and what the account's read learns comes `later`. Only a
+ * withdrawal (`kind` "cancel") waits for the account, within the same `ms`:
+ * without its action known, the withdrawal of a resume or a release would be
+ * taken for a stop's and could be refused.
  */
-export async function readActionWithin(uuid: string, ms: number = failsafeTimeouts.commandReadMs): Promise<ActionRead> {
+export async function readActionWithin(
+  uuid: string, ms: number = failsafeTimeouts.commandReadMs, kind: "relay" | "cancel" = "relay",
+): Promise<ActionRead> {
   const known = knownActions.get(uuid);
   if (known !== undefined) return { action: known, from: "memory" };
-  const read = getCommand(uuid).then(
+  const shown = commandDetail(uuid);
+  const read = getCommand(uuid, shown).then(
     (drafted) => drafted
       ? { action: drafted.command.action || null, ...(drafted.command.action ? {} : { unread: "the control plane's answer named no action" }) }
       : { action: null, unread: `the control plane has no command ${uuid}` },
@@ -916,9 +980,15 @@ export async function readActionWithin(uuid: string, ms: number = failsafeTimeou
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); });
+  const notShown: Promise<ActionRead> | null = kind === "relay" && serviceToken() !== null
+    ? shown.then(async (one): Promise<ActionRead> => one !== null ? { ...(await read), from: "read" } : {
+        action: null, from: "read", later: read,
+        unread: `the failsafe service token shows no stop in flight with the id ${uuid}`,
+      }, async (): Promise<ActionRead> => ({ ...(await read), from: "read" }))
+    : null;
   try {
-    const got = await Promise.race([read, late]);
-    if (got !== null) return { ...got, from: "read" };
+    const got = await Promise.race([notShown ?? read.then((one): ActionRead => ({ ...one, from: "read" })), late]);
+    if (got !== null) return got;
     return {
       action: null, from: "read", later: read,
       unread: `the control plane did not answer the read of command ${uuid} within ${ms} ms`,
@@ -1099,6 +1169,8 @@ export interface FailsafeStateView {
   awaitingSignatures: FailsafeCommand[];
   ready: FailsafeCommand[];
   recent: FailsafeCommand[];
+  /** Only when this was read with the service token, which shows stops alone: the resumes and releases in flight are a read of their own (startsInFlight). */
+  startsApart?: true;
   /**
    * Rows of `awaitingSignatures`, `ready` or `recent` the control plane served
    * that could not be read (rowsOf), by list; or "not a list". Only when one
@@ -1366,7 +1438,7 @@ type PageTaken = { more: boolean | null; next: NextPage };
  */
 async function followPages(
   path: string, params: URLSearchParams, what: string, firstMore: boolean | null, first: NextPage,
-  take: (payload: unknown, response: ControlPlaneResponse) => PageTaken,
+  take: (payload: unknown, response: ControlPlaneResponse) => PageTaken, account = false,
 ): Promise<{ more: boolean | null; pages?: PagesRead }> {
   if (first === null) return { more: firstMore }; // No next page given: exactly as before.
   const deadline = Date.now() + FAILSAFE_PAGES.totalMs;
@@ -1390,7 +1462,7 @@ async function followPages(
     try {
       params.set("cursor", next.cursor);
       // The stop lane's read, as the first page is: a page is never a stop's own call.
-      response = await call(`${path}?${params.toString()}`, { stop: true }, true, controller.signal);
+      response = await call(`${path}?${params.toString()}`, { stop: true, account }, true, controller.signal);
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
         return cut(`page ${read + 1} was answered ${response.status}`);
@@ -1650,6 +1722,7 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
     awaitingSignatures,
     ready,
     recent,
+    ...(serviceToken() !== null ? { startsApart: true as const } : {}),
     ...got.fields(),
     ...moreField(walk.more),
     ...(walk.pages ? { pages: walk.pages } : {}),
@@ -1658,13 +1731,21 @@ export async function state(engineId?: string): Promise<FailsafeStateView> {
   };
 }
 
-export async function listCommands(opts: { engineId?: string; status?: string } = {}): Promise<FailsafeCommandList> {
+/**
+ * The control plane's commands. With a service token these are the stops in
+ * flight and nothing else; `account` reads the list as the console's own
+ * account instead (startsInFlight), within `signal`.
+ */
+export async function listCommands(
+  opts: { engineId?: string; status?: string; account?: boolean } = {}, signal?: AbortSignal,
+): Promise<FailsafeCommandList> {
   const params = new URLSearchParams();
   if (opts.engineId) params.set("engine_id", opts.engineId);
   if (opts.status) params.set("status", opts.status);
   const query = params.toString() ? `?${params.toString()}` : "";
   // The stop lane's read (failsafe:commands, GET).
-  const response = await call(`/api/failsafe/commands/${query}`, { stop: true });
+  const account = opts.account === true;
+  const response = await call(`/api/failsafe/commands/${query}`, { stop: true, account }, true, signal);
   heardFrom(response);
   if (!response.ok) {
     throw new FailsafeUnavailable(
@@ -1693,13 +1774,42 @@ export async function listCommands(opts: { engineId?: string; status?: string } 
         more: morePastThePage(undefined, page.header(FAILSAFE_MORE_HEADER)),
         next: nextPageOf(page.header(FAILSAFE_NEXT_HEADER), undefined),
       };
-    });
+    }, account);
   return {
     commands,
     ...got.fields(),
     ...moreField(walk.more),
     ...(walk.pages ? { pages: walk.pages } : {}),
   };
+}
+
+/** The resumes and releases in flight, read apart from the stops (startsInFlight). */
+export interface FailsafeStarts {
+  /** When this server began to read them (ISO). */
+  readAt: string;
+  awaitingSignatures: FailsafeCommand[];
+  ready: FailsafeCommand[];
+  /** Only when the control plane did not give these lists whole, or gave a row that could not be read: one may be missing. */
+  partial?: true;
+}
+
+/**
+ * The resumes and releases awaiting a signature or waiting on the engine, read
+ * as the console's own account, for the second operator who signs one: with a
+ * service token the state holds the stops alone (`startsApart`). Null without a
+ * service token: the state has them. It is a read of its own, so that neither
+ * the state nor any stop waits on that account; each is learnt (remember).
+ */
+export async function startsInFlight(engineId?: string): Promise<FailsafeStarts | null> {
+  if (serviceToken() === null) return null;
+  const readAt = new Date().toISOString();
+  const [awaiting, ready] = await asOwnAccount("a resume or a release", (signal) => Promise.all([
+    listCommands({ engineId, status: "awaiting_signatures", account: true }, signal),
+    listCommands({ engineId, status: "ready", account: true }, signal),
+  ]));
+  const starts = (list: FailsafeCommandList) => list.commands.filter((one) => START_ACTIONS.has(one.action));
+  const partial = [awaiting, ready].some((list) => list.more !== undefined || list.unreadable !== undefined || list.tooLarge !== undefined);
+  return { readAt, awaitingSignatures: starts(awaiting), ready: starts(ready), ...(partial ? { partial: true as const } : {}) };
 }
 
 /**
@@ -1750,9 +1860,24 @@ export async function draftCommand(input: {
   };
 }
 
-export async function getCommand(uuid: string, signal?: AbortSignal): Promise<DraftedCommand | null> {
+/**
+ * A command by its uuid, with the bytes its signers sign; null when the control
+ * plane has none. A stop in flight is answered to the service token, and
+ * nothing more is asked. What the token is not shown -- a resume, a release, a
+ * command that is over -- is then read as the console's own account
+ * (asOwnAccount); without a service token the first read was the account's.
+ * `shown`: that first read, when it is under way already.
+ */
+export async function getCommand(uuid: string, shown = commandDetail(uuid)): Promise<DraftedCommand | null> {
+  const first = await shown;
+  if (first !== null || serviceToken() === null) return first;
+  return asOwnAccount("this command", (signal) => commandDetail(uuid, true, signal));
+}
+
+/** One read of a command; null when it was answered 404. `account`: as the console's own account, without the service token. */
+async function commandDetail(uuid: string, account = false, signal?: AbortSignal): Promise<DraftedCommand | null> {
   // The stop lane's read (failsafe:command-detail): the bytes a stop's signers sign.
-  const response = await call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/`, { stop: true }, true, signal);
+  const response = await call(`/api/failsafe/commands/${encodeURIComponent(uuid)}/`, { stop: true, account }, true, signal);
   if (response.status === 404) {
     void response.body?.cancel().catch(() => undefined);
     return null;
@@ -1862,6 +1987,7 @@ export function _resetForTests(): void {
   cachedAccess = null;
   cachedRefresh = null;
   tokenInFlight = null;
+  tokenFailed = null;
   generation += 1;
   if (refreshTimer !== null) clearTimeout(refreshTimer);
   refreshTimer = null;

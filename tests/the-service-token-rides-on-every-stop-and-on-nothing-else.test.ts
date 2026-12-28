@@ -42,6 +42,10 @@ import { sweepClientReads, urlsOf } from "./helpers/client-reads";
  *     every request that is not a stop goes as the signed-in person (the
  *     stand-in names the account each request was made as), with or without
  *     the service token.
+ *   - The one exception is a read, never a stop's own call: what the control
+ *     plane does not show the service token (a resume, a release, a command
+ *     that is over) is read as the service account, without the token, once
+ *     the token has been asked (readAsTheAccount).
  *   - The route walk sends each route in one form; the client reads them in
  *     many (a later page's cursor, a history's filter and offset, a useQueries
  *     entry, an infinite query's page). So every read the client makes, in
@@ -64,6 +68,18 @@ afterEach(async () => {
   plane = null;
   for (const name of ENV) delete process.env[name];
 });
+
+/**
+ * A read of what the service token is not shown, made as the service account: a
+ * command's detail the token was answered 404 for, or the list of commands
+ * awaiting signatures or ready (server/failsafe.ts startsInFlight).
+ */
+function readAsTheAccount(one: Seen, p: ControlPlaneStandIn): boolean {
+  if (one.method !== "GET" || one.serviceToken !== undefined || one.by !== "bearer" || one.account !== "svc-failsafe") return false;
+  if (one.path === "/api/failsafe/commands/") return /^\?(engine_id=[^&]*&)?status=(awaiting_signatures|ready)$/.test(one.query);
+  return /^\/api\/failsafe\/commands\/[^/]+\/$/.test(one.path) &&
+    p.seen.some((before) => before.n < one.n && before.path === one.path && before.method === "GET" && before.serviceToken !== undefined);
+}
 
 /** The dashboard, reaching `p` as its control plane, with `serviceToken` set in its environment (or not). */
 async function boot(p: ControlPlaneStandIn, serviceToken: string | null) {
@@ -298,16 +314,19 @@ describe("the service token rides on every stop the server relays, and on nothin
     const operator = p.seen.filter((one) => !one.path.startsWith("/api/token/"));
     const said = (one: Seen) => `${what(one, p.actionOf)} (${one.method} ${one.path})`;
     // Exactly the stops carry it: none is missing it, and nothing else carries it.
-    expect(operator.filter((one) => one.stop && one.serviceToken === undefined).map(said), "stops sent without the token").toEqual([]);
+    expect(operator.filter((one) => one.stop && one.serviceToken === undefined && !readAsTheAccount(one, p)).map(said), "stops sent without the token").toEqual([]);
     expect(operator.filter((one) => !one.stop && one.serviceToken !== undefined).map(said), "the token sent on what is not a stop").toEqual([]);
     // The configured token, and the control plane took it on every stop.
     expect(operator.filter((one) => one.serviceToken !== undefined && one.serviceToken !== TOKEN).map(said)).toEqual([]);
-    expect(operator.filter((one) => one.stop && one.by !== "service token").map(said)).toEqual([]);
+    expect(operator.filter((one) => one.stop && one.by !== "service token" && !readAsTheAccount(one, p)).map(said)).toEqual([]);
+    // Such a read was made, and none of a pause, stand-down or terminate in flight.
+    const apart = operator.filter((one) => readAsTheAccount(one, p));
+    expect(new Set(apart.map((one) => one.path === "/api/failsafe/commands/" ? "the list" : p.actionOf(one.path.split("/")[4])))).toEqual(new Set(["the list", "resume", "release"]));
     // T6: everything that is not a stop went as the signed-in admin, never as the service
-    // account, which did not even sign in: every stop carried the service token.
+    // account, which signed in for those reads alone: every stop carried the service token.
     expect(operator.filter((one) => !one.stop && (one.by !== "bearer" || one.account !== "admin")).map(said),
       "not a stop, and not sent as the signed-in person").toEqual([]);
-    expect(p.seen.filter((one) => one.account === "svc-failsafe" && !one.stop).map(said)).toEqual([]);
+    expect(p.seen.filter((one) => one.account === "svc-failsafe" && !one.stop && !one.path.startsWith("/api/token/")).map(said)).toEqual([]);
     // Every stop this server relays was among them, and so was every non-stop form of the same routes.
     const kinds = new Set(operator.map((one) => what(one, p.actionOf)));
     expect(STOPS_RELAYED.filter((kind) => !kinds.has(kind)), "stops the walk did not reach").toEqual([]);
@@ -327,7 +346,7 @@ describe("the service token rides on every stop the server relays, and on nothin
 
     vi.restoreAllMocks();
     console.log(`[route walk] ${walked.routes.length} routes (method and path) in Express's table, ${walked.answers.length} requests sent; ` +
-      `the control plane got ${operator.length}: ${operator.filter((one) => one.stop).length} stops, every one with the token, ` +
+      `the control plane got ${operator.length}: ${operator.filter((one) => one.stop).length} stops, every one with the token but ${apart.length} reads of what it is not shown, ` +
       `${operator.filter((one) => !one.stop).length} others, none with it; ${named.length} backend routes named in server/, every one reached.\n` +
       `  stops seen: ${[...new Set(operator.filter((one) => one.stop).map((one) => what(one, p.actionOf)))].join("; ")}`);
   }, 120_000);
@@ -484,6 +503,7 @@ const STOP_LANE_READS = new Map<string, string>([
   ["/api/failsafe/status", "the failsafe console's reachability check reads failsafe:state, the stop lane's read, before it reads the commands a second operator signs"],
   ["/api/failsafe/state", "failsafe:state, where a second operator finds the stop awaiting their signature: the stop lane's read, so no stop waits on a person's sign-in"],
   ["/api/failsafe/commands/x1", "failsafe:command-detail, the bytes a stop's signers sign: the stop lane's read"],
+  ["/api/failsafe/starts", "failsafe:commands as the service account: the resumes and releases in flight, which the service token is not shown"],
 ]);
 
 /**
@@ -541,7 +561,7 @@ describe("every read the client makes, in every form, goes as the signed-in pers
         if (one.stop) {
           stopReads.add(pathOf(url));
           if (!STOP_LANE_READS.has(pathOf(url))) wrong.push(`${said}: a read the control plane judges a stop`);
-          if (one.serviceToken !== TOKEN) wrong.push(`${said}: a stop without the service token`);
+          if (one.serviceToken !== TOKEN && !readAsTheAccount(one, p)) wrong.push(`${said}: a stop without the service token`);
         } else if (one.serviceToken !== undefined || one.by !== "bearer" || one.account !== "admin") {
           wrong.push(`${said}${one.serviceToken !== undefined ? ", with the service token" : ""}: not as the signed-in person alone`);
         }
