@@ -7,7 +7,7 @@ import type { JobRow } from "@/lib/replicas";
 import { programName } from "@/lib/replicaPrompt";
 import { dayWords, momentWords } from "@/lib/timeWords";
 import { OPEN_STATES } from "@shared/replicas";
-import { StopReplica, TD, TH, Word } from "./parts";
+import { StepNow, StopReplica, TD, TH, Word } from "./parts";
 
 export const blindWords = (blind: boolean | null): string => (blind === null ? "not known" : blind ? "Blind" : "Not blind");
 /** Who pressed for it here, or the name of the key the service was asked with; a build from before either is not known. */
@@ -63,6 +63,7 @@ export default function ReplicaList({ mayBuild }: { mayBuild: boolean }) {
                   </td>
                   <td className={TD}>
                     <Word>{row.state}</Word>
+                    <StepNow step={row.step} className="mt-1 block text-xs" />
                     {row.why && <span className="mt-1 block max-w-xs text-xs leading-relaxed text-muted-foreground">{row.why}</span>}
                   </td>
                   <td className={`${TD} hidden md:table-cell`}>{builtWords(row)}</td>
