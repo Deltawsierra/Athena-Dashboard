@@ -105,6 +105,7 @@ const TOOLS: NavItem[] = [
   { path: "/ai-chat", label: "AI Chat", icon: MessageSquare },
   { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true },
   { path: "/audit-logs", label: "Audit Logs", icon: FileText, admin: true },
+  { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true },
   { path: "/deletion", label: "Deletion", icon: Trash2, admin: true },
   { path: "/failsafe", label: "Failsafe", icon: ShieldAlert, admin: true },
 ];

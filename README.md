@@ -1384,6 +1384,21 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 `tests/a-row-the-backend-served-that-cannot-be-read-is-counted-never-dropped.test.ts` and
 `tests/a-row-that-cannot-be-read-is-said-on-every-authority-screen.test.tsx`.
 
+## Evidence beside the rules (`/rule-map`)
+
+For administrators, under Tools: for each part of a published rule, which records could be
+evidence for it, what each record leaves out, and what the customer does. Athena-Backend
+works it out and serves it (`server/rule-map.ts` reads it as the signed-in person); this app
+adds no score and never says that a rule is met. A part with no record says "Nothing of
+ours". Until a lawyer has read the map, the notice that says so stays at the top of the
+page, on every page of an export and in its file name.
+
+It is switched off as delivered: with no map on the backend the page says that and shows no
+rule. A map with one part that cannot be read is not shown at all, so the sentence about
+what a record leaves out is never dropped. An export (PDF or JSON) is the backend's own
+bytes, and the activity log says who took it, which map, and the state of each rule. No stop
+goes through these routes or waits on them.
+
 ## Retries and duplicates
 
 People press again when a button's answer never arrives: the connection

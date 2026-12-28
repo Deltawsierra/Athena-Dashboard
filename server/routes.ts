@@ -37,6 +37,7 @@ import { measuredRunsHandler } from "./assurance-records";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
+import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
@@ -8596,6 +8597,13 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // Which records could be evidence for a part of a published rule (server/rule-map.ts), for
+  // administrators: a draft no lawyer has read says so on every answer, and an installation
+  // with no map says that. An export is written to the activity log before it is handed over.
+  app.get("/api/assurance/rule-map", requireAdmin, ruleMapHandler(assuranceUnavailable));
+  app.get("/api/assurance/rule-map/export", requireAdmin, ruleMapExportHandler(assuranceUnavailable, (req, details) =>
+    storage.createActivityLog({ action: "exported", entityType: "rule_map", entityId: String(details.digest), details, ...actor(req) })));
 
   // The recorded chains that cite one observed effect, by the effect's own id
   // (server/citing-chains.ts): a GET, as the person, under the read deadline; a backend
