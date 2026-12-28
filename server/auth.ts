@@ -5,6 +5,7 @@ import { storage } from "./storage-unified";
 import type { ApiKey, User } from "@shared/schema";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
+import { callerIsKnown } from "./served-connections";
 import { patiently } from "./store-protocol";
 
 declare module "express-session" {
@@ -560,6 +561,7 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   }
   // A stop presented with an API key this process knows to be live: authorised from memory too (apiKeyStopHolder).
   if (authorisedByApiKey(req)) {
+    callerIsKnown(req, res);
     next();
     return;
   }
@@ -569,6 +571,8 @@ export const requireAuth: RequestHandler = (req, res, next) => {
         res.status(401).json({ message: "Authentication required" });
         return;
       }
+      // A session's was known before its body was read (app.ts); a key is known from here.
+      if (!req.session?.userId) callerIsKnown(req, res);
       next();
     })
     .catch(next);

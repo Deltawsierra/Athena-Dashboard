@@ -5,10 +5,12 @@ import { ZodError } from "zod";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { sessionUser } from "./auth";
 import { registerRoutes } from "./routes";
 import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
+import { callerIsKnown } from "./served-connections";
 import { forgetPerson } from "./person-credential";
 import { whyTheStoreFailed } from "./store-health";
 
@@ -105,6 +107,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
     }),
   );
+
+  // Before the body is read: a signed-in caller's connection keeps its place (served-connections.ts).
+  app.use((req, res, next) => {
+    if (sessionUser(req)) callerIsKnown(req, res);
+    next();
+  });
 
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false }));

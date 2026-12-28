@@ -140,6 +140,16 @@ seconds of there being room. Where the accounts cannot be read at all, nobody si
 in, and the answer names what still stops without the console: the `mythos-failsafe`
 CLI, and the engine's own key.
 
+A new caller always comes in. The server holds at most 4,096 connections, and fewer
+where the system lets it open fewer files, so that some are always left for the
+database, the engine and the control plane. When one more arrives, an earlier one is
+closed for it: first one that has asked nothing, then a request from nobody signed in,
+then a signed-in caller's read, the oldest of each first. A signed-in caller's request
+that may be a stop keeps its connection, from its first lines until its answer. The
+first lines of a request are waited for 10 seconds and all of it 30. The log says
+how many were closed, once a minute at most (`server/served-connections.ts`). Behind
+a reverse proxy the connections are the proxy's, so give the proxy limits of its own.
+
 ## Configuration
 
 | Variable                  | Default                        | Purpose |
