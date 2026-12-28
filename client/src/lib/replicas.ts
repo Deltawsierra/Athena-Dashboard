@@ -208,7 +208,7 @@ export function answersFrom(link: string | null): Answers {
 export const drawFrom = async (form: FormDocument, howMuch: string, more: { seed?: number; use_map?: boolean } = {}): Promise<Draw> =>
   (await apiRequest("POST", "/api/replicas/form/scramble", { form, how_much: howMuch, ...more })).json();
 
-const DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // pragma: allowlist secret
 const HOW: Record<string, string> = { S: "a little", L: "a lot", E: "everything" };
 
 /** How much and the seed that a number holds, and whether its draw used the map; null when it is none. */
