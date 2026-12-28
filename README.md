@@ -290,6 +290,7 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
 | `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads that one list. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
 | `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service, for the Replicas pages. Unset, or without the reading key, the pages say in one sentence that no service is set. |
+| `ATHENA_REPLICA_KEEPER_KEY` | unset | Optional: a `replica-keeper` key of the same service and tenant, for deleting saved tests. Without it nobody deletes one here; putting one aside goes without it. |
 | `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_STOP_KEY`, `ATHENA_REPLICA_REFEREE_KEY` | unset | One key of that service for each role: `replica-reader`, `replica-builder`, `replica-stopper` and `replica-referee`, all of one tenant. Without a key to stop with, a stop goes with the key that builds. Read once at start, never logged and never sent to a browser. |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
@@ -1571,14 +1572,32 @@ first, by the question form with its scramble second), `/replicas/<id>` is one r
   can cost are shown first, and a second press sends exactly that. Else fixed rules read them alone.
 - **Taking away and outside software.** `DELETE /api/replicas/<id>` deletes a copy; the record that
   it existed stays. `POST /api/replicas/outside` checks a permission, and no file is taken.
+- **Saved tests** (`/replicas/saved`, relay `server/saved-tests.ts`) keep what is built and tested, to
+  run it again and hold the results against each other. A run is a job that the two stops end. The
+  words, form and weakness of a test go to who may build alone; what a blind test holds back is not
+  shown, and the digest of the referee's papers does not leave this server.
+- **A company.** `/replicas/companies` builds three connected systems of one invented company and
+  draws who may talk to whom. Everybody reads that the referee's walk through one was done; the way,
+  each proof and the smallest change that ends it come by `POST /api/replicas/companies/<id>/key`,
+  to an administrator, with a reason. The page holds them in memory alone.
+- **A day on a copy** runs the same attacks with and without people at work and with and without a
+  defender. A company, a walk and a day end by the two stops above. A blind copy's counts are taken
+  out here even if the service sent them.
+- **Papers** are passed on byte for byte, and only with the digest the service gives with them.
+- **Yardsticks**, where the service gives results, go to an administrator; nobody else sees that
+  there are any.
 - **An older service** without these routes is named as one (501); the form goes on working.
 - **The form** is kept in the browser, by account. A number brings a target back when the same
   starting form is at hand: the form it was drawn from is kept beside it in that browser.
 
 Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`,
 `tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`,
-`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx` and
-`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`.
+`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx`,
+`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`,
+`tests/a-company-s-way-and-a-blind-day-s-counts-are-the-referee-s.test.ts`,
+`tests/a-day-on-a-replica-can-be-stopped-while-the-service-hangs-and-the-way-is-shown-to-the-referee-alone.test.tsx`,
+`tests/a-saved-test-says-first-that-its-copy-changed-and-never-guesses-an-outcome.test.tsx` and
+`tests/a-saved-test-s-words-go-to-who-may-build-and-a-keeper-s-key-alone-deletes-it.test.ts`.
 
 ### What a deployment's runs measured
 
