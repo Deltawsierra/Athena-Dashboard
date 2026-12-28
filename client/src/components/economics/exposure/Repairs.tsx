@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { at as inside, list, obj, text, type Doc } from "@/lib/economics";
-import { dayInWords, grouped, percent, type At } from "@/lib/exposure";
+import { dayInWords, grouped, joined, percent, type At } from "@/lib/exposure";
 import { Chip } from "@/components/authority/parts";
 import { OnDemand } from "@/components/authority/history";
 import { FIELD, Labelled, NOTE, WARN, counted, useForms } from "@/components/records/parts";
@@ -29,8 +29,6 @@ const SMALL = "block text-[12px] font-normal text-muted-foreground";
 
 /** "1 year", "3 years"; the number is the question's own. */
 const yearsOf = (answer: Doc) => { const said = inside(answer, "question", "years"); return typeof said === "number" ? counted(said, "year") : "an unknown number of years"; };
-/** "A, B and C" */
-const joined = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 /** The options of an answer by their titles; a set's name is its keys, joined by "+". */
 function namesOf(answer: Doc) {
   const titles = new Map(rowsOf(answer.options).map((one) => [text(one.key), text(one.title)]));

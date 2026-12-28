@@ -202,8 +202,8 @@ describe("the assurance records share nothing with a stop", () => {
   const code = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
   it("no file a stop goes through imports them, and they hold no timer, no poll and no retry", () => {
-    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated/);
-    for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
+    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated|economics-answers/);
+    for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
     const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/recordWrite.tsx",
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/records")).map((file) => `components/records/${file}`),
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/economics/exposure")).map((file) => `components/economics/exposure/${file}`)];

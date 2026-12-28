@@ -43,6 +43,7 @@ import { gatewayHandler, gatewayWatchHandler } from "./gateway";
 import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
 import type { StopList } from "@shared/stop-list";
 import { registerEconomicsRoutes } from "./economics";
+import * as answers from "./economics-answers";
 import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -8466,6 +8467,24 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/economics/dates-ahead", stated.datesAheadHandler);
   app.post("/api/assurance/deployments/:uuid/economics/repairs", stated.writeRepairsHandler);
   app.post("/api/assurance/deployments/:uuid/economics/repairs/:list/best", stated.bestRepairsHandler);
+  // What Athena-Backend works out when it is asked (server/economics-answers.ts). A POST to changes or
+  // paths is the same read with more time, at a person's press.
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/changes", answers.changesHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/changes", answers.changesLongerHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/changes/page", answers.changesPageHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/paths", answers.pathsHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/paths", answers.pathsLongerHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/measure-next", answers.measureNextHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/concerns", answers.concernsHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/company", answers.companyHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/company", answers.writeCompanyHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/company/:total/confirm", answers.confirmCompanyHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/learning", answers.learningHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/learning", answers.writeLearningHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/together", answers.togetherHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/together", answers.writeTogetherHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/reports/:name", answers.reportHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/reports/:name/page", answers.reportPageHandler);
   // Losses of others and the reading desk are the installation's: their acts take an administrator, here and there.
   app.get("/api/assurance/economics/incidents", stated.incidentsHandler);
   app.get("/api/assurance/economics/incidents/use", stated.incidentUseHandler);

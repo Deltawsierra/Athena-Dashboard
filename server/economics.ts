@@ -256,6 +256,10 @@ async function refusal(what: string, upstream: globalThis.Response): Promise<Ans
     if (status === 503 && /"code":\s*"economics_capacity"/.test(words)) {
       return { status: 503, error: `Athena-Backend is working out other questions and did not begin ${what}: ask again in half a minute`, code: "economics_capacity", upstream_status: status };
     }
+    // The question itself is too large for the time the backend gives one: no fault, and asking again changes nothing.
+    if (status === 503 && /"code":\s*"time_over_budget"/.test(words)) {
+      return { status: 503, error: `Athena-Backend stopped working out ${what}: it takes longer than it allows for one question`, code: "time_over_budget", upstream_status: status };
+    }
     return {
       status: status === 503 ? 503 : 502,
       error: `Athena-Backend could not serve ${what} (a server error); the cause is in this server's log`,
@@ -346,8 +350,12 @@ function gone(res: Response): boolean {
   return res.headersSent || res.writableEnded || res.destroyed;
 }
 
-/** A question that needs a body: Athena-Backend works it out, answers it and records nothing. It has its own time, as no read deadline is laid on it. */
-export interface Asked { body: object; withinMs: number }
+/**
+ * How a read is asked where a plain one does not do. With a body it is a question: Athena-Backend
+ * works it out, answers it and records nothing. `withinMs`: how long its answer may take to begin;
+ * a GET of the browser's is under its read deadline all the same.
+ */
+export interface Asked { body?: object; withinMs: number; accept?: string }
 
 /**
  * The backend's answer to `path`, or null when the browser has been answered: an
@@ -356,8 +364,9 @@ export interface Asked { body: object; withinMs: number }
  */
 async function backendRead(path: string, what: string, res: Response, asked?: Asked): Promise<globalThis.Response | null> {
   try {
-    const upstream = await call(path, asked === undefined ? { method: "GET", headers: { Accept: "application/json" } }
-      : { method: "POST", headers: { Accept: "application/json" }, body: JSON.stringify(asked.body), timeoutMs: asked.withinMs });
+    const headers = { Accept: asked?.accept ?? "application/json" };
+    const upstream = await call(path, asked?.body === undefined ? { method: "GET", headers, ...(asked === undefined ? {} : { timeoutMs: asked.withinMs }) }
+      : { method: "POST", headers, body: JSON.stringify(asked.body), timeoutMs: asked.withinMs });
     if (gone(res)) {
       void upstream.body?.cancel().catch(() => undefined);
       return null;
@@ -379,23 +388,27 @@ async function backendRead(path: string, what: string, res: Response, asked?: As
   }
 }
 
+/** Whether the backend answered with 200 and a body; otherwise the browser is answered why. */
+async function answered(upstream: globalThis.Response, what: string, res: Response): Promise<boolean> {
+  if (upstream.status === 200 && upstream.body !== null) return true;
+  const answer = await refusal(what, upstream);
+  if (gone(res)) return false;
+  const { status, ...rest } = answer;
+  res.status(status).json(rest);
+  return false;
+}
+
 /**
  * Whether the backend answered the document: 200 with a JSON media type. Otherwise
  * the browser is answered why (its refusal quoted, or a fixed sentence) and the
  * backend's body is cancelled: none of its bytes is sent on.
  */
 async function answeredJson(upstream: globalThis.Response, what: string, res: Response): Promise<boolean> {
-  if (upstream.status !== 200 || upstream.body === null) {
-    const answer = await refusal(what, upstream);
-    if (gone(res)) return false;
-    const { status, ...rest } = answer;
-    res.status(status).json(rest);
-    return false;
-  }
+  if (!(await answered(upstream, what, res))) return false;
   if (!isJsonMediaType(upstream.headers.get("content-type"))) {
     // A 200 that is not JSON is not a document these views read: none of its bytes
     // is sent on, so it can never run as a page on this server's origin.
-    void upstream.body.cancel().catch(() => undefined);
+    void upstream.body?.cancel().catch(() => undefined);
     console.warn(`[backend document] Athena-Backend answered ${what} with ${upstream.headers.get("content-type") ?? "no content type"}: refused`);
     res.status(502).json({ error: `Athena-Backend did not answer ${what} as JSON: refused`, code: "backend_not_json" });
     return false;
@@ -432,6 +445,25 @@ export async function relay(req: Request, res: Response, what: string, plan: () 
   stream.pipe(res);
 }
 
+/** The whole of an answer's bytes, or null when the browser has been answered why there is none. */
+async function heldWhole(upstream: globalThis.Response, what: string, res: Response): Promise<Buffer | null> {
+  let bytes: Buffer | null;
+  try {
+    bytes = await heldBytes(upstream, WHOLE_MAX_BYTES);
+  } catch (cause) {
+    if (gone(res)) return null; // the deadline has answered, or the browser went away
+    console.warn(`[backend document] the read of ${what} broke off: ${cause instanceof Error ? cause.message : String(cause)}`);
+    res.status(502).json({ error: `Athena-Backend's answer of ${what} broke off: none of it is shown`, code: "backend_error" });
+    return null;
+  }
+  if (gone(res)) return null;
+  if (bytes === null) {
+    res.status(502).json({ error: `Athena-Backend's answer of ${what} is larger than ${WHOLE_MAX_BYTES} bytes: none of it is shown`, code: "answer_too_large" });
+    return null;
+  }
+  return bytes;
+}
+
 /**
  * The same read, held until the whole answer is in and then sent as it came. A page reads
  * one of these whole or not at all: streamed, an answer the backend stalled or broke off was
@@ -444,24 +476,40 @@ export async function relayWhole(req: Request, res: Response, what: string, plan
   if (planned === null) return;
   const upstream = await backendRead(planned.path, what, res, planned.asked);
   if (upstream === null || !(await answeredJson(upstream, what, res))) return;
-  let bytes: Buffer | null;
-  try {
-    bytes = await heldBytes(upstream, WHOLE_MAX_BYTES);
-  } catch (cause) {
-    if (gone(res)) return; // the deadline has answered, or the browser went away
-    console.warn(`[backend document] the read of ${what} broke off: ${cause instanceof Error ? cause.message : String(cause)}`);
-    res.status(502).json({ error: `Athena-Backend's answer of ${what} broke off: none of it is shown`, code: "backend_error" });
-    return;
-  }
-  if (gone(res)) return;
-  if (bytes === null) {
-    res.status(502).json({ error: `Athena-Backend's answer of ${what} is larger than ${WHOLE_MAX_BYTES} bytes: none of it is shown`, code: "answer_too_large" });
-    return;
-  }
+  const bytes = await heldWhole(upstream, what, res);
+  if (bytes === null) return;
   res.status(200);
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Content-Disposition", "inline");
   res.end(bytes);
+}
+
+/** What a page of the backend's may do on this server's origin: show its own words and styles, and nothing else. */
+const PAGE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox";
+
+/**
+ * A page to print that the backend made, whole or not at all: shown in a tab of its own, or saved
+ * where `file` names one. It is passed on only as `text/html`, under a policy of this server's that
+ * lets no script run, no form be sent and nothing be loaded, whatever the page holds.
+ */
+export async function relayPage(req: Request, res: Response, what: string, plan: () => { path: string; withinMs: number; file: string | null }): Promise<void> {
+  guarded(res);
+  if (unconfigured(res)) return;
+  const planned = readRequest(res, plan);
+  if (planned === null) return;
+  const upstream = await backendRead(planned.path, what, res, { withinMs: planned.withinMs, accept: "text/html" });
+  if (upstream === null || !(await answered(upstream, what, res))) return;
+  if (!/^text\/html\s*(?:;|$)/i.test(upstream.headers.get("content-type") ?? "")) {
+    void upstream.body?.cancel().catch(() => undefined);
+    res.status(502).json({ error: `Athena-Backend did not answer ${what} as a page: refused`, code: "backend_not_a_page" });
+    return;
+  }
+  const bytes = await heldWhole(upstream, what, res);
+  if (bytes === null) return;
+  res.status(200).set({
+    "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PAGE_POLICY, "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+    "Content-Disposition": planned.file === null ? "inline" : `attachment; filename="${planned.file}"`,
+  }).end(bytes);
 }
 
 /** The backend's bytes, held until the whole answer is in: or null past `most` (the read cancelled). */

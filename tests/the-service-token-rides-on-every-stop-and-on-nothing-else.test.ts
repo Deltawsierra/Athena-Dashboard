@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -232,6 +232,13 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
       option: { title: "x", implementation_cost: { unit: "money", currency: "USD", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" }, recurring_cost: { unit: "money", currency: "USD", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" }, time_to_implement_days: 1, control_effect: { frequency_reduction: { unit: "ratio", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" } } },
     }] } }],
     "POST /api/assurance/deployments/:uuid/economics/repairs/:list/best": [{ body: { budget: { amount: "1", currency: "USD" }, years: 1, seed: 7 } }],
+    "POST /api/assurance/deployments/:uuid/economics/measure-next": [{ body: { seed: 7, policy: "quick_10k" } }],
+    "POST /api/assurance/deployments/:uuid/economics/company": [{ body: { scenarios: [deployment], why: "x", currency: "USD", seed: 7, policy: "standard_100k" } }],
+    "POST /api/assurance/deployments/:uuid/economics/company/:total/confirm": [{ params: { total: deployment }, body: {} }],
+    "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/learning": [{ body: { figure: "x", choice: "left", because: "x", digest: `sha256:${"a".repeat(64)}` } }],
+    "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/together": [{ body: { links: [{ figures: ["a", "b"], how: "clearly", because: "x" }] } }],
+    "GET /api/assurance/deployments/:uuid/economics/reports/:name": [{ params: { name: "board" } }],
+    "GET /api/assurance/deployments/:uuid/economics/reports/:name/page": [{ params: { name: "board" } }],
     "POST /api/assurance/economics/incidents/reports/:report/accept": [{ params: { report: deployment }, body: { why: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/licence-reviews": [{ body: { state: "reviewed_forbidden", words: "x", extract_limit: 0, reason: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/switch": [{ body: { on: false, reason: "x" } }],

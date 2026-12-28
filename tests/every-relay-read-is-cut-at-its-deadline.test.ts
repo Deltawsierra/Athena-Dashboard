@@ -133,8 +133,9 @@ describe("every relay read has one total deadline", () => {
         req.on("error", (cause) => done({ path, status: null, body: cause.message }));
         req.end();
       });
-      // An export names what it is asked for, or nothing is asked of the backend.
-      const answers = await Promise.all(paths.map((path) => read(path.endsWith("/rule-map/export") ? `${path}?output=pdf` : path)));
+      // An export and a ready-made report name what they are asked for, or nothing is asked of the backend.
+      const asked = (path: string) => (path.endsWith("/rule-map/export") ? `${path}?output=pdf` : path.replace(/(\/economics\/reports\/)[^/]+/, "$1insurer"));
+      const answers = await Promise.all(paths.map((path) => read(asked(path))));
       const expected = JSON.stringify({ error: "Athena-Backend did not answer this assurance read in time", code: "backend_timeout" });
       const wrong = answers.filter(({ status, body }) => status !== 504 || body !== expected).map(({ path, status, body }) => `${path}: ${status} ${body.slice(0, 160)}`);
       expect(wrong).toEqual([]);
