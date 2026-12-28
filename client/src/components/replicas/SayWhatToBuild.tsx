@@ -15,8 +15,10 @@ import { ApiError } from "@/lib/queryClient";
 import type { FormDocument, Job, QuestionForm } from "@/lib/replicas";
 import { formOf, leftOver, openIn, planOf, readAgain, readWords, sayYes, talkOf, touched, unsettled, type Plan, type Talk } from "@/lib/replicaPrompt";
 import AiSeat from "./AiSeat";
-import { Panel, replicasChanged } from "./parts";
+import { Panel, isOlder, replicasChanged } from "./parts";
 import PlanView from "./PlanView";
+import { rememberBuild, type Build } from "./saved/model";
+import { SaveTest } from "./saved/SaveTest";
 import { useLatest } from "./useLatest";
 import WhatWasUnderstood from "./WhatWasUnderstood";
 
@@ -30,7 +32,6 @@ const MOST = 4000;
 
 /** A refusal of the service without its first word, which the sentence around it says already. */
 export const refusalWords = (cause: unknown): string => errorMessage(cause).replace(/^refused: /, "");
-const isOlder = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 501;
 
 export interface Planned { plan?: Plan; refusal?: unknown; open: number | null; round: number }
 
@@ -90,13 +91,15 @@ export default function SayWhatToBuild({ onForm }: { onForm: () => void }) {
       }
     },
     onSuccess: (got, shown) => {
-      if ("job" in got) { replicasChanged(); return go(`/replicas/${got.job.id}`); }
+      if ("job" in got) { rememberBuild(got.job.id, keptOf(shown)); replicasChanged(); return go(`/replicas/${got.job.id}`); }
       put({ plan: got.now, open: planned?.open ?? null, round });
       setChangedFrom(shown.digest);
       window.setTimeout(() => planHead.current?.focus(), 0);
     },
   });
 
+  /** What a saved test keeps of a plan: enough to make the same copy again. */
+  const keptOf = (plan: Plan): Build => ({ form: plan.form, seed: plan.seed, weakness: plan.weakness?.id ?? null, blind: false, words: (talk?.said ?? []).join("\n").slice(0, MOST) });
   const change = (next: (talk: Talk) => Talk) => { setTalk((old) => old && next(old)); setChangedFrom(null); build.reset(); };
   const startAgain = () => {
     setText(talk?.said[0] ?? "");
@@ -162,6 +165,7 @@ export default function SayWhatToBuild({ onForm }: { onForm: () => void }) {
           <AiSeat key={JSON.stringify(talk.asked)} asked={talk.asked} onReading={(reading) => { change((old) => readAgain(old, reading)); setDraw((on) => on || reading.draw); }} />
           <PlanView planned={planned} current={current} waitsFor={asks.length} questions={questions.data} before={planBefore}
             heading={planHead} changed={changedFrom !== null} building={build.isPending} error={build.isError ? build.error : null} onYes={(plan) => { setChangedFrom(null); build.mutate(plan); }} />
+          {current && planned?.plan && <SaveTest build={keptOf(planned.plan)} />}
         </>
       )}
     </div>

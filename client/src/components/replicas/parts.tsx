@@ -8,7 +8,7 @@ import { Check, Copy, OctagonX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/loaded";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import { TRANSFER_SENTENCES } from "@shared/replicas";
 
@@ -36,6 +36,11 @@ export function Word({ children, testId }: { children: string; testId?: string }
       {children}
     </span>
   );
+}
+
+/** What a running job does now, in the service's own words. Nothing where it does not say. */
+export function StepNow({ step, className }: { step?: string | null; className?: string }) {
+  return step ? <span className={cn("text-sm text-foreground", className)} data-testid="step-now">Now: {step}</span> : null;
 }
 
 /** What a result on a replica means: on every page that shows one. */
@@ -104,6 +109,11 @@ export function Copied({ value, what, testId }: { value: string; what: string; t
     </span>
   );
 }
+
+/** The sentence of a service that has no such route, or that the read of `what` did not come. */
+export const isOlder = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 501;
+export const notReadWords = (cause: unknown, what: string): string =>
+  isOlder(cause) ? "The replica service of this console is an older version that does not offer this." : `Could not read ${what}: ${errorMessage(cause)}`;
 
 /** A table heading and a plain cell, as the console's tables have them. */
 export const TH = "px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground";
