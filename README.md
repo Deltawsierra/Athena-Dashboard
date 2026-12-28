@@ -1812,6 +1812,36 @@ not be read is said to be that. Tests:
 `tests/a-shorter-end-says-it-reaches-older-records-and-a-confirmation-that-leads-back-stands-first.test.tsx` and
 `tests/the-engine-s-lists-are-asked-with-this-console-s-key-and-hold-no-stop.test.ts`.
 
+### Incidents in our own products
+
+`/authority/own?deployment=<uuid>` draws the incidents in our own products as Athena-Backend keeps them
+(`.../deployments/<uuid>/own-incidents`). An incident there is no finding about the customer's systems. Eight
+stages are each said by themselves, and one that nobody has said reads not known. What was expected to report
+stands with what did not. Opened on demand, five steps lead to who was behind it: an address, an account, a
+tool, a group and a person, each on evidence of its own. The name of a person is drawn only under the yes of
+somebody other than whoever recorded it, while that yes stands.
+
+`/authority/connections` shows the ways into a deployment that people listed and which were looked at.
+`/authority/unanswered` shows, for each route, whether a request goes on or waits when Athena-Backend's gateway
+gets no answer, beside the delay the gateway adds as it was measured. A route with a stop on it is not among
+them. Each write is sent once, as the person, and Athena-Backend decides who may.
+
+### Alerts
+
+`/alerts` is the engine's table of what an alert may do by itself (`GET /api/alert-policy` on the engine). It
+says first whether a text match can refuse somebody today. An administrator changes a row under their own name.
+A change past the row as it comes, and leaving the table, wait for a second person with another key. This
+console holds one key, so what was asked for here is agreed to elsewhere.
+
+`/alerts/finding` and `/alerts/repair` hand in a person's records, or two logs, and draw the engine's answer:
+how far a finding went and what each option could break, or whether a repair kept the attack out. This console
+does none of the options and keeps nothing of what was handed in. `/alerts/logs` lists what came in of a log
+that was sent in parts.
+
+No Stop is on these pages, none polls, and each read has a time of its own. Tests:
+`tests/a-person-s-name-is-shown-only-under-a-second-yes-and-a-text-match-is-said-to-refuse-or-not.test.tsx` and
+`tests/own-incidents-and-alerts-go-to-their-service-as-the-person-and-hold-no-stop.test.ts`.
+
 ### Stop exercises
 
 `/authority/exercises` lists the records of stop exercises that the engine behind the action gate

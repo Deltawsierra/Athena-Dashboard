@@ -50,9 +50,10 @@ import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { reapprovalsHandler, stopExerciseHandler, stopExercisesHandler } from "./action-gate";
+import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
-import { aiRoutesHandler, assistantReachHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, protectionOwnerHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { registerReplicaRoutes } from "./replicas";
@@ -3534,6 +3535,8 @@ export const ENGINE_RELAY_READS = [
   "/api/engine/ai-routes",
   "/api/engine/exposed-persons",
   "/api/engine/assistant-reach",
+  "/api/engine/alert-policy",
+  "/api/engine/log-batches",
   "/api/scans/:testId",
   "/api/tests/:testId/decisions",
   "/api/compliance/:clientId",
@@ -6840,6 +6843,15 @@ export function registerRoutes(app: Express): void {
   const peoplesLists = requireAdminOrOperator(PEOPLE_READ_REFUSED, "role_reads_no_people");
   app.get("/api/engine/kept", keptHandler);
   app.get("/api/engine/ai-routes", aiRoutesHandler);
+  // What an alert may do by itself, and what came in of a log; and two questions about records a person hands in.
+  app.get("/api/engine/alert-policy", alertPolicyHandler);
+  app.get("/api/engine/log-batches", logBatchesHandler);
+  app.post("/api/engine/alert-policy", requireAdmin, changePolicyHandler);
+  app.post("/api/engine/alert-policy/take", requireAdmin, takePolicyHandler);
+  app.post("/api/engine/alert-policy/leave", requireAdmin, leavePolicyHandler);
+  app.post("/api/engine/alert-policy/waiting/:change", requireAdmin, agreePolicyHandler);
+  app.post("/api/engine/ask/finding", askFindingHandler);
+  app.post("/api/engine/ask/repair", askRepairHandler);
   app.get("/api/engine/value-sources", peoplesLists, valueSourcesHandler);
   app.get("/api/engine/exposed-persons", peoplesLists, exposedPersonsHandler);
   app.get("/api/engine/assistant-reach", peoplesLists, assistantReachHandler);
@@ -8925,6 +8937,18 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/recoveries", writeWordHandler);
   app.post("/api/assurance/deployments/:uuid/recoveries/:finding/acts", writeRecoveryActHandler);
   app.post("/api/assurance/deployments/:uuid/result-parts/owners", writeRetestOwnerHandler);
+
+  // Incidents in our own products, who was behind one, the connections into a deployment, and what the gateway
+  // does with each route when it gets no answer (server/own-incidents.ts): read and written as the person.
+  app.get("/api/assurance/gateway/routes", ownIncidents.gatewayRoutesHandler);
+  app.post("/api/assurance/gateway/routes", ownIncidents.chooseRouteHandler);
+  app.get("/api/assurance/deployments/:uuid/own-incidents", ownIncidents.ownIncidentsHandler);
+  app.get("/api/assurance/deployments/:uuid/own-incidents/:incident/text", ownIncidents.ownIncidentTextHandler);
+  app.post("/api/assurance/deployments/:uuid/own-incidents", ownIncidents.writeOwnIncidentHandler);
+  app.get("/api/assurance/deployments/:uuid/attributions", ownIncidents.attributionsHandler);
+  app.post("/api/assurance/deployments/:uuid/attributions", ownIncidents.writeAttributionHandler);
+  app.post("/api/assurance/deployments/:uuid/attributions/yes", ownIncidents.sayYesHandler);
+  app.get("/api/assurance/deployments/:uuid/connections", ownIncidents.connectionsHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

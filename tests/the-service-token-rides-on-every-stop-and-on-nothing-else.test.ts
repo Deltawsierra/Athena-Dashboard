@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/repairs.ts", "server/recoveries.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -256,6 +256,8 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "POST /api/assurance/deployments/:uuid/repair-plans": [{ body: { finding: deployment, supersedes: null, why: null, changes: [{ what: "x", how: "x" }], repairs_by: "user:1", answers_by: "user:2", before: [], access: [], attack: "x", ordinary_work: ["x"], way_back: "x" } }],
     "POST /api/assurance/deployments/:uuid/repair-plans/:plan/acts": [{ params: { plan: deployment }, body: { act: "approve", plan: `sha256:${"a".repeat(64)}`, said: null } }],
     "GET /api/assurance/deployments/:uuid/recoveries/:finding/text": [{ params: { finding: deployment } }],
+    "GET /api/assurance/deployments/:uuid/own-incidents/:incident/text": [{ params: { incident: deployment } }],
+    "POST /api/assurance/deployments/:uuid/attributions/yes": [{ body: { subject: { kind: "own_incident", ref: deployment }, to: "name_a_person", why: "x", until: "2027-01-01T00:00:00Z" } }],
     "POST /api/assurance/deployments/:uuid/recoveries": [{ body: { finding: deployment, part: "service", says: "not_back", why: "x", supersedes: null, document: null, rests_on: null, owner: null } }],
     "POST /api/assurance/deployments/:uuid/recoveries/:finding/acts": [{ params: { finding: deployment }, body: { act: "step_done", subject: "x", said: null } }],
     "POST /api/assurance/deployments/:uuid/result-parts/owners": [{ body: { owed: "result", ref: deployment, owner: "user:1", due_on: "2099-01-01", why: null } }],

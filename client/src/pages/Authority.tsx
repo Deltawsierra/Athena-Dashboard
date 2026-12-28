@@ -40,6 +40,10 @@
  *   /authority/back        Back to service: whether service may be called back after an incident and
  *                          what is missing, its eight gates, and the order of the work;
  *                          ?finding=<uuid> is one incident's. Under it, the retests that are owed.
+ *   /authority/own         Our own incidents: what happened in a product of ours, eight stages each said
+ *                          by itself, what did not report, and who was behind it.
+ *   /authority/connections Connections: the ways into the deployment that people listed, and which were
+ *                          looked at.
  *   /authority/looked      What was looked at: each running copy, and which of its network, host,
  *                          identity and application were looked at, or not and why.
  *   /authority/exercises   Stop exercises: the records the engine behind the action gate keeps of
@@ -50,6 +54,8 @@
  *   /authority/gateway     Gateway: whether Athena-Backend's gateway refuses requests or only
  *                          watches, who turned that on, and the press that turns it off. It
  *                          needs no deployment.
+ *   /authority/unanswered  Without an answer: what each route does when the gateway gets none, and the
+ *                          delay it adds. It needs no deployment.
  *
  * The deployment is chosen from the deployments Athena-Backend lists for you
  * (?deployment=<uuid>). Every read goes there as you, through this console's
@@ -88,6 +94,9 @@ import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watch
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
 import BackToServiceScreen from "@/components/authority/BackToService";
+import OwnIncidentsScreen from "@/components/own/OwnIncidents";
+import ConnectionsScreen from "@/components/own/Connections";
+import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import StopExercisesScreen from "@/components/authority/StopExercises";
 import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, reapprovalsSample, repairPlansSample, stageCoverageSample, stopExercisesSample, watchedSample } from "@/sample";
@@ -104,6 +113,8 @@ export const SCREENS = [
   { key: "release", label: "Release gate" },
   { key: "recovery", label: "Recovery records" },
   { key: "back", label: "Back to service" },
+  { key: "own", label: "Our own incidents" },
+  { key: "connections", label: "Connections" },
   { key: "reach", label: "Reach map" },
   { key: "runs", label: "Measured runs" },
   { key: "criteria", label: "Acceptance criteria" },
@@ -116,6 +127,7 @@ export const SCREENS = [
   { key: "exercises", label: "Stop exercises" },
   { key: "reapprovals", label: "Re-approvals" },
   { key: "gateway", label: "Gateway" },
+  { key: "unanswered", label: "Without an answer" },
   { key: "records", label: "Records to act on" },
 ] as const;
 
@@ -239,6 +251,10 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <RepairPlansScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
     case "back":
       return <BackToServiceScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
+    case "own":
+      return <OwnIncidentsScreen key={deployment} deployment={deployment} />;
+    case "connections":
+      return <ConnectionsScreen key={deployment} deployment={deployment} />;
     case "looked":
       return <StageCoverageScreen key={deployment} deployment={deployment} />;
     case "watched":
@@ -320,9 +336,26 @@ function GatewayPage() {
   );
 }
 
+/** What each route does when the gateway gets no answer: with no deployment, and apart from the press that turns blocking off. */
+function UnansweredPage() {
+  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
+  return (
+    <div className="space-y-6 p-6" data-authority-screen="unanswered">
+      <PageHeader
+        title="Without an answer"
+        icon={<Waypoints className="h-8 w-8" />}
+        description="For each route, whether a request goes on or waits when Athena-Backend's gateway gets no answer, who chose it, and the delay the gateway adds."
+        actions={<ScreenTabs current="unanswered" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
+      />
+      <WithoutAnAnswerScreen />
+    </div>
+  );
+}
+
 export default function Authority({ params }: { params?: { screen?: string } }) {
   const screen = screenOf(params?.screen);
   if (screen === "gateway") return <GatewayPage />;
+  if (screen === "unanswered") return <UnansweredPage />;
   // Pages of their own: the others all read Athena-Backend, and these ask nothing of it.
   if (screen === "exercises") return <ExercisesPage />;
   return screen === "reapprovals" ? <ReapprovalsPage /> : <BackendScreens screen={screen} />;
