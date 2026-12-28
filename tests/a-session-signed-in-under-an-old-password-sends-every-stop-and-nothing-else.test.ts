@@ -180,7 +180,7 @@ async function walk(app: Express, admin: ReturnType<typeof request.agent>, p: Co
 /** The stops this server takes, by what the walk sent (the code's own: server/auth.ts isStopForPasswordGuard and the handlers it defers to). */
 function isStop(a: Answer): boolean {
   const label = a.request;
-  if (/^POST \/api\/(scans|retests)\/:[A-Za-z]+\/abort/.test(label)) return true;
+  if (/^POST \/api\/((scans|retests)\/:[A-Za-z]+\/abort|scans\/:[A-Za-z]+\/backend-stop)/.test(label)) return true;
   if (/^DELETE \/api\/api-keys\/:id/.test(label)) return true;
   if (label === `PATCH /api/ai-control ${JSON.stringify({ killSwitchEnabled: true })}`) return true;
   if (/^POST \/api\/failsafe\/commands \{"action":"(pause|stand_down|terminate)"/.test(label)) return true;

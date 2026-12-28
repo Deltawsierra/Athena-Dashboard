@@ -471,12 +471,21 @@ export class CollectWatcher {
   /** The record says this watch has ended -- another dashboard ended it. Stop asking, and forget it here. */
   private async endedElsewhere(row: CollectWatch, token: symbol): Promise<void> {
     this.done(row.backendScanId, token);
-    const recorded = await this.storage.getCollectWatch(row.backendScanId).catch(() => undefined);
-    if (recorded && recorded.state !== "running") {
+    const recorded = await this.storage.getCollectWatch(row.backendScanId).catch(() => null);
+    // No row: it went with its test.
+    if (recorded === undefined || (recorded && recorded.state !== "running")) {
       this.known.delete(row.backendScanId);
       this.sessions.delete(row.backendScanId);
     } else if (recorded) {
       this.known.set(row.backendScanId, recorded);
+    }
+  }
+
+  /** Forget the watches of tests that went with their client, and ask no more for them. */
+  forgetTests(testIds: ReadonlySet<string>): void {
+    for (const [id, one] of Array.from(this.known.entries())) {
+      if (!testIds.has(one.testId)) continue;
+      for (const held of [this.known, this.following, this.unrecorded, this.persistedReadAt, this.sessions]) held.delete(id);
     }
   }
 }

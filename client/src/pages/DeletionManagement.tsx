@@ -10,7 +10,9 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import { noStopCanBeSent } from "@/lib/engineRuns";
 import { alikeWords, whichOnes, type Deletable, type WhichOne } from "@/lib/whichOne";
-import type { Client, Test, Document } from "@shared/schema";
+import { isAdmin } from "@/utils/auth";
+import type { Client, Test, Document, PublicUser } from "@shared/schema";
+import { countsOf, staysOf, totalOf, type ClientHoldingsAnswer, type ClientRemoved, type LeftBehind } from "@shared/client-removal";
 import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
@@ -46,10 +48,105 @@ function Which({ type, which, confirming = false }: { type: Deletable; which: Wh
   );
 }
 
+/** What a test's or a document's delete takes, and what it leaves. A client's is counted (WhatStays, and its holdings). */
+const TAKES: Record<Exclude<Deletable, "clients">, string> = {
+  tests: "Its record here goes. The findings it filed stay with its client, with each time one was seen, and so do the lines about it in the " +
+    "activity log. Athena-Backend, the scan engine and Achilles keep their own records of it.",
+  documents: "Its record here goes. The lines about it in the activity log stay.",
+};
+
+/** What a client's delete leaves, and why: the same before it and after. */
+function WhatStays({ of }: { of: Pick<ClientHoldingsAnswer, "activityLines" | "backendEngagementId"> }) {
+  return (
+    <ul className="mt-1 list-disc space-y-1 pl-5" data-testid="what-stays">
+      {staysOf(of).map(([what, why]) => <li key={what}><span className="text-foreground">{what}.</span> {why}</li>)}
+    </ul>
+  );
+}
+
+/** A client's delete, before it is pressed: what goes and what stays, counted, and what still runs. */
+function BeforeAClientGoes({ holdings }: { holdings: ReturnType<typeof useQuery<ClientHoldingsAnswer>> }) {
+  if (holdings.isError) {
+    return (
+      <div role="alert" className="text-destructive" data-testid="holdings-unread">
+        What is on record of this client could not be read ({errorMessage(holdings.error)}), so what would go is not known and it cannot be deleted yet.{" "}
+        <button type="button" className="underline" onClick={() => void holdings.refetch()} data-testid="button-read-holdings">Read it again</button>
+      </div>
+    );
+  }
+  if (holdings.data === undefined || holdings.isPlaceholderData) return <p role="status">Counting what is on record of this client…</p>;
+  const { goes, running } = holdings.data;
+  const runs = running.scans + running.retests;
+  return (
+    <div className="max-h-[45vh] space-y-2 overflow-y-auto text-sm">
+      <p className="font-medium text-foreground">What goes</p>
+      <p data-testid="what-goes">{["The client's entry", ...countsOf(goes)].join(", ")}.</p>
+      <p className="font-medium text-foreground">What stays, and why</p>
+      <WhatStays of={holdings.data} />
+      {runs > 0 && (
+        <p className="text-destructive" data-testid="still-running">
+          {[...(running.scans > 0 ? [`${running.scans} scan${running.scans === 1 ? "" : "s"}`] : []),
+            ...(running.retests > 0 ? [`${running.retests} retest${running.retests === 1 ? "" : "s"}`] : [])].join(" and ")} of this client may still be running.
+          Pressing Delete sends each its stop, and nothing is deleted until every one has ended.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What earlier deletes left: rows whose client or test is gone. Shown only where there are any, or where that could not be read. */
+function LeftBehindByEarlierDeletes() {
+  const { toast } = useToast();
+  const [sure, setSure] = useState(false);
+  const left = useQuery<LeftBehind>({ queryKey: ["/api/left-behind"] });
+  const { data: session } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({ queryKey: ["/api/auth/check"] });
+  const remove = useMutation({
+    mutationFn: async () => (await (await apiRequest("DELETE", "/api/left-behind", undefined)).json()) as { removed: LeftBehind },
+    onSuccess: ({ removed }) => {
+      void queryClient.invalidateQueries({ queryKey: ["/api/left-behind"] });
+      toast({ title: "Removed", description: `${countsOf(removed).join(", ") || "Nothing was left"}.` });
+    },
+    onError: (error: Error) => toast({ title: "Not removed", description: error.message, variant: "destructive" }),
+    onSettled: () => setSure(false),
+  });
+  if (left.isError) {
+    return <p role="status" className="text-sm text-muted-foreground" data-testid="left-behind">Whether earlier deletes left rows behind could not be read: {errorMessage(left.error)}.</p>;
+  }
+  if (!left.data || totalOf(left.data) === 0) return null;
+  return (
+    <Card data-testid="left-behind">
+      <CardHeader>
+        <CardTitle className="text-base">Left behind by earlier deletes</CardTitle>
+        <CardDescription>
+          {countsOf(left.data).join(", ")}. The client or the scan they belong to is gone, and no other page shows them.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        {isAdmin(session?.user ?? null) ? (
+          <Button
+            variant="destructive" disabled={remove.isPending} data-testid="button-remove-left-behind"
+            onClick={() => (sure ? remove.mutate() : setSure(true))}
+          >
+            {remove.isPending ? "Removing…" : sure ? `Yes, remove ${totalOf(left.data)} for good` : "Remove them"}
+          </Button>
+        ) : <p className="text-sm text-muted-foreground">An administrator can remove them here.</p>}
+        {sure && !remove.isPending && <Button variant="outline" onClick={() => setSure(false)}>Keep them</Button>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function DeletionManagement() {
   const { toast } = useToast();
+  // The last client deleted here, and what its delete came to: it stays on the page, as a toast does not.
+  const [deleted, setDeleted] = useState<{ name: string; did: ClientRemoved } | null>(null);
   // What was picked is kept as it read when it was: a list read again behind the confirmation changes none of its words.
   const [deleteTarget, setDeleteTarget] = useState<{ type: Deletable; id: string; which: WhichOne } | null>(null);
+
+  const clientId = deleteTarget?.type === "clients" ? deleteTarget.id : null;
+  // Counted anew each time a client is picked: what was read before a scan ended is not what a delete takes now.
+  const holdings = useQuery<ClientHoldingsAnswer>({ queryKey: [`/api/clients/${clientId}/holdings`], enabled: clientId !== null, staleTime: 0, gcTime: 0 });
+  const counted = clientId === null || (holdings.data !== undefined && !holdings.isPlaceholderData && !holdings.isError);
 
   const clientsQ = useQuery<Client[]>({ queryKey: ["/api/clients"] });
   const testsQ = useQuery<Test[]>({ queryKey: ["/api/tests"] });
@@ -87,23 +184,27 @@ export default function DeletionManagement() {
 
   const deleteMutation = useMutation({
     // `force` only when the person was told, in the dialog, that no stop can be sent for a scan this takes with it.
-    mutationFn: async ({ type, id, force }: { type: string; id: string; force?: boolean }) => {
-      return await apiRequest("DELETE", `/api/${type}/${id}${force ? "?force=1" : ""}`);
+    mutationFn: async ({ type, id, force }: { type: string; id: string; name: string; force?: boolean }) => {
+      return (await (await apiRequest("DELETE", `/api/${type}/${id}${force ? "?force=1" : ""}`)).json()) as { success: true } | ClientRemoved;
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (did, variables) => {
+      if ("removed" in did) setDeleted({ name: variables.name, did });
+      void queryClient.invalidateQueries({ queryKey: ["/api/left-behind"] });
       queryClient.invalidateQueries({ queryKey: [`/api/${variables.type}`] });
       // A deleted client or test changes every answer computed from tests
       // and findings, the findings summary first among them.
       void invalidateTestsAndFindings();
       toast({
-        title: "Deleted Successfully",
-        description: `${variables.type.slice(0, -1)} has been permanently deleted.`,
+        title: "Deleted",
+        description: `The ${variables.type.slice(0, -1)} is deleted from this console.`,
       });
       setDeleteTarget(null);
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
+      // Its runs may have been sent their stops: what is running is counted again.
+      if (variables.type === "clients") void holdings.refetch();
       toast({
-        title: "Deletion Failed",
+        title: "Not deleted",
         description: error.message,
         variant: "destructive",
       });
@@ -112,7 +213,7 @@ export default function DeletionManagement() {
 
   const confirmDelete = () => {
     if (deleteTarget) {
-      deleteMutation.mutate({ type: deleteTarget.type, id: deleteTarget.id, force: noStopScans.length > 0 });
+      deleteMutation.mutate({ type: deleteTarget.type, id: deleteTarget.id, name: deleteTarget.which.name, force: noStopScans.length > 0 });
     }
   };
 
@@ -166,7 +267,7 @@ export default function DeletionManagement() {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.8, duration: 1 }}
             >
-              Centralized interface for managing data deletion across all system entities
+              Delete clients, tests and documents from this console
             </motion.p>
           </div>
         </AnimatedContainer>
@@ -182,15 +283,34 @@ export default function DeletionManagement() {
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-6 h-6 text-destructive flex-shrink-0 mt-0.5" />
                 <div>
-                  <h3 className="font-semibold text-destructive">Permanent Deletion Warning</h3>
+                  <h3 className="font-semibold text-destructive">What is deleted here cannot be brought back from this console</h3>
                   <p className="text-sm text-muted-foreground mt-1">
-                    All deletions are permanent and cannot be undone. Please review carefully before confirming any deletion operation.
+                    It is deleted here and nowhere else: Athena-Backend, the scan engine and Achilles keep their own records, and a copy of
+                    this console's database keeps what it held. Before each delete this page says what goes and what stays.
                   </p>
                 </div>
               </div>
             </CardContent>
           </Card>
         </AnimatedContainer>
+
+        {deleted && (
+          <Card role="status" data-testid="what-was-done">
+            <CardHeader>
+              <CardTitle className="text-base [overflow-wrap:anywhere]">{deleted.name} is deleted from this console</CardTitle>
+              <CardDescription>
+                What went: {["the client's entry", ...countsOf(deleted.did.removed)].join(", ")}.
+                {deleted.did.notRecorded && " This delete could not be written into the activity log: write down who did it, and when."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">
+              <p className="font-medium text-foreground">What stays, and why</p>
+              <WhatStays of={deleted.did} />
+            </CardContent>
+          </Card>
+        )}
+
+        <LeftBehindByEarlierDeletes />
 
         {/* Deletion Categories */}
         <div className="grid gap-6 md:grid-cols-3">
@@ -299,13 +419,13 @@ export default function DeletionManagement() {
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="w-5 h-5" />
-                Confirm Permanent Deletion
+                Delete from this console?
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div>
                 <p>
-                  Are you sure you want to permanently delete <strong>{deleteTarget?.which.name}</strong>?
-                  This action cannot be undone and all associated data will be lost.
+                  <strong>{deleteTarget?.which.name}</strong> cannot be brought back from this console once it is deleted.
+                  {deleteTarget !== null && deleteTarget.type !== "clients" && ` ${TAKES[deleteTarget.type]}`}
                 </p>
                 {deleteTarget !== null && (
                   <div className="my-3 rounded-lg border p-3" data-testid="deleting-which">
@@ -313,6 +433,7 @@ export default function DeletionManagement() {
                     <Which type={deleteTarget.type} which={deleteTarget.which} confirming />
                   </div>
                 )}
+                {clientId !== null && <BeforeAClientGoes holdings={holdings} />}
                 {noStopScans.length > 0 && (
                   <span className="mt-2 block text-destructive" data-testid="text-delete-no-stop">
                     {noStopScans.length === 1 ? "A scan" : `${noStopScans.length} scans`} this deletes (
@@ -334,9 +455,9 @@ export default function DeletionManagement() {
                 onClick={confirmDelete}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 data-testid="button-confirm-delete"
-                disabled={deleteMutation.isPending}
+                disabled={deleteMutation.isPending || !counted}
               >
-                {deleteMutation.isPending ? "Deleting..." : noStopScans.length > 0 ? "Delete without a stop" : "Delete Permanently"}
+                {deleteMutation.isPending ? "Deleting..." : noStopScans.length > 0 ? "Delete without a stop" : "Delete"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

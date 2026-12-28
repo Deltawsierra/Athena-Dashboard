@@ -5,10 +5,13 @@ import request from "supertest";
 import { makeApp } from "./helpers";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 import { resetLoginThrottle } from "../server/routes";
+import { pace } from "../server/sign-in-pace";
 import { storage } from "../server/storage-unified";
 
 /**
- * The sign-in throttle counts wrong passwords, and nothing else.
+ * What slows a sign-in is wrong passwords for that account from that address, and
+ * nothing else (server/sign-in-pace.ts; how fast is
+ * tests/a-guesser-slows-one-account-from-one-address-and-holds-nobody-else.test.ts).
  *
  * Every attempt was counted as a failure before its password was checked, and
  * only a sign-in that went through took the count back: ten sign-ins the store
@@ -18,9 +21,8 @@ import { storage } from "../server/storage-unified";
  * told to change their password, from changing it.
  *
  * Now an attempt whose password is being checked holds one of the same places
- * as a failure does, and becomes a failure only when the password is wrong. So
- * the bound on guessing is what it was: however many wrong passwords arrive at
- * once, no more than ten for one name, or fifty from one address, are checked.
+ * as a wrong one does, and is counted only when the password is wrong: however many
+ * arrive at once for one name, no more than the free ones are checked.
  */
 
 // Every password check is a real key derivation, ten and more of them in most cases here.
@@ -36,8 +38,11 @@ afterAll(async () => {
   server.closeAllConnections();
   await new Promise<void>((done) => server.close(() => done()));
 });
+const shipped = { ...pace };
 beforeEach(() => resetLoginThrottle());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); Object.assign(pace, shipped); });
+/** Every try past the free ones is told to come back: none is held, and none comes round while a case runs. */
+const slowAtOnce = () => Object.assign(pace, { firstMs: 60_000, mostMs: 60_000, heldMs: 0 });
 
 const signIn = (username: string, password: string) => request(server).post("/api/auth/login").send({ username, password });
 const wrong = (username = "admin") => signIn(username, "not-the-password");
@@ -60,30 +65,31 @@ function heldChecks(answer: () => Promise<undefined>) {
 }
 
 describe("a burst of wrong passwords sent at once", () => {
-  it("for one name: ten are checked, the rest are refused unchecked, and the ten then block the name", async () => {
+  it("for one name: the free ones are checked, the rest are told to come back unchecked, and the name is slowed", async () => {
+    slowAtOnce();
     const { checks, letGo } = heldChecks(async () => undefined);
     let refused = 0;
     const sent = Array.from({ length: 30 }, () => wrong().then((res) => { if (res.status === 429) refused += 1; return res; }));
-    // Nothing has been answered as wrong yet: the twenty are refused while the ten are still being checked.
-    await vi.waitFor(() => expect(refused).toBe(20), { timeout: 20_000 });
-    expect(checks).toHaveBeenCalledTimes(10);
+    // Nothing has been answered as wrong yet: the others are told so while the free ones are still being checked.
+    await vi.waitFor(() => expect(refused).toBe(30 - pace.free), { timeout: 20_000 });
+    expect(checks).toHaveBeenCalledTimes(pace.free);
     letGo();
-    expect(statuses(await Promise.all(sent))).toEqual([...times(10, 401), ...times(20, 429)]);
-
-    expect((await wrong()).status).toBe(429);
-    expect((await right()).status, "the right password too, while the block stands").toBe(429);
-    expect(checks, "nothing more was checked").toHaveBeenCalledTimes(10);
+    expect(statuses(await Promise.all(sent))).toEqual([...times(pace.free, 401), ...times(30 - pace.free, 429)]);
+    expect((await right()).status, "slowed whatever is sent: which password is right is not told by it").toBe(429);
+    expect(checks, "nothing more was checked").toHaveBeenCalledTimes(pace.free);
   });
 
-  it("spread over sixty names from one address: fifty are checked, and the address is then blocked", async () => {
+  it("spread over sixty names from one address: fifty are checked at once, and as soon as they are answered nobody is held", async () => {
     const { checks, letGo } = heldChecks(async () => undefined);
-    let refused = 0;
-    const sent = Array.from({ length: 60 }, (_, i) => wrong(`sprayed-${i}`).then((res) => { if (res.status === 429) refused += 1; return res; }));
-    await vi.waitFor(() => expect(refused).toBe(10), { timeout: 20_000 });
+    const refused: Array<{ message: string }> = [];
+    const sent = Array.from({ length: 60 }, (_, i) => wrong(`sprayed-${i}`).then((res) => { if (res.status === 429) refused.push(res.body); return res; }));
+    await vi.waitFor(() => expect(refused).toHaveLength(10), { timeout: 20_000 });
+    expect(refused[0].message).toBe("Many passwords are being checked for this address at once. Try again in 1 second.");
     expect(checks).toHaveBeenCalledTimes(50);
     letGo();
     expect(statuses(await Promise.all(sent))).toEqual([...times(50, 401), ...times(10, 429)]);
-    expect((await wrong("sprayed-later")).status).toBe(429);
+    checks.mockRestore();
+    expect((await right()).status, "fifty wrong passwords for others keep nobody out").toBe(200);
   });
 });
 
@@ -96,22 +102,12 @@ describe("an attempt that is not a wrong password", () => {
     expect((await right()).status).toBe(200);
   });
 
-  it("is told it is one of too many at once, not that it failed, when only checks in flight refuse it", async () => {
-    const { letGo } = heldChecks(async () => undefined);
-    let refusal: { message?: string } | null = null;
-    const sent = Array.from({ length: 11 }, () => right().then((res) => { if (res.status === 429) refusal = res.body; return res; }));
-    await vi.waitFor(() => expect(refusal).not.toBeNull(), { timeout: 20_000 });
-    expect(refusal!.message).toMatch(/at once/);
-    expect(refusal!.message).not.toMatch(/failed/i);
-    letGo();
-    await Promise.all(sent);
-  });
-
   it("an account that may not sign in still counts, whatever its password: the count must not say which was right", async () => {
     const password = "a-deactivated-account"; // pragma: allowlist secret
     const account = await storage.createUser({ username: "left-the-team", password, role: "user", isActive: false });
     try {
-      for (let attempt = 0; attempt < 10; attempt += 1) expect((await signIn("left-the-team", password)).status).toBe(401);
+      slowAtOnce();
+      for (let attempt = 0; attempt < pace.free; attempt += 1) expect((await signIn("left-the-team", password)).status).toBe(401);
       expect((await signIn("left-the-team", password)).status).toBe(429);
     } finally {
       await storage.deleteUser(account.id);
@@ -120,23 +116,18 @@ describe("an attempt that is not a wrong password", () => {
 });
 
 describe("a sign-in that goes through", () => {
-  it("clears its own name's failures, and none of the address's: one good account buys no more guesses at others", async () => {
-    const checks = vi.spyOn(storage, "validateUser");
-    // Forty-nine wrong passwords, each for a name of its own, then the one account whose password is known.
-    for (let i = 0; i < 49; i += 1) expect((await wrong(`guessed-${i}`)).status).toBe(401);
+  it("says nothing of any other name's: one good account buys no more guesses at others", async () => {
+    slowAtOnce();
+    for (let i = 0; i < pace.free; i += 1) expect((await wrong("guessed")).status).toBe(401);
     expect((await right()).status).toBe(200);
-    expect((await wrong("guessed-49")).status).toBe(401);
-    // Fifty wrong ones from this address, the good one between them counted as nothing.
-    checks.mockClear();
-    expect((await wrong("guessed-50")).status).toBe(429);
-    expect((await right()).status, "the address is blocked, whatever is sent from it").toBe(429);
-    expect(checks).not.toHaveBeenCalled();
+    expect((await wrong("guessed")).status).toBe(429);
   });
 
   it("starts its own name's count again", async () => {
-    for (let i = 0; i < 9; i += 1) expect((await wrong()).status).toBe(401);
+    slowAtOnce();
+    for (let i = 0; i < pace.free - 1; i += 1) expect((await wrong()).status).toBe(401);
     expect((await right()).status).toBe(200);
-    for (let i = 0; i < 9; i += 1) expect((await wrong()).status).toBe(401);
+    for (let i = 0; i < pace.free - 1; i += 1) expect((await wrong()).status).toBe(401);
     expect((await right()).status).toBe(200);
   });
 });
@@ -147,7 +138,8 @@ describe("changing one's own password has a count of its own", () => {
 
   it("failed sign-ins as the person do not keep them from changing it", async () => {
     const agent = await signedIn();
-    for (let attempt = 0; attempt < 11; attempt += 1) await wrong();
+    slowAtOnce();
+    for (let attempt = 0; attempt < pace.free; attempt += 1) await wrong();
     expect((await wrong()).status).toBe(429);
     // Refused for the new password's sake, so the current one was checked: the change was not throttled.
     const answered = await change(agent, TEST_ADMIN_PASSWORD, "short");
@@ -155,9 +147,10 @@ describe("changing one's own password has a count of its own", () => {
     expect(answered.body.message).toMatch(/at least 12 characters/);
   });
 
-  it("ten wrong current passwords block the change, and not the sign-in", async () => {
+  it("wrong current passwords slow the change, and not the sign-in", async () => {
     const agent = await signedIn();
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    slowAtOnce();
+    for (let attempt = 0; attempt < pace.free; attempt += 1) {
       expect((await change(agent, "not-the-password", "a-perfectly-good-new-password")).status).toBe(400);
     }
     expect((await change(agent, TEST_ADMIN_PASSWORD, "a-perfectly-good-new-password")).status).toBe(429);
@@ -166,10 +159,11 @@ describe("changing one's own password has a count of its own", () => {
     expect((await change(agent, TEST_ADMIN_PASSWORD, "a-perfectly-good-new-password")).status).toBe(429);
   });
 
-  it("a burst of wrong current passwords sent at once has ten checked and the rest refused", async () => {
+  it("a burst of wrong current passwords sent at once has the free ones checked and the rest told to come back", async () => {
     const agent = await signedIn();
+    slowAtOnce();
     const answers = await Promise.all(Array.from({ length: 25 }, () => change(agent, "not-the-password", "a-perfectly-good-new-password")));
-    expect(statuses(answers)).toEqual([...times(10, 400), ...times(15, 429)]);
+    expect(statuses(answers)).toEqual([...times(pace.free, 400), ...times(25 - pace.free, 429)]);
     expect((await change(agent, TEST_ADMIN_PASSWORD, "a-perfectly-good-new-password")).status).toBe(429);
   });
 

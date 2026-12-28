@@ -13,7 +13,10 @@
  *     the failsafe service token and waits on no sign-in (`stop: true`), and
  *     only when that attempt fails is it sent once more as the person. It is
  *     never on a stop's path: the routes send it AFTER the engine's abort has
- *     been answered, and never await it (decision 6);
+ *     been answered, and never await it (decision 6). For a scan only the
+ *     backend's own stop is known to reach (`stop: "backend"`) it is that stop,
+ *     and no mirror: asked for beside the engine's, in the same moment, and by
+ *     itself (POST /api/scans/:testId/backend-stop);
  *   - withdrawing an engagement's authority (`withdrawEngagement`) is a stop by
  *     the backend's own judgement (safety/stops.py: an engagement moved off
  *     running), so it presents the service token too.
@@ -821,6 +824,21 @@ export interface MirrorOutcome {
   status: number | null;
   /** Why not, in the backend's or the network's words; "" when mirrored. */
   detail: string;
+  /** What a stop it took came to at the backend, in its answer's `stop`: carried out, or owed. Null when it did not say. */
+  stop?: BackendStopSaid | null;
+}
+
+export type BackendStopSaid = { state: "delivered" | "owed"; detail: string | null };
+
+/** `stop` of the backend's answer to its own Stop (`{state, detail}`): anything else says nothing, and is never read as carried out. */
+async function stopSaid(response: Response): Promise<BackendStopSaid | null> {
+  try {
+    const stop = objectOf(objectOf(JSON.parse((await bodyOf(response)).text))?.stop);
+    if (stop?.state !== "delivered" && stop?.state !== "owed") return null;
+    return { state: stop.state, detail: typeof stop.detail === "string" && stop.detail !== "" ? stop.detail : null };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -836,7 +854,7 @@ async function sentAsStopThenPerson(path: string, init: { method: string; body: 
     // sign-in. The caller has already answered the engine's stop; nothing here
     // can hold it back or change it.
     const response = await call(path, { ...init, stop: true });
-    if (response.ok) return { mirrored: true, via: "stop credential", status: response.status, detail: "" };
+    if (response.ok) return { mirrored: true, via: "stop credential", status: response.status, detail: "", stop: await stopSaid(response) };
     first = `Athena-Backend answered ${response.status} to ${what} sent with the stop credential: ${await body(response)}`;
   } catch (cause) {
     first = `${what} could not be sent with the stop credential: ${causeOf(cause)}`;
@@ -844,7 +862,7 @@ async function sentAsStopThenPerson(path: string, init: { method: string; body: 
   // Decision 6: the person's credential only after the stop credential failed, and never waited on by a stop.
   try {
     const response = await call(path, init);
-    if (response.ok) return { mirrored: true, via: "person", status: response.status, detail: `${first}; it was then taken as the person` };
+    if (response.ok) return { mirrored: true, via: "person", status: response.status, detail: `${first}; it was then taken as the person`, stop: await stopSaid(response) };
     return {
       mirrored: false, via: null, status: response.status,
       detail: `${first}; sent as the person, Athena-Backend answered ${response.status}: ${await body(response)}`,

@@ -65,7 +65,8 @@ export default function StoreNotice({ signedIn, className }: { signedIn: boolean
         </span>{" "}
         {health.why}, since {timeOf(health.since)}.{" "}
         {health.reads
-          ? `${signedIn ? "This session" : "A session"}, and a kill switch engaged now, end with this server. Every Stop, every pause and the kill switch are still sent.`
+          ? `Every Stop, every pause and the kill switch are still sent. ${signedIn ? "This session" : "A session"} ends with this server; a kill switch ` +
+            "engaged now, and a pause still owed, are in its memory only until they can be stored, which it does by itself."
           : signedIn
             ? "Every Stop, every pause and the kill switch are still sent from this page. Keep it open and stay signed in: nobody can sign in until it can."
             : `Nobody can sign in until it can. ${STOPS_WITHOUT_THIS_CONSOLE}`}

@@ -134,7 +134,7 @@ describe("all at once", () => {
 
     const arms: Array<[string, Promise<request.Response>, number[]]> = [];
 
-    // Sign-in failures, enough to trip the per-address throttle.
+    // Sign-in failures, each for a name of its own.
     for (let i = 0; i < 12; i += 1) {
       arms.push([
         "bad sign-in",

@@ -38,7 +38,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { loaded } from "@/lib/loaded";
-import { momentWords, timeLeft } from "@/lib/timeWords";
+import { timeLeft } from "@/lib/timeWords";
 import {
   Snowflake,
   Play,
@@ -81,8 +81,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { ApiError, apiRequest, rowsRead, type RowsRead } from "@/lib/queryClient";
-import { UnreadableLists, UnreadableRows, notAListIn, unreadableIn } from "@/components/authority/parts";
+import { ApiError, apiRequest } from "@/lib/queryClient";
+import FailsafeTrail from "@/components/FailsafeTrail";
+import { UnreadableLists, notAListIn, unreadableIn } from "@/components/authority/parts";
 import { cn } from "@/lib/utils";
 import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, readingAgeWords, servedReadTime, useNow } from "@/components/ReadingAge";
 
@@ -291,15 +292,6 @@ function listUnread(view: FailsafeStateView | undefined, list: "awaitingSignatur
   return undefined;
 }
 
-interface FailsafeAuditEvent {
-  uuid: string;
-  timestamp: string;
-  event: string;
-  commandUuid: string | null;
-  actor: string | null;
-  detail: Record<string, unknown>;
-}
-
 /* ---- the five controls ------------------------------------------------ */
 
 type ActionKey = "pause" | "resume" | "stand_down" | "release" | "terminate";
@@ -470,12 +462,6 @@ function auditMissedSaid(command: { auditMissed?: number | null }): string {
   return command.auditMissed === null
     ? " Audit rows of it are missing on the control plane (it did not say readably how many): the command itself stands."
     : ` ${command.auditMissed === 1 ? "1 audit row" : `${command.auditMissed} audit rows`} of it could not be written on the control plane: the command itself stands.`;
-}
-
-/** Why a start will never be delivered, when the trail's `superseded` event says so. */
-function supersededReason(event: FailsafeAuditEvent): string | undefined {
-  const reason = event.event === "superseded" ? event.detail?.reason : undefined;
-  return typeof reason === "string" && reason !== "" ? reason : undefined;
 }
 
 /** The control plane's own sentence on a refusal, when the server passed it on (server/routes.ts `controlPlaneSaid`). */
@@ -1299,20 +1285,6 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
   // that read is not shown as current. Each one's console reads it afresh.
   const lastInFlight = !state && stateQ.data ? [...stateQ.data.awaitingSignatures, ...stateQ.data.ready] : [];
 
-  // The trail's body is a bare list; how many of its rows the server could not read rides in a header,
-  // which the default query function reads for a query that names its list (meta.unreadableRows).
-  const audit$ = loaded(useQuery<FailsafeAuditEvent[] | RowsRead<FailsafeAuditEvent>>({
-    queryKey: ["/api/failsafe/audit"],
-    enabled: canOperate && showActivity,
-    refetchInterval: 15_000,
-    meta: { unreadableRows: "events" },
-  }));
-  const auditRead = canOperate && showActivity && audit$.state === "ready" ? rowsRead<FailsafeAuditEvent>(audit$.data, "events") : undefined;
-  const audit = auditRead?.rows;
-  /** Whether rows of the trail could not be read: then it is never "no activity". */
-  const auditUnread = auditRead !== undefined && unreadableIn(auditRead, "events") > 0;
-  const auditFailed = canOperate && showActivity && audit$.state === "error";
-
   // The command counts and the governor state come from the engine's state
   // read. Until it has answered -- the control plane not ready, no engine
   // named, still loading, or failed -- they are unknown, not zero.
@@ -1685,52 +1657,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
         </div>
       </div>
 
-      {/* audit trail */}
-      <div className="mt-8">
-        <AthenaLabel>Recent failsafe activity</AthenaLabel>
-        <GlassCard className="mt-3" bodyClassName="p-0">
-          <div className="divide-y divide-border/50">
-            {/* "No activity recorded" only about an audit read that came back
-                empty -- not one that failed, has not run, or cannot run. */}
-            {!audit ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                {!showActivity
-                  ? "Failsafe activity is shown once the password is changed. Every stop works from here now."
-                  : auditFailed
-                  ? `Could not load failsafe activity: ${audit$.state === "error" ? audit$.message : ""}`
-                  : !canOperate
-                    ? "Failsafe activity is not readable until the control plane is ready."
-                    : "Loading failsafe activity…"}
-              </div>
-            ) : audit.length === 0 && !auditUnread && (
-              <div className="py-8 text-center text-sm text-muted-foreground">No failsafe activity recorded yet.</div>
-            )}
-            {auditUnread && (
-              <div className="px-5 py-3">
-                <UnreadableRows from={auditRead} list="events" label="failsafe activity" />
-              </div>
-            )}
-            {(audit ?? []).slice(0, 20).map((event) => (
-              <div key={event.uuid} className="flex items-center justify-between gap-3 px-5 py-3">
-                <div className="min-w-0">
-                  <span className="font-medium">{event.event.replace(/_/g, " ")}</span>
-                  {event.actor && <span className="ml-2 text-sm text-muted-foreground">by {event.actor}</span>}
-                  {/* A start the engine's poll will never deliver: why, in the control plane's own words. */}
-                  {supersededReason(event) !== undefined && (
-                    <p className="text-xs text-muted-foreground" data-testid="text-superseded-reason" data-command={event.commandUuid ?? ""}>
-                      {event.commandUuid && <>Command <span className="athena-mono">{event.commandUuid}</span>: </>}
-                      {supersededReason(event)}
-                    </p>
-                  )}
-                </div>
-                <span className="athena-mono shrink-0 text-xs text-muted-foreground">
-                  {momentWords(event.timestamp)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </GlassCard>
-      </div>
+      <FailsafeTrail canOperate={canOperate} showActivity={showActivity} />
 
       {/* ---- draft confirmation ---- */}
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>

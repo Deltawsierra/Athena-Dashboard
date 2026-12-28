@@ -8,10 +8,11 @@ import { DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
 import { ratingOf } from "@shared/latest-scans";
 import { flagFromColumn } from "@shared/kill-switch-flag";
 import {
-  DuplicateBackendScan, DuplicateRetestCheck, joinedOwedPause, type CollectWatchEnd, type IStorage, type OwedPauseNote, type RetestFiling, type RetestWatchEnd,
+  DuplicateBackendScan, DuplicateRetestCheck, joinedOwedPause, type ClientOnRecord, type ClientRemoval, type ClientSeen, type CollectWatchEnd, type IStorage, type OwedPauseNote, type RetestFiling, type RetestWatchEnd,
 } from "./storage";
 import type { RetestCheckRecordView } from "@shared/backend-record";
-import { backendScanIdOf } from "@shared/engine-record";
+import { backendScanIdOf, isEngineRecord } from "@shared/engine-record";
+import type { ClientHoldings, LeftBehind } from "@shared/client-removal";
 import { hashPassword, verifyPassword, dummyVerify } from "./password";
 import { generateApiKey, hashApiKey, apiKeyPrefix } from "./api-keys";
 import { readsOnly, STORE_PAGE_ROWS } from "./store-protocol";
@@ -36,6 +37,42 @@ import type {
 /** The settings table holds one row, and this is its id. */
 const AI_CONTROL_ID = "singleton";
 const CONNECTION_ID = "singleton";
+
+/** The findings and the tests of one client, by id. */
+const ITS_FINDINGS = "(SELECT id FROM findings WHERE client_id = @id)";
+const ITS_TESTS = "(SELECT id FROM tests WHERE client_id = @id)";
+/** A retest's watch whose run may still be going: the kill switch sends it a stop by its id (getOpenRetestWatches). */
+const MAY_RUN_STILL = "(state = 'running' OR (state = 'unwatched' AND ended_at >= @since))";
+/** Every row that goes with a client, a row before the one it names: the order they are deleted in. */
+const ROWS_OF_A_CLIENT: Record<keyof ClientHoldings, string> = {
+  sightings: `finding_sightings WHERE finding_id IN ${ITS_FINDINGS}`,
+  checks: `finding_checks WHERE finding_id IN ${ITS_FINDINGS}`,
+  retests: "retest_watches WHERE client_id = @id",
+  collections: `collect_watches WHERE test_id IN ${ITS_TESTS}`,
+  findings: "findings WHERE client_id = @id",
+  tests: "tests WHERE client_id = @id",
+  sites: "sites WHERE client_id = @id",
+  documents: "documents WHERE client_id = @id",
+};
+/** The lines of the activity log about a client and about what goes with it. */
+const LINES_ABOUT_A_CLIENT = "activity_logs WHERE (entity_type = 'client' AND entity_id = @id) " +
+  `OR (entity_type = 'test' AND entity_id IN ${ITS_TESTS}) OR (entity_type = 'finding' AND entity_id IN ${ITS_FINDINGS}) ` +
+  "OR (entity_type = 'site' AND entity_id IN (SELECT id FROM sites WHERE client_id = @id)) " +
+  "OR (entity_type = 'document' AND entity_id IN (SELECT id FROM documents WHERE client_id = @id))";
+const KEPT_FINDINGS = "(SELECT findings.id FROM findings JOIN clients ON clients.id = findings.client_id)";
+/** Rows whose client, finding or test is gone, in the same order. Never one that a run still going, or being collected, needs. */
+const ROWS_LEFT_BEHIND: Record<keyof LeftBehind, string> = {
+  sightings: `finding_sightings WHERE finding_id NOT IN ${KEPT_FINDINGS}`,
+  checks: `finding_checks WHERE finding_id NOT IN ${KEPT_FINDINGS}`,
+  retests: `retest_watches WHERE client_id NOT IN (SELECT id FROM clients) AND NOT ${MAY_RUN_STILL}`,
+  collections: "collect_watches WHERE state != 'running' AND test_id NOT IN (SELECT id FROM tests)",
+  findings: "findings WHERE client_id NOT IN (SELECT id FROM clients)",
+};
+
+const tally = <K extends string>(rows: Record<K, string>, of: (from: string) => number): Record<K, number> =>
+  Object.fromEntries(Object.entries<string>(rows).map(([kind, from]) => [kind, of(from)])) as Record<K, number>;
+const rowsIn = (from: string, named: Record<string, string | number>): number =>
+  (sqlite.prepare(`SELECT count(*) AS n FROM ${from}`).get(named) as { n: number }).n;
 
 /**
  * The keys of an update that actually carry a value.
@@ -206,25 +243,38 @@ export class SqliteStorage implements StoreCalls {
     }
     return readBack(() => this.getClient(id));
   }
-  async deleteClient(id: string): Promise<boolean> {
-    // There are no foreign keys, so the children are removed here. Without
-    // this, deleting a client orphaned its tests, sites and documents, which
-    // then referenced an id that no longer existed.
-    return (await this.deleteClientWithItsTests(id)).removed;
+  async getClientHoldings(id: string): Promise<ClientOnRecord> {
+    return {
+      goes: tally(ROWS_OF_A_CLIENT, (from) => rowsIn(from, { id })),
+      activityLines: rowsIn(LINES_ABOUT_A_CLIENT, { id }),
+    };
   }
-  /**
-   * The delete, and which tests went with it: the client on the event loop
-   * forgets those alone (store-client.ts), and every other test stays in
-   * memory, so a Stop still finds its run without a read.
-   */
-  async deleteClientWithItsTests(id: string): Promise<{ removed: boolean; testIds: string[] }> {
-    return db.transaction(() => {
-      const gone = db.select({ id: schema.tests.id }).from(schema.tests).where(eq(schema.tests.clientId, id)).all();
-      db.delete(schema.tests).where(eq(schema.tests.clientId, id)).run();
-      db.delete(schema.sites).where(eq(schema.sites.clientId, id)).run();
-      db.delete(schema.documents).where(eq(schema.documents.clientId, id)).run();
-      return { removed: db.delete(schema.clients).where(eq(schema.clients.id, id)).run().changes > 0, testIds: gone.map((one) => one.id) };
+  async deleteClient(id: string, seen: ClientSeen): Promise<ClientRemoval> {
+    // There are no foreign keys, so what hangs on the client is removed here,
+    // in one IMMEDIATE transaction: whatever is left names an id that is gone.
+    const run = sqlite.transaction((): ClientRemoval => {
+      const activityLines = rowsIn(LINES_ABOUT_A_CLIENT, { id });
+      if (rowsIn("clients WHERE id = @id", { id }) === 0) return { removed: null, appeared: 0, activityLines };
+      const known = new Set(seen.tests);
+      const appeared = db.select({ id: schema.tests.id }).from(schema.tests).where(eq(schema.tests.clientId, id)).all()
+        .filter((one) => !known.has(one.id))
+        .filter((one) => isEngineRecord(db.select({ findings: schema.tests.findings }).from(schema.tests).where(eq(schema.tests.id, one.id)).get()?.findings)).length
+        + rowsIn(`retest_watches WHERE client_id = @id AND ${MAY_RUN_STILL} AND engine_run_id NOT IN (SELECT value FROM json_each(@ended))`,
+          { id, since: seen.unwatchedSince.getTime(), ended: JSON.stringify(seen.runsEnded) });
+      if (appeared > 0) return { removed: null, appeared, activityLines };
+      const removed = tally(ROWS_OF_A_CLIENT, (from) => sqlite.prepare(`DELETE FROM ${from}`).run({ id }).changes);
+      db.delete(schema.clients).where(eq(schema.clients.id, id)).run();
+      return { removed, activityLines };
     });
+    return run.immediate();
+  }
+  async countLeftBehind(unwatchedSince: Date): Promise<LeftBehind> {
+    return tally(ROWS_LEFT_BEHIND, (from) => rowsIn(from, { since: unwatchedSince.getTime() }));
+  }
+  async removeLeftBehind(unwatchedSince: Date): Promise<LeftBehind> {
+    const run = sqlite.transaction((): LeftBehind =>
+      tally(ROWS_LEFT_BEHIND, (from) => sqlite.prepare(`DELETE FROM ${from}`).run({ since: unwatchedSince.getTime() }).changes));
+    return run.immediate();
   }
 
   // Sites
@@ -522,10 +572,11 @@ export class SqliteStorage implements StoreCalls {
       .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"))).run();
     return this.owedPause(deploymentUuid);
   }
-  async endOwedPause(deploymentUuid: string, state: string, at: Date): Promise<boolean> {
+  async endOwedPause(deploymentUuid: string, state: string, at: Date, late = false): Promise<boolean> {
     // The claim: the UPDATE that moves it off `owed` takes the write lock; a second console on this file finds it ended.
     return db.update(schema.owedPauses).set({ state, endedAt: at })
-      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"), lte(schema.owedPauses.firstPressedAt, at)))
+      .where(and(eq(schema.owedPauses.deploymentUuid, deploymentUuid), eq(schema.owedPauses.state, "owed"), lte(schema.owedPauses.firstPressedAt, at),
+        late ? lte(schema.owedPauses.lastSentAt, at) : undefined))
       .run().changes === 1;
   }
   private owedPause(deploymentUuid: string): OwedPauseRow | undefined {
@@ -598,7 +649,11 @@ export class SqliteStorage implements StoreCalls {
     return run.immediate();
   }
   async deleteTest(id: string): Promise<boolean> {
-    return db.delete(schema.tests).where(eq(schema.tests.id, id)).run().changes > 0;
+    return db.transaction(() => {
+      // The copy of its record at Athena-Backend goes with it: nothing else names it.
+      db.delete(schema.collectWatches).where(eq(schema.collectWatches.testId, id)).run();
+      return db.delete(schema.tests).where(eq(schema.tests.id, id)).run().changes > 0;
+    });
   }
 
   // Documents
@@ -688,6 +743,10 @@ export class SqliteStorage implements StoreCalls {
     };
     db.insert(schema.activityLogs).values(row).run();
     return (await readBack(() => db.select().from(schema.activityLogs).where(eq(schema.activityLogs.id, row.id)).get()))!;
+  }
+  async trimActivityLogs(action: string, keep: number): Promise<number> {
+    return sqlite.prepare("DELETE FROM activity_logs WHERE action = @action AND rowid NOT IN " +
+      "(SELECT rowid FROM activity_logs WHERE action = @action ORDER BY rowid DESC LIMIT @keep)").run({ action, keep }).changes;
   }
 
   // AI health

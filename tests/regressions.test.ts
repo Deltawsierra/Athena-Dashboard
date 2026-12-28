@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, beforeAll } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, beforeAll } from "vitest";
 import type { Express } from "express";
 import request from "supertest";
 import { makeApp, signIn } from "./helpers";
 import { verifyPassword, hashPassword } from "../server/password";
 import { resetLoginThrottle } from "../server/routes";
+import { pace } from "../server/sign-in-pace";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
 /**
@@ -199,10 +200,14 @@ describe("login throttling", () => {
     app = await makeApp();
     resetLoginThrottle();
   });
+  const shipped = { ...pace };
+  afterEach(() => { Object.assign(pace, shipped); });
 
-  it("stops answering after repeated failures, and a correct password still works before that", async () => {
+  it("slows down after repeated failures, the right password too, and checks nothing before its turn", async () => {
     // There was no limit at all: 200 failures in seven seconds, all answered 401.
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    // How slow, and that nobody else is: tests/a-guesser-slows-one-account-from-one-address-and-holds-nobody-else.test.ts.
+    Object.assign(pace, { firstMs: 60_000, heldMs: 0 });
+    for (let attempt = 0; attempt < pace.free; attempt += 1) {
       const res = await request(app).post("/api/auth/login").send({ username: "admin", password: "wrong" });
       expect(res.status).toBe(401);
     }
@@ -210,18 +215,19 @@ describe("login throttling", () => {
     const blocked = await request(app).post("/api/auth/login").send({ username: "admin", password: "wrong" });
     expect(blocked.status).toBe(429);
 
-    // Even the right password is refused while the block stands.
+    // Even the right password waits for its turn: an answer that did not would say it was the right one.
     const correct = await request(app).post("/api/auth/login").send({ username: "admin", password: TEST_ADMIN_PASSWORD });
     expect(correct.status).toBe(429);
   });
 
   it("clears the count once a sign-in succeeds", async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    Object.assign(pace, { firstMs: 60_000, heldMs: 0 });
+    for (let attempt = 0; attempt < pace.free - 1; attempt += 1) {
       await request(app).post("/api/auth/login").send({ username: "admin", password: "wrong" });
     }
     expect((await request(app).post("/api/auth/login").send({ username: "admin", password: TEST_ADMIN_PASSWORD })).status).toBe(200);
 
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < pace.free - 1; attempt += 1) {
       const res = await request(app).post("/api/auth/login").send({ username: "admin", password: "wrong" });
       expect(res.status).toBe(401);
     }

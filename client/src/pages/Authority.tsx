@@ -1,5 +1,5 @@
 /**
- * Authority: six read-only screens over the assurance records Athena-Backend
+ * Authority: the read-only screens over the assurance records Athena-Backend
  * keeps for a deployment, and one over what the action gate lists, each at its
  * own route.
  *
@@ -17,6 +17,8 @@
  *   /authority/reach       Reach map: what the deployment could reach as of a time, as
  *                          recorded, with the path one recorded chain took marked
  *                          (?chain=, ?at=, ?after=).
+ *   /authority/runs        Measured runs: what the deployment's runs measured, each figure
+ *                          with what it was measured under and what it rests on.
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -42,8 +44,9 @@ import ToolContractsScreen from "@/components/authority/ToolContracts";
 import ReleaseGateScreen from "@/components/authority/ReleaseGate";
 import RecoveryRecordsScreen from "@/components/authority/RecoveryRecords";
 import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/ReachMap";
+import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
-import { SampleModeBanner, effectsSample, isSampleMode, reachSample, reapprovalsSample } from "@/sample";
+import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, reachSample, reapprovalsSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -57,6 +60,7 @@ export const SCREENS = [
   { key: "release", label: "Release gate" },
   { key: "recovery", label: "Recovery records" },
   { key: "reach", label: "Reach map" },
+  { key: "runs", label: "Measured runs" },
   { key: "reapprovals", label: "Re-approvals" },
 ] as const;
 
@@ -164,6 +168,8 @@ function DeploymentPicker({
 function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deployment: string; finding: string }) {
   // Keyed by the deployment, so nothing read for one deployment is ever drawn under another.
   switch (screen) {
+    case "runs":
+      return <MeasuredRunsScreen key={deployment} deployment={deployment} />;
     case "reach":
       return <ReachMapScreen key={deployment} deployment={deployment} />;
     case "recovery":
@@ -178,6 +184,13 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <ApprovedWorkflowsScreen key={deployment} deployment={deployment} />;
   }
 }
+
+/** The screens a sample build draws from the sample, and never from a read. */
+const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
+  reach: () => <ReachMapSampleScreen figures={reachSample()} />,
+  chains: () => <AuthorityChainsSampleScreen figures={effectsSample()} />,
+  runs: () => <MeasuredRunsSampleScreen answer={measuredRunsSample()} />,
+};
 
 /** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */
 function ReapprovalsPage() {
@@ -225,14 +238,14 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
     />
   );
 
-  // Sample mode draws the sample of the reach map and of the observed effects, and reads nothing for them: marked as
-  // sample, on the page and on each panel.
-  if ((screen === "reach" || screen === "chains") && isSampleMode()) {
+  // Sample mode draws the sample of a screen that has one, and reads nothing for it: marked as sample, on the page and
+  // on each panel.
+  if (SAMPLED[screen] !== undefined && isSampleMode()) {
     return (
       <div className="space-y-6 p-6" data-authority-screen={screen}>
         {header}
         <SampleModeBanner />
-        {screen === "reach" ? <ReachMapSampleScreen figures={reachSample()} /> : <AuthorityChainsSampleScreen figures={effectsSample()} />}
+        {SAMPLED[screen]!()}
       </div>
     );
   }

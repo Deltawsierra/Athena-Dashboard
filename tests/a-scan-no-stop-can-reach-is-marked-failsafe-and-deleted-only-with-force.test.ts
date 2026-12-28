@@ -243,6 +243,10 @@ describe("deleting a scan no Stop can reach", () => {
     expect(refused.body.reason).toBe("no_stop_possible");
     expect(refused.body.message).toMatch(/1 other run was sent a stop, and the engine accepted it\.$/);
     expect(seen).toContain("POST /api/scans/run-cascade/abort");
+    // Forced, the scan no stop can name holds nothing back; the one that was sent its stop still does, until it has ended.
+    const ending = await agent.delete(`/api/clients/${other}?force=true`);
+    expect([ending.status, ending.body.reason]).toEqual([409, "still_ending"]);
+    await storage.updateTest(named.body.test.id, { status: "aborted" });
     const forced = await agent.delete(`/api/clients/${other}?force=true`);
     expect(forced.status, JSON.stringify(forced.body)).toBe(200);
     expect(await storage.getTest(unnamed.body.test.id)).toBeUndefined();

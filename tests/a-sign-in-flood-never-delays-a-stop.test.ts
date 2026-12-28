@@ -30,9 +30,10 @@ import { TEST_ADMIN_PASSWORD, adminHasSetPassword } from "./test-admin";
  *      getaddrinfo. This case measures the HOSTNAME path on a cold socket --
  *      the one the old test, hardcoded to 127.0.0.1, could not see.
  *
- * The per-address and per-username throttles (server/routes.ts) still count
- * each failure before the hash begins, not after, so the flood is still
- * bounded even though many attempts can now be mid-hash together.
+ * How many hashes run at once for one address is bounded before any begins
+ * (server/routes.ts CHECKS_AT_ONCE_PER_ADDRESS), and one account's tries from one
+ * address are paced (server/sign-in-pace.ts), so the flood is still bounded even
+ * though many attempts can now be mid-hash together.
  *
  * Requests are made with plain `http.request` against one already-listening
  * server, not a fresh one per call (a bare `supertest`/`superagent` call
@@ -159,9 +160,8 @@ async function floodAndStop(engine: Engine, clientId: string, tag: string): Prom
   resetLoginThrottle();
   engine.calls.length = 0;
 
-  // 20 concurrent failed sign-ins, distinct usernames so neither the
-  // per-username nor the per-address throttle blocks any of them before its
-  // hash begins -- every one actually reaches scrypt.
+  // 20 concurrent failed sign-ins, distinct usernames so that none is slowed
+  // before its hash begins -- every one actually reaches scrypt.
   const flood = Array.from({ length: 20 }, (_, i) =>
     call("POST", "/api/auth/login", { username: `flood-${tag}-${i}`, password: "wrong-password" }).catch(() => undefined));
 

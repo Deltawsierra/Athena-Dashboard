@@ -27,6 +27,7 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { sendStopPage } from "./stop-page";
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 
 const POLICY_ENV = "ATHENA_CONTENT_POLICY";
@@ -67,7 +68,12 @@ export function serveBuiltClient(app: Express, directory: string): void {
         "Content-Type": "text/html; charset=utf-8",
       });
       res.send(html.replace(NONCE_PLACE, `nonce="${nonce}"`));
-    }).catch(next);
+    }).catch((cause: unknown) => {
+      // The console cannot be drawn at all: the page this server writes by itself still presses the kill switch.
+      if (res.headersSent) return next(cause);
+      console.error(`[client] the console's own page could not be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+      sendStopPage(res, 500, "The console's own page could not be read on this server. This one needs none of its files.");
+    });
   };
   app.get("/index.html", page);
   app.use(express.static(directory, { index: false }));

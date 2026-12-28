@@ -31,6 +31,12 @@ const BLANK = { ...BASE, id: "blank", clientId: "c2", status: "running", finding
 /** Running, with a run id. */
 const NAMED = { ...BASE, id: "named", clientId: "c2", status: "running", findings: { runId: "run-7", target: "https://named.example/", results: null } };
 
+/** What is on record of each client, counted before its delete is offered. */
+const HOLDINGS = {
+  goes: { findings: 0, sightings: 0, checks: 0, retests: 0, tests: 1, collections: 0, sites: 0, documents: 0 },
+  activityLines: 0, backendEngagementId: null, running: { scans: 0, retests: 0 },
+};
+
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
   globalThis.IntersectionObserver ??= class {
@@ -53,6 +59,8 @@ function serve() {
       { id: "c2", name: "Other", company: "Other", status: "active" },
     ],
     "/api/documents": [],
+    "/api/clients/c1/holdings": HOLDINGS,
+    "/api/clients/c2/holdings": HOLDINGS,
     "/api/sample-data": { clients: 0, sites: 0, tests: 0, documents: 0, findings: 0 },
     "/api/auth/check": { authenticated: true, user: { id: "u1", username: "admin", role: "admin" } },
   };
@@ -90,6 +98,7 @@ describe("the Deletion page", () => {
     const writes = serve();
     fireEvent.click(await screen.findByTestId("button-delete-clients-c1"));
     expect((await screen.findByTestId("text-delete-no-stop")).textContent).toContain("(https://acme.example/)");
+    await screen.findByTestId("what-goes");
     fireEvent.click(screen.getByTestId("button-confirm-delete"));
     await waitFor(() => expect(writes).toEqual([{ method: "DELETE", url: "/api/clients/c1?force=1" }]));
   });
@@ -98,9 +107,10 @@ describe("the Deletion page", () => {
     const writes = serve();
     for (const button of ["button-delete-tests-named", "button-delete-tests-blank", "button-delete-clients-c2"]) {
       fireEvent.click(await screen.findByTestId(button));
-      await screen.findByTestId("button-confirm-delete");
+      // A client's is counted first.
+      await waitFor(() => expect((screen.getByTestId("button-confirm-delete") as HTMLButtonElement).disabled).toBe(false));
       expect(screen.queryByTestId("text-delete-no-stop")).toBeNull();
-      expect(screen.getByTestId("button-confirm-delete").textContent).toBe("Delete Permanently");
+      expect(screen.getByTestId("button-confirm-delete").textContent).toBe("Delete");
       fireEvent.click(screen.getByTestId("button-confirm-delete"));
       await waitFor(() => expect(screen.queryByTestId("button-confirm-delete")).toBeNull());
     }

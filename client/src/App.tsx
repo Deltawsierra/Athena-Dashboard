@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import AppShell from "@/components/AppShell";
 import KillSwitchPress from "@/components/KillSwitchPress";
@@ -34,12 +35,13 @@ import AIControlPanel from "@/pages/AIControlPanel";
 import AIChat from "@/pages/AIChat";
 import DeletionManagement from "@/pages/DeletionManagement";
 import Classifiers from "@/pages/Classifiers";
-import Failsafe from "@/pages/Failsafe";
+import Failsafe, { FailsafeConsole } from "@/pages/Failsafe";
 import Assurance from "@/pages/Assurance";
 import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
+import type { SignedOut } from "@shared/signed-out";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -124,10 +126,22 @@ export function SessionUnread({ why, onAgain }: { why: string; onAgain: () => vo
   );
 }
 
+/** The Failsafe console by itself, for the screen shown when a page crashed: its own providers, and its answers' toasts. */
+const failsafeAlone = () => (
+  <QueryClientProvider client={queryClient}>
+    <TooltipProvider>
+      <Toaster />
+      <FailsafeConsole showActivity={false} />
+    </TooltipProvider>
+  </QueryClientProvider>
+);
+
 function App() {
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<PublicUser | null>(null);
+  // Why this browser was signed out, when the server ended its session itself: said on the sign-in page.
+  const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
   /** Why the session could not be read, while it could not: then nobody is known to be signed out. */
   const [unread, setUnread] = useState<string | null>(null);
 
@@ -142,6 +156,8 @@ function App() {
     void checkAuth().then((state) => {
       if (cancelled) return;
       setUser(state.user);
+      // A check that could not be read takes back no reason already known.
+      setSignedOut((known) => state.signedOut ?? (state.unread !== undefined ? known : null));
       setUnread(state.unread ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
@@ -155,10 +171,17 @@ function App() {
   // empty list, which reads as lost data rather than as a lost session.
   useEffect(
     () =>
-      onUnauthorized(() => {
+      onUnauthorized((why) => {
+        // The signed-in screens leave the page now, and only then is what they read let go. Emptied first,
+        // each of them read again, was refused again and emptied it again, and with answers quicker than the
+        // page is drawn the sign-in page never came.
+        flushSync(() => {
+          // Every read of a page is refused at once: one that says nothing of it takes no reason back.
+          setSignedOut((known) => why ?? known);
+          setUser(null);
+          setStatus("anonymous");
+        });
         queryClient.clear();
-        setUser(null);
-        setStatus("anonymous");
         setLocation("/login");
       }),
     [setLocation],
@@ -189,6 +212,7 @@ function App() {
   const handleAuthenticated = useCallback(
     (nextUser: PublicUser) => {
       setUser(nextUser);
+      setSignedOut(null);
       setUnread(null);
       setStatus("authenticated");
       setLocation("/dashboard");
@@ -219,7 +243,7 @@ function App() {
     content = (
       <>
         {unread !== null && <SessionUnread why={unread} onAgain={() => setChecks((n) => n + 1)} />}
-        <Login onAuthenticated={handleAuthenticated} />
+        <Login onAuthenticated={handleAuthenticated} signedOut={signedOut} />
       </>
     );
   } else if (mustChangePassword(user)) {
@@ -240,7 +264,7 @@ function App() {
   }
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary failsafe={failsafeAlone}>
       <QueryClientProvider client={queryClient}>
         {/* "user": honour the OS prefers-reduced-motion setting for every
             Framer Motion animation (page reveals, the custom cursor, hovers).

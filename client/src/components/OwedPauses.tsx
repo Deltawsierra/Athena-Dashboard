@@ -71,6 +71,13 @@ export default function OwedPauses() {
                 {nameOf(one.deploymentUuid)}
               </Link>
               . <span data-testid="text-owed-pause-sent">{sentLine(one)}</span>
+              {one.state === "owed" && (one.notStored !== null || one.storedAt !== null) && (
+                <span className={one.notStored !== null ? "text-sev-high" : "text-muted-foreground"} data-testid="text-owed-pause-stored">
+                  {" "}{one.notStored !== null
+                    ? `Held in this server's memory only (${one.notStored}): a restart forgets it, until it is stored by itself as soon as the database takes writes.`
+                    : `Stored at ${timeOf(one.storedAt)}: a restart goes on sending it.`}
+                </span>
+              )}
               {one.lastAnswer !== null && one.state !== "paused" && (
                 <span className="text-muted-foreground"> The last answer: {one.lastAnswer}</span>
               )}

@@ -45,6 +45,7 @@ import * as dnsCache from "./dns-cache";
 import { SERVICE_TOKEN_HEADER, serviceToken, withoutServiceToken } from "./failsafe-service-token";
 import { PersonCredentialUnavailable, PersonSignInRequired, personAccessToken, renewPersonToken } from "./person-credential";
 import { NOT_A_LIST, rowsOf, textsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-rows";
+import { trailPageOf, type TrailPage } from "@shared/trail-page";
 import { withoutTrailingSlashes } from "@shared/trim";
 
 const FAILSAFE_URL_ENV = "ATHENA_FAILSAFE_URL";
@@ -1406,9 +1407,10 @@ async function followPages(
   return { more, pages: { read } };
 }
 
-/** The audit trail, every row that could be read; and, only when one could not, how many (`unreadable.events`). */
+/** A page of the audit trail: every row that could be read, how much of the trail it is, and, only when a row could not be read, how many (`unreadable.events`). */
 export interface FailsafeAuditTrail {
   events: FailsafeAuditEvent[];
+  page: TrailPage;
   unreadable?: UnreadableRows;
 }
 
@@ -1839,8 +1841,9 @@ export async function cancelCommand(
   };
 }
 
-export async function audit(opts: { command?: string } = {}): Promise<FailsafeAuditTrail> {
-  const query = opts.command ? `?command=${encodeURIComponent(opts.command)}` : "";
+export async function audit(opts: { command?: string; cursor?: string } = {}): Promise<FailsafeAuditTrail> {
+  const asked = new URLSearchParams({ ...(opts.command ? { command: opts.command } : {}), ...(opts.cursor ? { cursor: opts.cursor } : {}) }).toString();
+  const query = asked === "" ? "" : `?${asked}`;
   const response = await call(`/api/failsafe/audit/${query}`);
   if (!response.ok) {
     throw new FailsafeUnavailable(
@@ -1851,7 +1854,7 @@ export async function audit(opts: { command?: string } = {}): Promise<FailsafeAu
   // A row that is not an event is counted, never dropped unsaid, and never fails the read.
   const unreadable: UnreadableRows = {};
   const events = rowsOf(payload, unreadable, "events").map(auditEvent);
-  return { events, ...withUnreadable(unreadable) };
+  return { events, page: trailPageOf((name) => response.header(name)), ...withUnreadable(unreadable) };
 }
 
 /** Test seam: forget any cached access token, and every command action known here. */

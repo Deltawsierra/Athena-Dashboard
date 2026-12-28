@@ -30,6 +30,8 @@ export interface Exchange {
    */
   body: string;
   body_hex?: string;
+  /** What a recorded write was sent with. */
+  sent?: unknown;
 }
 
 export interface Fixture {

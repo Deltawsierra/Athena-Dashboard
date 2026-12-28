@@ -17,6 +17,21 @@ import {
 } from "@/components/ui/select";
 import type { ActivityLog } from "@shared/schema";
 
+/**
+ * What a line of failed sign-ins says (server/failed-sign-ins.ts): why, for which account when there is such an
+ * account, and how many it counts. Null for any other line, and for one that cannot be read as that.
+ */
+export function failedSignInWords(log: Pick<ActivityLog, "action" | "details">): string | null {
+  if (log.action !== "login_failed" || log.details === null || typeof log.details !== "object") return null;
+  const { username, why, times, from, to } = log.details as Record<string, unknown>;
+  if (typeof why !== "string") return null;
+  const whose = typeof username === "string" ? ` (${username})` : "";
+  const clock = (at: unknown) => { const read = new Date(typeof at === "string" ? at : Number.NaN); return Number.isNaN(read.getTime()) ? null : format(read, "HH:mm:ss"); };
+  const [first, last] = [clock(from), clock(to)];
+  const often = typeof times === "number" && times > 1 ? `, ${times} times${first !== null && last !== null ? ` from ${first} to ${last}` : ""}` : "";
+  return `${why}${whose}${often}`;
+}
+
 export default function AuditLogs() {
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
@@ -34,7 +49,8 @@ export default function AuditLogs() {
   const filteredLogs = logs.filter((log) => {
     const matchesSearch = log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          log.entityType.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         log.entityId?.toLowerCase().includes(searchQuery.toLowerCase());
+                         log.entityId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         failedSignInWords(log)?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesAction = actionFilter === "all" || log.action === actionFilter;
     const matchesEntityType = entityTypeFilter === "all" || log.entityType === entityTypeFilter;
     
@@ -107,7 +123,8 @@ export default function AuditLogs() {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.8, duration: 1 }}
             >
-              Complete activity tracking and system audit trail
+              Sign-ins, failed sign-ins and sign-outs; what was created, changed or deleted here; scans and
+              retests started; and every stop with what came of it. What was only read is not recorded.
             </motion.p>
           </div>
         </AnimatedContainer>
@@ -222,6 +239,9 @@ export default function AuditLogs() {
                             <span className="mr-1">{getActionIcon(log.action)}</span>
                             {log.action}
                           </Badge>
+                          {failedSignInWords(log) !== null && (
+                            <p className="mt-1 text-xs text-muted-foreground" data-testid={`text-failed-sign-in-${log.id}`}>{failedSignInWords(log)}</p>
+                          )}
                         </td>
                         <td className="py-3 px-4">
                           <Badge variant="outline" data-testid={`badge-entity-type-${log.id}`}>

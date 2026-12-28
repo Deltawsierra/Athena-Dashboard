@@ -80,9 +80,18 @@ export async function economicsStandIn(answers: Exchange[]) {
         res.end(JSON.stringify({ decision: "paused", decision_label: "Paused" }));
         return;
       }
+      // A recorded write: the same address and the very body it was recorded with.
+      const written = entry.method === "GET" ? undefined
+        : answers.find((one) => one.method === entry.method && one.path === entry.path && JSON.stringify(one.sent) === entry.body);
+      if (written !== undefined) {
+        res.writeHead(written.status, { "Content-Type": written.content_type });
+        res.end(written.body);
+        return;
+      }
+      const reads = answers.filter((one) => one.method === "GET");
       const replaced = overrides.get(entry.path);
-      const recorded = answers.find((one) => one.path === entry.path + entry.query)
-        ?? answers.find((one) => one.path === entry.path);
+      const recorded = reads.find((one) => one.path === entry.path + entry.query)
+        ?? reads.find((one) => one.path === entry.path);
       const answer = replaced ?? (recorded
         ? { status: recorded.status, contentType: recorded.content_type, body: recorded.body, headers: recorded.headers }
         : undefined);
