@@ -39,6 +39,7 @@ import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
+import { registerReplicaRoutes } from "./replicas";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
@@ -2189,6 +2190,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // A replica's Stop, and all of them (server/replicas.ts).
+  if (method === "POST" && /^\/api\/replicas\/(stop-all|[^/]+\/stop)$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
@@ -8026,6 +8029,9 @@ export function registerRoutes(app: Express): void {
   // at once and never waited on, read in the background with one total deadline
   // and back-off on failure. On no stop's path (server/backend-health.ts).
   registerBackendHealthRoutes(app);
+
+  // ==== REPLICAS (sealed copies of sample programs; its two stops go first: server/replicas.ts) ====
+  registerReplicaRoutes(app);
 
   // ==== REMEDIATION WORKFLOW (Phase 2.3; admin-only writes) ====
   //

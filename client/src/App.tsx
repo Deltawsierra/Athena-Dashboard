@@ -40,6 +40,7 @@ import Assurance from "@/pages/Assurance";
 import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
+import Replicas from "@/pages/Replicas";
 import NotFound from "@/pages/not-found";
 import type { SignedOut } from "@shared/signed-out";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
@@ -75,6 +76,7 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/authority/:screen?" component={Authority} />
       <Route path="/engagements" component={Engagements} />
       <Route path="/economics" component={Economics} />
+      <Route path="/replicas/:screen?" component={Replicas} />
       <Route path="/compliance" component={Compliance} />
       <Route path="/classify-cve" component={CVEClassifier} />
       <Route path="/ai-health" component={AIHealth} />

@@ -380,6 +380,7 @@ export function endOtherSessions(
  *     field sent with it is authorised from the account, after the stops are
  *     sent (routes.ts, PATCH /api/ai-control);
  *   - drafting a failsafe pause, stand-down or terminate;
+ *   - a replica's Stop, and the Stop of all of them (server/replicas.ts);
  *   - revoking an API key: it only takes access away. From memory only for a
  *     key of the session's own account; revoking another account's key reads
  *     the account first (routes.ts, DELETE /api/api-keys/:id).
@@ -418,6 +419,8 @@ export function isStopRequest(req: Request): boolean {
     return action === "pause" || action === "stand_down" || action === "terminate";
   }
   if (req.method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(path)) return true;
+  // A replica's Stop, and all of them (server/replicas.ts).
+  if (req.method === "POST" && /^\/api\/replicas\/(stop-all|[^/]+\/stop)$/i.test(path)) return true;
   return false;
 }
 

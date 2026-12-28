@@ -1,0 +1,391 @@
+/**
+ * The dashboard's relay to the replica service (minotaur-backend
+ * minotaur_backend/replicas/routes.py): sealed, running copies of sample
+ * programs, built to try security products on.
+ *
+ * What it relays, each to the service's route of the same name:
+ *
+ *   POST /api/replicas/stop-all, /api/replicas/<id>/stop        the stops
+ *   GET  /api/replicas, /<id>, /jobs/<id>, /questions, /samples, /map
+ *   POST /api/replicas, /form/check, /form/scramble, /<id>/repairs, /<id>/hit
+ *   POST /api/replicas/<id>/key                                 the answer key
+ *
+ * and GET /api/replicas/about, answered here: whether a service is set, and what
+ * the person who asks may do.
+ *
+ * THE STOPS go first. Each is authorised from this process's memory (server/auth.ts
+ * isStopRequest), passes an engaged kill switch, and leaves at once on a connection of its
+ * own (`agent: false`), by the address held for the service (server/dns-cache.ts), so it
+ * queues behind no read, no build and no name lookup. How many go is not limited. No
+ * deadline cuts one: past STOP_ANSWER_MS the page is told that the stop was sent and not
+ * answered, and the request is left to go on. Its line in the activity log is written
+ * after the answer and never waited on. With no key of its own a stop goes with the key
+ * that builds, which the service takes for a stop too.
+ *
+ * WHO. Everybody who is signed in reads. An administrator of this console, or a person who
+ * is an analyst or an administrator in Athena-Backend, builds. The same people stop: only a
+ * person this process already knows to be a viewer there is asked about once more, for at
+ * most ACCOUNT_REFRESH_MS, before a stop of theirs is refused. Anybody else's goes. An
+ * administrator of this console alone opens an answer key.
+ *
+ * THE ANSWER KEY is given by its own route and by no other: the answers that describe a
+ * replica or a job are cut to the fields of the open side before they leave this server, so
+ * nothing of the referee's side would pass even if the service sent it.
+ *
+ * WHAT IT REFUSES: an id that is none, an unknown page size, an answer longer than
+ * LONGEST_ANSWER or that is no JSON. The service's own refusals are passed on in its words.
+ * No address and no key is ever logged or sent to a browser; an answer that held one of the
+ * keys has it taken out.
+ *
+ * WHAT IT DOES NOT DO: it stores no answer, retries nothing and follows no redirect.
+ */
+import http from "node:http";
+import https from "node:https";
+import type { Express, Request, Response } from "express";
+
+import { bodyOfMessage } from "./answer-body";
+import { ACCOUNT_REFRESH_MS, actor, asyncHandler, requireAdmin, sessionUser } from "./auth";
+import { whoAmI } from "./backend-scans";
+import * as dnsCache from "./dns-cache";
+import { boundedRelayRead, currentReadSignal } from "./read-deadline";
+import { storage } from "./storage-unified";
+import { REPLICAS_NOT_CONFIGURED, REPLICA_ID, type ReplicasAbout } from "@shared/replicas";
+import { withoutTrailingSlashes } from "@shared/trim";
+
+export const REPLICA_URL_ENV = "ATHENA_REPLICA_URL";
+/** The service holds each key to a role; the header it reads one from is KEY_HEADER. */
+export const REPLICA_KEY_ENVS = {
+  read: "ATHENA_REPLICA_READ_KEY",
+  build: "ATHENA_REPLICA_BUILD_KEY",
+  stop: "ATHENA_REPLICA_STOP_KEY",
+  referee: "ATHENA_REPLICA_REFEREE_KEY",
+} as const;
+type Side = keyof typeof REPLICA_KEY_ENVS;
+const KEY_HEADER = "X-Minotaur-Key";
+
+/** The longest answer read: twice the most the service sends. */
+export const LONGEST_ANSWER = 1_048_576;
+/** How long a build, a check or any other write that is no stop is waited for. */
+const WRITE_DEADLINE_MS = 20_000;
+/** How long the answer to a stop is waited for. The stop itself is never cut. */
+export const replicaTimeouts = { stopAnswerMs: 15_000 };
+
+const HEADER_SAFE = /^[\x21-\x7e]+$/;
+
+interface Service { base: URL; keys: Partial<Record<Side, string>> }
+let loaded = false;
+let service: Service | null = null;
+
+/** Read the address and the keys once. Says which name cannot be used, never what it holds. */
+export function loadReplicaService(): void {
+  loaded = true;
+  service = null;
+  const address = (process.env[REPLICA_URL_ENV] ?? "").trim();
+  if (address === "") return;
+  const unused = (why: string) => console.warn(`[replicas] ${why}, so no replica is shown.`);
+  let base: URL;
+  try {
+    base = new URL(address);
+  } catch {
+    return unused(`${REPLICA_URL_ENV} is not an address`);
+  }
+  if ((base.protocol !== "http:" && base.protocol !== "https:") || base.username !== "" || base.password !== "") {
+    return unused(`${REPLICA_URL_ENV} is not a plain http or https address`);
+  }
+  const keys: Service["keys"] = {};
+  for (const [side, name] of Object.entries(REPLICA_KEY_ENVS) as Array<[Side, string]>) {
+    const key = (process.env[name] ?? "").trim();
+    if (key === "") continue;
+    if (HEADER_SAFE.test(key)) keys[side] = key;
+    else console.warn(`[replicas] ${name} holds a character an HTTP header cannot carry, so it is not used.`);
+  }
+  if (keys.read === undefined) return unused(`${REPLICA_URL_ENV} is set and ${REPLICA_KEY_ENVS.read} is not usable`);
+  // The service takes the building key for a stop too: a stop never lacks a key where a build has one.
+  keys.stop ??= keys.build;
+  service = { base, keys };
+  // Looked up now, off the stop's path (server/dns-cache.ts).
+  void dnsCache.prime(base.hostname.replace(/^\[|\]$/g, ""));
+}
+
+function theService(): Service | null {
+  if (!loaded) loadReplicaService();
+  return service;
+}
+
+/** An answer this relay gives in its own words. */
+class NotRelayed extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
+}
+
+const withoutKeys = (text: string, { keys }: Service): string =>
+  Object.values(keys).reduce((kept, key) => kept.split(key).join("[a key of this console]"), text);
+
+const agents = {
+  "http:": new http.Agent({ keepAlive: false, maxSockets: 16 }),
+  "https:": new https.Agent({ keepAlive: false, maxSockets: 16 }),
+};
+
+interface Asked { method: "GET" | "POST"; path: string; body?: unknown; signal?: AbortSignal }
+
+/** One request with the key of `side`, and the whole of its answer. A stop's goes on a connection of its own. */
+function ask(from: Service, side: Side, { method, path, body, signal }: Asked): Promise<{ status: number; document: unknown }> {
+  const key = from.keys[side];
+  if (key === undefined) {
+    return Promise.reject(new NotRelayed(503, "no_key", `This console has no key for this: ${REPLICA_KEY_ENVS[side]} is not set. Nothing was sent.`));
+  }
+  const url = new URL(`${withoutTrailingSlashes(from.base.pathname)}${path}`, from.base.origin);
+  const secure = url.protocol === "https:";
+  const sent = body === undefined ? undefined : JSON.stringify(body);
+  const once = (lookup: typeof dnsCache.lookup, connectWithinMs?: number) =>
+    new Promise<{ status: number; text: string; cut: boolean }>((resolve, reject) => {
+      const request = (secure ? https : http).request(url, {
+        method,
+        headers: {
+          Accept: "application/json",
+          [KEY_HEADER]: key,
+          ...(sent === undefined ? { "Content-Length": 0 } : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(sent) }),
+        },
+        agent: side === "stop" ? false : agents[url.protocol as "http:" | "https:"],
+        lookup,
+        signal,
+      }, (response) => {
+        bodyOfMessage(response, () => { request.destroy(); }, LONGEST_ANSWER)
+          .then((got) => resolve({ status: response.statusCode ?? 0, text: got.text, cut: got.cut === true }), reject);
+      });
+      const nothingSent = dnsCache.watchConnection(request, secure, connectWithinMs);
+      request.on("error", (cause) => reject(nothingSent() && signal?.aborted !== true ? new dnsCache.NeverConnected(cause) : cause));
+      request.end(sent);
+    });
+  return dnsCache.byHeldAddress(url, once).then(
+    ({ status, text, cut }) => {
+      if (cut) throw new NotRelayed(502, "answer_too_large", "The replica service's answer is longer than this console reads: none of it is shown.");
+      try {
+        return { status, document: JSON.parse(withoutKeys(text, from)) as unknown };
+      } catch {
+        throw new NotRelayed(502, "answer_unreadable", `The replica service answered ${status} with something that could not be read.`);
+      }
+    },
+    (cause: unknown) => {
+      if (signal?.aborted === true) throw new NotRelayed(504, "service_late", "The replica service did not answer in time.");
+      throw new NotRelayed(502, "service_not_reached", `The replica service could not be reached: ${withoutKeys(dnsCache.whyNotConnected(cause), from)}`);
+    },
+  );
+}
+
+const objectOf = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+
+/** The refusals that are the service's own answer to what was asked, passed on as they came. */
+const PASSED_ON = new Set([400, 403, 404, 409, 413, 429, 503]);
+
+/** The service's document, or its refusal. */
+function documentOf({ status, document }: { status: number; document: unknown }): Record<string, unknown> {
+  const said = objectOf(document);
+  const words = typeof said?.error === "string" ? said.error : null;
+  if (status >= 200 && status < 300 && said !== null) return said;
+  // A key without the role, or no key it knows: this console's setting, and never the person's sign-in.
+  if (status === 401 || (status === 403 && (words === null || words.includes("this requires '")))) {
+    throw new NotRelayed(502, "key_refused", "The replica service refused this console's key for this.");
+  }
+  if (words !== null && PASSED_ON.has(status)) throw new NotRelayed(status, "service_refused", words);
+  throw new NotRelayed(502, "service_failed", `The replica service answered ${status}${words === null ? "" : `: ${words}`}`);
+}
+
+// ---- the open side ----
+
+/** What a row of the list, or a job, holds for its readers. */
+const ROW = ["id", "kind", "replica", "sample", "blind", "state", "why", "by", "asked_at", "began_at", "ended_at", "built_on"] as const;
+const JOB = [...ROW, "waits_behind", "result"] as const;
+const OPEN = [...ROW, "key_opened", "likeness", "accounts", "tasks", "papers", "repairs", "tapes", "last_sheet"] as const;
+
+/** `document` cut to `fields`: whatever else it holds stays here. */
+function cutTo(document: unknown, fields: readonly string[]): Record<string, unknown> {
+  const held = objectOf(document) ?? {};
+  return Object.fromEntries(fields.filter((name) => name in held).map((name) => [name, held[name]]));
+}
+const rowsOfThe = (value: unknown, fields: readonly string[]) => (Array.isArray(value) ? value.map((one) => cutTo(one, fields)) : []);
+
+// ---- who may ----
+
+/** The role Athena-Backend last gave a person of this console, by their account here. */
+const roles = new Map<string, string | null>();
+
+async function roleOf(id: string): Promise<string | null> {
+  const { role } = await whoAmI();
+  roles.set(id, role);
+  return role;
+}
+
+const BUILDERS = new Set<string | null>(["analyst", "admin"]);
+
+/** Why the person who asks may not build; null when they may. */
+async function whyNotBuild(req: Request): Promise<string | null> {
+  const me = req.currentUser;
+  if (me?.role === "admin") return null;
+  const needs = "Building takes an administrator of this console, or an analyst in Athena-Backend.";
+  if (!me) return needs;
+  try {
+    const role = await roleOf(me.id);
+    return BUILDERS.has(role) ? null : `${needs} Your role there is ${role ?? "none this console reads"}.`;
+  } catch {
+    return `${needs} Your role there could not be read.`;
+  }
+}
+
+/** Whether a stop goes: always, but for a person known to be a viewer who is one still. */
+async function mayStop(req: Request): Promise<boolean> {
+  const me = sessionUser(req) ?? req.apiKeyHolder ?? req.currentUser ?? null;
+  if (me === null || me.role === "admin" || roles.get(me.id) !== "viewer") return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    roleOf(me.id).catch(() => undefined),
+    new Promise((done) => { timer = setTimeout(done, ACCOUNT_REFRESH_MS); }),
+  ]);
+  clearTimeout(timer);
+  return roles.get(me.id) !== "viewer";
+}
+
+// ---- the routes ----
+
+const refuse = (res: Response, cause: unknown): void => {
+  if (!(cause instanceof NotRelayed)) throw cause;
+  if (!res.headersSent && !res.destroyed) res.status(cause.status).json({ error: cause.message, code: cause.code });
+};
+
+function noted(req: Request, action: string, id: string | null, details: Record<string, unknown>): Promise<unknown> {
+  return storage.createActivityLog({ action, entityType: "replica", entityId: id, details, ...actor(req) })
+    .catch((cause: unknown) => console.warn(`[replicas] the activity line of ${action} was not kept: ${cause instanceof Error ? cause.message : String(cause)}`));
+}
+
+const nameOf = (req: Request): string => {
+  if (!REPLICA_ID.test(req.params.id)) throw new NotRelayed(404, "no_such_replica", "There is no replica of that name.");
+  return req.params.id;
+};
+
+type Plan = (req: Request, from: Service) => Promise<unknown>;
+
+/** A route's handler: the service set, then `plan`'s document, or why not. */
+const answered = (plan: Plan, status = 200) => asyncHandler(async (req, res) => {
+  try {
+    const from = theService();
+    if (from === null) throw new NotRelayed(503, "not_configured", REPLICAS_NOT_CONFIGURED);
+    const document = await plan(req, from);
+    if (!res.headersSent && !res.destroyed) res.status(status).json(document);
+  } catch (cause) {
+    refuse(res, cause);
+  }
+});
+
+const read = async (from: Service, path: string, side: Side = "read") =>
+  documentOf(await ask(from, side, { method: "GET", path, signal: currentReadSignal() }));
+
+/** A write that is no stop: by somebody who may build, within its deadline. */
+const write = (path: (req: Request) => string, then: (document: Record<string, unknown>, req: Request) => unknown = (d) => d, status = 200) =>
+  answered(async (req, from) => {
+    const where = path(req);
+    const why = await whyNotBuild(req);
+    if (why !== null) throw new NotRelayed(403, "may_not_build", `${why} Nothing was sent.`);
+    const body = objectOf(req.body) ?? {};
+    return then(documentOf(await ask(from, "build", { method: "POST", path: where, body, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) })), req);
+  }, status);
+
+/** A stop: sent at once, its answer waited for at most `stopAnswerMs`, and never cut. */
+const stop = (path: (req: Request) => string, action: string) => answered(async (req, from) => {
+  const where = path(req);
+  if (!(await mayStop(req))) throw new NotRelayed(403, "may_not_stop", "Your role in Athena-Backend is viewer, which stops no replica. Nothing was sent.");
+  const sent = ask(from, "stop", { method: "POST", path: where });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new NotRelayed(504, "stop_unanswered",
+      "The stop was sent, and the replica service has not answered it yet. Whether it took is not known: press Stop again, or read the list.")), replicaTimeouts.stopAnswerMs);
+  });
+  sent.catch(() => undefined);
+  try {
+    const said = documentOf(await Promise.race([sent, late]));
+    void noted(req, action, req.params.id ?? null, { count: Array.isArray(said.jobs) ? said.jobs.length : null });
+    return { ...cutTo(said, ["id", "count"]), jobs: rowsOfThe(said.jobs, JOB) };
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+/** Who pressed Build here, by the activity log: the service knows this console's key alone. */
+async function pressedBy(id: unknown): Promise<string | null> {
+  if (typeof id !== "string") return null;
+  const lines = await storage.getActivityLogsByEntity("replica", id).catch(() => []);
+  const by = objectOf(lines.find((line) => line.action === "replica_asked_for")?.details)?.by;
+  return typeof by === "string" ? by : null;
+}
+/** The row with who pressed for it, or null when this server's own records do not say within ACCOUNT_REFRESH_MS. */
+const withPerson = async (row: Record<string, unknown>) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), ACCOUNT_REFRESH_MS); });
+  const by = await Promise.race([pressedBy(row.replica), late]);
+  clearTimeout(timer);
+  return { ...row, pressed_by: by };
+};
+
+/** Every route of the replicas, in one place (server/routes.ts mounts it behind the `/api` guards). */
+export function registerReplicaRoutes(app: Express): void {
+  loadReplicaService();
+
+  // The stops, before everything else.
+  app.post("/api/replicas/stop-all", stop(() => "/replicas/stop-all", "replicas_all_stopped"));
+  app.post("/api/replicas/:id/stop", stop((req) => `/replicas/${nameOf(req)}/stop`, "replica_stopped"));
+
+  app.use("/api/replicas", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
+  app.use("/api/replicas", boundedRelayRead({ who: "The replica service", what: "this read" }));
+
+  app.get("/api/replicas/about", asyncHandler(async (req, res) => {
+    const configured = theService() !== null;
+    const why = configured ? await whyNotBuild(req) : null;
+    const about: ReplicasAbout = {
+      configured,
+      person: req.currentUser?.id ?? null,
+      mayBuild: configured && why === null,
+      whyNotBuild: why,
+      mayOpenKeys: configured && req.currentUser?.role === "admin",
+    };
+    res.json(about);
+  }));
+  app.get("/api/replicas/questions", answered((_req, from) => read(from, "/replicas/questions")));
+  // The weaknesses are named to the building key alone, and so to who may build alone.
+  app.get("/api/replicas/samples", answered(async (req, from) =>
+    read(from, "/replicas/samples", from.keys.build !== undefined && (await whyNotBuild(req)) === null ? "build" : "read")));
+  app.get("/api/replicas/map", answered((_req, from) => read(from, "/replicas/map")));
+  app.get("/api/replicas/jobs/:id", answered(async (req, from) => cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB)));
+  app.get("/api/replicas", answered(async (_req, from) => {
+    const said = await read(from, "/replicas?limit=100");
+    return { count: said.count, there_are: said.there_are, replicas: await Promise.all(rowsOfThe(said.replicas, ROW).map(withPerson)) };
+  }));
+  app.get("/api/replicas/:id", answered(async (req, from) => withPerson(cutTo(await read(from, `/replicas/${nameOf(req)}`), OPEN))));
+
+  app.post("/api/replicas/form/check", write(() => "/replicas/form/check"));
+  app.post("/api/replicas/form/scramble", write(() => "/replicas/form/scramble"));
+  app.post("/api/replicas", write(() => "/replicas", async (job, req) => {
+    // The weakness is not written down here: of a blind copy nobody but the referee reads it.
+    await noted(req, "replica_asked_for", typeof job.id === "string" ? job.id : null, { sample: job.sample, blind: job.blind, by: req.currentUser?.username });
+    return cutTo(job, JOB);
+  }, 202));
+  app.post("/api/replicas/:id/repairs", write((req) => `/replicas/${nameOf(req)}/repairs`, (job) => cutTo(job, JOB)));
+  app.post("/api/replicas/:id/hit", write((req) => `/replicas/${nameOf(req)}/hit`));
+
+  // The referee's side, and the only route to it.
+  app.post("/api/replicas/:id/key", requireAdmin, answered(async (req, from) => {
+    const name = nameOf(req);
+    const why = objectOf(req.body)?.why;
+    if (typeof why !== "string" || why.trim() === "" || why.length > 500) {
+      throw new NotRelayed(400, "reason_needed", "Say in 1 to 500 characters why the answer key is opened. Nothing was opened.");
+    }
+    const opened = documentOf(await ask(from, "referee", { method: "POST", path: `/replicas/${name}/key`, body: { why: why.trim() }, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) }));
+    await noted(req, "replica_key_opened", name, { why: why.trim() });
+    return opened;
+  }));
+}
+
+/** Test seam: read the environment again. */
+export function _resetForTests(): void {
+  loaded = false;
+  service = null;
+  roles.clear();
+}
