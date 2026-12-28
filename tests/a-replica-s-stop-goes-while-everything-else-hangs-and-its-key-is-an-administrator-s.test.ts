@@ -47,6 +47,9 @@ describe("replicas", () => {
     service.hold = true;
     let answered = 0;
     const others = [
+      // The prompt box and a copy to be taken away hang first of all.
+      send("POST", "/api/replicas/prompt/read", { text: "a shop", ai: "read" }), send("POST", "/api/replicas/prompt/plan", { form: {} }), send("POST", "/api/replicas/prompt/build", { form: {}, seed: 1, yes: "x" }),
+      send("POST", "/api/replicas/outside", { permission: {} }), send("DELETE", `/api/replicas/${BUILT}`),
       ...Array.from({ length: 24 }, () => send("GET", "/api/replicas/map")),
       ...Array.from({ length: 4 }, () => send("POST", "/api/replicas", { sample: "shop-python" })),
     ];
@@ -88,9 +91,9 @@ describe("replicas", () => {
     const others = [
       ...reads,
       await admin.post("/api/replicas").send({ sample: "shop-python" }), await admin.post(`/api/replicas/${BUILT}/repairs`).send({ diff: "x", origin: "outside" }),
-      await admin.post(`/api/replicas/${BUILT}/stop`), await admin.post("/api/replicas/stop-all"), await admin.get("/api/logs"),
+      await admin.post(`/api/replicas/${BUILT}/stop`), await admin.post("/api/replicas/stop-all"), await admin.delete(`/api/replicas/${BUILT}`), await admin.get("/api/logs"),
     ];
-    expect(others.map((one) => one.status)).toEqual([200, 200, 200, 200, 200, 200, 200, 202, 200, 200, 200, 200]);
+    expect(others.map((one) => one.status)).toEqual([200, 200, 200, 200, 200, 200, 200, 202, 200, 200, 200, 200, 200]);
     const told = others.map((one) => one.text).join("\n");
     for (const secret of [PLANTED, ...Object.values(KEYS), service.url]) expect(told).not.toContain(secret);
   });

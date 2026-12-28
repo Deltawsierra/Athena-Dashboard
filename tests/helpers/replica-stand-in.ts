@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 
 import { TRANSFER_SENTENCES } from "@shared/replicas";
 
@@ -14,9 +17,13 @@ export const KEYS = { read: "stand-in-key-that-reads", build: "stand-in-key-that
 export const REPLICA_ENV = {
   ATHENA_REPLICA_READ_KEY: KEYS.read, ATHENA_REPLICA_BUILD_KEY: KEYS.build, ATHENA_REPLICA_STOP_KEY: KEYS.stop, ATHENA_REPLICA_REFEREE_KEY: KEYS.referee,
 };
+/** What the service answered to one text, one wish and one form (tests/fixtures/replica-prompt.json). */
+export const PROMPT = JSON.parse(readFileSync(join(import.meta.dirname, "..", "fixtures", "replica-prompt.json"), "utf8")) as Record<"read" | "wish" | "plan", any>;
 /** A word that stands in the answer key alone. */
 export const PLANTED = "a-planted-place-for-the-referee-alone";
 export const BUILT = "0123456789abcdef0123456789abcdef";
+/** A job that is a model's reading of a person's words. */
+export const READ_BY_A_MODEL = "fedcba9876543210fedcba9876543210";
 
 const QUESTIONS = {
   how_much: ["a little", "a lot", "everything"], rules: [], tables: {},
@@ -40,6 +47,10 @@ export interface ReplicaStandIn {
   seen: Array<{ method: string; path: string; key: string | undefined; body: unknown }>;
   /** Take every request but a stop, and answer none. */
   hold: boolean;
+  /** The version of the programs: another one makes another plan of the same form. */
+  version: number;
+  /** An older service: it has none of the prompt box's routes. */
+  older: boolean;
   /** How many requests are held now. */
   holding: () => number;
   close: () => Promise<void>;
@@ -59,11 +70,22 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
     ...job(), built_on: state === "sealed" ? "2026-01-02" : null, key_opened: false, likeness: state === "sealed" ? LIKENESS : null,
     accounts: state === "sealed" ? [{ login: "ada", phrase: "brass lantern on the hill" }] : [], tasks: [], papers: null, repairs: [], tapes: [], last_sheet: null,
   });
+  const planOf = (form: unknown, seed: number) =>
+    ({ ...PROMPT.plan, form, seed, digest: `sha256:${createHash("sha256").update(JSON.stringify([form, seed, standIn.version])).digest("hex")}` });
   const answer = (method: string, path: string, body: Record<string, any>): [string[], number, unknown] => {
     const reader = [KEYS.read, KEYS.build, KEYS.stop, KEYS.referee];
     if (method === "POST" && path === "/replicas/stop-all") return [[KEYS.stop, KEYS.build], 200, { count: 1, jobs: [{ ...job(), state: "stopping" }] }];
     if (method === "POST" && path === `/replicas/${BUILT}/stop`) return [[KEYS.stop, KEYS.build], 200, { id: BUILT, jobs: [{ ...job(), state: "stopping" }] }];
     if (method === "POST" && path === `/replicas/${BUILT}/key`) return [[KEYS.referee], 200, { replica: BUILT, key: { name: PLANTED, file: "app.py" }, record: { places: [], seed: 7, proof: null } }];
+    if (standIn.older && (method === "DELETE" || path.startsWith("/replicas/prompt/"))) return [reader, method === "DELETE" ? 405 : 404, { error: "not found" }];
+    if (method === "POST" && path === "/replicas/prompt/read") return [[KEYS.build], 200, { reading: body.before ? PROMPT.wish : PROMPT.read, ai: body.ai ? { seat: "empty", why: "nobody sits at the seat for the AI" } : null }];
+    if (method === "POST" && path === "/replicas/prompt/plan") return [[KEYS.build], 200, { plan: planOf(body.form, body.seed ?? 5), changed: [] }];
+    if (method === "POST" && path === "/replicas/prompt/build") {
+      return body.yes === planOf(body.form, body.seed).digest ? [[KEYS.build], 202, { ...job(), waits_behind: null, result: null }]
+        : [[KEYS.build], 409, { error: "refused: that is no yes to this plan, and nothing was built. Read the plan as it is now, and say yes with its digest" }];
+    }
+    if (method === "POST" && path === "/replicas/outside") return [[KEYS.build], 200, { state: "waits for the machine of its own", why: "the machine of its own is not set up, so nothing was taken in and nothing was run", permission: body.permission }];
+    if (method === "DELETE" && path === `/replicas/${BUILT}`) return [[KEYS.build], 200, { replica: BUILT, deleted: true, last_sheet: { copy: "removed: not there when looked at", kept: [] }, key: PLANTED }];
     if (method === "POST" && path === "/replicas/form/check") {
       const apart = body.form.answers.software_type === "bank_portal" && body.form.answers.exposure === "internal_only";
       return [[KEYS.build], 200, { open: [], unlikely_together: [], does_not_go_together: apart ? [{ rule: "r", questions: ["software_type", "exposure"], why: "A portal for customers or the public is not internal only." }] : [] }];
@@ -79,6 +101,7 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
     if (path === "/replicas/samples") return [reader, 200, { samples: [{ name: "shop-python", what: "The order pages of a lamp shop", language: "python", needs: "Python", weaknesses: [{ id: "w1", name: "A customer sees another customer's order" }] }] }];
     if (path === "/replicas/map") return [reader, 200, { tests: 0, results: {}, values: {}, pairs_tested: 0, pairs_never_tested: 0, thinnest: [], never_together: [], lines_not_read: 0 }];
     if (path.startsWith("/replicas?")) return [reader, 200, { count: 1, there_are: 1, replicas: [open()] }];
+    if (path === `/replicas/jobs/${READ_BY_A_MODEL}`) return [reader, 200, { ...job(), id: READ_BY_A_MODEL, kind: "asked", state: "done", result: { reading: PROMPT.read } }];
     if (path === `/replicas/jobs/${BUILT}`) return [reader, 200, { ...job(), waits_behind: null, result: null }];
     // The build ends after the page has read it twice.
     if (path === `/replicas/${BUILT}`) { reads += 1; if (reads > 2) state = "sealed"; return [reader, 200, open()]; }
@@ -104,7 +127,7 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
   });
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const standIn: ReplicaStandIn = {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen: [], hold: false, holding: () => held.size,
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen: [], hold: false, version: 1, older: false, holding: () => held.size,
     close: async () => { server.closeAllConnections(); await new Promise<void>((done) => server.close(() => done())); },
   };
   return standIn;

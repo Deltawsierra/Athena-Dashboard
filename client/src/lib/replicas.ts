@@ -70,7 +70,7 @@ export interface Replica extends JobRow {
   accounts: Array<{ login: string; phrase: string }>;
   papers: Papers | null;
   repairs: RepairProof[];
-  last_sheet: { looked_at?: string; copy?: string; why?: string } | null;
+  last_sheet: { looked_at?: string; copy?: string; why?: string; kept?: Array<{ what: string; seen: string }> } | null;
 }
 export interface Hit {
   advisory: string; withdrawn: string | null; word: string; rests_on: string;
