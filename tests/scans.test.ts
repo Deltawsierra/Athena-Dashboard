@@ -311,7 +311,7 @@ describe("what authorises a scan", () => {
     expect(sent[0].scope).toEqual(["shop.example.test"]);
   });
 
-  it("a second start for the same client runs under the same engagement; a site added since widens its scope, and nothing narrows it", async () => {
+  it("a second start for the same client runs under the same engagement; a site added since is in its scope before that start, which narrows nothing", async () => {
     sent = [];
     const client = await agent.post("/api/clients")
       .send({ name: "Growing", company: "Growing Ltd", email: "g@example.test" });
@@ -328,7 +328,8 @@ describe("what authorises a scan", () => {
 
     expect(second.body.backend.engagementId).toBe(first.body.backend.engagementId);
     expect(second.body.backend.engagementCreated).toBeUndefined();
-    expect(second.body.backend.engagementWidenedBy).toEqual(["second.example"]);
+    // Named as the site was added (POST /api/sites), so the start had nothing to add.
+    expect(second.body.backend.engagementWidenedBy).toBeUndefined();
     expect(hybrid!.engagements.size).toBe(engagements);
     expect(engagementOf(second).scope_hosts).toEqual(["first.example", "second.example"]);
     expect(sent[1].scope).toEqual(["first.example", "second.example"]);

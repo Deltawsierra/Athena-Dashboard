@@ -13,8 +13,10 @@ import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybri
  * person's act, and never on its own:
  *
  *   - POST /api/clients/:id/testing-window/renew re-dates the client's backend
- *     engagement first, as the person (a PATCH, never a stop), from now for 90
- *     days unless the person says how many, and then records the window here;
+ *     engagement first, as the person (a PATCH, never a stop), to 90 days
+ *     from now unless the person says how many -- and from now, unless it is open:
+ *     then it keeps its start, which a backend whose clock is behind would
+ *     otherwise read as not begun, and stop its scans -- and then records the window here;
  *     a backend that refuses leaves the window as it was;
  *   - a client with no engagement yet records the window here alone (the first
  *     launch creates the engagement with it);
@@ -119,7 +121,7 @@ async function anEngagedClient() {
 const patches = () => hybrid.seen.filter((one) => one.method === "PATCH" && one.path.startsWith("/api/pentest/engagements/"));
 
 describe("renewing the testing window", () => {
-  it("re-dates the client's backend engagement as the person -- never a stop -- from now for 90 days, then records the window here", async () => {
+  it("re-dates the client's backend engagement as the person -- never a stop -- to 90 days from now, keeping an open window's start, then records the window here", async () => {
     const { clientId, engagementId, client } = await anEngagedClient();
     const before = Date.parse(client.testingWindowEnd);
     hybrid.seen.length = 0;
@@ -129,8 +131,8 @@ describe("renewing the testing window", () => {
     expect(renewed.body.days).toBe(90);
     const start = Date.parse(renewed.body.client.testingWindowStart);
     const end = Date.parse(renewed.body.client.testingWindowEnd);
-    expect(start).toBeGreaterThanOrEqual(pressed - 1000);
-    expect(end - start).toBe(90 * DAY);
+    expect(start).toBe(Date.parse(client.testingWindowStart));
+    expect(end).toBeGreaterThanOrEqual(pressed + 90 * DAY);
     expect(end).toBeGreaterThan(before);
     expect(renewed.body.engagement).toMatchObject({ id: engagementId, status: "running" });
 
@@ -152,9 +154,10 @@ describe("renewing the testing window", () => {
   it("takes the number of days the person says, within bounds, and refuses anything else before anything is sent", async () => {
     const { clientId } = await anEngagedClient();
     hybrid.seen.length = 0;
+    const from = Date.now();
     const thirty = await admin.post(`/api/clients/${clientId}/testing-window/renew`).send({ days: 30 });
     expect(thirty.status).toBe(200);
-    expect(Date.parse(thirty.body.client.testingWindowEnd) - Date.parse(thirty.body.client.testingWindowStart)).toBe(30 * DAY);
+    expect(Date.parse(thirty.body.client.testingWindowEnd)).toBeGreaterThanOrEqual(from + 30 * DAY);
     expect(patches()).toHaveLength(1);
     hybrid.seen.length = 0;
     for (const body of [{ days: 0 }, { days: 366 }, { days: 1.5 }, { days: "90" }, { from: "now" }]) {

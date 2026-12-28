@@ -177,6 +177,8 @@ function isStop(a: Answer): boolean {
   if (/^POST \/api\/((scans|retests)\/:[A-Za-z]+\/abort|scans\/:[A-Za-z]+\/backend-stop)/.test(label)) return true;
   if (/^DELETE \/api\/api-keys\/:id/.test(label)) return true;
   if (/^POST \/api\/replicas\/(stop-all|:id\/stop)( |$)/.test(label)) return true;
+  // A client's testing window closed, hosts taken out of its engagement, a site deleted.
+  if (/^(POST \/api\/clients\/:id\/(testing-window\/close|backend-engagement\/withdraw-hosts)|DELETE \/api\/sites\/:id)( |$)/.test(label)) return true;
   if (label === `PATCH /api/ai-control ${JSON.stringify({ killSwitchEnabled: true })}`) return true;
   if (/^POST \/api\/failsafe\/commands \{"action":"(pause|stand_down|terminate)"/.test(label)) return true;
   if (/^POST \/api\/failsafe\/commands\/:uuid\/signatures \[(pause|stand_down|terminate)\]/.test(label)) return true;

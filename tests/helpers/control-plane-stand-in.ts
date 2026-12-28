@@ -110,7 +110,8 @@ function fieldsOnly(data: Record<string, unknown> | null, fields: string[]): dat
 }
 
 /** Whether the backend judges this request a stop on a service route (see the header). */
-export function judgeStop(method: string, path: string, raw: string, actionOf: (uuid: string) => string | undefined): boolean {
+export function judgeStop(method: string, path: string, raw: string, actionOf: (uuid: string) => string | undefined,
+  scopeOf: (engagement: number) => string[] | undefined = () => undefined): boolean {
   const verb = method === "HEAD" ? "GET" : method;
   const command = /^\/api\/failsafe\/commands\/([^/]+)\/(signatures\/|cancel\/)?$/.exec(path);
   if (/^\/api\/assurance\/deployments\/[^/]+\/recompute\/$/.test(path)) {
@@ -134,7 +135,12 @@ export function judgeStop(method: string, path: string, raw: string, actionOf: (
     const data = canonical(raw);
     if (verb !== "PATCH" || !fieldsOnly(data, ["status", "scope_hosts", "testing_window_end"])) return false;
     if ("status" in data && (typeof data.status !== "string" || data.status === "running")) return false;
-    if ("scope_hosts" in data && !(Array.isArray(data.scope_hosts) && data.scope_hosts.length === 0)) return false;
+    if ("scope_hosts" in data) {
+      // Emptied, or smaller than the scope held and naming nothing new (safety/stops.py _smaller_scope).
+      const now = scopeOf(Number(path.split("/")[4])) ?? [];
+      const next = data.scope_hosts;
+      if (!Array.isArray(next) || (next.length > 0 && !(next.every((host) => now.includes(host as string)) && new Set(next).size < new Set(now).size))) return false;
+    }
     if ("testing_window_end" in data && data.testing_window_end !== null &&
       !(typeof data.testing_window_end === "string" && Date.parse(data.testing_window_end) <= Date.now())) return false;
     return true;

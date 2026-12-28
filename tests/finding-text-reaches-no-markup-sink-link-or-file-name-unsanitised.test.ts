@@ -164,6 +164,7 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
     text: "href={`/assurance?deployment=${encodeURIComponent(deployment.uuid)}`}",
     why: "the app's own assurance screen; the deployment rides only as an encoded query value",
   },
+  { file: "client/src/pages/Deployments.tsx", text: "href={`/clients/${encodeURIComponent(d.id)}`}", why: "this app's own page of one client, by its id" },
   { file: "client/src/pages/Overview.tsx", text: "href={link.href}", why: "a panel's link to the app's own list screens, each a constant route at its caller" },
   {
     file: "client/src/pages/Risks.tsx",

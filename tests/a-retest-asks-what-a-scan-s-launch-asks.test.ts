@@ -176,7 +176,8 @@ describe("a retest", () => {
   });
 
   it("is refused where one of the hosts it goes to is not in the scope", async () => {
-    const other = (await admin.post("/api/sites").send({ clientId, name: "Second", url: "https://second.example/" })).body.id;
+    // On record here alone: a site added through the console is put into the scope there too.
+    const other = (await storage.createSite({ clientId, name: "Second", url: "https://second.example/" } as never)).id;
     const res = await press();
     expect([res.status, res.body.reason]).toEqual([409, "host_not_in_scope"]);
     expect(res.body.error).toMatch(/^Not started: second\.example is not named/);

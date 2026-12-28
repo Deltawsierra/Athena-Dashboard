@@ -74,6 +74,8 @@ const STOPS = (): Sent[] => [
   { method: "POST", at: `/api/replicas/${ID}/stop` }, { method: "POST", at: "/api/replicas/stop-all" },
   ...["pause", "stand_down", "terminate"].map((action) => ({ method: "POST", at: "/api/failsafe/commands", body: { action, engineId: "engine-1", reason: "a stop" } })),
   { method: "DELETE", at: `/api/api-keys/${ID}` },
+  { method: "POST", at: `/api/clients/${ID}/testing-window/close` }, { method: "DELETE", at: `/api/sites/${ID}` },
+  { method: "POST", at: `/api/clients/${ID}/backend-engagement/withdraw-hosts`, body: { hosts: ["shop.example"] } },
   { method: "POST", at: `/api/assurance/deployments/${ID}/recompute`, body: { paused: true } },
   { method: "POST", at: "/api/assurance/gateway/watch" },
   ...["revoked", "contradicted"].map((toStatus) => ({ method: "POST", at: `/api/assurance/claims/${ID}/transition`, body: { toStatus, note: "x" } })),
@@ -111,7 +113,7 @@ describe("a write the session's cookie carries", () => {
     expect(all.length).toBeGreaterThan(50);
     const from = plane.seen.length;
     // One that is a stop whatever is in it is held to the rule for stops, below.
-    const always = new Set(STOPS().filter((stop) => stop.body === undefined || stop.at.endsWith("/signatures")).filter((stop) => !stop.at.endsWith("/cancel")).map(routeOf));
+    const always = new Set(STOPS().filter((stop) => stop.body === undefined || /\/(signatures|withdraw-hosts)$/.test(stop.at)).filter((stop) => !stop.at.endsWith("/cancel")).map(routeOf));
     for (const one of all) {
       for (const headers of [...SAID_OUTRIGHT, ...(always.has(routeOf(one)) ? [] : ONLY_NOT_MATCHING)]) {
         const res = await send(one, headers);
@@ -216,7 +218,7 @@ describe("a body", () => {
 
   it("is read as JSON or not at all: a form or a text on any write is refused as one, and does nothing", async () => {
     const from = plane.seen.length;
-    const always = new Set(STOPS().filter((stop) => stop.body === undefined || stop.at.endsWith("/signatures")).map(routeOf));
+    const always = new Set(STOPS().filter((stop) => stop.body === undefined || /\/(signatures|withdraw-hosts)$/.test(stop.at)).map(routeOf));
     for (const one of writes()) {
       if (always.has(routeOf(one)) && !one.at.endsWith("/cancel")) continue;
       for (const kind of [FORM, TEXT]) {
