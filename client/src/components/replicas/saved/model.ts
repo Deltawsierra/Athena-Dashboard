@@ -5,7 +5,7 @@
  * Nothing of a test is kept in this browser.
  */
 import { errorMessage } from "@/lib/loaded";
-import { safeFileName } from "@/lib/appFile";
+import { revokeBlobUrlLater, safeFileName } from "@/lib/appFile";
 import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import type { FormDocument } from "@/lib/replicas";
 import { momentWords } from "@/lib/timeWords";
@@ -194,5 +194,5 @@ export function saveText(text: string, name: string, type: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  revokeBlobUrlLater(url);
 }

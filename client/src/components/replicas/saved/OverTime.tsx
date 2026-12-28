@@ -23,7 +23,6 @@ function Small({ name, words, points }: { name: CountName; words: string; points
   const y = (share: number) => 100 - share * 100;
   const last = shares.reduce<number>((found, one, i) => (one === null ? found : i), 0);
   const lines = shares.slice(1).map((one, i) => ({ i, from: shares[i], to: one })).filter((one) => one.from !== null && one.to !== null);
-  const percent = (share: number) => `${Math.round(share * 100)}%`;
   return (
     <figure className="rounded-lg border border-border bg-card p-4" data-testid={`chart-${name}`}>
       <figcaption className="text-sm font-medium text-foreground">{words}<span className="block text-xs font-normal text-muted-foreground">{LESS_IS_BETTER[name] ? "Less is better" : "More is better"}</span></figcaption>
@@ -43,12 +42,12 @@ function Small({ name, words, points }: { name: CountName; words: string; points
             </button>
           ))}
           {shares[last] !== null && at === null && (
-            <span className={cn("pointer-events-none absolute -translate-x-full text-xs font-medium tabular-nums text-foreground", shares[last]! > 0.8 ? "translate-y-2.5" : "-translate-y-6")} style={{ left: `${x(last) + 3}%`, top: `${y(shares[last]!)}%` }}>{percent(shares[last]!)}</span>
+            <span className={cn("pointer-events-none absolute -translate-x-full text-xs font-medium tabular-nums text-foreground", shares[last]! > 0.8 ? "translate-y-2.5" : "-translate-y-6")} style={{ left: `${x(last) + 3}%`, top: `${y(shares[last]!)}%` }}>{countWords(points[last].counts?.[name])}</span>
           )}
           {at !== null && (
             <div className={cn("pointer-events-none absolute z-10 w-44 rounded-md border border-border bg-popover p-2 text-xs leading-snug text-popover-foreground shadow-md", x(at) > 50 ? "-translate-x-[calc(100%+12px)]" : "translate-x-3")} style={{ left: `${x(at)}%`, top: 0 }}>
-              <span className="block text-sm font-semibold tabular-nums">{shares[at] === null ? "Not counted" : percent(shares[at]!)}</span>
-              {countWords(points[at].counts?.[name])}<span className="block text-muted-foreground">{at + 1}: {productWords(points[at].product)}</span>
+              <span className="block text-sm font-semibold tabular-nums">{shares[at] === null ? "Not counted" : countWords(points[at].counts?.[name])}</span>
+              <span className="block text-muted-foreground">{at + 1}: {productWords(points[at].product)}</span>
             </div>
           )}
         </div>
