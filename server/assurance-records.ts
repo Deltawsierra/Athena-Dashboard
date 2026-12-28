@@ -53,6 +53,8 @@ import { storage } from "./storage-unified";
 
 /** A deployment's id as the backend's route takes one: a uuid, lowercase. */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The name of a question, a figure or a ready scenario, as the economics of the backend give one. */
+export const NAME_OF_A_FIGURE = /^[a-z0-9][a-z0-9_.-]{0,99}$/;
 /** What a fixed list is for (athena-backend fixed_lists.py PURPOSES), as far as this console reads one. */
 const PURPOSE = /^(?:acceptance_criteria|checklist|fraud_follow_through)$/;
 /** The largest offset the backend takes here (api.py MAX_OFFSET). */
@@ -118,8 +120,10 @@ const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).st
  * What a write leaves in this console's own log, and whether the backend's refusal is passed on in
  * its own words. `same`: the backend answers 200 where the very same is on record already.
  * `withinMs`: how long its answer may take to begin, where it works something out before it records.
+ * `numbered`: the field that holds its number, where that is not `uuid`. `action` null: what is the
+ * person's own and nobody else's, of which this console keeps no line.
  */
-export interface Done { action: string; details: Record<string, unknown>; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
+export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
 
 /** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
 const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
@@ -149,10 +153,10 @@ export async function write(req: Request, res: Response, path: string, body: obj
   const { status } = upstream;
   if (status === 201 || (status === 200 && done.same === true)) {
     // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
-    const number = done.quote ? (/"uuid":\s*"([0-9a-f-]{36})"/.exec(await quoted(upstream))?.[1] ?? null) : undefined;
+    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
     if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
-    if (status === 201) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
+    if (status === 201 && done.action !== null) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }) });
   }

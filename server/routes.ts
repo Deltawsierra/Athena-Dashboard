@@ -44,6 +44,7 @@ import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop
 import type { StopList } from "@shared/stop-list";
 import { registerEconomicsRoutes } from "./economics";
 import * as answers from "./economics-answers";
+import * as first from "./economics-first";
 import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -8485,6 +8486,20 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/together", answers.writeTogetherHandler);
   app.get("/api/assurance/deployments/:uuid/economics/reports/:name", answers.reportHandler);
   app.get("/api/assurance/deployments/:uuid/economics/reports/:name/page", answers.reportPageHandler);
+  // A first answer without an expert, and the values from outside (server/economics-first.ts).
+  app.get("/api/assurance/deployments/:uuid/economics/money-places", first.moneyPlacesHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/money-places", first.decidePlaceHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/guided", first.guidedHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/guided", first.beginGuidedHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/guided/:guide", first.guidedRoundHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/guided/:guide/answers", first.answerGuidedHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/guided/:guide/confirm", first.confirmGuidedHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/simulate", first.runScenarioHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/outside-values", first.outsideValuesHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/outside-values/worth", first.outsideWorthHandler);
+  app.get("/api/assurance/economics/range-practice", first.rangePracticeHandler);
+  app.post("/api/assurance/economics/range-practice", first.practiseHandler);
+  app.get("/api/assurance/economics/starting-values", first.startingValuesHandler);
   // Losses of others and the reading desk are the installation's: their acts take an administrator, here and there.
   app.get("/api/assurance/economics/incidents", stated.incidentsHandler);
   app.get("/api/assurance/economics/incidents/use", stated.incidentUseHandler);
