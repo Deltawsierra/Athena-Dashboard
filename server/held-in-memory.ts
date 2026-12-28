@@ -10,7 +10,7 @@
  * says nothing. The desktop app ends itself on a signal, with an exit: nothing
  * listens for one there.
  */
-import { writeWhatIsLeft } from "./output";
+import { onceWritten } from "./output";
 
 const held = new Map<string, () => string>();
 const SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
@@ -22,12 +22,14 @@ function sayWhatIsLost(why: string): void {
   held.clear();
 }
 
-/** Say it, and end by the same signal as if nothing had listened. */
+/**
+ * Say it, and end by the same signal as if nothing had listened: once the line is out, which is
+ * waited for at most a quarter of a second. A second signal ends the process at once.
+ */
 function onSignal(signal: NodeJS.Signals): void {
   sayWhatIsLost(signal);
   listen(false);
-  writeWhatIsLeft();
-  process.kill(process.pid, signal);
+  onceWritten(() => process.kill(process.pid, signal));
 }
 
 function listen(on: boolean): void {
