@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
 import KillSwitchPress from "@/components/KillSwitchPress";
+import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { FailsafeConsole } from "@/pages/Failsafe";
 import { changePassword } from "@/utils/auth";
@@ -143,6 +144,8 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
           </GlassCard>
         )}
       </div>
+      {/* What there is to stop, for whoever may: nothing here waits for the password. */}
+      <div className="w-full max-w-md relative z-10 mt-4"><StopList admin={admin} stopsOnly /></div>
       {admin && consoleOpen && (
         <div className="w-full max-w-6xl relative z-10 mt-4" data-testid="change-password-failsafe-console">
           <FailsafeConsole showActivity={false} />

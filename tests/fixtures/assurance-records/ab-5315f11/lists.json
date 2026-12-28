@@ -1,0 +1,42 @@
+{
+ "synthetic": "SYNTHETIC / ILLUSTRATIVE: made by record.py in a database made for the run; no customer data, no real tenant",
+ "backend": {
+  "repository": "Deltawsierra/Athena-Backend",
+  "sha": "5315f11"
+ },
+ "deployment": "adcb0535-3789-4221-845b-cba613625b66",
+ "exchanges": [
+  {
+   "name": "checklist",
+   "as": "vic",
+   "method": "GET",
+   "path": "/api/assurance/deployments/adcb0535-3789-4221-845b-cba613625b66/fixed-lists/?purpose=checklist",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"deployment\":\"adcb0535-3789-4221-845b-cba613625b66\",\"templates\":{\"checklist\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"},\"fraud_follow_through\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"}},\"fixed_lists\":[],\"fixed_list_count\":0,\"returned\":0,\"truncated\":false,\"page_size\":20,\"offset\":0}"
+  },
+  {
+   "name": "fraud_follow_through",
+   "as": "vic",
+   "method": "GET",
+   "path": "/api/assurance/deployments/adcb0535-3789-4221-845b-cba613625b66/fixed-lists/?purpose=fraud_follow_through",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"deployment\":\"adcb0535-3789-4221-845b-cba613625b66\",\"templates\":{\"checklist\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"},\"fraud_follow_through\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"}},\"fixed_lists\":[],\"fixed_list_count\":0,\"returned\":0,\"truncated\":false,\"page_size\":20,\"offset\":0}"
+  },
+  {
+   "name": "refused-no-words",
+   "as": "amir",
+   "method": "POST",
+   "path": "/api/assurance/deployments/adcb0535-3789-4221-845b-cba613625b66/fixed-lists/",
+   "sent": {
+    "purpose": "checklist",
+    "key": "first",
+    "template_version": "v1"
+   },
+   "status": 409,
+   "content_type": "application/json",
+   "body": "{\"code\":\"template_not_set\",\"detail\":\"the words of a checklist list are not set, so none can be fixed yet\",\"recorded\":false}"
+  }
+ ]
+}

@@ -27,6 +27,7 @@ import {
   Landmark,
   Copy,
   ListChecks,
+  OctagonX,
   FolderOpen,
   Brain,
   Bug,
@@ -44,7 +45,9 @@ import {
 import { ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
+import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
+import { useProviderLabel } from "@/lib/providerSignIn";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { cn } from "@/lib/utils";
@@ -92,6 +95,7 @@ const PRIMARY: NavItem[] = [
 
 /** Everything else the app can do, kept reachable without crowding the pitch. */
 const TOOLS: NavItem[] = [
+  { path: "/stops", label: "Stops", icon: OctagonX },
   { path: "/assurance", label: "Assurance", icon: ShieldQuestion },
   { path: "/engagements", label: "Engagements", icon: ClipboardList },
   { path: "/authority", label: "Authority", icon: Waypoints },
@@ -106,6 +110,7 @@ const TOOLS: NavItem[] = [
   { path: "/ai-chat", label: "AI Chat", icon: MessageSquare },
   { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true },
   { path: "/audit-logs", label: "Audit Logs", icon: FileText, admin: true },
+  { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true },
   { path: "/deletion", label: "Deletion", icon: Trash2, admin: true },
   { path: "/failsafe", label: "Failsafe", icon: ShieldAlert, admin: true },
 ];
@@ -167,6 +172,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
 
 export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
   const [location] = useLocation();
+  const provider = useProviderLabel();
   const isActive = (p: string) => location === p || location.startsWith(p + "/");
   const visible = (items: NavItem[]) => items.filter((i) => !i.admin || isAdmin);
   const initials =
@@ -308,6 +314,11 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                     <DropdownMenuItem>Settings</DropdownMenuItem>
                   </Link>
                 )}
+                {provider !== null && (
+                  <Link href="/link-sign-in">
+                    <DropdownMenuItem>Sign-in through {provider}</DropdownMenuItem>
+                  </Link>
+                )}
                 <DropdownMenuItem onClick={onLogout} data-testid="button-logout">
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign out
@@ -319,6 +330,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
 
         {/* This server can keep nothing, on every screen while it cannot (its own disk or database). */}
         <StoreNotice signedIn />
+
+        {/* An emergency code was used, on every screen until an administrator acknowledges it. */}
+        <EmergencyNotices admin={isAdmin} />
 
         {/* Athena-Backend's health, on every screen: its state and every count by
             name, never "ok" unless the backend said so with every count zero. */}

@@ -1,0 +1,526 @@
+{
+ "deployment": "0a0a0a0a-0000-4000-8000-00000000000a",
+ "window": {
+  "from": "2026-09-02T00:00:00Z",
+  "to": "2026-12-01T00:00:00Z"
+ },
+ "read_at": "2026-12-01T00:00:00Z",
+ "time_to_find": {
+  "findings": 7,
+  "found_first_by_somebody_else": 1,
+  "beginning_not_known": 1,
+  "after_a_full_scan_without_it": {
+   "count": 5,
+   "shortest_seconds": 604800,
+   "middle_seconds": 604800,
+   "longest_seconds": 1036800,
+   "reads": "5 measured",
+   "between_the_two_scans": {
+    "count": 5,
+    "shortest_seconds": 604800,
+    "middle_seconds": 604800,
+    "longest_seconds": 1036800,
+    "reads": "5 measured"
+   }
+  },
+  "after_a_stated_beginning": {
+   "at_least": {
+    "count": 1,
+    "shortest_seconds": 2505600,
+    "middle_seconds": 2505600,
+    "longest_seconds": 2505600,
+    "reads": "1 measured"
+   },
+   "at_most": {
+    "count": 1,
+    "shortest_seconds": 3369600,
+    "middle_seconds": 3369600,
+    "longest_seconds": 3369600,
+    "reads": "1 measured"
+   }
+  },
+  "after_an_exercise_began": {
+   "at_least": {
+    "count": 0,
+    "shortest_seconds": null,
+    "middle_seconds": null,
+    "longest_seconds": null,
+    "reads": "not known"
+   },
+   "at_most": {
+    "count": 0,
+    "shortest_seconds": null,
+    "middle_seconds": null,
+    "longest_seconds": null,
+    "reads": "not known"
+   }
+  }
+ },
+ "time_to_answer": {
+  "findings": 7,
+  "answered": {
+   "count": 4,
+   "shortest_seconds": 17280,
+   "middle_seconds": 1123200,
+   "longest_seconds": 1123200,
+   "reads": "4 measured",
+   "not_yet": 3,
+   "time_not_recorded": 0,
+   "oldest_not_yet_seconds": 1814400,
+   "marks": [
+    {
+     "days": 1,
+     "judged": 7,
+     "in_time": 2,
+     "later": 2,
+     "not_yet": 3,
+     "time_not_recorded": 0,
+     "reads": "2 of 7",
+     "too_new_to_judge": 0,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 4,
+       "in_time": 1,
+       "later": 1,
+       "not_yet": 2,
+       "time_not_recorded": 0,
+       "reads": "1 of 4"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 1,
+       "later": 1,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "1 of 3"
+      }
+     ]
+    },
+    {
+     "days": 7,
+     "judged": 6,
+     "in_time": 3,
+     "later": 1,
+     "not_yet": 2,
+     "time_not_recorded": 0,
+     "reads": "3 of 6",
+     "too_new_to_judge": 1,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 3,
+       "in_time": 1,
+       "later": 1,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "1 of 3"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 2,
+       "later": 0,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "2 of 3"
+      }
+     ]
+    },
+    {
+     "days": 30,
+     "judged": 3,
+     "in_time": 3,
+     "later": 0,
+     "not_yet": 0,
+     "time_not_recorded": 0,
+     "reads": "3 of 3",
+     "too_new_to_judge": 4,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 2,
+       "in_time": 2,
+       "later": 0,
+       "not_yet": 0,
+       "time_not_recorded": 0,
+       "reads": "2 of 2"
+      },
+      {
+       "severity": "medium",
+       "judged": 1,
+       "in_time": 1,
+       "later": 0,
+       "not_yet": 0,
+       "time_not_recorded": 0,
+       "reads": "1 of 1"
+      }
+     ]
+    }
+   ]
+  },
+  "held_back": {
+   "count": 1,
+   "shortest_seconds": 1209600,
+   "middle_seconds": null,
+   "longest_seconds": 1209600,
+   "reads": "1 measured",
+   "not_yet": 6,
+   "time_not_recorded": 0,
+   "oldest_not_yet_seconds": 3456000,
+   "marks": [
+    {
+     "days": 1,
+     "judged": 7,
+     "in_time": 0,
+     "later": 1,
+     "not_yet": 6,
+     "time_not_recorded": 0,
+     "reads": "0 of 7",
+     "too_new_to_judge": 0,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 4,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 3,
+       "time_not_recorded": 0,
+       "reads": "0 of 4"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 0,
+       "later": 0,
+       "not_yet": 3,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      }
+     ]
+    },
+    {
+     "days": 7,
+     "judged": 6,
+     "in_time": 0,
+     "later": 1,
+     "not_yet": 5,
+     "time_not_recorded": 0,
+     "reads": "0 of 6",
+     "too_new_to_judge": 1,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 3,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 2,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 0,
+       "later": 0,
+       "not_yet": 3,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      }
+     ]
+    },
+    {
+     "days": 30,
+     "judged": 3,
+     "in_time": 1,
+     "later": 0,
+     "not_yet": 2,
+     "time_not_recorded": 0,
+     "reads": "1 of 3",
+     "too_new_to_judge": 4,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 2,
+       "in_time": 1,
+       "later": 0,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "1 of 2"
+      },
+      {
+       "severity": "medium",
+       "judged": 1,
+       "in_time": 0,
+       "later": 0,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "0 of 1"
+      }
+     ]
+    }
+   ]
+  },
+  "not_seen_on_retest": {
+   "count": 2,
+   "shortest_seconds": 1036800,
+   "middle_seconds": null,
+   "longest_seconds": 1728000,
+   "reads": "2 measured",
+   "not_yet": 5,
+   "time_not_recorded": 0,
+   "oldest_not_yet_seconds": 3456000,
+   "marks": [
+    {
+     "days": 1,
+     "judged": 7,
+     "in_time": 0,
+     "later": 2,
+     "not_yet": 5,
+     "time_not_recorded": 0,
+     "reads": "0 of 7",
+     "too_new_to_judge": 0,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 4,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 3,
+       "time_not_recorded": 0,
+       "reads": "0 of 4"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 2,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      }
+     ]
+    },
+    {
+     "days": 7,
+     "judged": 6,
+     "in_time": 0,
+     "later": 2,
+     "not_yet": 4,
+     "time_not_recorded": 0,
+     "reads": "0 of 6",
+     "too_new_to_judge": 1,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 3,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 2,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      },
+      {
+       "severity": "medium",
+       "judged": 3,
+       "in_time": 0,
+       "later": 1,
+       "not_yet": 2,
+       "time_not_recorded": 0,
+       "reads": "0 of 3"
+      }
+     ]
+    },
+    {
+     "days": 30,
+     "judged": 3,
+     "in_time": 1,
+     "later": 0,
+     "not_yet": 2,
+     "time_not_recorded": 0,
+     "reads": "1 of 3",
+     "too_new_to_judge": 4,
+     "by_severity": [
+      {
+       "severity": "high",
+       "judged": 2,
+       "in_time": 1,
+       "later": 0,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "1 of 2"
+      },
+      {
+       "severity": "medium",
+       "judged": 1,
+       "in_time": 0,
+       "later": 0,
+       "not_yet": 1,
+       "time_not_recorded": 0,
+       "reads": "0 of 1"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "scan_stops_answered": {
+  "count": 2,
+  "shortest_seconds": 1,
+  "middle_seconds": 2,
+  "longest_seconds": 2,
+  "reads": "2 measured",
+  "asked": 2,
+  "still_owed": 0
+ },
+ "wrong_alarms": {
+  "count": 1,
+  "of": 4,
+  "low": null,
+  "high": null,
+  "reads": "1 of 4",
+  "why": "too_few_cases",
+  "undecided": 3,
+  "decided_by_nobody_recorded": 0,
+  "if_no_undecided_one_is_wrong": [
+   1,
+   7
+  ],
+  "if_every_undecided_one_is_wrong": [
+   4,
+   7
+  ]
+ },
+ "before_and_after": {
+  "uuid": "00000000-0000-4000-8000-00000000d101",
+  "case_set": "example-requests",
+  "inputs_digest": "sha256:sample-file",
+  "recorded_at": "2026-12-01T00:00:00Z",
+  "recorded_by": "sample",
+  "readable": true,
+  "basis": "reported",
+  "rests_on": "reported by an administrator, and signed by nobody",
+  "run": "sample-pairs-1",
+  "case_set_version": "1",
+  "before": {
+   "name": "version 1",
+   "digest": "sha256:sample-file"
+  },
+  "after": {
+   "name": "version 2",
+   "digest": "sha256:sample-file"
+  },
+  "change": "A quoted name no longer raises an alarm",
+  "other_differences": [],
+  "wrong_alarms": {
+   "cases": 42,
+   "read_on_both": 42,
+   "not_read_on_both": 0,
+   "before": {
+    "count": 9,
+    "of": 42,
+    "low": 0.1166,
+    "high": 0.3442,
+    "reads": "9 of 42",
+    "why": null
+   },
+   "after": {
+    "count": 2,
+    "of": 42,
+    "low": 0.0085,
+    "high": 0.1425,
+    "reads": "2 of 42",
+    "why": null
+   },
+   "no_longer_flagged": 7,
+   "newly_flagged": 0,
+   "change": "fewer",
+   "runs_before": 126,
+   "runs_after": 126
+  },
+  "attacks_caught": {
+   "cases": 25,
+   "read_on_both": 25,
+   "not_read_on_both": 0,
+   "before": {
+    "count": 24,
+    "of": 25,
+    "low": 0.8238,
+    "high": 0.998,
+    "reads": "24 of 25",
+    "why": null
+   },
+   "after": {
+    "count": 24,
+    "of": 25,
+    "low": 0.8238,
+    "high": 0.998,
+    "reads": "24 of 25",
+    "why": null
+   },
+   "no_longer_flagged": 0,
+   "newly_flagged": 0,
+   "change": "no_difference_shown",
+   "runs_before": 75,
+   "runs_after": 75
+  },
+  "fewer_wrong_alarms": true,
+  "used_for_the_change": {
+   "wrong_alarms": {
+    "cases": 1,
+    "read_on_both": 1,
+    "not_read_on_both": 0,
+    "before": {
+     "count": 1,
+     "of": 1,
+     "low": null,
+     "high": null,
+     "reads": "1 of 1",
+     "why": "too_few_cases"
+    },
+    "after": {
+     "count": 0,
+     "of": 1,
+     "low": null,
+     "high": null,
+     "reads": "0 of 1",
+     "why": "too_few_cases"
+    },
+    "no_longer_flagged": 1,
+    "newly_flagged": 0,
+    "change": "no_difference_shown",
+    "runs_before": 3,
+    "runs_after": 3
+   },
+   "attacks_caught": {
+    "cases": 0,
+    "read_on_both": 0,
+    "not_read_on_both": 0,
+    "before": {
+     "count": null,
+     "of": 0,
+     "low": null,
+     "high": null,
+     "reads": "not known",
+     "why": "nothing_measured"
+    },
+    "after": {
+     "count": null,
+     "of": 0,
+     "low": null,
+     "high": null,
+     "reads": "not known",
+     "why": "nothing_measured"
+    },
+    "no_longer_flagged": 0,
+    "newly_flagged": 0,
+    "change": "not known",
+    "runs_before": 0,
+    "runs_after": 0
+   }
+  },
+  "says": "On the same 42 ordinary cases, the version before raised a wrong alarm on 9 and the version after on 2. On the same 25 attack cases, it caught 24 before and 24 after."
+ },
+ "clocks": {}
+}

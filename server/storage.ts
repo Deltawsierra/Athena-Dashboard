@@ -15,6 +15,7 @@ import {
   type ConnectionSetting, type UpdateConnectionSettings,
   type SampleDataCounts,
   type ApiKey,
+  type EmergencyAccount, type EmergencyUse, type KnownDeployment, type ProviderIdentity, type ProviderSeen,
   LEDGER_SOURCE_DASHBOARD_DIRECT,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
@@ -302,6 +303,28 @@ export interface IStorage {
   touchApiKey(id: string): Promise<void>;
   /** Revoke a key: it is kept for the audit trail but never authenticates again. */
   revokeApiKey(id: string): Promise<ApiKey | undefined>;
+
+  // Who an identity provider knows, and which account each is (server/oidc.ts).
+  getProviderIdentities(): Promise<ProviderIdentity[]>;
+  /** Somebody signed in at the provider: kept, or seen again. Undefined when they are nobody here and the list of such people is full. */
+  noteProviderSeen(seen: ProviderSeen): Promise<ProviderIdentity | undefined>;
+  /** Make them `userId`. Undefined when they are another account already, or that account is another person's. */
+  linkProviderIdentity(seen: ProviderSeen, userId: string, linkedBy: string): Promise<ProviderIdentity | undefined>;
+  /** Forget them: they are nobody here until they are seen again. */
+  deleteProviderIdentity(id: string): Promise<ProviderIdentity | undefined>;
+
+  // The deployments there are to pause, as last read from the backend (server/stop-list.ts).
+  getKnownDeployments(): Promise<KnownDeployment[]>;
+  saveKnownDeployments(rows: KnownDeployment[]): Promise<void>;
+
+  // Emergency accounts (server/emergency.ts). The code is made and hashed there; only its hash comes here.
+  getAllEmergencyAccounts(): Promise<EmergencyAccount[]>;
+  createEmergencyAccount(input: { holder: string; codeHash: string; createdBy: string | null }): Promise<EmergencyAccount>;
+  /** Record a use: it is said on every screen until it is acknowledged. */
+  noteEmergencyUse(id: string, use: EmergencyUse): Promise<void>;
+  acknowledgeEmergencyUse(id: string, by: string | null): Promise<EmergencyAccount | undefined>;
+  /** Withdraw an account: kept for the record, its code opens nothing again. */
+  revokeEmergencyAccount(id: string): Promise<EmergencyAccount | undefined>;
 }
 
 /** How a watch ended (RetestWatch fields). */
@@ -320,6 +343,9 @@ export class DuplicateRetestCheck extends Error {}
 
 /** A second test row naming a backend scan another row already names: refused, so a backend scan is recorded or adopted once. */
 export class DuplicateBackendScan extends Error {}
+
+/** The most people kept who are nobody here: an administrator picks them out by eye, and anybody at the provider may appear. */
+export const MOST_PEOPLE_WAITING = 200;
 
 /** What became of an owed pause's last send (OwedPauseRow fields). */
 export type OwedPauseNote = Pick<OwedPauseRow, "timesSent" | "lastSentAt" | "lastAnswer" | "decision">;
@@ -1079,6 +1105,72 @@ export class MemStorage implements IStorage {
     const revoked: ApiKey = { ...key, revokedAt: new Date() };
     this.apiKeys.set(id, copy(revoked));
     return revoked;
+  }
+
+  // Who an identity provider knows
+  private providerIdentities = new Map<string, ProviderIdentity>();
+  private providerIdentity(seen: ProviderSeen): ProviderIdentity | undefined {
+    return Array.from(this.providerIdentities.values()).find((one) => one.issuer === seen.issuer && one.subject === seen.subject);
+  }
+  async getProviderIdentities() { return copy(Array.from(this.providerIdentities.values())); }
+  async noteProviderSeen({ issuer, subject, name, email }: ProviderSeen) {
+    const kept = this.providerIdentity({ issuer, subject, name, email });
+    const now = new Date();
+    if (!kept && Array.from(this.providerIdentities.values()).filter((one) => one.userId === null).length >= MOST_PEOPLE_WAITING) return undefined;
+    const row: ProviderIdentity = kept
+      ? { ...kept, name, email, lastSeenAt: now, timesSeen: kept.timesSeen + 1 }
+      : { id: randomUUID(), issuer, subject, userId: null, name, email, firstSeenAt: now, lastSeenAt: now, timesSeen: 1, linkedBy: null, linkedAt: null };
+    this.providerIdentities.set(row.id, copy(row));
+    return row;
+  }
+  async linkProviderIdentity({ issuer, subject, name, email }: ProviderSeen, userId: string, linkedBy: string) {
+    const kept = this.providerIdentity({ issuer, subject, name, email });
+    if (kept && kept.userId !== null && kept.userId !== userId) return undefined;
+    if (Array.from(this.providerIdentities.values()).some((one) => one.userId === userId && one.id !== kept?.id)) return undefined;
+    const now = new Date();
+    const row: ProviderIdentity = {
+      ...(kept ?? { id: randomUUID(), issuer, subject, firstSeenAt: now, lastSeenAt: now, timesSeen: 1 }), name, email, userId, linkedBy, linkedAt: now,
+    };
+    this.providerIdentities.set(row.id, copy(row));
+    return row;
+  }
+  async deleteProviderIdentity(id: string) {
+    const kept = this.providerIdentities.get(id);
+    this.providerIdentities.delete(id);
+    return copy(kept);
+  }
+
+  private knownDeployments = new Map<string, KnownDeployment>();
+  async getKnownDeployments() { return copy(Array.from(this.knownDeployments.values())); }
+  async saveKnownDeployments(rows: KnownDeployment[]) { for (const row of rows) this.knownDeployments.set(row.uuid, copy(row)); }
+
+  // Emergency accounts
+  private emergencyAccounts = new Map<string, EmergencyAccount>();
+  async getAllEmergencyAccounts() { return copy(Array.from(this.emergencyAccounts.values())); }
+  async createEmergencyAccount(input: { holder: string; codeHash: string; createdBy: string | null }) {
+    const account: EmergencyAccount = {
+      id: randomUUID(), ...input, createdAt: new Date(), lastUsedAt: null, lastUsedFrom: null, lastUseWasDrill: null,
+      lastDrillAt: null, acknowledgedAt: null, acknowledgedBy: null, revokedAt: null,
+    };
+    this.emergencyAccounts.set(account.id, copy(account));
+    return account;
+  }
+  private changeEmergencyAccount(id: string, change: Partial<EmergencyAccount>): EmergencyAccount | undefined {
+    const account = this.emergencyAccounts.get(id);
+    if (!account) return undefined;
+    const changed: EmergencyAccount = { ...account, ...change };
+    this.emergencyAccounts.set(id, copy(changed));
+    return changed;
+  }
+  async noteEmergencyUse(id: string, use: EmergencyUse) {
+    this.changeEmergencyAccount(id, { ...use, acknowledgedAt: null, acknowledgedBy: null });
+  }
+  async acknowledgeEmergencyUse(id: string, by: string | null) {
+    return this.changeEmergencyAccount(id, { acknowledgedAt: new Date(), acknowledgedBy: by });
+  }
+  async revokeEmergencyAccount(id: string) {
+    const account = this.emergencyAccounts.get(id);
+    return account?.revokedAt != null ? copy(account) : this.changeEmergencyAccount(id, { revokedAt: new Date() });
   }
 }
 

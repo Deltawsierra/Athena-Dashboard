@@ -113,6 +113,8 @@ const CLIENT_SRC = join(ROOT, "client", "src");
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
   { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },
+  { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
+  { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {
     file: "client/src/components/OwedPauses.tsx",
     text: "href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`}",

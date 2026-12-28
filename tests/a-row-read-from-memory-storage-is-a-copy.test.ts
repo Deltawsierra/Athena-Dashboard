@@ -30,7 +30,7 @@ function scribble(row: unknown): void {
 }
 
 let storage: MemStorage;
-let ids: Record<"user" | "client" | "site" | "test" | "finding" | "document" | "classifier" | "key", string>;
+let ids: Record<"user" | "client" | "site" | "test" | "finding" | "document" | "classifier" | "key" | "emergency", string>;
 
 const FINDINGS = { runId: "run-1", target: "https://k.example/", results: [{ type: "x", severity: "high" }] };
 
@@ -49,13 +49,14 @@ beforeEach(async () => {
   const document = await storage.createDocument({ clientId: client.id, title: "Report", documentType: "report" });
   const classifier = await storage.createClassifier({ name: "Detector", type: "threat", accuracy: 91 });
   const { key } = await storage.createApiKey({ name: "a key", createdBy: user.id });
+  const emergency = await storage.createEmergencyAccount({ holder: "The night lead", codeHash: "a-hash", createdBy: user.id });
   await storage.createActivityLog({ action: "created", entityType: "test", entityId: test.id, details: { list: ["a"] } });
   await storage.createAIHealthMetric({ cpuUsage: 1, memoryUsage: 2, modelsLoaded: ["one"] });
   await storage.createChatMessage({ userId: user.id, message: "hello", sender: "user" });
   await storage.updateConnectionSettings({ assistantModel: "a-model" }, null);
   ids = {
     user: user.id, client: client.id, site: site.id, test: test.id, finding: finding.id, document: document.id,
-    classifier: classifier.id, key: key.id,
+    classifier: classifier.id, key: key.id, emergency: emergency.id,
   };
 });
 
@@ -88,6 +89,7 @@ const READS: Array<[string, () => Promise<unknown>]> = [
   ["getAllClassifiers", () => storage.getAllClassifiers()],
   ["getClassifier", () => storage.getClassifier(ids.classifier)],
   ["getAllApiKeys", () => storage.getAllApiKeys()],
+  ["getAllEmergencyAccounts", () => storage.getAllEmergencyAccounts()],
   ["getAllChatMessages", () => storage.getAllChatMessages()],
   ["getAIControlSettings", () => storage.getAIControlSettings()],
   ["getConnectionSettings", () => storage.getConnectionSettings()],
@@ -105,6 +107,8 @@ const WRITES: Array<[string, () => Promise<unknown>, () => Promise<unknown>]> = 
   ["updateDocument", () => storage.updateDocument(ids.document, { title: "Final" }), () => storage.getDocument(ids.document)],
   ["updateClassifier", () => storage.updateClassifier(ids.classifier, { accuracy: 90 }), () => storage.getClassifier(ids.classifier)],
   ["revokeApiKey", () => storage.revokeApiKey(ids.key), async () => (await storage.getAllApiKeys())[0]],
+  ["acknowledgeEmergencyUse", () => storage.acknowledgeEmergencyUse(ids.emergency, "someone"), async () => (await storage.getAllEmergencyAccounts())[0]],
+  ["revokeEmergencyAccount", () => storage.revokeEmergencyAccount(ids.emergency), async () => (await storage.getAllEmergencyAccounts())[0]],
   ["updateAIControlSettings", () => storage.updateAIControlSettings({ maxConcurrentTests: 4 }), () => storage.getAIControlSettings()],
 ];
 

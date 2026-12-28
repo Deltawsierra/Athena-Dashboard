@@ -95,6 +95,7 @@ async function boot(p: ControlPlaneStandIn, engineUrl: string, passwordSet: bool
 function what(one: Seen, actionOf: (uuid: string) => string | undefined): string {
   const body = (() => { try { return JSON.parse(one.body || "{}") as Record<string, unknown>; } catch { return {}; } })();
   const command = /^\/api\/failsafe\/commands\/([^/]+)\/(signatures\/|cancel\/)?$/.exec(one.path);
+  if (one.path === "/api/audit/gateway/watch/") return "the gateway's blocking off";
   if (/\/recompute\/$/.test(one.path)) return `deployment recompute ${one.body || "{}"}`;
   if (/^\/api\/assurance\/claims\/[^/]+\/transition\/$/.test(one.path)) return `claim ${String(body.to_status)}`;
   if (one.path === "/api/failsafe/state/") return "stop lane: failsafe state";
@@ -188,6 +189,9 @@ function isStop(a: Answer): boolean {
   if (/^POST \/api\/failsafe\/commands\/:uuid\/signatures \[(pause|stand_down|terminate)\]/.test(label)) return true;
   if (/^POST \/api\/failsafe\/commands\/:uuid\/cancel \[(resume|release)\]/.test(label)) return true;
   if (/^GET \/api\/failsafe\/(status|state|commands|commands\/:uuid)( |$)/.test(label)) return true;
+  if (/^POST \/api\/assurance\/gateway\/watch( |$)/.test(label)) return true;
+  // What a stop is pressed from, answered from the server's memory.
+  if (/^GET \/api\/(stop-list|assurance\/owed-pauses)( |$)/.test(label)) return true;
   if (label === `POST /api/assurance/deployments/:uuid/recompute ${JSON.stringify({ paused: true })}`) return true;
   if (/^POST \/api\/assurance\/claims\/:uuid\/transition \{"toStatus":"(revoked|contradicted)"/.test(label)) return true;
   return false;

@@ -26,6 +26,7 @@ const ALLOWED: Record<string, { times: number; why: string }> = {
   "server/backend-health.ts on(data)": { times: 1, why: "bounded by backendHealthTiming.maxBodyBytes" },
   "server/economics.ts getReader": { times: 1, why: "heldBytes: bounded by RECEIPT_MAX_BYTES" },
   "server/economics.ts fromWeb": { times: 1, why: "a document passed on to the browser as it comes: never held, never parsed" },
+  "server/rule-map.ts getReader": { times: 1, why: "bytesWithin: an export's bytes, bounded by RULE_MAP_EXPORT_MAX_BYTES" },
   "server/routes.ts fromWeb": { times: 1, why: "the backend's report passed on to the browser as it comes: never held, never parsed" },
   "server/control-plane.ts toWeb": { times: 1, why: "a node:http answer given fetch's shape: read by whoever is handed it, through bodyOf" },
   "server/engine.ts arrayBuffer": { times: 1, why: "an empty data: address, asked at start-up so fetch is loaded: no service answers it" },
