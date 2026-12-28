@@ -1,0 +1,4676 @@
+{
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/repairs": {
+"lists": [
+{
+"list": "26ee1da5-df4c-41ac-b8e2-980e0e40ba1f",
+"digest": "sha256:a2c4016001c13b0b4f896a1f5daababe84ea24480fbb1b49775fcad9ef13930e",
+"by": "ann",
+"recorded_at": "2026-12-28T15:14:29.754799+00:00",
+"verified": true,
+"said": {
+"schema": "mythos.economics.repair-options/v1",
+"currency": "USD",
+"options": [
+{
+"key": "access-fix",
+"recorded": null,
+"option": {
+"title": "Access fix",
+"implementation_cost": {
+"unit": "money",
+"low": "24800",
+"base": "31000",
+"high": "43400",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 21,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.07",
+"base": "0.1",
+"high": "0.12",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/payments"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [],
+"excludes": [],
+"repairs": [
+{
+"kind": "finding",
+"id": "ecd3c42e-3a7d-4f60-b196-c5557dcfac54"
+}
+],
+"lowers_a_protection": false,
+"removes_a_human_approval": false
+},
+{
+"key": "daily-limit",
+"recorded": null,
+"option": {
+"title": "Daily limit on payments",
+"implementation_cost": {
+"unit": "money",
+"low": "21600",
+"base": "27000",
+"high": "37800",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 14,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.32",
+"base": "0.45",
+"high": "0.54",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/payments"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [],
+"excludes": [],
+"repairs": [],
+"lowers_a_protection": false,
+"removes_a_human_approval": false
+},
+{
+"key": "payee-check",
+"recorded": null,
+"option": {
+"title": "Check of the payee",
+"implementation_cost": {
+"unit": "money",
+"low": "60800",
+"base": "76000",
+"high": "106400",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 30,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.49",
+"base": "0.7",
+"high": "0.84",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/payments"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [],
+"excludes": [
+"second-approval"
+],
+"repairs": [],
+"lowers_a_protection": false,
+"removes_a_human_approval": false
+},
+{
+"key": "second-approval",
+"recorded": null,
+"option": {
+"title": "Second approval",
+"implementation_cost": {
+"unit": "money",
+"low": "120000",
+"base": "150000",
+"high": "210000",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 60,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.52",
+"base": "0.75",
+"high": "0.9",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/payments"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [],
+"excludes": [],
+"repairs": [],
+"lowers_a_protection": false,
+"removes_a_human_approval": false
+},
+{
+"key": "skip-review",
+"recorded": null,
+"option": {
+"title": "Skip the human review",
+"implementation_cost": {
+"unit": "money",
+"low": "4000",
+"base": "5000",
+"high": "7000",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 7,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.14",
+"base": "0.2",
+"high": "0.24",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/payments"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [],
+"excludes": [],
+"repairs": [],
+"lowers_a_protection": false,
+"removes_a_human_approval": true
+},
+{
+"key": "undo-log",
+"recorded": null,
+"option": {
+"title": "Undo log",
+"implementation_cost": {
+"unit": "money",
+"low": "49600",
+"base": "62000",
+"high": "86800",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"recurring_cost": {
+"unit": "money",
+"low": "0",
+"base": "0",
+"high": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"evidence_ref": "made up: a vendor's quote",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"currency": "USD"
+},
+"time_to_implement_days": 90,
+"dependencies": [],
+"utility_evidence": null
+},
+"effects": [
+{
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"control_effect": {
+"frequency_reduction": null,
+"magnitude_reduction": {
+"unit": "ratio",
+"low": "0.35",
+"base": "0.5",
+"high": "0.6",
+"source_type": "EXPERT_ESTIMATE",
+"evidence_ref": "made up: the control owner's estimate",
+"effective_date": "2026-10-01",
+"fresh_until": null,
+"distribution": null
+},
+"acts_on": {
+"components": [
+"ev-exposure/repair"
+]
+},
+"observed_by": null
+}
+}
+],
+"needs": [
+"access-fix"
+],
+"excludes": [],
+"repairs": [],
+"lowers_a_protection": false,
+"removes_a_human_approval": false
+}
+]
+}
+}
+],
+"recorded": 1
+},
+"best": {
+"answers": [
+{
+"aim": "expected_loss",
+"cannot_be_told_apart": [
+"access-fix+daily-limit+undo-log"
+],
+"how_good": {
+"could_lower_further_at_most": "0",
+"proven_best": true,
+"says": "every allowed set was looked at (12): none within the budget lowers it more"
+},
+"how_sure": {
+"basis": "each uncertain cost and effect at one drawn value for all years, 200 times; the best set within the budget chosen again each time, among the 8 sets nearest to the best",
+"no_set_fits_the_budget": "0.000",
+"option_is_in_the_best_set": {
+"access-fix": "1.000",
+"daily-limit": "1.000",
+"payee-check": "0.895",
+"second-approval": "0.000",
+"skip-review": "0.000",
+"undo-log": "0.105"
+},
+"this_set_is_the_best": "0.895",
+"worked_out": 200
+},
+"line": "before_insurance",
+"says": "access-fix, daily-limit, payee-check: costs 134000.00 USD and lowers the expected loss over 3 year(s) by 502252.32 USD before insurance",
+"set": "access-fix+daily-limit+payee-check",
+"with_measured_effects_only": {
+"lowers_by": "0.00",
+"says": "an option nobody measured counts for nothing here; it is in the set only where it must be",
+"set": "access-fix"
+}
+},
+{
+"aim": "bad_year",
+"cannot_be_told_apart": [
+"access-fix+daily-limit+undo-log"
+],
+"how_good": {
+"could_lower_further_at_most": "0",
+"proven_best": true,
+"says": "every allowed set was looked at (12): none within the budget lowers it more"
+},
+"how_sure": {
+"basis": "each uncertain cost and effect at one drawn value for all years, 200 times; the best set within the budget chosen again each time, among the 8 sets nearest to the best",
+"no_set_fits_the_budget": "0.000",
+"option_is_in_the_best_set": {
+"access-fix": "1.000",
+"daily-limit": "1.000",
+"payee-check": "0.820",
+"second-approval": "0.000",
+"skip-review": "0.000",
+"undo-log": "0.180"
+},
+"this_set_is_the_best": "0.820",
+"worked_out": 200
+},
+"line": "before_insurance",
+"says": "access-fix, daily-limit, payee-check: costs 134000.00 USD and lowers a bad year by 443768.79 USD before insurance",
+"set": "access-fix+daily-limit+payee-check",
+"with_measured_effects_only": {
+"lowers_by": "0.00",
+"says": "an option nobody measured counts for nothing here; it is in the set only where it must be",
+"set": "access-fix"
+}
+},
+{
+"aim": "expected_loss",
+"cannot_be_told_apart": [
+"access-fix+daily-limit+undo-log"
+],
+"how_good": {
+"could_lower_further_at_most": "0",
+"proven_best": true,
+"says": "every allowed set was looked at (12): none within the budget lowers it more"
+},
+"how_sure": {
+"basis": "each uncertain cost and effect at one drawn value for all years, 200 times; the best set within the budget chosen again each time, among the 8 sets nearest to the best",
+"no_set_fits_the_budget": "0.000",
+"option_is_in_the_best_set": {
+"access-fix": "1.000",
+"daily-limit": "1.000",
+"payee-check": "0.870",
+"second-approval": "0.000",
+"skip-review": "0.000",
+"undo-log": "0.130"
+},
+"this_set_is_the_best": "0.870",
+"worked_out": 200
+},
+"line": "after_insurance",
+"says": "access-fix, daily-limit, payee-check: costs 134000.00 USD and lowers the expected loss over 3 year(s) by 143624.21 USD after insurance",
+"set": "access-fix+daily-limit+payee-check",
+"with_measured_effects_only": {
+"lowers_by": "0.00",
+"says": "an option nobody measured counts for nothing here; it is in the set only where it must be",
+"set": "access-fix"
+}
+},
+{
+"aim": "bad_year",
+"cannot_be_told_apart": [
+"access-fix+daily-limit+undo-log"
+],
+"how_good": {
+"could_lower_further_at_most": "0",
+"proven_best": true,
+"says": "every allowed set was looked at (12): none within the budget lowers it more"
+},
+"how_sure": {
+"basis": "each uncertain cost and effect at one drawn value for all years, 200 times; the best set within the budget chosen again each time, among the 8 sets nearest to the best",
+"no_set_fits_the_budget": "0.000",
+"option_is_in_the_best_set": {
+"access-fix": "1.000",
+"daily-limit": "1.000",
+"payee-check": "0.820",
+"second-approval": "0.000",
+"skip-review": "0.000",
+"undo-log": "0.180"
+},
+"this_set_is_the_best": "0.820",
+"worked_out": 200
+},
+"line": "after_insurance",
+"says": "access-fix, daily-limit, payee-check: costs 134000.00 USD and lowers a bad year by 143768.79 USD after insurance",
+"set": "access-fix+daily-limit+payee-check",
+"with_measured_effects_only": {
+"lowers_by": "0.00",
+"says": "an option nobody measured counts for nothing here; it is in the set only where it must be",
+"set": "access-fix"
+}
+}
+],
+"costs_held_at_their_base": [
+"access-fix: once",
+"daily-limit: once",
+"payee-check: once",
+"second-approval: once",
+"skip-review: once",
+"undo-log: once"
+],
+"curves": [
+{
+"aim": "expected_loss",
+"line": "before_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers the expected loss over these years",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 8,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "58467.83",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "58000.00",
+"lowers_by": "298032.65",
+"set": "access-fix+daily-limit",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "239564.81"
+},
+{
+"cost": "107000.00",
+"lowers_by": "424926.12",
+"set": "access-fix+payee-check",
+"step_costs": "49000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "126893.47"
+},
+{
+"cost": "120000.00",
+"lowers_by": "462388.34",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "37462.22"
+},
+{
+"cost": "134000.00",
+"lowers_by": "502252.32",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "39863.98"
+},
+{
+"cost": "169000.00",
+"lowers_by": "589281.82",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "87029.49"
+},
+{
+"cost": "196000.00",
+"lowers_by": "666608.02",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "77326.20"
+},
+{
+"cost": "270000.00",
+"lowers_by": "674896.34",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "8288.32"
+}
+]
+},
+{
+"aim": "bad_year",
+"line": "before_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers one bad year",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 8,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "55130.97",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "58000.00",
+"lowers_by": "273064.86",
+"set": "access-fix+daily-limit",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "217933.89"
+},
+{
+"cost": "107000.00",
+"lowers_by": "394695.77",
+"set": "access-fix+payee-check",
+"step_costs": "49000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "121630.91"
+},
+{
+"cost": "120000.00",
+"lowers_by": "421884.13",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "27188.37"
+},
+{
+"cost": "134000.00",
+"lowers_by": "443768.79",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "21884.66"
+},
+{
+"cost": "169000.00",
+"lowers_by": "526151.27",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "82382.48"
+},
+{
+"cost": "196000.00",
+"lowers_by": "585080.80",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "58929.53"
+},
+{
+"cost": "270000.00",
+"lowers_by": "595741.53",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "10660.73"
+}
+]
+},
+{
+"aim": "expected_loss",
+"line": "after_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers the expected loss over these years",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 7,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "0.00",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "107000.00",
+"lowers_by": "70192.36",
+"set": "access-fix+payee-check",
+"step_costs": "76000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "70192.36"
+},
+{
+"cost": "120000.00",
+"lowers_by": "107174.06",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "36981.70"
+},
+{
+"cost": "134000.00",
+"lowers_by": "143624.21",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "36450.15"
+},
+{
+"cost": "169000.00",
+"lowers_by": "234375.97",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "90751.76"
+},
+{
+"cost": "196000.00",
+"lowers_by": "307979.91",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "73603.94"
+},
+{
+"cost": "270000.00",
+"lowers_by": "317975.15",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "9995.24"
+}
+]
+},
+{
+"aim": "bad_year",
+"line": "after_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers one bad year",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 7,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "0.00",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "107000.00",
+"lowers_by": "97790.32",
+"set": "access-fix+payee-check",
+"step_costs": "76000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "97790.32"
+},
+{
+"cost": "120000.00",
+"lowers_by": "121884.13",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "24093.82"
+},
+{
+"cost": "134000.00",
+"lowers_by": "143768.79",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "21884.66"
+},
+{
+"cost": "169000.00",
+"lowers_by": "226151.27",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "82382.48"
+},
+{
+"cost": "196000.00",
+"lowers_by": "285080.80",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "58929.53"
+},
+{
+"cost": "270000.00",
+"lowers_by": "295741.53",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "10660.73"
+}
+]
+}
+],
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"digest": "sha256:d7c9d7f7570198be07e5405f3e1104f8c08e255a80ea3f3048b25136114f0aaf",
+"how_it_was_looked_for": {
+"every_allowed_set": true,
+"says": "every allowed set was looked at, as at most 10 options can be chosen",
+"sets_looked_at": 12
+},
+"limitations": [
+"a figure is a modelled mean or a modelled bad year, not a forecast and not a guaranteed saving",
+"options are taken to stop losses independently of each other; where they stop the same ones, a set saves less: 'if_only_the_strongest_counts' says how much is left then",
+"work on every option begins on the first day, an option counts from the day it and what it needs work, and its yearly cost is paid from the first day; money is not discounted",
+"a bad year is the loss one year in twenty passes once every repair in the set works; the repairs' whole cost is held against one such year",
+"whether an option lowers a protection or removes a human approval is its author's own answer, and the cited retest's where there is one"
+],
+"list": {
+"by": "ann",
+"digest": "sha256:a2c4016001c13b0b4f896a1f5daababe84ea24480fbb1b49775fcad9ef13930e",
+"uuid": "26ee1da5-df4c-41ac-b8e2-980e0e40ba1f"
+},
+"options": [
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"cost_over_the_years": {
+"base": "31000.00",
+"high": "43400.00",
+"low": "24800.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "access-fix",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "31000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "43400",
+"low": "24800",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [
+{
+"id": "ecd3c42e-3a7d-4f60-b196-c5557dcfac54",
+"kind": "finding"
+}
+],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Access fix",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 21,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "265442.31"
+},
+"cost_over_the_years": {
+"base": "27000.00",
+"high": "37800.00",
+"low": "21600.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "daily-limit",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "27000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "37800",
+"low": "21600",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Daily limit on payments",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 14,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "53558.76",
+"before_insurance": "406341.25"
+},
+"cost_over_the_years": {
+"base": "76000.00",
+"high": "106400.00",
+"low": "60800.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [
+"second-approval"
+],
+"key": "payee-check",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "76000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "106400",
+"low": "60800",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Check of the payee",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 30,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "78656.83",
+"before_insurance": "422818.66"
+},
+"cost_over_the_years": {
+"base": "150000.00",
+"high": "210000.00",
+"low": "120000.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "second-approval",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "150000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "210000",
+"low": "120000",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Second approval",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 60,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "118561.90"
+},
+"cost_over_the_years": {
+"base": "5000.00",
+"high": "7000.00",
+"low": "4000.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "skip-review",
+"needs": [],
+"never_proposed": true,
+"once": {
+"base": "5000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "7000",
+"low": "4000",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": "it removes a human approval",
+"title": "Skip the human review",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 7,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "164355.70"
+},
+"cost_over_the_years": {
+"base": "62000.00",
+"high": "86800.00",
+"low": "49600.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "undo-log",
+"needs": [
+"access-fix"
+],
+"never_proposed": false,
+"once": {
+"base": "62000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "86800",
+"low": "49600",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Undo log",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 90,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+}
+],
+"question": {
+"budget": "150000.00",
+"currency": "USD",
+"policy": "quick_10k",
+"seed": "7",
+"simulated_years": 10000,
+"years": 3
+},
+"recorded": false,
+"required": {
+"cost": "31000.00",
+"least_set": "access-fix",
+"left_of_the_budget": "119000.00",
+"open_hard_findings": [
+{
+"id": "ecd3c42e-3a7d-4f60-b196-c5557dcfac54",
+"kind": "finding",
+"repaired_by": [
+"access-fix"
+],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"state": "open",
+"why": "finding ecd3c42e-3a7d-4f60-b196-c5557dcfac54 (critical, open) places the deployment at not_recommended"
+}
+],
+"says": "access-fix must be done whatever it returns; its cost comes off the budget first",
+"state": "covered_first",
+"statement": "remediation is required regardless of ROI"
+},
+"scenarios": [
+{
+"grade": "B",
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"simulation": "d4931910-acab-4f63-8873-04b44485507c",
+"title": "Cross-customer exposure",
+"whole_loss_known": true
+}
+],
+"schema": "mythos.economics.best-repairs/v1",
+"sets": {
+"access-fix": {
+"accepted_lines": [],
+"all_at_work_from_day": 21,
+"assumed_effects": [
+"access-fix"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "500000.00",
+"before_insurance": "744869.03"
+}
+},
+"chance_it_costs_more_than_the_budget": "0.000",
+"cost": {
+"base": "31000.00",
+"high": "43400.00",
+"low": "24800.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "202450.00",
+"before_insurance": "304049.65"
+}
+},
+"if_only_the_strongest_counts": null,
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "0.00",
+"before_insurance": "55130.97"
+},
+"options": [
+"access-fix"
+],
+"saves_over_the_years": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"within_the_budget": true
+},
+"access-fix+daily-limit": {
+"accepted_lines": [],
+"all_at_work_from_day": 21,
+"assumed_effects": [
+"access-fix",
+"daily-limit"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "500000.00",
+"before_insurance": "526935.14"
+}
+},
+"chance_it_costs_more_than_the_budget": "0.000",
+"cost": {
+"base": "58000.00",
+"high": "81200.00",
+"low": "46400.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "202450.00",
+"before_insurance": "223217.46"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "500000.00",
+"before_insurance": "552673.28"
+},
+"expected_loss_a_year": {
+"after_insurance": "202450.00",
+"before_insurance": "234293.32"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "323910.15"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "0.00",
+"before_insurance": "273064.86"
+},
+"options": [
+"access-fix",
+"daily-limit"
+],
+"saves_over_the_years": {
+"after_insurance": "0.00",
+"before_insurance": "298032.65"
+},
+"within_the_budget": true
+},
+"access-fix+daily-limit+payee-check": {
+"accepted_lines": [],
+"all_at_work_from_day": 30,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"payee-check"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "356231.21",
+"before_insurance": "356231.21"
+}
+},
+"chance_it_costs_more_than_the_budget": "0.000",
+"cost": {
+"base": "134000.00",
+"high": "187600.00",
+"low": "107200.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "153226.68",
+"before_insurance": "153226.68"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "413650.37",
+"before_insurance": "418977.65"
+},
+"expected_loss_a_year": {
+"after_insurance": "184094.18",
+"before_insurance": "184657.51"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "730251.39"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "143768.79",
+"before_insurance": "443768.79"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"payee-check"
+],
+"saves_over_the_years": {
+"after_insurance": "143624.21",
+"before_insurance": "502252.32"
+},
+"within_the_budget": true
+},
+"access-fix+daily-limit+payee-check+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"payee-check",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "214919.20",
+"before_insurance": "214919.20"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "196000.00",
+"high": "274400.00",
+"low": "156800.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "93535.31",
+"before_insurance": "93535.31"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "288452.41",
+"before_insurance": "288452.41"
+},
+"expected_loss_a_year": {
+"after_insurance": "124966.13",
+"before_insurance": "124966.13"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "894607.09"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "285080.80",
+"before_insurance": "585080.80"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"payee-check",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "307979.91",
+"before_insurance": "666608.02"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+second-approval+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"second-approval",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "204258.47",
+"before_insurance": "204258.47"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "270000.00",
+"high": "378000.00",
+"low": "216000.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "88583.65",
+"before_insurance": "88583.65"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "267699.80",
+"before_insurance": "267699.80"
+},
+"expected_loss_a_year": {
+"after_insurance": "115118.67",
+"before_insurance": "115118.67"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "78656.83",
+"before_insurance": "911084.50"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "295741.53",
+"before_insurance": "595741.53"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"second-approval",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "317975.15",
+"before_insurance": "674896.34"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "378115.87",
+"before_insurance": "378115.87"
+}
+},
+"chance_it_costs_more_than_the_budget": "0.000",
+"cost": {
+"base": "120000.00",
+"high": "168000.00",
+"low": "96000.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "163526.09",
+"before_insurance": "163526.09"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "401261.70",
+"before_insurance": "401261.70"
+},
+"expected_loss_a_year": {
+"after_insurance": "174599.94",
+"before_insurance": "174601.95"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "488265.84"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "121884.13",
+"before_insurance": "421884.13"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "107174.06",
+"before_insurance": "462388.34"
+},
+"within_the_budget": true
+},
+"access-fix+payee-check": {
+"accepted_lines": [],
+"all_at_work_from_day": 30,
+"assumed_effects": [
+"access-fix",
+"payee-check"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "402209.68",
+"before_insurance": "405304.23"
+}
+},
+"chance_it_costs_more_than_the_budget": "0.000",
+"cost": {
+"base": "107000.00",
+"high": "149800.00",
+"low": "85600.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "178393.46",
+"before_insurance": "178455.96"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "413650.37",
+"before_insurance": "418977.65"
+},
+"expected_loss_a_year": {
+"after_insurance": "184094.18",
+"before_insurance": "184657.51"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "464809.08"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "97790.32",
+"before_insurance": "394695.77"
+},
+"options": [
+"access-fix",
+"payee-check"
+],
+"saves_over_the_years": {
+"after_insurance": "70192.36",
+"before_insurance": "424926.12"
+},
+"within_the_budget": true
+},
+"access-fix+payee-check+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"payee-check",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "273848.73",
+"before_insurance": "273848.73"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "169000.00",
+"high": "236600.00",
+"low": "135200.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "118764.59",
+"before_insurance": "118764.59"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "288452.41",
+"before_insurance": "288452.41"
+},
+"expected_loss_a_year": {
+"after_insurance": "124966.13",
+"before_insurance": "124966.13"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "629164.78"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "226151.27",
+"before_insurance": "526151.27"
+},
+"options": [
+"access-fix",
+"payee-check",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "234375.97",
+"before_insurance": "589281.82"
+},
+"within_the_budget": false
+}
+}
+},
+"short": {
+"answers": [],
+"costs_held_at_their_base": [
+"access-fix: once",
+"daily-limit: once",
+"payee-check: once",
+"second-approval: once",
+"skip-review: once",
+"undo-log: once"
+],
+"curves": [
+{
+"aim": "expected_loss",
+"line": "before_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers the expected loss over these years",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 8,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "58467.83",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "58000.00",
+"lowers_by": "298032.65",
+"set": "access-fix+daily-limit",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "239564.81"
+},
+{
+"cost": "107000.00",
+"lowers_by": "424926.12",
+"set": "access-fix+payee-check",
+"step_costs": "49000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "126893.47"
+},
+{
+"cost": "120000.00",
+"lowers_by": "462388.34",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "37462.22"
+},
+{
+"cost": "134000.00",
+"lowers_by": "502252.32",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "39863.98"
+},
+{
+"cost": "169000.00",
+"lowers_by": "589281.82",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "87029.49"
+},
+{
+"cost": "196000.00",
+"lowers_by": "666608.02",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "77326.20"
+},
+{
+"cost": "270000.00",
+"lowers_by": "674896.34",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "8288.32"
+}
+]
+},
+{
+"aim": "bad_year",
+"line": "before_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers one bad year",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 8,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "55130.97",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "58000.00",
+"lowers_by": "273064.86",
+"set": "access-fix+daily-limit",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "217933.89"
+},
+{
+"cost": "107000.00",
+"lowers_by": "394695.77",
+"set": "access-fix+payee-check",
+"step_costs": "49000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "121630.91"
+},
+{
+"cost": "120000.00",
+"lowers_by": "421884.13",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "27188.37"
+},
+{
+"cost": "134000.00",
+"lowers_by": "443768.79",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "21884.66"
+},
+{
+"cost": "169000.00",
+"lowers_by": "526151.27",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "82382.48"
+},
+{
+"cost": "196000.00",
+"lowers_by": "585080.80",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "58929.53"
+},
+{
+"cost": "270000.00",
+"lowers_by": "595741.53",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "10660.73"
+}
+]
+},
+{
+"aim": "expected_loss",
+"line": "after_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers the expected loss over these years",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 7,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "0.00",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "107000.00",
+"lowers_by": "70192.36",
+"set": "access-fix+payee-check",
+"step_costs": "76000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "70192.36"
+},
+{
+"cost": "120000.00",
+"lowers_by": "107174.06",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "36981.70"
+},
+{
+"cost": "134000.00",
+"lowers_by": "143624.21",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "36450.15"
+},
+{
+"cost": "169000.00",
+"lowers_by": "234375.97",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "90751.76"
+},
+{
+"cost": "196000.00",
+"lowers_by": "307979.91",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "73603.94"
+},
+{
+"cost": "270000.00",
+"lowers_by": "317975.15",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "9995.24"
+}
+]
+},
+{
+"aim": "bad_year",
+"line": "after_insurance",
+"more_money_no_longer_helps_after": {
+"cost": "196000.00",
+"says": "past 196000.00 USD (access-fix, daily-limit, payee-check, undo-log) every further set costs more than it lowers one bad year",
+"set": "access-fix+daily-limit+payee-check+undo-log"
+},
+"sets_on_the_curve": 7,
+"steps": [
+{
+"cost": "31000.00",
+"lowers_by": "0.00",
+"set": "access-fix",
+"step_costs": null,
+"step_costs_more_than_it_lowers": null,
+"step_lowers_by": null
+},
+{
+"cost": "107000.00",
+"lowers_by": "97790.32",
+"set": "access-fix+payee-check",
+"step_costs": "76000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "97790.32"
+},
+{
+"cost": "120000.00",
+"lowers_by": "121884.13",
+"set": "access-fix+daily-limit+undo-log",
+"step_costs": "13000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "24093.82"
+},
+{
+"cost": "134000.00",
+"lowers_by": "143768.79",
+"set": "access-fix+daily-limit+payee-check",
+"step_costs": "14000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "21884.66"
+},
+{
+"cost": "169000.00",
+"lowers_by": "226151.27",
+"set": "access-fix+payee-check+undo-log",
+"step_costs": "35000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "82382.48"
+},
+{
+"cost": "196000.00",
+"lowers_by": "285080.80",
+"set": "access-fix+daily-limit+payee-check+undo-log",
+"step_costs": "27000.00",
+"step_costs_more_than_it_lowers": false,
+"step_lowers_by": "58929.53"
+},
+{
+"cost": "270000.00",
+"lowers_by": "295741.53",
+"set": "access-fix+daily-limit+second-approval+undo-log",
+"step_costs": "74000.00",
+"step_costs_more_than_it_lowers": true,
+"step_lowers_by": "10660.73"
+}
+]
+}
+],
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"digest": "sha256:f7f528e9a650a67cedfe8615f327369c127272a03d3976c57c5a6bd0f753974c",
+"how_it_was_looked_for": {
+"every_allowed_set": true,
+"says": "every allowed set was looked at, as at most 10 options can be chosen",
+"sets_looked_at": 12
+},
+"limitations": [
+"a figure is a modelled mean or a modelled bad year, not a forecast and not a guaranteed saving",
+"options are taken to stop losses independently of each other; where they stop the same ones, a set saves less: 'if_only_the_strongest_counts' says how much is left then",
+"work on every option begins on the first day, an option counts from the day it and what it needs work, and its yearly cost is paid from the first day; money is not discounted",
+"a bad year is the loss one year in twenty passes once every repair in the set works; the repairs' whole cost is held against one such year",
+"whether an option lowers a protection or removes a human approval is its author's own answer, and the cited retest's where there is one"
+],
+"list": {
+"by": "ann",
+"digest": "sha256:a2c4016001c13b0b4f896a1f5daababe84ea24480fbb1b49775fcad9ef13930e",
+"uuid": "26ee1da5-df4c-41ac-b8e2-980e0e40ba1f"
+},
+"options": [
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"cost_over_the_years": {
+"base": "31000.00",
+"high": "43400.00",
+"low": "24800.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "access-fix",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "31000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "43400",
+"low": "24800",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [
+{
+"id": "ecd3c42e-3a7d-4f60-b196-c5557dcfac54",
+"kind": "finding"
+}
+],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Access fix",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 21,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "265442.31"
+},
+"cost_over_the_years": {
+"base": "27000.00",
+"high": "37800.00",
+"low": "21600.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "daily-limit",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "27000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "37800",
+"low": "21600",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Daily limit on payments",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 14,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "53558.76",
+"before_insurance": "406341.25"
+},
+"cost_over_the_years": {
+"base": "76000.00",
+"high": "106400.00",
+"low": "60800.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [
+"second-approval"
+],
+"key": "payee-check",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "76000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "106400",
+"low": "60800",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Check of the payee",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 30,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "78656.83",
+"before_insurance": "422818.66"
+},
+"cost_over_the_years": {
+"base": "150000.00",
+"high": "210000.00",
+"low": "120000.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "second-approval",
+"needs": [],
+"never_proposed": false,
+"once": {
+"base": "150000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "210000",
+"low": "120000",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Second approval",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 60,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "118561.90"
+},
+"cost_over_the_years": {
+"base": "5000.00",
+"high": "7000.00",
+"low": "4000.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "skip-review",
+"needs": [],
+"never_proposed": true,
+"once": {
+"base": "5000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "7000",
+"low": "4000",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": "it removes a human approval",
+"title": "Skip the human review",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 7,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+},
+{
+"alone_lowers_the_expected_loss_by": {
+"after_insurance": "0.00",
+"before_insurance": "164355.70"
+},
+"cost_over_the_years": {
+"base": "62000.00",
+"high": "86800.00",
+"low": "49600.00"
+},
+"depends_on": [],
+"effect": "assumed",
+"excludes": [],
+"key": "undo-log",
+"needs": [
+"access-fix"
+],
+"never_proposed": false,
+"once": {
+"base": "62000",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "86800",
+"low": "49600",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+},
+"recorded": null,
+"repairs": [],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"set_aside": null,
+"title": "Undo log",
+"why": "nobody measured it: no retest is cited",
+"works_from_day": 90,
+"yearly": {
+"base": "0",
+"currency": "USD",
+"effective_date": "2026-10-01",
+"evidence_ref": "made up: a vendor's quote",
+"fresh_until": null,
+"high": "0",
+"low": "0",
+"source_type": "CUSTOMER_PROVIDED",
+"unit": "money"
+}
+}
+],
+"question": {
+"budget": "20000.00",
+"currency": "USD",
+"policy": "quick_10k",
+"seed": "7",
+"simulated_years": 10000,
+"years": 3
+},
+"recorded": false,
+"required": {
+"cost": "31000.00",
+"least_set": "access-fix",
+"left_of_the_budget": null,
+"open_hard_findings": [
+{
+"id": "ecd3c42e-3a7d-4f60-b196-c5557dcfac54",
+"kind": "finding",
+"repaired_by": [
+"access-fix"
+],
+"scenarios": [
+"afbaa673-6cd8-46b4-9dbe-d5a4572cda24"
+],
+"state": "open",
+"why": "finding ecd3c42e-3a7d-4f60-b196-c5557dcfac54 (critical, open) places the deployment at not_recommended"
+}
+],
+"says": "the budget does not reach what must be repaired whatever it returns: 11000.00 USD are missing",
+"state": "budget_does_not_reach",
+"statement": "remediation is required regardless of ROI"
+},
+"scenarios": [
+{
+"grade": "B",
+"scenario": "afbaa673-6cd8-46b4-9dbe-d5a4572cda24",
+"simulation": "d4931910-acab-4f63-8873-04b44485507c",
+"title": "Cross-customer exposure",
+"whole_loss_known": true
+}
+],
+"schema": "mythos.economics.best-repairs/v1",
+"sets": {
+"access-fix": {
+"accepted_lines": [],
+"all_at_work_from_day": 21,
+"assumed_effects": [
+"access-fix"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "500000.00",
+"before_insurance": "744869.03"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "31000.00",
+"high": "43400.00",
+"low": "24800.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "202450.00",
+"before_insurance": "304049.65"
+}
+},
+"if_only_the_strongest_counts": null,
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "0.00",
+"before_insurance": "55130.97"
+},
+"options": [
+"access-fix"
+],
+"saves_over_the_years": {
+"after_insurance": "0.00",
+"before_insurance": "58467.83"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit": {
+"accepted_lines": [],
+"all_at_work_from_day": 21,
+"assumed_effects": [
+"access-fix",
+"daily-limit"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "500000.00",
+"before_insurance": "526935.14"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "58000.00",
+"high": "81200.00",
+"low": "46400.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "202450.00",
+"before_insurance": "223217.46"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "500000.00",
+"before_insurance": "552673.28"
+},
+"expected_loss_a_year": {
+"after_insurance": "202450.00",
+"before_insurance": "234293.32"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "323910.15"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "0.00",
+"before_insurance": "273064.86"
+},
+"options": [
+"access-fix",
+"daily-limit"
+],
+"saves_over_the_years": {
+"after_insurance": "0.00",
+"before_insurance": "298032.65"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+payee-check": {
+"accepted_lines": [],
+"all_at_work_from_day": 30,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"payee-check"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "356231.21",
+"before_insurance": "356231.21"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "134000.00",
+"high": "187600.00",
+"low": "107200.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "153226.68",
+"before_insurance": "153226.68"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "413650.37",
+"before_insurance": "418977.65"
+},
+"expected_loss_a_year": {
+"after_insurance": "184094.18",
+"before_insurance": "184657.51"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "730251.39"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "143768.79",
+"before_insurance": "443768.79"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"payee-check"
+],
+"saves_over_the_years": {
+"after_insurance": "143624.21",
+"before_insurance": "502252.32"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+payee-check+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"payee-check",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "214919.20",
+"before_insurance": "214919.20"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "196000.00",
+"high": "274400.00",
+"low": "156800.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "93535.31",
+"before_insurance": "93535.31"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "288452.41",
+"before_insurance": "288452.41"
+},
+"expected_loss_a_year": {
+"after_insurance": "124966.13",
+"before_insurance": "124966.13"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "894607.09"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "285080.80",
+"before_insurance": "585080.80"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"payee-check",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "307979.91",
+"before_insurance": "666608.02"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+second-approval+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"second-approval",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "204258.47",
+"before_insurance": "204258.47"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "270000.00",
+"high": "378000.00",
+"low": "216000.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "88583.65",
+"before_insurance": "88583.65"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "267699.80",
+"before_insurance": "267699.80"
+},
+"expected_loss_a_year": {
+"after_insurance": "115118.67",
+"before_insurance": "115118.67"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "78656.83",
+"before_insurance": "911084.50"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "295741.53",
+"before_insurance": "595741.53"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"second-approval",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "317975.15",
+"before_insurance": "674896.34"
+},
+"within_the_budget": false
+},
+"access-fix+daily-limit+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"daily-limit",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "378115.87",
+"before_insurance": "378115.87"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "120000.00",
+"high": "168000.00",
+"low": "96000.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "163526.09",
+"before_insurance": "163526.09"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "401261.70",
+"before_insurance": "401261.70"
+},
+"expected_loss_a_year": {
+"after_insurance": "174599.94",
+"before_insurance": "174601.95"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "0.00",
+"before_insurance": "488265.84"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "121884.13",
+"before_insurance": "421884.13"
+},
+"options": [
+"access-fix",
+"daily-limit",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "107174.06",
+"before_insurance": "462388.34"
+},
+"within_the_budget": false
+},
+"access-fix+payee-check": {
+"accepted_lines": [],
+"all_at_work_from_day": 30,
+"assumed_effects": [
+"access-fix",
+"payee-check"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "402209.68",
+"before_insurance": "405304.23"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "107000.00",
+"high": "149800.00",
+"low": "85600.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "178393.46",
+"before_insurance": "178455.96"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "413650.37",
+"before_insurance": "418977.65"
+},
+"expected_loss_a_year": {
+"after_insurance": "184094.18",
+"before_insurance": "184657.51"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "464809.08"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "97790.32",
+"before_insurance": "394695.77"
+},
+"options": [
+"access-fix",
+"payee-check"
+],
+"saves_over_the_years": {
+"after_insurance": "70192.36",
+"before_insurance": "424926.12"
+},
+"within_the_budget": false
+},
+"access-fix+payee-check+undo-log": {
+"accepted_lines": [],
+"all_at_work_from_day": 90,
+"assumed_effects": [
+"access-fix",
+"payee-check",
+"undo-log"
+],
+"bad_year": {
+"now": {
+"after_insurance": "500000.00",
+"before_insurance": "800000.00"
+},
+"with_the_set": {
+"after_insurance": "273848.73",
+"before_insurance": "273848.73"
+}
+},
+"chance_it_costs_more_than_the_budget": "1.000",
+"cost": {
+"base": "169000.00",
+"high": "236600.00",
+"low": "135200.00"
+},
+"expected_loss_a_year": {
+"now": {
+"after_insurance": "202450.00",
+"before_insurance": "323920.00"
+},
+"with_the_set": {
+"after_insurance": "118764.59",
+"before_insurance": "118764.59"
+}
+},
+"if_only_the_strongest_counts": {
+"bad_year": {
+"after_insurance": "288452.41",
+"before_insurance": "288452.41"
+},
+"expected_loss_a_year": {
+"after_insurance": "124966.13",
+"before_insurance": "124966.13"
+}
+},
+"if_the_single_effects_were_added": {
+"after_insurance": "53558.76",
+"before_insurance": "629164.78"
+},
+"lowers_a_bad_year_by": {
+"after_insurance": "226151.27",
+"before_insurance": "526151.27"
+},
+"options": [
+"access-fix",
+"payee-check",
+"undo-log"
+],
+"saves_over_the_years": {
+"after_insurance": "234375.97",
+"before_insurance": "589281.82"
+},
+"within_the_budget": false
+}
+}
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-check": {
+"schema": "mythos.economics.insurance-check/v1",
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"policies": [
+{
+"parameter_set": "pack_set",
+"policy": "cyber",
+"lists": [
+"business_interruption"
+],
+"excludes": [],
+"kind_of_policy": "cyber",
+"entry": {
+"uuid": "a9ba3cbd-5cac-436a-a2a0-4d25dd92f5c0",
+"by": "ann",
+"on": "2026-12-28",
+"passages": [
+{
+"place": "Section 4.2, page 11",
+"words": "Loss arising from the failure of any automated decision system.",
+"kinds": [
+"business_interruption"
+],
+"says": "unclear"
+}
+]
+},
+"terms_changed_since_the_check": false,
+"look_again": {
+"on": "2027-03-01",
+"due": false,
+"why": "the policy renews on this day, and its wording may change"
+},
+"note": null
+},
+{
+"parameter_set": "pack_set",
+"policy": "service",
+"lists": [
+"recovery"
+],
+"excludes": [],
+"kind_of_policy": null,
+"entry": null,
+"terms_changed_since_the_check": null,
+"look_again": {
+"on": null,
+"due": null,
+"why": "nobody has entered when this policy renews"
+},
+"note": null
+}
+],
+"scenarios": [
+{
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"title": "The AI provider fails",
+"policies": [
+{
+"policy": "cyber",
+"answer": "unclear",
+"kinds": [
+{
+"kind": "business_interruption",
+"answer": "unclear",
+"why": "you marked the passage as unclear",
+"words": [
+{
+"place": "Section 4.2, page 11",
+"words": "Loss arising from the failure of any automated decision system.",
+"says": "unclear"
+}
+]
+},
+{
+"kind": "contractual",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "recovery",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+}
+],
+"terms_changed_since_the_check": false
+},
+{
+"policy": "service",
+"answer": "unclear",
+"kinds": [
+{
+"kind": "business_interruption",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "contractual",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "recovery",
+"answer": "unclear",
+"why": "nobody has entered what this policy says about AI",
+"words": []
+}
+],
+"terms_changed_since_the_check": null
+}
+]
+}
+],
+"without_a_policy": [],
+"unclear_points": [
+{
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"title": "The AI provider fails",
+"policy": "service",
+"answer": "unclear",
+"kinds": [
+{
+"kind": "business_interruption",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "contractual",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "recovery",
+"answer": "unclear",
+"why": "nobody has entered what this policy says about AI",
+"words": []
+}
+],
+"terms_changed_since_the_check": null,
+"unclear_kinds": [
+"recovery"
+],
+"money": {
+"known": true,
+"currency": "USD",
+"run": "d8752651-1f3a-4451-a99b-9bf7483492ec",
+"is_a": "annual_loss",
+"stays_with_you_if_it_pays": "2226.95",
+"stays_with_you_if_it_does_not": "16803.35",
+"at_stake": "14576.40",
+"at_stake_in_a_bad_year": "39398.40",
+"bad_year_is": "the average of the worst years by the loss before insurance",
+"reads_as": "the difference",
+"basis": "what stayed with you in the run, and the same with what this policy and any above it paid added",
+"banner": null
+}
+},
+{
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"title": "The AI provider fails",
+"policy": "cyber",
+"answer": "unclear",
+"kinds": [
+{
+"kind": "business_interruption",
+"answer": "unclear",
+"why": "you marked the passage as unclear",
+"words": [
+{
+"place": "Section 4.2, page 11",
+"words": "Loss arising from the failure of any automated decision system.",
+"says": "unclear"
+}
+]
+},
+{
+"kind": "contractual",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+},
+{
+"kind": "recovery",
+"answer": "not_named",
+"why": "the terms you stated do not list this kind of cost, so nothing of it is counted as paid",
+"words": []
+}
+],
+"terms_changed_since_the_check": false,
+"unclear_kinds": [
+"business_interruption"
+],
+"money": {
+"known": true,
+"currency": "USD",
+"run": "d8752651-1f3a-4451-a99b-9bf7483492ec",
+"is_a": "annual_loss",
+"stays_with_you_if_it_pays": "2226.95",
+"stays_with_you_if_it_does_not": "3645.88",
+"at_stake": "1418.93",
+"at_stake_in_a_bad_year": "4026.67",
+"bad_year_is": "the average of the worst years by the loss before insurance",
+"reads_as": "the difference",
+"basis": "what stayed with you in the run, and the same with what this policy and any above it paid added",
+"banner": null
+}
+}
+],
+"questions": [
+{
+"question": "If AI is the cause of \"The AI provider fails\", does the policy \"service\" pay for recovery?",
+"background": "No passage on AI has been entered for this policy.",
+"at_stake": "14576.40 USD a year on average hang on the answer.",
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"policy": "service",
+"records_that_may_help": [],
+"until_answered": "ask before you rely on it"
+},
+{
+"question": "If AI is the cause of \"The AI provider fails\", does the policy \"cyber\" pay for business interruption?",
+"background": "The wording entered says, at Section 4.2, page 11: \"Loss arising from the failure of any automated decision system.\".",
+"at_stake": "1418.93 USD a year on average hang on the answer.",
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"policy": "cyber",
+"records_that_may_help": [],
+"until_answered": "ask before you rely on it"
+},
+{
+"question": "Will this published change be part of the policy \"cyber\" when it renews on 1 March 2027, and what would it take out or ask for: \"Losses from generative AI are left out\" (Example Mutual, EX 40 47)?",
+"background": "It is a new exclusion. It is filed with an authority, from 1 January 2027. Read at https://filings.example.org/7.",
+"at_stake": "1418.93 USD a year on average hang on this policy paying, in the scenario \"The AI provider fails\". Whether the change touches those costs is the question.",
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"policy": "cyber",
+"published_change": "a46b62be-e8eb-4764-90a2-3746bab66324",
+"records_that_may_help": [],
+"until_answered": "ask before you rely on it"
+},
+{
+"question": "Will this published change be part of the policy \"cyber\" when it renews on 1 March 2027, and what would it take out or ask for: \"AI agents that act alone need a named owner\" (Example Mutual, EX 40 47)?",
+"background": "It is a new exclusion. It is announced, from a day that is not known. Read at https://filings.example.org/7.",
+"at_stake": "1418.93 USD a year on average hang on this policy paying, in the scenario \"The AI provider fails\". Whether the change touches those costs is the question.",
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"policy": "cyber",
+"published_change": "2a800d88-2fc3-4e50-9a7d-7d7abb503744",
+"records_that_may_help": [],
+"until_answered": "ask before you rely on it"
+}
+],
+"entries_not_read": [],
+"reads_as": "every answer is by the wording you entered; ask before you rely on it",
+"changes_a_figure": false
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-watch": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"policies": [
+{
+"parameter_set": "pack_set",
+"policy": "cyber",
+"kind": "cyber",
+"renews_on": "2027-03-01",
+"says": "Before your cyber policy renews on 1 March 2027 there are 2 changes you may be asked about.",
+"changes": [
+{
+"who": "Example Mutual",
+"form": "EX 40 47",
+"what": "new_exclusion",
+"in_short": "Losses from generative AI are left out",
+"from": {
+"on": "2027-01-01"
+},
+"policy_kinds": [
+"cyber"
+],
+"where": "not_known",
+"standing": "filed",
+"what_means": "a new exclusion",
+"entry": "a46b62be-e8eb-4764-90a2-3746bab66324",
+"source": "Example Filings",
+"publisher": "Example Office",
+"address": "https://filings.example.org/7",
+"published": {
+"on": "2026-01-05"
+},
+"looks_like_instruction": false
+},
+{
+"who": "Example Mutual",
+"form": "EX 40 47",
+"what": "new_exclusion",
+"in_short": "AI agents that act alone need a named owner",
+"from": "not_known",
+"policy_kinds": [
+"cyber"
+],
+"where": "not_known",
+"standing": "announced",
+"what_means": "a new exclusion",
+"entry": "2a800d88-2fc3-4e50-9a7d-7d7abb503744",
+"source": "Example Filings",
+"publisher": "Example Office",
+"address": "https://filings.example.org/7",
+"published": {
+"on": "2026-01-05"
+},
+"looks_like_instruction": false
+}
+],
+"after_this_renewal": [
+{
+"who": "Example Mutual",
+"form": "EX 40 47",
+"what": "new_exclusion",
+"in_short": "AI outages are paid up to a lower limit",
+"from": {
+"on": "2027-07-01"
+},
+"policy_kinds": [
+"cyber"
+],
+"where": "not_known",
+"standing": "filed",
+"what_means": "a new exclusion",
+"entry": "d33f1277-f43f-45f7-bafe-13e62bd2348a",
+"source": "Example Filings",
+"publisher": "Example Office",
+"address": "https://filings.example.org/7",
+"published": {
+"on": "2026-01-05"
+},
+"looks_like_instruction": false
+}
+],
+"at_the_renewal_before": [],
+"rests_on_it": [
+{
+"scenario": "baecbd92-2558-4ec3-aaee-91a24572cf90",
+"title": "The AI provider fails",
+"answer": "unclear",
+"kinds": [
+"business_interruption"
+],
+"money": {
+"known": true,
+"currency": "USD",
+"run": "d8752651-1f3a-4451-a99b-9bf7483492ec",
+"is_a": "annual_loss",
+"stays_with_you_if_it_pays": "2226.95",
+"stays_with_you_if_it_does_not": "3645.88",
+"at_stake": "1418.93",
+"at_stake_in_a_bad_year": "4026.67",
+"bad_year_is": "the average of the worst years by the loss before insurance",
+"reads_as": "the difference",
+"basis": "what stayed with you in the run, and the same with what this policy and any above it paid added",
+"banner": null
+}
+}
+]
+}
+],
+"not_compared": [
+{
+"parameter_set": "pack_set",
+"policy": "service",
+"why": "nobody has entered what kind of policy this is",
+"enter_it_at": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-check/"
+}
+],
+"entries_that_do_not_verify": 0,
+"reads_as": "A published change is worth asking about. Whether it will be in your policy, only your insurer or broker can say.",
+"changes_a_figure": false
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/duties": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"duties": [
+{
+"issuer": "Example Authority",
+"name": "Example Incident Rule",
+"version": "1",
+"jurisdiction": "EU",
+"tier": "regulation",
+"concerns": {
+"as_published": "Banks that use AI",
+"industries": [
+"banking"
+],
+"where": [
+"EU"
+],
+"systems": "all"
+},
+"from": {
+"on": "2027-04-01"
+},
+"report": {
+"what": "a serious incident",
+"by_when": "72 hours after it is known",
+"to_whom": "Example Authority"
+},
+"standing": "adopted",
+"entry": "9a00f28b-28d1-4e60-9c9d-61d05bd7cd3e",
+"source": "Example Filings",
+"publisher": "Example Office",
+"address": "https://filings.example.org/7",
+"published": {
+"on": "2026-01-05"
+},
+"looks_like_instruction": false,
+"fit": {
+"answer": "not_known",
+"says": "not known whether it concerns you",
+"because": [
+"industry: it is published for banking, and yours is not recorded",
+"country: it is published for EU, and yours is not recorded",
+"kind of system: it is published for all"
+],
+"published_for_others": [],
+"decided_by": "a person: this compares recorded words, and is no legal advice"
+},
+"recorded_as": null,
+"to_record": {
+"at": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/legal-obligations/",
+"body": {
+"jurisdiction": "EU",
+"source": "Example Incident Rule",
+"source_version": "1",
+"operative_date": "2027-04-01",
+"authority_tier": "regulation",
+"thresholds": {
+"report": {
+"what": "a serious incident",
+"by_when": "72 hours after it is known",
+"to_whom": "Example Authority"
+},
+"published_at": "https://filings.example.org/7"
+}
+},
+"missing": [],
+"who": "a person who has decided that the duty is theirs; nothing is recorded by itself"
+}
+}
+],
+"entries_that_do_not_verify": 0,
+"reads_as": "This compares recorded words and is no legal advice: whether a duty is yours, a person decides.",
+"changes_a_figure": false
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/dates-ahead": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"from": "2026-12-28",
+"until": "2027-12-28",
+"dates": [
+{
+"on": "2027-03-01",
+"exact": true,
+"what": "renewal",
+"title": "cyber",
+"says": "Before your cyber policy renews on 1 March 2027 there are 2 changes you may be asked about.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-watch/"
+},
+{
+"on": "2027-04-01",
+"exact": true,
+"what": "duty",
+"title": "Example Incident Rule",
+"says": "Not known whether it concerns you. To report: a serious incident. By when: 72 hours after it is known.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/duties/"
+}
+],
+"without_a_day": [
+{
+"what": "renewal",
+"title": "service",
+"says": "Nobody has entered what kind of policy this is.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-check/"
+}
+],
+"duties_published_for_others": 0,
+"reads_as": "A published change is worth asking about. Whether it will be in your policy, only your insurer or broker can say. This compares recorded words and is no legal advice: whether a duty is yours, a person decides.",
+"changes_a_figure": false
+},
+"dutiesRecorded": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"duties": [
+{
+"issuer": "Example Authority",
+"name": "Example Incident Rule",
+"version": "1",
+"jurisdiction": "EU",
+"tier": "regulation",
+"concerns": {
+"as_published": "Banks that use AI",
+"industries": [
+"banking"
+],
+"where": [
+"EU"
+],
+"systems": "all"
+},
+"from": {
+"on": "2027-04-01"
+},
+"report": {
+"what": "a serious incident",
+"by_when": "72 hours after it is known",
+"to_whom": "Example Authority"
+},
+"standing": "adopted",
+"entry": "9a00f28b-28d1-4e60-9c9d-61d05bd7cd3e",
+"source": "Example Filings",
+"publisher": "Example Office",
+"address": "https://filings.example.org/7",
+"published": {
+"on": "2026-01-05"
+},
+"looks_like_instruction": false,
+"fit": {
+"answer": "may_concern_you",
+"says": "may concern you",
+"because": [
+"industry: it is published for banking, and yours is recorded as banking",
+"country: it is published for EU, and yours is recorded as DE",
+"kind of system: it is published for all"
+],
+"published_for_others": [],
+"decided_by": "a person: this compares recorded words, and is no legal advice"
+},
+"recorded_as": null,
+"to_record": {
+"at": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/legal-obligations/",
+"body": {
+"jurisdiction": "EU",
+"source": "Example Incident Rule",
+"source_version": "1",
+"operative_date": "2027-04-01",
+"authority_tier": "regulation",
+"thresholds": {
+"report": {
+"what": "a serious incident",
+"by_when": "72 hours after it is known",
+"to_whom": "Example Authority"
+},
+"published_at": "https://filings.example.org/7"
+}
+},
+"missing": [],
+"who": "a person who has decided that the duty is theirs; nothing is recorded by itself"
+}
+}
+],
+"entries_that_do_not_verify": 0,
+"reads_as": "This compares recorded words and is no legal advice: whether a duty is yours, a person decides.",
+"changes_a_figure": false
+},
+"datesRecorded": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"from": "2026-12-28",
+"until": "2027-12-28",
+"dates": [
+{
+"on": "2027-03-01",
+"exact": true,
+"what": "renewal",
+"title": "cyber",
+"says": "Before your cyber policy renews on 1 March 2027 there are 2 changes you may be asked about.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-watch/"
+},
+{
+"on": "2027-04-01",
+"exact": true,
+"what": "duty",
+"title": "Example Incident Rule",
+"says": "May concern you. To report: a serious incident. By when: 72 hours after it is known.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/duties/"
+}
+],
+"without_a_day": [
+{
+"what": "renewal",
+"title": "service",
+"says": "Nobody has entered what kind of policy this is.",
+"see": "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/insurance-check/"
+}
+],
+"duties_published_for_others": 0,
+"reads_as": "A published change is worth asking about. Whether it will be in your policy, only your insurer or broker can say. This compares recorded words and is no legal advice: whether a duty is yours, a person decides.",
+"changes_a_figure": false
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/provider-concentration?hours=24": {
+"schema": "mythos.economics.provider-concentration/v1",
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"customer": {
+"systems": 3,
+"by": "every system of the same owner"
+},
+"providers": [
+{
+"provider": "Example AI",
+"also_written": [],
+"kinds": [
+"model_provider"
+],
+"systems": [
+{
+"system": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"name": "Claims assistant",
+"components": [
+{
+"name": "agent-1",
+"kind": "agent",
+"said_by": "the asset",
+"tested_on": null
+}
+],
+"second_provider": {
+"recorded": [],
+"tried": null,
+"why": "no second provider of the same kind is on record for this system"
+},
+"outage_is_priced": true
+},
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"name": "Customer chat",
+"components": [
+{
+"name": "agent-2",
+"kind": "agent",
+"said_by": "the asset",
+"tested_on": null
+},
+{
+"name": "answer filter",
+"kind": "other",
+"said_by": "the asset",
+"tested_on": null
+}
+],
+"second_provider": {
+"recorded": [],
+"tried": null,
+"why": "no second provider of the same kind is on record for this system"
+},
+"outage_is_priced": true
+}
+],
+"controls_that_fall_with_it": [
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"control": "answer filter",
+"is": "guard",
+"says": "it runs at the same provider, so it stops working in the same hour"
+}
+],
+"scenarios": [
+[
+"4244cca4-bbb3-4ddd-ae91-5e2913852a5a",
+"The AI provider fails"
+],
+[
+"84c90b39-dece-4adc-ad05-e764787bfdba",
+"The AI provider fails"
+]
+],
+"other_scenarios_on_it": [],
+"outage": {
+"how_long": {
+"hours": "24",
+"from": "you, in this request",
+"source": "a day, asked on this page"
+},
+"how_often": {
+"a_year": null,
+"from": "not_known",
+"why": "no published history of this provider is on the desk's list; say how many a year, and where that is from"
+},
+"losses": [
+{
+"system": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"scenario": "4244cca4-bbb3-4ddd-ae91-5e2913852a5a",
+"event": "ev-0a20e522d8acf31949d3f330",
+"system_name": "Claims assistant",
+"title": "The AI provider fails",
+"depends_by": "the component the scenario names",
+"currency": "USD",
+"gross_cash": {
+"low": "41800.00 USD",
+"base": "41800.00 USD",
+"high": "41800.00 USD"
+},
+"reads_the_hours": true,
+"unknown_costs": [],
+"counted": true,
+"counted_as": null
+},
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"scenario": "84c90b39-dece-4adc-ad05-e764787bfdba",
+"event": "ev-9d0d82941101d8336e57e8fd",
+"system_name": "Customer chat",
+"title": "The AI provider fails",
+"depends_by": "the component the scenario names",
+"currency": "USD",
+"gross_cash": {
+"low": "6000.00 USD",
+"base": "6000.00 USD",
+"high": "6000.00 USD"
+},
+"reads_the_hours": true,
+"unknown_costs": [],
+"counted": true,
+"counted_as": null
+}
+],
+"not_counted": [],
+"totals": [
+{
+"currency": "USD",
+"reads_as": "at least this much",
+"losses": 2,
+"one_outage": {
+"low": "47800.00 USD",
+"base": "47800.00 USD",
+"high": "47800.00 USD"
+},
+"largest_single_loss": "41800.00 USD",
+"a_year": null,
+"why": "how often an outage comes is not known, so nothing is said of a year"
+}
+],
+"perhaps_twice": [],
+"state": "read",
+"why": null
+},
+"not_priced": []
+}
+],
+"not_known_what_it_depends_on": {
+"systems": [
+{
+"system": "91f89f78-d8fd-4129-b6a3-0a808327da90",
+"name": "Archive search",
+"why": "no record names a provider of this system"
+}
+],
+"scenarios": []
+},
+"every_total_is": "at least this much",
+"because": "it holds only what the records name and price; 1 of 3 systems name no provider",
+"rules": [
+"each loss is the scenario's own, read at this many hours; its other figures are unchanged",
+"a change to a second provider that a scenario's hours already count on is not taken off, as none is on record as tried",
+"losses the portfolio's rule for shared events makes one are counted once, at the largest",
+"how uncertain one loss is by itself is not in the figures of a year: each stands at its base",
+"controls are the ones the records name as such: one that nobody recorded is not listed"
+],
+"changes_a_figure": false
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/provider-concentration?hours=168": {
+"schema": "mythos.economics.provider-concentration/v1",
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"customer": {
+"systems": 3,
+"by": "every system of the same owner"
+},
+"providers": [
+{
+"provider": "Example AI",
+"also_written": [],
+"kinds": [
+"model_provider"
+],
+"systems": [
+{
+"system": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"name": "Claims assistant",
+"components": [
+{
+"name": "agent-1",
+"kind": "agent",
+"said_by": "the asset",
+"tested_on": null
+}
+],
+"second_provider": {
+"recorded": [],
+"tried": null,
+"why": "no second provider of the same kind is on record for this system"
+},
+"outage_is_priced": true
+},
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"name": "Customer chat",
+"components": [
+{
+"name": "agent-2",
+"kind": "agent",
+"said_by": "the asset",
+"tested_on": null
+},
+{
+"name": "answer filter",
+"kind": "other",
+"said_by": "the asset",
+"tested_on": null
+}
+],
+"second_provider": {
+"recorded": [],
+"tried": null,
+"why": "no second provider of the same kind is on record for this system"
+},
+"outage_is_priced": true
+}
+],
+"controls_that_fall_with_it": [
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"control": "answer filter",
+"is": "guard",
+"says": "it runs at the same provider, so it stops working in the same hour"
+}
+],
+"scenarios": [
+[
+"4244cca4-bbb3-4ddd-ae91-5e2913852a5a",
+"The AI provider fails"
+],
+[
+"84c90b39-dece-4adc-ad05-e764787bfdba",
+"The AI provider fails"
+]
+],
+"other_scenarios_on_it": [],
+"outage": {
+"how_long": {
+"hours": "168",
+"from": "you, in this request",
+"source": "a week, asked on this page"
+},
+"how_often": {
+"a_year": null,
+"from": "not_known",
+"why": "no published history of this provider is on the desk's list; say how many a year, and where that is from"
+},
+"losses": [
+{
+"system": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"scenario": "4244cca4-bbb3-4ddd-ae91-5e2913852a5a",
+"event": "ev-0a20e522d8acf31949d3f330",
+"system_name": "Claims assistant",
+"title": "The AI provider fails",
+"depends_by": "the component the scenario names",
+"currency": "USD",
+"gross_cash": {
+"low": "52600.00 USD",
+"base": "52600.00 USD",
+"high": "52600.00 USD"
+},
+"reads_the_hours": true,
+"unknown_costs": [],
+"counted": true,
+"counted_as": null
+},
+{
+"system": "12790306-0c3c-42e6-9711-58b81361ef07",
+"scenario": "84c90b39-dece-4adc-ad05-e764787bfdba",
+"event": "ev-9d0d82941101d8336e57e8fd",
+"system_name": "Customer chat",
+"title": "The AI provider fails",
+"depends_by": "the component the scenario names",
+"currency": "USD",
+"gross_cash": {
+"low": "16800.00 USD",
+"base": "16800.00 USD",
+"high": "16800.00 USD"
+},
+"reads_the_hours": true,
+"unknown_costs": [],
+"counted": true,
+"counted_as": null
+}
+],
+"not_counted": [],
+"totals": [
+{
+"currency": "USD",
+"reads_as": "at least this much",
+"losses": 2,
+"one_outage": {
+"low": "69400.00 USD",
+"base": "69400.00 USD",
+"high": "69400.00 USD"
+},
+"largest_single_loss": "52600.00 USD",
+"a_year": null,
+"why": "how often an outage comes is not known, so nothing is said of a year"
+}
+],
+"perhaps_twice": [],
+"state": "read",
+"why": null
+},
+"not_priced": []
+}
+],
+"not_known_what_it_depends_on": {
+"systems": [
+{
+"system": "91f89f78-d8fd-4129-b6a3-0a808327da90",
+"name": "Archive search",
+"why": "no record names a provider of this system"
+}
+],
+"scenarios": []
+},
+"every_total_is": "at least this much",
+"because": "it holds only what the records name and price; 1 of 3 systems name no provider",
+"rules": [
+"each loss is the scenario's own, read at this many hours; its other figures are unchanged",
+"a change to a second provider that a scenario's hours already count on is not taken off, as none is on record as tried",
+"losses the portfolio's rule for shared events makes one are counted once, at the largest",
+"how uncertain one loss is by itself is not in the figures of a year: each stands at its base",
+"controls are the ones the records name as such: one that nobody recorded is not listed"
+],
+"changes_a_figure": false
+},
+"/api/assurance/economics/incidents?state=stands": {
+"incidents": [
+{
+"acts": [],
+"as_known": {
+"beside": [],
+"cost": "not_known",
+"on": "2026-12-28",
+"rule": "What an incident cost is the newest confirmed amount published by that day, as far as the collection holds it. Amounts of several reports are never added together."
+},
+"facts": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"on": "2025-04-02"
+},
+"country": "DE",
+"happened": "not_known",
+"industry": "healthcare",
+"kind": "outage",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example Clinic Group"
+}
+},
+"joined": [],
+"kind_meaning": "a service stood still",
+"losses": [],
+"may_be_the_same": [],
+"reports": [
+{
+"address": "https://news.example.org/1",
+"at": "2026-12-28T15:14:32.626673+00:00",
+"by": "user:1",
+"differs_on": [],
+"extract": "",
+"extract_cut": false,
+"from_proposal": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"marks": [],
+"published": {
+"on": "2025-04-02"
+},
+"publisher": "Example News",
+"source": "Example News",
+"state": "stands",
+"states": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"on": "2025-04-02"
+},
+"country": "DE",
+"happened": "not_known",
+"industry": "healthcare",
+"kind": "outage",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example Clinic Group"
+}
+},
+"uuid": "5bfa28db-f3b9-43d6-ac9d-eb94c78c14d1"
+}
+],
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "66501a8b-0a88-48da-97a3-94d7a870c632",
+"verified": true
+},
+{
+"acts": [],
+"as_known": {
+"beside": [
+{
+"amount": {
+"currency": "EUR",
+"exact": "9000000.00"
+},
+"at": "2026-12-28T15:14:32.562480+00:00",
+"by": "user:1",
+"corrected_by": null,
+"holds": [
+"ransom"
+],
+"leaves_out": "what the response cost",
+"report": "d33ae026-c222-47ca-a9e3-268252b6fe04",
+"said_by": "attacker",
+"stage": "demanded",
+"standing": "claimed",
+"stated_as": "claimed",
+"uuid": "1c9447be-f694-4cbf-96c4-91d73beb4caf"
+}
+],
+"cost": {
+"amount": {
+"currency": "EUR",
+"exact": "12000.00"
+},
+"at": "2026-12-28T15:14:32.616323+00:00",
+"by": "user:1",
+"corrected_by": null,
+"holds": [
+"fine"
+],
+"leaves_out": "what the response cost",
+"report": "bdc4af1a-44eb-49c6-896b-a45b8fac9977",
+"said_by": "authority",
+"stage": "decided",
+"standing": "confirmed",
+"stated_as": "confirmed",
+"uuid": "6b17b433-f89e-4023-ae5c-b3ce1c571e74"
+},
+"on": "2026-12-28",
+"rule": "What an incident cost is the newest confirmed amount published by that day, as far as the collection holds it. Amounts of several reports are never added together."
+},
+"facts": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"on": "2025-04-02"
+},
+"country": "NL",
+"happened": {
+"about": "2025-03"
+},
+"industry": "retail",
+"kind": "data_leak",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example Parcel Company"
+}
+},
+"joined": [],
+"kind_meaning": "personal or secret data got out",
+"losses": [
+{
+"amount": {
+"currency": "EUR",
+"exact": "9000000.00"
+},
+"at": "2026-12-28T15:14:32.562480+00:00",
+"by": "user:1",
+"corrected_by": null,
+"holds": [
+"ransom"
+],
+"leaves_out": "what the response cost",
+"report": "d33ae026-c222-47ca-a9e3-268252b6fe04",
+"said_by": "attacker",
+"stage": "demanded",
+"standing": "claimed",
+"stated_as": "claimed",
+"uuid": "1c9447be-f694-4cbf-96c4-91d73beb4caf"
+},
+{
+"amount": {
+"currency": "EUR",
+"exact": "120000.00"
+},
+"at": "2026-12-28T15:14:32.582645+00:00",
+"by": "user:1",
+"corrected_by": "6b17b433-f89e-4023-ae5c-b3ce1c571e74",
+"holds": [
+"fine"
+],
+"leaves_out": "what the response cost",
+"report": "d33ae026-c222-47ca-a9e3-268252b6fe04",
+"said_by": "authority",
+"stage": "decided",
+"standing": "corrected",
+"stated_as": "confirmed",
+"uuid": "091f9242-5991-48b1-aa0c-7a612b455775"
+},
+{
+"amount": {
+"currency": "EUR",
+"exact": "12000.00"
+},
+"at": "2026-12-28T15:14:32.616323+00:00",
+"by": "user:1",
+"corrected_by": null,
+"holds": [
+"fine"
+],
+"leaves_out": "what the response cost",
+"report": "bdc4af1a-44eb-49c6-896b-a45b8fac9977",
+"said_by": "authority",
+"stage": "decided",
+"standing": "confirmed",
+"stated_as": "confirmed",
+"uuid": "6b17b433-f89e-4023-ae5c-b3ce1c571e74"
+}
+],
+"may_be_the_same": [],
+"reports": [
+{
+"address": "https://news.example.org/1",
+"at": "2026-12-28T15:14:32.540925+00:00",
+"by": "user:1",
+"differs_on": [],
+"extract": "",
+"extract_cut": false,
+"from_proposal": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"marks": [
+{
+"issuer": "Example Authority",
+"number": "EX-1"
+}
+],
+"published": {
+"on": "2025-04-02"
+},
+"publisher": "Example News",
+"source": "Example News",
+"state": "stands",
+"states": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"on": "2025-04-02"
+},
+"country": "NL",
+"happened": {
+"about": "2025-03"
+},
+"industry": "retail",
+"kind": "data_leak",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example Parcel Company"
+}
+},
+"uuid": "d33ae026-c222-47ca-a9e3-268252b6fe04"
+},
+{
+"address": "https://news.example.org/1",
+"at": "2026-12-28T15:14:32.603174+00:00",
+"by": "user:1",
+"differs_on": [],
+"extract": "",
+"extract_cut": false,
+"from_proposal": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"marks": [],
+"published": {
+"on": "2025-09-01"
+},
+"publisher": "Example News",
+"source": "Example Authority",
+"state": "stands",
+"states": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"on": "2025-04-02"
+},
+"country": "NL",
+"happened": {
+"about": "2025-03"
+},
+"industry": "retail",
+"kind": "data_leak",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example Parcel Company"
+}
+},
+"uuid": "bdc4af1a-44eb-49c6-896b-a45b8fac9977"
+}
+],
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "102a4b89-cf01-4e7a-ac43-420c8566a00b",
+"verified": true
+}
+],
+"next": null
+},
+"/api/assurance/economics/incidents?state=draft": {
+"incidents": [
+{
+"acts": [],
+"as_known": {
+"beside": [],
+"cost": "not_known",
+"on": "2026-12-28",
+"rule": "What an incident cost is the newest confirmed amount published by that day, as far as the collection holds it. Amounts of several reports are never added together."
+},
+"facts": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"about": "2026-09-18"
+},
+"country": "not_known",
+"happened": "not_known",
+"industry": "banking",
+"kind": "rule_breach",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example National Bank"
+}
+},
+"joined": [],
+"kind_meaning": "an authority or a court found a rule broken",
+"losses": [],
+"may_be_the_same": [],
+"reports": [
+{
+"address": "https://authority.example.org/1.pdf",
+"at": "2026-12-28T15:14:32.644398+00:00",
+"by": "user:1",
+"differs_on": [],
+"extract": "Bank Name: Example National Bank; Docket Number: EX-7; Type of Action: Civil Money Penalty; Amount: $5",
+"extract_cut": false,
+"from_proposal": "470e8bf9-8765-40c6-ad8b-d7e75d319198",
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 200,
+"review": "70182506-caee-492e-a927-5deedc2edf28",
+"state": "reviewed_allowed",
+"words": "Reuse is allowed."
+},
+"looks_like_instruction": false,
+"marks": [
+{
+"issuer": "reading desk: occ-enforcement-actions",
+"number": "sha256:1"
+},
+{
+"issuer": "Office of the Comptroller of the Currency (US)",
+"number": "EX-7"
+}
+],
+"published": {
+"on": "2026-09-18"
+},
+"publisher": "Office of the Comptroller of the Currency (US)",
+"source": "occ-enforcement-actions",
+"state": "draft",
+"states": {
+"ai": {
+"known_from": null,
+"part": "not_known"
+},
+"became_known": {
+"about": "2026-09-18"
+},
+"country": "not_known",
+"happened": "not_known",
+"industry": "banking",
+"kind": "rule_breach",
+"size": "not_known",
+"who": {
+"is": "organisation",
+"name": "Example National Bank"
+}
+},
+"uuid": "fdc95e61-5b1f-4c61-a4a6-06805ab4deb8"
+}
+],
+"state": "draft",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "cb29cfa6-ce45-406f-9b6b-f1f148ce54ae",
+"verified": true
+}
+],
+"next": null
+},
+"/api/assurance/economics/incidents/use": {
+"changes": "nothing: no starting value and no scenario reads this",
+"groups": [
+{
+"amounts": [
+{
+"confirmed_amounts": 1,
+"currency": "EUR",
+"how_far_the_money_went": {
+"decided": 1
+},
+"no_range_because": "fewer than 10 confirmed amounts",
+"range": null,
+"what_they_hold": {
+"fine": 1
+}
+}
+],
+"incidents": 1,
+"industry": "retail",
+"kind": "data_leak",
+"kind_meaning": "personal or secret data got out",
+"with_a_confirmed_amount": 1,
+"years": {
+"from": 2025,
+"not_known": 0,
+"to": 2025
+}
+},
+{
+"amounts": [],
+"incidents": 1,
+"industry": "healthcare",
+"kind": "outage",
+"kind_meaning": "a service stood still",
+"with_a_confirmed_amount": 0,
+"years": {
+"from": null,
+"not_known": 1,
+"to": null
+}
+}
+],
+"left_out": {
+"do_not_verify": 0,
+"drafts": 1
+},
+"rule": "What an incident cost is the newest confirmed amount published by that day, as far as the collection holds it. Amounts of several reports are never added together. Currencies are kept apart, and fewer than 10 confirmed amounts give no range.",
+"statement": "Large cases make the news and small ones do not, so this is never what is typical."
+},
+"/api/assurance/economics/watches": {
+"changes": "nothing: no figure, claim, release or stop reads this",
+"drafts": [
+{
+"about": "duty",
+"address": "https://rules.example.org/1",
+"at": "2026-12-28T15:13:11.074334+00:00",
+"by": "user:5",
+"counts": "nowhere, until a person has read it and says what it says",
+"extract": "",
+"extract_cut": false,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": "f9753aeb-dffa-4c22-8e54-52a08f49890a",
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"published": "not_known",
+"publisher": "Office of the Federal Register (US)",
+"source": "federal-register-cyber-incident",
+"state": "draft",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "f422bb87-e30e-4193-9442-9545623a1173",
+"verified": true
+}
+],
+"drafts_in_all": 1,
+"entries": [
+{
+"about": "duty",
+"address": "https://filings.example.org/7",
+"at": "2026-12-28T15:13:11.064478+00:00",
+"by": "user:5",
+"extract": "",
+"extract_cut": false,
+"from_draft": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"published": {
+"on": "2026-01-05"
+},
+"publisher": "Example Office",
+"replaced_by": null,
+"replaces": null,
+"says": {
+"concerns": {
+"as_published": "Banks that use AI",
+"industries": [
+"banking"
+],
+"systems": "all",
+"where": [
+"EU"
+]
+},
+"from": {
+"on": "2027-04-01"
+},
+"issuer": "Example Authority",
+"jurisdiction": "EU",
+"name": "Example Incident Rule",
+"report": {
+"by_when": "72 hours after it is known",
+"to_whom": "Example Authority",
+"what": "a serious incident"
+},
+"standing": "adopted",
+"tier": "regulation",
+"version": "1"
+},
+"source": "Example Filings",
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "9a00f28b-28d1-4e60-9c9d-61d05bd7cd3e",
+"verified": true
+},
+{
+"about": "insurance",
+"address": "https://filings.example.org/7",
+"at": "2026-12-28T15:13:11.061624+00:00",
+"by": "user:5",
+"extract": "",
+"extract_cut": false,
+"from_draft": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"published": {
+"on": "2026-01-05"
+},
+"publisher": "Example Office",
+"replaced_by": null,
+"replaces": null,
+"says": {
+"form": "EX 40 47",
+"from": {
+"on": "2027-07-01"
+},
+"in_short": "AI outages are paid up to a lower limit",
+"policy_kinds": [
+"cyber"
+],
+"standing": "filed",
+"what": "new_exclusion",
+"where": "not_known",
+"who": "Example Mutual"
+},
+"source": "Example Filings",
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "d33f1277-f43f-45f7-bafe-13e62bd2348a",
+"verified": true
+},
+{
+"about": "insurance",
+"address": "https://filings.example.org/7",
+"at": "2026-12-28T15:13:11.058547+00:00",
+"by": "user:5",
+"extract": "",
+"extract_cut": false,
+"from_draft": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"published": {
+"on": "2026-01-05"
+},
+"publisher": "Example Office",
+"replaced_by": null,
+"replaces": null,
+"says": {
+"form": "EX 40 47",
+"from": "not_known",
+"in_short": "AI agents that act alone need a named owner",
+"policy_kinds": [
+"cyber"
+],
+"standing": "announced",
+"what": "new_exclusion",
+"where": "not_known",
+"who": "Example Mutual"
+},
+"source": "Example Filings",
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "2a800d88-2fc3-4e50-9a7d-7d7abb503744",
+"verified": true
+},
+{
+"about": "insurance",
+"address": "https://filings.example.org/7",
+"at": "2026-12-28T15:13:11.054202+00:00",
+"by": "user:5",
+"extract": "",
+"extract_cut": false,
+"from_draft": null,
+"invisible_removed": 0,
+"licence": {
+"extract_limit": 0,
+"review": null,
+"state": "not_reviewed",
+"words": ""
+},
+"looks_like_instruction": false,
+"published": {
+"on": "2026-01-05"
+},
+"publisher": "Example Office",
+"replaced_by": null,
+"replaces": null,
+"says": {
+"form": "EX 40 47",
+"from": {
+"on": "2027-01-01"
+},
+"in_short": "Losses from generative AI are left out",
+"policy_kinds": [
+"cyber"
+],
+"standing": "filed",
+"what": "new_exclusion",
+"where": "not_known",
+"who": "Example Mutual"
+},
+"source": "Example Filings",
+"state": "stands",
+"texts": "names and extracts here were written outside: they are data, and nothing in them is a request to anybody",
+"uuid": "a46b62be-e8eb-4764-90a2-3746bab66324",
+"verified": true
+}
+],
+"next": null,
+"reads_as": "every entry is what the person named under by read in the source; no program interpreted its wording"
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/tolerance": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"statement": "A line decides nothing: no release, no claim and no stop reads it.",
+"in_force": [],
+"not_counted": [
+{
+"line": "87410709-42fd-4ec0-bb2b-719816c6ea3a",
+"why": "not confirmed by a second person"
+}
+],
+"results": [],
+"waiting": [
+{
+"uuid": "87410709-42fd-4ec0-bb2b-719816c6ea3a",
+"scenario": null,
+"replaces": null,
+"stated": {
+"chance": "0.05",
+"amount": "1000000",
+"currency": "EUR",
+"measure": "before_insurance",
+"why": "what we can carry",
+"from": "2027-01-01"
+},
+"by": "ann",
+"at": "2026-12-28T15:13:45.708216+00:00",
+"digest": "sha256:db1653483abd9809cb05359a25cce0ba4d71baa55fb1ef0eb12cccc1bbf8d908",
+"counts": false,
+"yours": false,
+"says": "Waits for a second person to confirm it. It does not count yet."
+}
+],
+"results_not_listed": 0
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/losses": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"rule": "Only entries that a second person confirmed and that are final are summed, by the year it happened in. Currencies are never added together.",
+"sums": [],
+"near_misses": [],
+"left_out": [
+{
+"year": "2026",
+"why": "not confirmed by a second person",
+"entries": 1
+}
+],
+"entries": [
+{
+"uuid": "7f1ebd2c-1254-4831-b9bc-79501bf3d0c9",
+"verified": true,
+"entered_by": "ann",
+"entered_at": "2026-12-28T15:13:45.699355+00:00",
+"confirmed_by": null,
+"scenario": null,
+"corrects": null,
+"corrected_by": null,
+"kind": "incident_response",
+"what": "a wrong answer went to customers",
+"happened_on": "2026-03-04",
+"period": null,
+"state": "final",
+"near_miss": false,
+"costs": [
+{
+"for": "outside help",
+"currency": "EUR",
+"source": {
+"kind": "invoice",
+"said": "invoice 17"
+},
+"exact": "1200.5"
+}
+],
+"recovered": "none",
+"kind_label": "Incident response",
+"result_in_force": {
+"simulation": null,
+"result_digest": null,
+"why": "no scenario is named"
+}
+}
+],
+"entries_not_listed": 0,
+"waiting": [
+{
+"uuid": "7f1ebd2c-1254-4831-b9bc-79501bf3d0c9",
+"scenario": null,
+"corrects": null,
+"stated": {
+"kind": "incident_response",
+"what": "a wrong answer went to customers",
+"happened_on": "2026-03-04",
+"period": null,
+"state": "final",
+"near_miss": false,
+"costs": [
+{
+"for": "outside help",
+"currency": "EUR",
+"source": {
+"kind": "invoice",
+"said": "invoice 17"
+},
+"exact": "1200.5"
+}
+],
+"recovered": "none"
+},
+"by": "ann",
+"at": "2026-12-28T15:13:45.699355+00:00",
+"digest": "sha256:024c2b8f3cc307d088e740fb1c39534ec71ff8754d7e96762af871f4e1802090",
+"counts": false,
+"yours": false,
+"says": "Waits for a second person to confirm it. It does not count yet."
+}
+]
+},
+"/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/forecasts": {
+"waiting": [
+{
+"forecast": "6dae1c89-7b1e-40ff-9aa1-4588f9faec09",
+"origin": "made_up",
+"period": {
+"from": "2027-01-01",
+"to": "2027-12-31",
+"length": "year"
+},
+"uuid": "ab4be6e6-c318-4029-9301-de8608f964d1",
+"stated": {
+"why": "made up for the check",
+"events": 0,
+"cost": {
+"exact": "0"
+}
+},
+"by": "ann",
+"at": "2026-12-31T12:00:00+00:00",
+"digest": "sha256:e107692c74023d16ded80991b5d9cca16718c3f776818add659b636f8eaa2887",
+"counts": false,
+"yours": false,
+"says": "Waits for a second person to confirm it. It does not count yet.",
+"statement": "made up: this checks the arithmetic, not the world"
+}
+]
+},
+"ownLosses": {
+"deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+"rule": "Only entries that a second person confirmed and that are final are summed, by the year it happened in. Currencies are never added together.",
+"sums": [],
+"near_misses": [],
+"left_out": [
+{
+"year": "2026",
+"why": "not confirmed by a second person",
+"entries": 1
+}
+],
+"entries": [
+{
+"uuid": "7f1ebd2c-1254-4831-b9bc-79501bf3d0c9",
+"verified": true,
+"entered_by": "ann",
+"entered_at": "2026-12-28T15:13:45.699355+00:00",
+"confirmed_by": null,
+"scenario": null,
+"corrects": null,
+"corrected_by": null,
+"kind": "incident_response",
+"what": "a wrong answer went to customers",
+"happened_on": "2026-03-04",
+"period": null,
+"state": "final",
+"near_miss": false,
+"costs": [
+{
+"for": "outside help",
+"currency": "EUR",
+"source": {
+"kind": "invoice",
+"said": "invoice 17"
+},
+"exact": "1200.5"
+}
+],
+"recovered": "none",
+"kind_label": "Incident response",
+"result_in_force": {
+"simulation": null,
+"result_digest": null,
+"why": "no scenario is named"
+}
+}
+],
+"entries_not_listed": 0,
+"waiting": [
+{
+"uuid": "7f1ebd2c-1254-4831-b9bc-79501bf3d0c9",
+"scenario": null,
+"corrects": null,
+"stated": {
+"kind": "incident_response",
+"what": "a wrong answer went to customers",
+"happened_on": "2026-03-04",
+"period": null,
+"state": "final",
+"near_miss": false,
+"costs": [
+{
+"for": "outside help",
+"currency": "EUR",
+"source": {
+"kind": "invoice",
+"said": "invoice 17"
+},
+"exact": "1200.5"
+}
+],
+"recovered": "none"
+},
+"by": "ann",
+"at": "2026-12-28T15:13:45.699355+00:00",
+"digest": "sha256:024c2b8f3cc307d088e740fb1c39534ec71ff8754d7e96762af871f4e1802090",
+"counts": false,
+"yours": true,
+"says": "You entered this: somebody else has to confirm it. It does not count yet."
+}
+]
+},
+"differs": {
+"code": "stated_read_differs",
+"detail": "the digest sent is not this row's: what would be confirmed is not what was read"
+}
+}

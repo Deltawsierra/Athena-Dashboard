@@ -8,12 +8,14 @@
  * the answer. No page here starts, stops or polls anything.
  */
 import type { ReactNode } from "react";
+import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import GlassCard from "@/components/GlassCard";
 import { NOTE, WARN } from "@/components/records/parts";
+import { Chip } from "@/components/authority/parts";
 import { Banner } from "@/components/economics/sections";
-import { isRefused, obj, residualMarker, servedAmount, text, type Doc } from "@/lib/economics";
-import { grouped, notKeptYet, type At } from "@/lib/exposure";
+import { isRefused, list, obj, residualMarker, servedAmount, text, type Doc } from "@/lib/economics";
+import { grouped, notKeptYet, viewHref, withCurrency, type At, type View } from "@/lib/exposure";
 
 export const economicsAt = (deployment: string, path: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/economics/${path}`;
 export const FIGURE = "font-mono tabular-nums text-foreground";
@@ -37,6 +39,13 @@ export function Amount({ value, currency, why = null }: { value: unknown; curren
   if (amount.kind !== "amount") return <span className="text-muted-foreground" data-not-known="">not known{amount.kind === "unreadable" ? `: ${amount.why}` : why !== null ? `: ${why}` : ""}</span>;
   return <span className="whitespace-nowrap font-mono tabular-nums" data-money="" data-amount={amount.text}>{currency ?? "currency not known"} {grouped(amount.text)}</span>;
 }
+/** An amount whose currency is in the same text, as some answers give it. */
+export function Priced({ value }: { value: unknown }) {
+  const both = withCurrency(value);
+  return <Amount value={both?.amount ?? null} currency={both?.currency ?? null} />;
+}
+/** What every figure of a simulation wears: it was worked out, and nobody measured or promises it. */
+export const Modelled = () => <Chip tone="info">modelled</Chip>;
 /** A sum that is a range where one of its amounts is an estimate. */
 export function Between({ value, currency }: { value: unknown; currency: string | null }) {
   const both = obj(value);
@@ -69,6 +78,12 @@ export function Table({ caption, columns, rows, testId }: { caption: string; col
     </div>
   );
 }
+
+/** A link to another of these pages, about the same deployment. */
+export const PageLink = ({ view, at, children }: { view: View; at: At; children: ReactNode }) => <Link href={viewHref(view, at)} className="text-[13px] font-medium text-foreground underline decoration-primary underline-offset-4" data-testid={`to-${view}`}>{children}</Link>;
+/** Where what waits for a second person is read in full and confirmed. */
+export const ToWaiting = ({ at }: { at: At }) => <PageLink view="waiting" at={at}>Read and confirm what waits for a second person</PageLink>;
+export const rowsOf = (value: unknown): Doc[] => list(value).map((one) => obj(one) ?? {});
 
 /** Texts of the backend's, one under the other. */
 export function Notes({ of, testId }: { of: Array<string | null>; testId?: string }) {

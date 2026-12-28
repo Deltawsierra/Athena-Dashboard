@@ -11,11 +11,11 @@ import { OnDemand } from "@/components/authority/history";
 import { CARD, NOTE, counted, useForms, type Forms } from "@/components/records/parts";
 import { whole } from "@/lib/assuranceRecords";
 import { CompleteForm, ConfirmForm, ForecastForm, LossForm, recordedAs } from "./forms";
-import { Amount, Between, Known, Notes, Panel, Table, TEXT, economicsAt, useRead } from "./parts";
+import { Amount, Between, Known, Notes, Panel, Table, TEXT, ToWaiting, economicsAt, useRead } from "./parts";
 
 const rowsOf = (value: unknown): Doc[] => list(value).map((one) => obj(one) ?? {});
 
-function Entry({ row, url, forms }: { row: Doc; url: string; forms: Forms }) {
+function Entry({ row, url, forms, at }: { row: Doc; url: string; forms: Forms; at: At | null }) {
   const uuid = text(row.uuid), key = `loss ${uuid}`, near = row.near_miss === true;
   const costs = Array.isArray(row.costs) ? rowsOf(row.costs) : null, back = Array.isArray(row.recovered) ? rowsOf(row.recovered) : null;
   const amount = (one: Doc) => (one.exact !== undefined ? <Amount value={one.exact} currency={text(one.currency)} /> : <Between value={{ exact: false, least: one.low, most: one.high }} currency={text(one.currency)} />);
@@ -30,7 +30,8 @@ function Entry({ row, url, forms }: { row: Doc; url: string; forms: Forms }) {
       {!near && <div className="grid gap-2 text-[12px] text-foreground md:grid-cols-2"><div><span className="text-muted-foreground">Cost</span>{costs === null ? <span className="block">not known</span> : amounts(costs, "for")}</div>
         <div><span className="text-muted-foreground">Came back</span>{back !== null ? amounts(back, "from") : <span className="block">{row.recovered === "none" ? "nothing" : "not known"}</span>}</div></div>}
       <p className={NOTE}>Entered by <Known value={text(row.entered_by)} />; {text(row.confirmed_by) !== null ? `confirmed by ${text(row.confirmed_by)}` : "not confirmed by a second person, so in no sum"}.</p>
-      {uuid !== null && row.verified === true && text(row.confirmed_by) === null && (
+      {at !== null && text(row.confirmed_by) === null && <ToWaiting at={at} />}
+      {at === null && uuid !== null && row.verified === true && text(row.confirmed_by) === null && (
         <OnDemand label="the confirmation by a second person" testId="confirm-loss" open={forms.open === key} onToggle={forms.toggle(key)}>
           {() => <ConfirmForm write={forms.form(key, `${url}/${encodeURIComponent(uuid)}/confirm`)} check="Compare what it says above with the papers it names." agree="I compared this entry with its papers, and it is right" />}
         </OnDemand>
@@ -39,7 +40,8 @@ function Entry({ row, url, forms }: { row: Doc; url: string; forms: Forms }) {
   );
 }
 
-function Ledger({ ledger, url, forms }: { ledger: Doc; url: string; forms: Forms }) {
+/** `at`: where what waits is shown in full and confirmed; null with an Athena-Backend that does not list it yet. */
+function Ledger({ ledger, url, forms, at }: { ledger: Doc; url: string; forms: Forms; at: At | null }) {
   const sums = rowsOf(ledger.sums), left = rowsOf(ledger.left_out), near = rowsOf(ledger.near_misses), entries = rowsOf(ledger.entries), more = whole(ledger.entries_not_listed);
   return (
     <>
@@ -57,7 +59,7 @@ function Ledger({ ledger, url, forms }: { ledger: Doc; url: string; forms: Forms
           : <Notes of={left.map((one) => `${text(one.year) ?? "year not known"}: ${counted(whole(one.entries) ?? 0, "entry", "entries")}, ${text(one.why) ?? "why is not known"}`)} />}
         {near.length > 0 && <Notes of={near.map((one) => `${text(one.year) ?? "year not known"}: ${counted(whole(one.entries) ?? 0, "near miss", "near misses")} (${(text(one.kind) ?? "kind not known").replace(/_/g, " ")}), which cost nothing`)} />}
       </div>
-      {entries.length > 0 && <OnDemand label={`every entry (${entries.length})`} testId="loss-entries">{() => <ul className="space-y-3">{entries.map((one, index) => <Entry key={text(one.uuid) ?? index} row={one} url={url} forms={forms} />)}</ul>}</OnDemand>}
+      {entries.length > 0 && <OnDemand label={`every entry (${entries.length})`} testId="loss-entries">{() => <ul className="space-y-3">{entries.map((one, index) => <Entry key={text(one.uuid) ?? index} row={one} url={url} forms={forms} at={at} />)}</ul>}</OnDemand>}
       {more !== null && more > 0 && <p className={NOTE}>{counted(more, "older entry is", "older entries are")} not listed here.</p>}
     </>
   );
@@ -112,7 +114,7 @@ export default function Checks({ at }: { at: At }) {
     <>
       {forms.became}
       <Panel title="What did incidents really cost?" id="losses" says="The ledger of real losses. An entry counts once a second person confirmed it and nothing about it is open any more. A correction is a new entry, and the old one stays.">
-        {losses.doc === null ? losses.instead : <Ledger ledger={losses.doc} url={lossesAt} forms={forms} />}
+        {losses.doc === null ? losses.instead : <Ledger ledger={losses.doc} url={lossesAt} forms={forms} at={Array.isArray(losses.doc.waiting) ? at : null} />}
         {losses.doc !== null && <OnDemand label="the form for a new entry" testId="new-loss" open={forms.open === "new"} onToggle={forms.toggle("new")}>{() => <LossForm scenario={at.scenario} entries={rowsOf(losses.doc?.entries)} write={forms.form("new", lossesAt)} />}</OnDemand>}
       </Panel>
       <Panel title="What came of our forecasts?" id="forecasts" says="A forecast is fixed before its period begins and cannot be changed. When the period is over and two people have said that its ledger is complete, it is held against what happened. Until then the answer is “not yet”, and that is as it should be.">
@@ -120,9 +122,9 @@ export default function Checks({ at }: { at: At }) {
           <>
             <Forecasts of={obj(forecasts.doc.real)} url={forecastsAt} forms={forms} none="No forecast is fixed yet." />
             <OnDemand label="the form that fixes a forecast" testId="new-forecast" open={forms.open === "forecast"} onToggle={forms.toggle("forecast")}>{() => <ForecastForm scenario={at.scenario} write={forms.form("forecast", forecastsAt)} />}</OnDemand>
-            <OnDemand label="the confirmation of a statement that a period is complete" testId="confirm-period" open={forms.open === "period"} onToggle={forms.toggle("period")}>
+            {Array.isArray(forecasts.doc.waiting) ? list(forecasts.doc.waiting).length > 0 && <ToWaiting at={at} /> : <OnDemand label="the confirmation of a statement that a period is complete" testId="confirm-period" open={forms.open === "period"} onToggle={forms.toggle("period")}>
               {() => <ConfirmForm byNumber write={(number) => forms.form("period", `${forecastsAt}/complete/${encodeURIComponent(number)}/confirm`)} check="Athena-Backend does not list these statements here. Ask the person who made it for its number, and for what it says." agree="I know what this statement says, and the ledger of its period is complete" />}
-            </OnDemand>
+            </OnDemand>}
           </>
         )}
       </Panel>

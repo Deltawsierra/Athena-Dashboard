@@ -14,11 +14,24 @@
  *   POST tolerance, losses, forecasts           a new line, a new entry of the ledger, a forecast fixed
  *   POST tolerance/<l>/confirm, losses/<e>/confirm, forecasts/complete/<p>/confirm    the second person
  *   POST forecasts/<f>/complete                 that every loss of the period is in the ledger
+ *   GET  repairs, POST repairs                  the lists of repairs somebody could buy, and a new list
+ *   POST repairs/<l>/best                       which of them to buy with a sum: worked out, and nothing recorded
+ *   GET  insurance-check, insurance-watch       what each policy says of AI, and what changes before it renews
+ *   GET  provider-concentration                 what falls together when one provider falls
+ *   GET  duties, dates-ahead                    new duties to report, and the dates of the next twelve months
  *
  * and under /api/assurance/economics/reading/, of the installation and of no deployment:
  *
  *   GET  sources, rounds                        what may be read from outside, why it is not, and the rounds
  *   POST sources/<k>/licence-reviews, sources/<k>/switch
+ *
+ * and beside it, of the installation too:
+ *
+ *   GET  /api/assurance/economics/incidents, incidents/use, watches    losses of others, and published changes
+ *   POST /api/assurance/economics/incidents/reports/<r>/accept         an administrator has read a draft
+ *
+ * A confirmation carries the digest of what was read: where the row is another by now,
+ * Athena-Backend refuses it (`stated_read_differs`) and records nothing.
  *
  * READ AS SERVED: whole or not at all, as the signed-in person, under the read deadline laid on
  * every `/api/assurance` read (server/economics.ts `relayWhole`, server/routes.ts).
@@ -71,6 +84,42 @@ export const readingSourcesHandler = asyncHandler((req, res) => relayWhole(req, 
 export const readingRoundsHandler = asyncHandler((req, res) => relayWhole(req, res, "the rounds of the reading desk", () =>
   ({ path: "/api/assurance/economics/reading/rounds/" })));
 
+export const repairListsHandler = asyncHandler((req, res) => relayWhole(req, res, "the lists of repairs", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/economics/repairs/` })));
+export const insuranceCheckHandler = asyncHandler((req, res) => relayWhole(req, res, "what the policies say about AI", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/economics/insurance-check/` })));
+export const insuranceWatchHandler = asyncHandler((req, res) => relayWhole(req, res, "the published changes of insurance", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/economics/insurance-watch/` })));
+export const dutiesHandler = asyncHandler((req, res) => relayWhole(req, res, "the new duties to report", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/economics/duties/` })));
+export const datesAheadHandler = asyncHandler((req, res) => relayWhole(req, res, "the dates of the next twelve months", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/economics/dates-ahead/` })));
+export const incidentUseHandler = asyncHandler((req, res) => relayWhole(req, res, "what the collection of incidents may be used for", () =>
+  ({ path: "/api/assurance/economics/incidents/use/" })));
+export const watchesHandler = asyncHandler((req, res) => relayWhole(req, res, "the published changes and their drafts", () =>
+  ({ path: "/api/assurance/economics/watches/" })));
+
+/** The parameters a read takes, each named once and in its form, as a query string. Any other is dropped, never forwarded. */
+function asked(req: Request, takes: Record<string, RegExp>): string {
+  const named = new URLSearchParams();
+  for (const [name, form] of Object.entries(takes)) {
+    const value = req.query[name];
+    if (value === undefined) continue;
+    if (typeof value !== "string" || !form.test(value)) throw new Refused(`${name} is named once, and in its own form`);
+    named.set(name, value);
+  }
+  return named.size === 0 ? "" : `?${named.toString()}`;
+}
+const NUMBER = /^[0-9]{1,4}(\.[0-9]{1,6})?$/;
+export const providerConcentrationHandler = asyncHandler((req, res) => relayWhole(req, res, "what falls with one provider", () => {
+  const query = asked(req, { hours: NUMBER, a_year: NUMBER, source: /^[^\x00-\x1f\x7f]{1,300}$/ });
+  return { path: `/api/assurance/deployments/${deployment(req)}/economics/provider-concentration/${query}` };
+}));
+export const incidentsHandler = asyncHandler((req, res) => relayWhole(req, res, "the incidents of others", () => {
+  const query = asked(req, { state: /^(stands|draft)$/, before: /^[0-9]{1,18}$/ });
+  return { path: `/api/assurance/economics/incidents/${query}` };
+}));
+
 const day = z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
 const uuid = z.string().regex(UUID);
 /** An amount or a chance as it was typed: plain digits, never a JSON number. */
@@ -102,7 +151,27 @@ const reviewBody = z.object({
   extract_limit: z.number().int().min(0).max(500), reason: words,
 }).strict();
 const switchBody = z.object({ on: z.boolean(), reason: words }).strict();
-const nothing = z.object({}).strict();
+/** The second person's confirmation: with the digest of what was read, where Athena-Backend showed it. */
+const confirmBody = z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional() }).strict();
+
+const key = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const figure = { low: decimal, base: decimal, high: decimal, source_type: z.literal("CUSTOMER_PROVIDED").or(z.literal("EXPERT_ESTIMATE")), evidence_ref: words, effective_date: day };
+const cost = z.object({ unit: z.literal("money"), currency, ...figure }).strict();
+const share = z.object({ unit: z.literal("ratio"), ...figure }).strict();
+const repairsBody = z.object({
+  options: z.array(z.object({
+    key, scenario: uuid, lowers_a_protection: z.boolean(), removes_a_human_approval: z.boolean(),
+    option: z.object({
+      title: z.string().trim().min(1).max(200), implementation_cost: cost, recurring_cost: cost, time_to_implement_days: z.number().int().min(0).max(3650),
+      control_effect: z.object({ frequency_reduction: share.optional(), magnitude_reduction: share.optional() }).strict(),
+    }).strict(),
+    needs: z.array(key).max(24).optional(), excludes: z.array(key).max(24).optional(), repairs: z.array(z.object({ kind: z.literal("finding"), id: uuid }).strict()).max(20).optional(),
+  }).strict()).min(1).max(24),
+}).strict();
+const bestBody = z.object({
+  budget: z.object({ amount: decimal, currency }).strict(), years: z.number().int().min(1).max(5), seed: z.literal(7),
+}).strict();
+const acceptBody = z.object({ why: words }).strict();
 
 /** One write: its form is checked here, its sense by Athena-Backend, which decides. */
 function stated<T extends object>(what: string, form: z.ZodType<T>, named: Record<string, RegExp>, path: (at: Record<string, string>) => string, action: string) {
@@ -111,18 +180,29 @@ function stated<T extends object>(what: string, form: z.ZodType<T>, named: Recor
     if (Object.entries(named).some(([part, one]) => !one.test(req.params[part] ?? "")) || !read.success) return malformed(res, `this is not ${what} as this console sends one`);
     const { uuid: of, ...parts } = req.params;
     await write(req, res, path(req.params), read.data, {
-      action, details: parts, quote: true, ...(of === undefined ? { entity: { type: "reading_source", id: req.params.key } } : {}),
+      action, details: parts, quote: true, ...(of === undefined ? { entity: { type: req.params.key === undefined ? "incident_report" : "reading_source", id: req.params.key ?? req.params.report } } : {}),
     });
   });
 }
 
 const D = { uuid: UUID };
 export const writeLineHandler = stated("a line", lineBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/tolerance/`, "loss_line_stated");
-export const confirmLineHandler = stated("a confirmation", nothing, { ...D, line: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/tolerance/${at.line}/confirm/`, "loss_line_confirmed");
+export const confirmLineHandler = stated("a confirmation", confirmBody, { ...D, line: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/tolerance/${at.line}/confirm/`, "loss_line_confirmed");
 export const writeLossHandler = stated("an entry of the ledger", lossBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/losses/`, "loss_entered");
-export const confirmLossHandler = stated("a confirmation", nothing, { ...D, entry: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/losses/${at.entry}/confirm/`, "loss_confirmed");
+export const confirmLossHandler = stated("a confirmation", confirmBody, { ...D, entry: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/losses/${at.entry}/confirm/`, "loss_confirmed");
 export const writeForecastHandler = stated("a forecast", forecastBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/forecasts/`, "loss_forecast_fixed");
 export const completePeriodHandler = stated("a statement that a period is complete", completeBody, { ...D, forecast: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/forecasts/${at.forecast}/complete/`, "loss_period_stated_complete");
-export const confirmPeriodHandler = stated("a confirmation", nothing, { ...D, statement: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/forecasts/complete/${at.statement}/confirm/`, "loss_period_confirmed");
+export const confirmPeriodHandler = stated("a confirmation", confirmBody, { ...D, statement: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/forecasts/complete/${at.statement}/confirm/`, "loss_period_confirmed");
 export const reviewLicenceHandler = stated("a licence review", reviewBody, { key: SOURCE_KEY }, (at) => `/api/assurance/economics/reading/sources/${at.key}/licence-reviews/`, "reading_licence_reviewed");
 export const switchSourceHandler = stated("a switch", switchBody, { key: SOURCE_KEY }, (at) => `/api/assurance/economics/reading/sources/${at.key}/switch/`, "reading_source_switched");
+export const writeRepairsHandler = stated("a list of repairs", repairsBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/repairs/`, "repair_list_recorded");
+export const acceptIncidentHandler = stated("an acceptance", acceptBody, { report: UUID }, (at) => `/api/assurance/economics/incidents/reports/${at.report}/accept/`, "incident_draft_accepted");
+
+/** The time one question about repairs may take: the backend's own (report_api.REQUEST_BUDGET_SECONDS), and a little for the way. */
+const BEST_WITHIN_MS = 130_000;
+/** Which repairs to buy with a sum. It is a POST because it draws; it records nothing, here or there, so a repeat does no harm. */
+export const bestRepairsHandler = asyncHandler((req, res) => relayWhole(req, res, "the best repairs for this sum", () => {
+  const read = bestBody.safeParse(req.body ?? {});
+  if (!UUID.test(req.params.list) || !read.success) throw new Refused("a sum in digits, a currency, and one to five years");
+  return { path: `/api/assurance/deployments/${deployment(req)}/economics/repairs/${req.params.list}/best/`, asked: { body: read.data, withinMs: BEST_WITHIN_MS } };
+}));

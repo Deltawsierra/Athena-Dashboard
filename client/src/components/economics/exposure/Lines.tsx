@@ -2,7 +2,8 @@
  * The lines somebody accepts ("a chance of 5 percent that a year costs more than ..."), each held
  * against the result: over, under, or cannot be said, with who set it and who confirmed it; the
  * chart they are drawn into; and how far the shape of the tail moves the bad year. A line decides
- * nothing. An unconfirmed line is listed by its number: Athena-Backend does not serve what it says.
+ * nothing. An unconfirmed line is listed by its number, and read and confirmed on the page of what
+ * waits; an older Athena-Backend does not serve what it says, and it is then confirmed by its number.
  */
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { MEASURES, badYear, percent, type At, type Measure } from "@/lib/exposure";
@@ -11,7 +12,7 @@ import { OnDemand } from "@/components/authority/history";
 import { NOTE, useForms } from "@/components/records/parts";
 import ChanceChart from "./ChanceChart";
 import { ConfirmForm, LineForm, recordedAs } from "./forms";
-import { Amount, Figures, Known, Panel, Table, TEXT, economicsAt, useRead, useReport } from "./parts";
+import { Amount, Figures, Known, Panel, Table, TEXT, ToWaiting, economicsAt, useRead, useReport } from "./parts";
 
 const TONE: Record<string, Tone> = { over: "critical", under: "positive" };
 export const verdictOf = (line: Doc) => (line.verdict === "over" || line.verdict === "under" ? line.verdict : "cannot be said");
@@ -72,7 +73,7 @@ export default function Lines({ at }: { at: At }) {
                     return (
                       <li key={line ?? index} className="space-y-1 text-[13px] text-foreground">
                         Line number <Known value={line} />: <Known value={text(one?.why)} />.
-                        {line !== null && text(one?.why) === "not confirmed by a second person" && (
+                        {Array.isArray(read.doc?.waiting) ? null : line !== null && text(one?.why) === "not confirmed by a second person" && (
                           <OnDemand label="the confirmation by a second person" testId="confirm-line" open={forms.open === key} onToggle={forms.toggle(key)}>
                             {() => <ConfirmForm write={forms.form(key, `${url}/${encodeURIComponent(line)}/confirm`)} check="Athena-Backend does not show here what an unconfirmed line says. Ask the person who entered it to show it to you." agree="I was shown this line, by this number, and I accept it" />}
                           </OnDemand>
@@ -81,6 +82,7 @@ export default function Lines({ at }: { at: At }) {
                     );
                   })}
                 </ul>
+                {list(read.doc.waiting).length > 0 && <ToWaiting at={at} />}
               </div>
             )}
             {forms.became}

@@ -23,6 +23,8 @@ export function saidOfWrite(error: unknown, what: string, refused: Record<string
   const code = typeof body.code === "string" && REFUSAL_CODE.test(body.code) ? body.code : null;
   // Where this console passes the backend's own words on (server/assurance-records.ts `quote`), they are what is said.
   if (typeof body.said === "string" && Object.hasOwn(body, "backendStatus")) {
+    // A code this form has plain words for is said in them alone: they say what to do next.
+    if (code !== null && Object.hasOwn(refused, code)) return { tone: "refused", code, text: refused[code] };
     return { tone: "refused", code, text: `Athena-Backend refused it, in its own words: “${body.said}”. Nothing was recorded.` };
   }
   if (error.status === 503 && code === "outcome_unknown") {

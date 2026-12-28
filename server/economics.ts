@@ -250,7 +250,12 @@ interface Answer {
 async function refusal(what: string, upstream: globalThis.Response): Promise<Answer> {
   const status = upstream.status;
   if (status >= 500) {
-    console.warn(`[backend document] Athena-Backend answered ${status} for ${what}: ${await quoted(upstream)}`);
+    const words = await quoted(upstream);
+    console.warn(`[backend document] Athena-Backend answered ${status} for ${what}: ${words}`);
+    // Every place for a calculation is taken (assurance/economics/capacity.py): no fault, and it passes.
+    if (status === 503 && /"code":\s*"economics_capacity"/.test(words)) {
+      return { status: 503, error: `Athena-Backend is working out other questions and did not begin ${what}: ask again in half a minute`, code: "economics_capacity", upstream_status: status };
+    }
     return {
       status: status === 503 ? 503 : 502,
       error: `Athena-Backend could not serve ${what} (a server error); the cause is in this server's log`,
@@ -341,14 +346,18 @@ function gone(res: Response): boolean {
   return res.headersSent || res.writableEnded || res.destroyed;
 }
 
+/** A question that needs a body: Athena-Backend works it out, answers it and records nothing. It has its own time, as no read deadline is laid on it. */
+export interface Asked { body: object; withinMs: number }
+
 /**
  * The backend's answer to `path`, or null when the browser has been answered: an
  * unreachable backend (503, fixed) or a deadline passed. The read's signal (the
  * deadline's, laid by boundedRelayRead) aborts the backend read with it.
  */
-async function backendRead(path: string, what: string, res: Response): Promise<globalThis.Response | null> {
+async function backendRead(path: string, what: string, res: Response, asked?: Asked): Promise<globalThis.Response | null> {
   try {
-    const upstream = await call(path, { method: "GET", headers: { Accept: "application/json" } });
+    const upstream = await call(path, asked === undefined ? { method: "GET", headers: { Accept: "application/json" } }
+      : { method: "POST", headers: { Accept: "application/json" }, body: JSON.stringify(asked.body), timeoutMs: asked.withinMs });
     if (gone(res)) {
       void upstream.body?.cancel().catch(() => undefined);
       return null;
@@ -428,12 +437,12 @@ export async function relay(req: Request, res: Response, what: string, plan: () 
  * one of these whole or not at all: streamed, an answer the backend stalled or broke off was
  * a 200 with half a document, and the page had no word of why.
  */
-export async function relayWhole(req: Request, res: Response, what: string, plan: () => { path: string }): Promise<void> {
+export async function relayWhole(req: Request, res: Response, what: string, plan: () => { path: string; asked?: Asked }): Promise<void> {
   guarded(res);
   if (unconfigured(res)) return;
   const planned = readRequest(res, plan);
   if (planned === null) return;
-  const upstream = await backendRead(planned.path, what, res);
+  const upstream = await backendRead(planned.path, what, res, planned.asked);
   if (upstream === null || !(await answeredJson(upstream, what, res))) return;
   let bytes: Buffer | null;
   try {

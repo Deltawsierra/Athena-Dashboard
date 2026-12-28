@@ -10,12 +10,13 @@ import { text, type Doc } from "@/lib/economics";
 import { WhatBecame } from "@/components/authority/recordWrite";
 import { BUTTON, FIELD, Labelled, NOTE, WARN, type FormWrite } from "@/components/records/parts";
 
-const AMOUNT = /^[0-9]{1,18}(\.[0-9]{1,4})?$/, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const AMOUNT = /^[0-9]{1,18}(\.[0-9]{1,4})?$/;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const recordedAs = (number: string | null) => `Athena-Backend recorded it${number === null ? "" : ` under the number ${number}`}. What is stated counts only once a second person confirmed it${number === null ? "" : ": give them this number, and show them what it says"}.`;
 
 type Fields = Record<string, string>;
 /** One form: its fields, what is missing, the button, and what became of what it sent. */
-function useFields<T extends Fields>(first: T, pending: boolean) {
+export function useFields<T extends Fields>(first: T, pending: boolean) {
   const [form, setForm] = useState(first);
   const [problem, setProblem] = useState<string | null>(null);
   const put = (part: Partial<T>) => { setForm({ ...form, ...part }); setProblem(null); };
@@ -31,7 +32,7 @@ function useFields<T extends Fields>(first: T, pending: boolean) {
   );
   return { form, problem, setProblem, input, select };
 }
-function Form({ write, problem, onSend, button, children, testId }: { write: FormWrite; problem: string | null; onSend: () => void; button: string; children: ReactNode; testId: string }) {
+export function Form({ write, problem, onSend, button, children, testId }: { write: FormWrite; problem: string | null; onSend: () => void; button: string; children: ReactNode; testId: string }) {
   return (
     <form className="space-y-3 rounded-lg border border-border/60 p-3" onSubmit={(event: FormEvent) => { event.preventDefault(); onSend(); }} data-testid={testId}>
       {children}
