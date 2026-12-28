@@ -1,6 +1,6 @@
 import "./boot-uv"; // Must be first: raises UV_THREADPOOL_SIZE before any libuv threadpool use.
 import "./boot-output"; // Second: nothing written after it is waited for on the event loop.
-import { createServer } from "http";
+import { consoleServer } from "./served-connections";
 import { createApp, errorHandler } from "./app";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeDefaultData, flagLegacyDefaultPasswords } from "./init-data";
@@ -30,7 +30,7 @@ import { primeNow as primeEngineHost } from "./engine";
   // stop's path; nothing waits on it (server/backend-health.ts).
   startBackendHealthPolling();
 
-  const server = createServer(app);
+  const server = consoleServer(app);
 
   // Vite (dev) or static (prod) is registered after the API so its catch-all
   // never shadows /api routes. The error handler goes last.

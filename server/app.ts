@@ -5,12 +5,14 @@ import { ZodError } from "zod";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { sessionUser } from "./auth";
 import { registerRoutes } from "./routes";
 import { registerStopPage } from "./stop-page";
 import { SESSION_COOKIE, onlyOwnWrites, readAKeysForm } from "./own-page";
 import * as settings from "./settings";
 import * as health from "./health";
 import * as engine from "./engine";
+import { callerIsKnown } from "./served-connections";
 import { forgetPerson } from "./person-credential";
 import { sessionGone, sessionUsed } from "./session-cap";
 import { whyTheStoreFailed } from "./store-health";
@@ -112,6 +114,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Which of an account's sessions was used last: what its cap goes by (session-cap.ts). From memory, and never waited on.
   app.use((req, _res, next) => {
     if (req.session?.userId) sessionUsed(req.session.userId, req.sessionID);
+    next();
+  });
+
+  // Before the body is read: a signed-in caller's connection keeps its place (served-connections.ts).
+  app.use((req, res, next) => {
+    if (sessionUser(req)) callerIsKnown(req, res);
     next();
   });
 
