@@ -49,7 +49,8 @@ import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
-import { reapprovalsHandler } from "./action-gate";
+import { reapprovalsHandler, stopExerciseHandler, stopExercisesHandler } from "./action-gate";
+import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { registerReplicaRoutes } from "./replicas";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
@@ -7670,9 +7671,12 @@ export function registerRoutes(app: Express): void {
 
   // ==== THE ACTION GATE ====
   // The approvals a stop cancelled, for their approvers to sign again (server/action-gate.ts):
-  // the one thing read from the gate, for an administrator, as the Failsafe console is. A GET
-  // that shares nothing with a stop and that no stop reads or waits for.
+  // and the records of stop exercises it keeps. The two things read from the gate, for an
+  // administrator, as the Failsafe console is. GETs that share nothing with a stop and that no
+  // stop reads or waits for.
   app.get("/api/action-gate/reapprovals", requireAdmin, reapprovalsHandler);
+  app.get("/api/action-gate/stop-exercises", requireAdmin, stopExercisesHandler);
+  app.get("/api/action-gate/stop-exercises/:exercise", requireAdmin, stopExerciseHandler);
 
   // ==== EVIDENCE ====
   // "Evidence Pack" is one of the six things this product says it produces.
@@ -8884,6 +8888,14 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/watched", watchedHandler);
   app.get("/api/assurance/deployments/:uuid/outside-reports", outsideReportsHandler);
   app.get("/api/assurance/deployments/:uuid/outside-reports/:report", outsideReportHandler);
+  // The plan of a repair, what was tried after it, and which stages of each running copy were looked at
+  // (server/repairs.ts): read and written as the person, and Athena-Backend says who may write and refuses in its own words.
+  app.get("/api/assurance/deployments/:uuid/repair-plans", repairPlansHandler);
+  app.get("/api/assurance/deployments/:uuid/repair-plans/:plan/text", repairPlanTextHandler);
+  app.get("/api/assurance/deployments/:uuid/repair-tries", repairTriesHandler);
+  app.get("/api/assurance/deployments/:uuid/stage-coverage", stageCoverageHandler);
+  app.post("/api/assurance/deployments/:uuid/repair-plans", writePlanHandler);
+  app.post("/api/assurance/deployments/:uuid/repair-plans/:plan/acts", writePlanActHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

@@ -34,6 +34,13 @@
  *                          commands.
  *   /authority/outside     Other tools: what scanners, test tools and traces the customer
  *                          already uses reported, each line beside what our own tests say.
+ *   /authority/repairs     Plans of repairs: whether each repair may be called done and what is
+ *                          missing, its plan, the second person's yes, and the two tests;
+ *                          ?finding=<uuid> is one finding's plan.
+ *   /authority/looked      What was looked at: each running copy, and which of its network, host,
+ *                          identity and application were looked at, or not and why.
+ *   /authority/exercises   Stop exercises: the records the engine behind the action gate keeps of
+ *                          them. It asks nothing of Athena-Backend and needs no deployment.
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -50,7 +57,8 @@
  * (components/authority/GatewayMode.tsx). The other writes are an administrator's: an
  * incident's next scope revision on the recovery screen
  * (components/authority/DeclareScope.tsx), and acceptance criteria and the agreement to them
- * (components/authority/Criteria.tsx). No Stop waits on any of them;
+ * (components/authority/Criteria.tsx); and the plan of a repair and what is said of it, which
+ * Athena-Backend takes from whom it lets (components/authority/RepairPlans.tsx). No Stop waits on any of them;
  * the live poll and every other Stop are elsewhere and untouched.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -74,7 +82,10 @@ import RecordsScreen from "@/components/records/RecordsScreen";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
-import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, reapprovalsSample, watchedSample } from "@/sample";
+import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
+import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
+import StopExercisesScreen from "@/components/authority/StopExercises";
+import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, reapprovalsSample, repairPlansSample, stageCoverageSample, stopExercisesSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -94,6 +105,9 @@ export const SCREENS = [
   { key: "outcomes", label: "Time and wrong alarms" },
   { key: "watched", label: "What still arrives" },
   { key: "outside", label: "Other tools" },
+  { key: "repairs", label: "Plans of repairs" },
+  { key: "looked", label: "What was looked at" },
+  { key: "exercises", label: "Stop exercises" },
   { key: "reapprovals", label: "Re-approvals" },
   { key: "gateway", label: "Gateway" },
   { key: "records", label: "Records to act on" },
@@ -215,6 +229,10 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <OutcomesScreen key={deployment} deployment={deployment} />;
     case "outside":
       return <OutsideReportsScreen key={deployment} deployment={deployment} />;
+    case "repairs":
+      return <RepairPlansScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
+    case "looked":
+      return <StageCoverageScreen key={deployment} deployment={deployment} />;
     case "watched":
       return <WatchedScreen key={deployment} deployment={deployment} />;
     case "reach":
@@ -240,6 +258,8 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   outcomes: () => <OutcomesSampleScreen answer={outcomesSample()} />,
   watched: () => <WatchedSampleScreen answer={watchedSample()} />,
   outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
+  repairs: () => <RepairPlansSampleScreen answer={repairPlansSample()} />,
+  looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
 };
 
 /** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */
@@ -255,6 +275,23 @@ function ReapprovalsPage() {
       />
       {isSampleMode() && <SampleModeBanner />}
       <ReapprovalsScreen sample={isSampleMode() ? reapprovalsSample() : undefined} />
+    </div>
+  );
+}
+
+/** The records of stop exercises, as the engine behind the action gate keeps them: read with no deployment and no sign-in to Athena-Backend. */
+function ExercisesPage() {
+  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
+  return (
+    <div className="space-y-6 p-6" data-authority-screen="exercises">
+      <PageHeader
+        title="Stop exercises"
+        icon={<Waypoints className="h-8 w-8" />}
+        description="What was agreed before a stop that was pressed on purpose, when each part stopped, what still arrived after it, and who let it go on."
+        actions={<ScreenTabs current="exercises" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
+      />
+      {isSampleMode() && <SampleModeBanner />}
+      <StopExercisesScreen sample={isSampleMode() ? stopExercisesSample() : undefined} />
     </div>
   );
 }
@@ -278,7 +315,8 @@ function GatewayPage() {
 export default function Authority({ params }: { params?: { screen?: string } }) {
   const screen = screenOf(params?.screen);
   if (screen === "gateway") return <GatewayPage />;
-  // A page of its own: the others all read Athena-Backend, and this one asks nothing of it.
+  // Pages of their own: the others all read Athena-Backend, and these ask nothing of it.
+  if (screen === "exercises") return <ExercisesPage />;
   return screen === "reapprovals" ? <ReapprovalsPage /> : <BackendScreens screen={screen} />;
 }
 
@@ -286,8 +324,8 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
   const search = new URLSearchParams(useSearch());
   const asked = search.get("deployment") ?? "";
   const deployment = DEPLOYMENT_ID.test(asked) ? asked : "";
-  // One incident of the recovery screen (?finding=), held to the same id rule as the deployment.
-  const askedFinding = screen === "recovery" ? search.get("finding") ?? "" : "";
+  // One incident of the recovery screen, or one finding's plan (?finding=), held to the same id rule as the deployment.
+  const askedFinding = screen === "recovery" || screen === "repairs" ? search.get("finding") ?? "" : "";
   const finding = DEPLOYMENT_ID.test(askedFinding) ? askedFinding : "";
   const [, navigate] = useLocation();
 
@@ -302,6 +340,10 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
       icon={<Waypoints className="h-8 w-8" />}
       description={screen === "records"
         ? "Promised fixes, what is in each copy, what devices are set to, who mends a failure, how many people are affected, and what suppliers have: first what needs somebody today, then each record in full."
+        : screen === "repairs"
+          ? "What a repair changes, who does it, who said yes, and the two tests it is held to: the attack again, and ordinary work. At the top: whether it may be called done, and what is missing."
+          : screen === "looked"
+            ? "Each running copy, and whether anybody looked at its network, its host, its identity and its application. Where nobody has, the page says why."
         : "Approvals, the authority behind each effect, the contracts tools are approved under, the release decision, each incident's recovery record, and the recorded reach, as Athena-Backend records them. An administrator may declare an incident's scope."}
       actions={<ScreenTabs current={screen} deployment={deployment} />}
     />
@@ -372,7 +414,7 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
           )}
           {askedFinding && !finding && (
             <Absent testId="finding-id-refused">
-              This link does not name a finding id Athena-Backend issues, so no incident is read for it.
+              This link does not name a finding id Athena-Backend issues, so nothing is read for it.
             </Absent>
           )}
           {deployment ? (

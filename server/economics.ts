@@ -512,6 +512,31 @@ export async function relayPage(req: Request, res: Response, what: string, plan:
   }).end(bytes);
 }
 
+/**
+ * A page of plain text that the backend made, whole or not at all, to be read or printed in a tab of
+ * its own. It is passed on only as `text/plain` and never guessed to be anything else, so nothing in
+ * it can run; the policy of a page to print is laid on it too.
+ */
+export async function relayText(req: Request, res: Response, what: string, plan: () => { path: string; withinMs: number }): Promise<void> {
+  guarded(res);
+  if (unconfigured(res)) return;
+  const planned = readRequest(res, plan);
+  if (planned === null) return;
+  const upstream = await backendRead(planned.path, what, res, { withinMs: planned.withinMs, accept: "text/plain" });
+  if (upstream === null || !(await answered(upstream, what, res))) return;
+  if (!/^text\/plain\s*(?:;|$)/i.test(upstream.headers.get("content-type") ?? "")) {
+    void upstream.body?.cancel().catch(() => undefined);
+    res.status(502).json({ error: `Athena-Backend did not answer ${what} as plain text: refused`, code: "backend_not_text" });
+    return;
+  }
+  const bytes = await heldWhole(upstream, what, res);
+  if (bytes === null) return;
+  res.status(200).set({
+    "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": PAGE_POLICY, "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer", "Content-Disposition": "inline",
+  }).end(bytes);
+}
+
 /** The backend's bytes, held until the whole answer is in: or null past `most` (the read cancelled). */
 async function heldBytes(upstream: globalThis.Response, most: number): Promise<Buffer | null> {
   const reader = (upstream.body as globalThis.ReadableStream<Uint8Array>).getReader();

@@ -131,6 +131,8 @@ async function theListIsHeld(answer: "hang" | "stall"): Promise<() => boolean> {
   await until(() => gate.holding() > 0, "the gate holding the read");
   void call("GET", LIST);
   void call("GET", LIST);
+  // The records of stop exercises are read over the same one connection, after it.
+  void call("GET", "/api/action-gate/stop-exercises");
   return () => settled;
 }
 
@@ -199,7 +201,7 @@ describe("the gate's read shares nothing with a stop", () => {
   it("no file a stop goes through imports it, and it imports none of theirs", () => {
     for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(source(file), file).not.toMatch(/action-gate/);
     expect(Array.from(code("server/action-gate.ts").matchAll(/from "([^"]+)"/g), (one) => one[1]).sort()).toEqual([
-      "./answer-body", "./auth", "./dns-cache", "@shared/reapprovals", "@shared/trim", "@shared/unreadable-rows", "express", "node:http", "node:https",
+      "./answer-body", "./auth", "./dns-cache", "@shared/reapprovals", "@shared/stop-exercises", "@shared/trim", "@shared/unreadable-rows", "express", "node:http", "node:https",
     ]);
   });
 

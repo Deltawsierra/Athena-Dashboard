@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/repairs.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -252,6 +252,9 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "GET /api/assurance/deployments/:uuid/economics/reports/:name": [{ params: { name: "board" } }],
     "GET /api/assurance/deployments/:uuid/economics/reports/:name/page": [{ params: { name: "board" } }],
     "GET /api/assurance/deployments/:uuid/outside-reports/:report": [{ params: { report: deployment } }],
+    "GET /api/assurance/deployments/:uuid/repair-plans/:plan/text": [{ params: { plan: deployment } }],
+    "POST /api/assurance/deployments/:uuid/repair-plans": [{ body: { finding: deployment, supersedes: null, why: null, changes: [{ what: "x", how: "x" }], repairs_by: "user:1", answers_by: "user:2", before: [], access: [], attack: "x", ordinary_work: ["x"], way_back: "x" } }],
+    "POST /api/assurance/deployments/:uuid/repair-plans/:plan/acts": [{ params: { plan: deployment }, body: { act: "approve", plan: `sha256:${"a".repeat(64)}`, said: null } }],
     "POST /api/assurance/deployments/:uuid/economics/money-places": [{ body: { place: `sha256:${"a".repeat(64)}`, record_digest: `sha256:${"a".repeat(64)}`, choice: "dropped", reason: "x" } }],
     "POST /api/assurance/deployments/:uuid/economics/guided": [{ body: { pack: "a/v1", template: "x", currency: "USD", title: "x" } }],
     "GET /api/assurance/deployments/:uuid/economics/guided/:guide": [{ params: { guide: deployment } }],

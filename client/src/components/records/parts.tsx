@@ -162,7 +162,9 @@ export function useForms(write: Omit<RecordWrite<never>, "onRecorded" | "send">)
     pending: pending && from === key, busy, said: from === key && said?.tone !== "recorded" ? said : null,
     send: (body) => { if (!busy) { setFrom(key); send({ url, body }); } },
   });
-  const apart = said !== null && (said.tone === "recorded" || from !== open) ? said : null;
+  // A refusal after which the records are read again is said above too: the form it was sent from may be gone with what it was about.
+  const gone = said !== null && said.code !== null && (write.changed ?? []).includes(said.code);
+  const apart = said !== null && (said.tone === "recorded" || from !== open || gone) ? said : null;
   return { open, toggle: (key: string) => (now: boolean) => setOpen(now ? key : null), form, became: <WhatBecame said={apart} testId="record-said" /> };
 }
 export type Forms = ReturnType<typeof useForms>;
