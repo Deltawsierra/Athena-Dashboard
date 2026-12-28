@@ -780,7 +780,7 @@ function failure(cause: unknown, base: string, timedOut: () => EngineTimedOut): 
   const message = dnsCache.whyNotConnected(error);
   if (refusedBeforeSending(error)) {
     return new EngineConnectionRefused(`could not reach the engine at ${base}: ${message}` +
-      (typeof error.code === "string" && !message.includes(error.code) ? ` (${error.code})` : ""));
+      (typeof error.code === "string" && message !== dnsCache.NO_ANSWER && !message.includes(error.code) ? ` (${error.code})` : ""));
   }
   return new EngineUnavailable(`could not reach the engine at ${base}: ${message}`);
 }

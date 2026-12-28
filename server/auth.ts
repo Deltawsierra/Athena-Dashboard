@@ -305,11 +305,11 @@ function authorisedByApiKey(req: Request): boolean {
  * Kept current by sign-in, by every guard that reads the account, and by the
  * user routes when they change or delete one (noteAccount / noteAccountDeleted).
  */
-const accounts = new Map<string, { role: string; isActive: boolean } | null>();
+const accounts = new Map<string, { role: string; isActive: boolean; name: string | null } | null>();
 
 /** Remember an account as it is now: at sign-in, on every read of it, and when an admin changes it. */
-export function noteAccount(user: Pick<User, "id" | "role" | "isActive">): void {
-  accounts.set(user.id, { role: user.role, isActive: user.isActive !== false });
+export function noteAccount(user: Pick<User, "id" | "role" | "isActive"> & Partial<Pick<User, "username">>): void {
+  accounts.set(user.id, { role: user.role, isActive: user.isActive !== false, name: user.username ?? null });
 }
 
 /** Remember that an account is gone: its live sessions authorise nothing from now on. */
@@ -841,6 +841,24 @@ export function actor(req: Request): { userId: string | null; ipAddress: string 
     userId: req.currentUser?.id ?? req.session?.userId ?? emergencySession(req)?.actor ?? req.apiKeyHolder?.id ?? null,
     ipAddress: req.ip ?? null,
   };
+}
+
+/** The most of a name that goes with a stop. */
+const NAME_MOST = 80;
+const NOT_TEXT = new RegExp("\\p{C}", "gu");
+
+/**
+ * The name of whoever is acting, for another product's own record of a stop: from memory, as plain
+ * text of at most NAME_MOST characters, or null when it is not in memory. It never throws and waits
+ * for nothing: a stop goes without a name rather than late.
+ */
+export function actorName(req: Request): string | null {
+  if (!req.session?.userId && emergencySession(req)) return "emergency code";
+  const { userId } = actor(req);
+  const name = req.currentUser?.username ?? (userId === null ? null : accounts.get(userId)?.name) ?? null;
+  // No control character, and no half of a pair, which is no proper text to whoever reads it.
+  const plain = typeof name === "string" ? Array.from(name.replace(NOT_TEXT, " ").trim()).slice(0, NAME_MOST).join("").trim() : "";
+  return plain === "" ? null : plain;
 }
 
 type AsyncHandler = (req: Request, res: import("express").Response, next: import("express").NextFunction) => Promise<unknown>;

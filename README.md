@@ -180,6 +180,12 @@ After 3 seconds without an answer the page says so, and the stop is sent again u
 answers, also after a restart of this console. Once taken it is not sent again. Nothing here lifts one.
 A product that is not set up says so and is not counted as stopped.
 
+A customer's stop goes to Achilles with the name of whoever pressed (at most 80 characters, from
+memory; "emergency code" for one) and "stopped from Athena's console" as the reason, so that its own
+record says who it was. Where no name is in memory it goes without one, and at the same moment. One
+that is sent again, after a restart too, carries the name of the first press. Where a product does not
+take the connection the page says "it does not answer", and the technical word is in the log.
+
 `/stop`, the page without a script, has the same four buttons.
 
 **To act on when you update:** the building key no longer stands in for a missing stop key. Where
@@ -198,7 +204,7 @@ Code: `server/product-stops.ts`, `server/achilles-stops.ts`, `server/stop-wire.t
 ### The menu, and the start page
 
 The menu follows the work of whoever defends an AI system. Above the groups, always in sight: Stops,
-Failsafe (administrators) and Overview. Below them six groups, one open at a time, with at most seven
+Failsafe and AI Control (administrators), and Overview. Below them six groups, one open at a time, with at most seven
 entries each: **Check before release**, **Fix what was found**, **Watch in operation**, **After an
 incident**, **Show an auditor** and **Administration**. Pages that belong together share an entry and
 have a strip of at most seven tabs. No address changed: only where a page is listed did.

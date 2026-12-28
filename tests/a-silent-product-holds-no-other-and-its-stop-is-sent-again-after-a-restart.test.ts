@@ -67,6 +67,8 @@ describe("a product that does not answer", () => {
     const before = achilles.seen.length;
     await vi.waitFor(() => expect(achilles.seen.length).toBeGreaterThan(before), { timeout: 10_000 });
     expect(achilles.seen.every((one) => one.headers.authorization === "Bearer key-of-acme")).toBe(true);
+    // With the name on its row, before the restart and after it.
+    expect(new Set(achilles.seen.map((one) => JSON.parse(one.body).answer.by))).toEqual(new Set(["admin"]));
     const list = async () => (await second.agent.get("/api/stop-list")).body.products.achilles.customers[0].last;
     expect((await list()).state).toBe("sending_again");
     achilles.answer = () => inForce();

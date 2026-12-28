@@ -91,8 +91,8 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
         type="search"
         role="combobox"
         aria-label="Find a page"
-        aria-expanded={shown}
-        aria-controls={list}
+        aria-expanded={shown && found.length > 0}
+        aria-controls={shown && found.length > 0 ? list : undefined}
         aria-autocomplete="list"
         aria-activedescendant={shown && found.length > 0 ? `${list}-${Math.min(at, found.length - 1)}` : undefined}
         autoComplete="off"
@@ -110,24 +110,26 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
           ⌘K
         </kbd>
       )}
-      <ul id={list} role="listbox" aria-label="Pages found" hidden={!shown || found.length === 0}
-        className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-lg">
-        {found.map((place, index) => (
-          <li
-            key={place.tab.path}
-            id={`${list}-${index}`}
-            role="option"
-            aria-selected={index === Math.min(at, found.length - 1)}
-            // Before the field loses the cursor, which closes the list.
-            onMouseDown={(event) => { event.preventDefault(); go(place); }}
-            className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground hover:bg-surface-1 aria-selected:bg-primary/15"
-            data-testid={`found-${place.tab.path}`}
-          >
-            {place.tab.label}
-            {place.group !== null && <span className="block text-[11px] text-muted-foreground">{place.group.label}</span>}
-          </li>
-        ))}
-      </ul>
+      {shown && found.length > 0 && (
+        <ul id={list} role="listbox" aria-label="Pages found"
+          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-lg">
+          {found.map((place, index) => (
+            <li
+              key={place.tab.path}
+              id={`${list}-${index}`}
+              role="option"
+              aria-selected={index === Math.min(at, found.length - 1)}
+              // Before the field loses the cursor, which closes the list.
+              onMouseDown={(event) => { event.preventDefault(); go(place); }}
+              className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground hover:bg-surface-1 aria-selected:bg-primary/15"
+              data-testid={`found-${place.tab.path}`}
+            >
+              {place.tab.label}
+              {place.group !== null && <span className="block text-[11px] text-muted-foreground">{place.group.label}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       {shown && found.length === 0 && (
         <p role="status" className="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground shadow-lg" data-testid="text-no-page-found">
           No page has that name. This field finds pages, not clients, scans or findings.

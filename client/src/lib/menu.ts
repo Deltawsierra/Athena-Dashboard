@@ -93,6 +93,8 @@ const screens = (icon: LucideIcon, keys: readonly ScreenKey[], label?: string): 
 export const PINNED: readonly MenuEntry[] = [
   { path: "/stops", label: "Stops", icon: OctagonX, words: "stop pause emergency kill switch achilles minotaur" },
   { path: "/failsafe", label: "Failsafe", icon: ShieldAlert, admin: true, words: "pause stand down terminate resume engine" },
+  // Many a page names it as where the kill switch is.
+  { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true, words: "kill switch release limits" },
   { path: "/dashboard", label: "Overview", icon: LayoutDashboard, img: navOverview, words: "start home" },
 ];
 
@@ -162,7 +164,6 @@ export const GROUPS: readonly MenuGroup[] = [
     key: "administration", label: "Administration", entries: [
       { path: "/admin", label: "Teams", icon: Users, img: navTeams, admin: true, words: "people users accounts roles" },
       { path: "/settings", label: "Settings", icon: SettingsIcon, img: navSettings, admin: true, words: "configuration keys" },
-      { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true, words: "kill switch release limits" },
       { path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long" },
       { path: "/deletion", label: "Deletion", icon: Trash2, admin: true, words: "delete client erase" },
       { path: "/ai-chat", label: "AI Chat", icon: MessageSquare, words: "assistant ask" },

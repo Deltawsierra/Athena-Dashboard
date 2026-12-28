@@ -1139,7 +1139,7 @@ describe("a connection refused before anything was sent frees a retest's slot", 
     try {
       const first = await admin.post(`/api/tests/${a.testId}/retest`).send({ twinId: 1 });
       expect(first.status).toBe(503);
-      expect(first.body.error).toMatch(/^the engine refused the connection; the retest was not started \(.*ECONNREFUSED/);
+      expect(first.body.error).toMatch(/^the engine refused the connection; the retest was not started \(.*it does not answer/);
       expect(first.body.error).not.toMatch(/may still be running/);
       process.env.ATHENA_ENGINE_URL = live;
       eng.statusReads = [statusReadsOf(fx)[0]];

@@ -55,7 +55,7 @@ it("every route of the app is in the menu, for whoever has the route, and nothin
 
 it("the rail has the stops first on every page, opens one group at a time, and keeps the deployment in hand", () => {
   shell("/authority/repairs?deployment=dep-1");
-  expect(within(screen.getByTestId("nav-pinned")).getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["/stops", "/failsafe", "/dashboard"]);
+  expect(within(screen.getByTestId("nav-pinned")).getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["/stops", "/failsafe", "/ai-control", "/dashboard"]);
   expect(openGroups()).toEqual(["Fix what was found"]);
   expect(screen.getByTestId("nav-repair-plans").getAttribute("aria-current")).toBe("page");
   expect(screen.getByTestId("nav-open-tasks").getAttribute("href")).toBe("/authority/records?deployment=dep-1");

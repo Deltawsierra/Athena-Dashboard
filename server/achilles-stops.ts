@@ -1,7 +1,10 @@
 /**
  * The one thing this console sends to Achilles as a stop: "stop this customer".
  *
- *   POST <address>/action-gate/revoke   {"answer": {"step": "stop_customer"}}
+ *   POST <address>/action-gate/revoke   {"answer": {"step": "stop_customer", "by": <name>, "why": "stopped from Athena's console"}}
+ *
+ * `by` is the name of the person who pressed, from memory, and is left out where none is: the engine
+ * needs `step` alone, and refuses nothing for what stands beside it.
  *
  * The engine takes the customer from the KEY and from nothing else, so a key under the wrong name
  * would stop somebody else. Each customer the operator names has a variable of their own, and a stop
@@ -29,6 +32,9 @@ export const ACHILLES_KEY_PREFIX = "ATHENA_ACHILLES_STOP_KEY_";
 const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
 /** The longest answer read: a stop's is a few lines. */
 const LONGEST_ANSWER = 65_536;
+
+/** What the engine writes down as the reason of a stop from here. */
+const WHY = "stopped from Athena's console";
 
 interface Customer { name: string; key: string | null; why: string | null }
 let engine: URL | null = null;
@@ -106,13 +112,13 @@ export function readAnswer(status: number, text: string): Outcome {
 }
 
 /** Stop one customer, once, with that customer's own key. Rejects when no whole answer came. */
-export async function stopCustomer(name: string, signal?: AbortSignal): Promise<Outcome> {
+export async function stopCustomer(name: string, by: string | null, signal?: AbortSignal): Promise<Outcome> {
   const customer = customers.find((one) => one.name === name);
   if (engine === null || !customer || customer.key === null) throw new Error("no address and key to stop this customer with are set here");
   const { status, text, cut } = await sendOnce(below(engine, "/action-gate/revoke"), {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${customer.key}` },
-    body: JSON.stringify({ answer: { step: "stop_customer" } }),
+    body: JSON.stringify({ answer: { step: "stop_customer", ...(by === null ? {} : { by }), why: WHY } }),
     agent: false,
     signal,
     longest: LONGEST_ANSWER,

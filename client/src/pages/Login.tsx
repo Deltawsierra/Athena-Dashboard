@@ -85,7 +85,7 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
               Mythos primary. The violet middle stop this had pulled the
               title purple, which is nowhere in the brand. */}
           <h1
-            className="text-3xl font-bold mb-2 bg-clip-text text-transparent"
+            className="mb-1 bg-clip-text pl-[0.18em] text-3xl font-semibold tracking-[0.18em] text-transparent"
             style={{
               backgroundImage:
                 "linear-gradient(100deg, hsl(var(--gold)), " +
@@ -98,8 +98,9 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
               backgroundClip: "text",
             }}
           >
-            Athena AI
+            ATHENA
           </h1>
+          <p className="mb-3 text-xs tracking-[0.08em] text-muted-foreground">Mythos AI Security</p>
           <div className="athena-meander w-32 mx-auto mb-3" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">Cybersecurity Intelligence Platform</p>
         </div>

@@ -55,7 +55,7 @@ import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecove
 import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
-import { isProductStopRow, pressEveryOther, productStops, registerProductStops } from "./product-stops";
+import { isProductStopRow, presserOf, pressEveryOther, productStops, registerProductStops } from "./product-stops";
 import { registerOtherConsoles } from "./other-consoles";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
@@ -3984,7 +3984,7 @@ export function registerRoutes(app: Express): void {
   // One press for all three on the server's own page (server/stop-page.ts): the other two products' stops leave now, before
   // the kill switch's own handler asks who may engage it, and that handler goes on without waiting for either.
   app.patch("/api/ai-control", (req, res, next) => {
-    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(actor(req));
+    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(presserOf(req));
     next();
   });
 

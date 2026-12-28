@@ -202,8 +202,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
           <img src={mythosGlyph} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 select-none object-contain" />
           <div className="flex flex-col leading-none">
             <span className="text-[17px] font-semibold tracking-[0.18em] text-foreground">
-              MYTHOS
+              ATHENA
             </span>
+            <span className="mt-1.5 text-[10px] tracking-[0.08em] text-muted-foreground">Mythos AI Security</span>
           </div>
         </Link>
         <p className="px-5 pb-5 text-[10px] uppercase leading-relaxed tracking-[0.22em] text-muted-foreground/80">

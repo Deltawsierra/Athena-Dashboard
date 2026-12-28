@@ -29,7 +29,7 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 
 import { achillesCustomers, loadAchillesStops, stopCustomer, whyNoAchilles } from "./achilles-stops";
-import { actor, asyncHandler } from "./auth";
+import { actor, actorName, asyncHandler } from "./auth";
 import { OwedPauses, type OwedPauseView, type PauseAnswer, type Presser } from "./owed-pauses";
 import { loadReplicaService, stopAllReplicas, whyNoReplicaStop } from "./replicas";
 import { storage } from "./storage-unified";
@@ -57,13 +57,14 @@ interface Target {
   customer: string | null;
   /** Why it cannot be sent from here. */
   why: string | null;
-  send(signal?: AbortSignal): Promise<Outcome>;
+  /** `by`: the name that goes with it, where the product keeps one. */
+  send(by: string | null, signal?: AbortSignal): Promise<Outcome>;
 }
 
 const MINOTAUR = `${ROW}minotaur`;
 const minotaur = (): Target => ({
   key: MINOTAUR, customer: null, why: whyNoReplicaStop(),
-  send: async (signal) => {
+  send: async (_by, signal) => {
     const { status, count } = await stopAllReplicas(signal);
     if (status === 401 || status === 403) return { state: "refused", status, why: "the replica service refused this console's key" };
     if (status === 400 || status === 413 || status === 422) return { state: "refused", status, why: `the replica service could not read the stop (it answered ${status})` };
@@ -74,7 +75,7 @@ const minotaur = (): Target => ({
 });
 
 const customers = (): Target[] => achillesCustomers().map(({ name, why }) => ({
-  key: `${ROW}achilles:${name}`, customer: name, why, send: (signal) => stopCustomer(name, signal),
+  key: `${ROW}achilles:${name}`, customer: name, why, send: (by, signal) => stopCustomer(name, by, signal),
 }));
 const targets = (): Target[] => [minotaur(), ...customers()];
 const nameOf = ({ customer }: Pick<Target, "customer">) => (customer === null ? "the stop of all replicas" : `the stop of customer ${customer}`);
@@ -119,6 +120,9 @@ export function productStops(): ProductStops {
 
 // ---- sending ----
 
+/** Who presses, with their name. From memory, and never a reason not to send. */
+export const presserOf = (req: Request): Presser => ({ ...actor(req), name: actorName(req) });
+
 let keeper: OwedPauses | null = null;
 
 /** An outcome in the keeper's terms: `paused` is a stop that was taken. */
@@ -129,11 +133,11 @@ function forKeeper(outcome: Outcome): PauseAnswer {
 }
 
 /** Its line in the activity log. Never awaited: no stop waits on the log. */
-function noted(target: Target, outcome: Outcome["state"], who: Presser, details: Record<string, unknown>): void {
+function noted(target: Target, outcome: Outcome["state"], { userId, ipAddress }: Presser, details: Record<string, unknown>): void {
   const what = target.customer === null ? "replicas" : "customer";
   const action = `${what}_${outcome === "taken" ? (what === "replicas" ? "all_stopped" : "stopped") : outcome === "refused" ? "stop_refused" : "stop_owed"}`;
   Promise.resolve().then(() => storage.createActivityLog({
-    action, entityType: target.customer === null ? "replica" : "achilles_customer", entityId: target.customer, details, ...who,
+    action, entityType: target.customer === null ? "replica" : "achilles_customer", entityId: target.customer, details, userId, ipAddress,
   })).catch((cause: unknown) => console.warn(`[product stops] the activity line of ${nameOf(target)} was not kept: ${cause instanceof Error ? cause.message : String(cause)}`));
 }
 
@@ -155,11 +159,11 @@ function startKeeper(): OwedPauses {
         return false;
       }),
     },
-    send: async (key) => {
+    send: async (key, who) => {
       const target = targetOf(key);
       if (target === undefined) throw new Error("it is not set up here any more");
       try {
-        const outcome = await target.send(AbortSignal.timeout(productStopTiming.repeatMs));
+        const outcome = await target.send(who.name ?? null, AbortSignal.timeout(productStopTiming.repeatMs));
         arrived(key, outcome);
         return forKeeper(outcome);
       } catch (cause) {
@@ -177,7 +181,7 @@ function startKeeper(): OwedPauses {
 /** Send one stop now. Settles once it is answered, or once `answerMs` have passed without one; never rejects. */
 function press(target: Target, who: Presser): Promise<void> {
   // The stop first: whatever is written or said of it comes after.
-  const sent = target.send();
+  const sent = target.send(who.name ?? null);
   const at = new Date();
   const before = presses.get(target.key);
   presses.set(target.key, { at, outcome: null, takenBefore: before?.outcome?.state === "taken" ? before.outcome.since ?? before.at.toISOString() : before?.takenBefore ?? null });
@@ -222,7 +226,8 @@ export function pressEveryOther(who: Presser): Promise<unknown> {
 const pressing = (chosen: (req: Request) => { asked: Target[]; none: string | null }): RequestHandler => asyncHandler(async (req: Request, res: Response) => {
   const { asked, none } = chosen(req);
   const set = asked.filter((one) => one.why === null);
-  await Promise.all(set.map((one) => press(one, actor(req))));
+  const who = presserOf(req);
+  await Promise.all(set.map((one) => press(one, who)));
   if (res.headersSent || res.destroyed) return;
   res.setHeader("Cache-Control", "no-store");
   const products = productStops();

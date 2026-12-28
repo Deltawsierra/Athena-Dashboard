@@ -44,7 +44,9 @@ export function whyNoAnswer(cause: unknown): string {
   const one = cause as { code?: unknown; errors?: Array<{ code?: unknown }> } | null;
   const code = one?.code ?? one?.errors?.[0]?.code;
   if (code === "ECONNRESET") return "the connection was cut before an answer came";
-  return typeof code === "string" ? `it could not be reached (${code})` : "it could not be reached, or cut the connection before an answer came";
+  if (typeof code === "string") dnsCache.technicalWord(`a stop to another product got no answer: ${code}`);
+  if (dnsCache.nobodyAnswers(cause)) return dnsCache.NO_ANSWER;
+  return typeof code === "string" ? "it could not be reached" : "it could not be reached, or cut the connection before an answer came";
 }
 
 /** What an HTTP header value can carry: printable ASCII. */

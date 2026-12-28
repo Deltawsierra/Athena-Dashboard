@@ -235,16 +235,41 @@ export async function byHeldAddress<T>(url: URL, attempt: (lookup: LookupFunctio
   }
 }
 
+/** The codes of a connection that nobody took: to a person each is one thing. */
+const NOBODY_ANSWERS = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT"]);
+export const NO_ANSWER = "it does not answer";
+const saidInLog = new Map<string, number>();
+
+/** The technical word of a failure, for the log alone: each at most once a minute, for a stop is sent again every few seconds. */
+export function technicalWord(word: string): void {
+  const now = Date.now();
+  if (now - (saidInLog.get(word) ?? -Infinity) < 60_000) return;
+  if (saidInLog.size > 200) saidInLog.clear();
+  saidInLog.set(word, now);
+  console.warn(`[connection] ${word}`);
+}
+
+/** Whether every address was tried and nobody took the connection. */
+export function nobodyAnswers(cause: unknown): boolean {
+  const one = cause as { code?: unknown; errors?: unknown } | null;
+  if (typeof one?.code === "string") return NOBODY_ANSWERS.has(one.code);
+  return Array.isArray(one?.errors) && one.errors.length > 0 && one.errors.every((each) => NOBODY_ANSWERS.has((each as { code?: string } | null)?.code ?? ""));
+}
+
 /**
- * Why a connection failed, in words. When a name has several addresses and none
+ * Why a connection failed, in words. One that nobody took reads "it does not answer", and
+ * its technical word goes to the log. When a name has several addresses and none
  * took the connection, the error is one of several with no message of its own:
  * each address's own is said.
  */
 export function whyNotConnected(cause: unknown): string {
   if (!(cause instanceof Error)) return String(cause);
   const errors = (cause as { errors?: unknown }).errors;
-  if (cause.message !== "" || !Array.isArray(errors)) return cause.message;
-  return errors.map((one) => (one instanceof Error ? one.message : String(one))).join("; ");
+  const technical = cause.message !== "" || !Array.isArray(errors) ? cause.message
+    : errors.map((one) => (one instanceof Error ? one.message : String(one))).join("; ");
+  if (!nobodyAnswers(cause)) return technical;
+  technicalWord(technical);
+  return NO_ANSWER;
 }
 
 /** Test seam: forget every cached address. */
