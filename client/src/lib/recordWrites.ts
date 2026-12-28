@@ -1,7 +1,8 @@
 /**
  * What became of a write to Athena-Backend's record, in words, from this console's answer to it
  * (server/assurance-records.ts `write`): recorded, refused, not sent, or not known. Said from
- * the answer's status and its code alone, never from words that came with it.
+ * the answer's status and its code; a refusal's own words are quoted only where the console's
+ * server passed them on as such.
  */
 import { REFUSAL_CODE } from "@shared/scope-declaration";
 import { ApiError, UnauthorizedError } from "@/lib/queryClient";
@@ -20,6 +21,10 @@ export function saidOfWrite(error: unknown, what: string, refused: Record<string
   if (!(error instanceof ApiError)) return unknown("this console did not answer");
   const body = error.body ?? {};
   const code = typeof body.code === "string" && REFUSAL_CODE.test(body.code) ? body.code : null;
+  // Where this console passes the backend's own words on (server/assurance-records.ts `quote`), they are what is said.
+  if (typeof body.said === "string" && Object.hasOwn(body, "backendStatus")) {
+    return { tone: "refused", code, text: `Athena-Backend refused it, in its own words: “${body.said}”. Nothing was recorded.` };
+  }
   if (error.status === 503 && code === "outcome_unknown") {
     return unknown(typeof body.backendStatus === "number" ? `it answered ${body.backendStatus}, which is neither a recording nor a refusal` : "no answer came back", code);
   }
