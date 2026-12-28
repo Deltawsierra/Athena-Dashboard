@@ -18,6 +18,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Copied, Panel, replicasChanged } from "./parts";
 import QuestionField from "./QuestionField";
+import { rememberBuild } from "./saved/model";
+import { SaveTest } from "./saved/SaveTest";
 
 const BUILD = "build";
 const HOW: Record<string, string> = { "a little": "One to three answers change", "a lot": "About half of what may change", everything: "Every answer is drawn again" };
@@ -125,11 +127,10 @@ function Filled({ person, form, samples }: { person: string; form: QuestionForm;
   });
   const sample = samples.find((one) => one.name === saved.sample);
   const weakness = sample?.weaknesses?.find((one) => one.id === saved.weakness);
+  const wanted = { sample: saved.sample, form: document, weakness: weakness?.id ?? null, blind: weakness !== undefined && saved.blind };
   const build = useMutation({
-    mutationFn: async (): Promise<Job> => (await apiRequest("POST", "/api/replicas", {
-      sample: saved.sample, form: document, weakness: weakness?.id ?? null, blind: weakness !== undefined && saved.blind,
-    })).json(),
-    onSuccess: (job) => { replicasChanged(); go(`/replicas/${job.id}`); },
+    mutationFn: async (): Promise<Job> => (await apiRequest("POST", "/api/replicas", wanted)).json(),
+    onSuccess: (job) => { rememberBuild(job.id, wanted); replicasChanged(); go(`/replicas/${job.id}`); },
   });
 
   const show = (next: number) => {
@@ -225,6 +226,7 @@ function Filled({ person, form, samples }: { person: string; form: QuestionForm;
             <Button size="lg" disabled={!sample || build.isPending} onClick={() => build.mutate()} data-testid="button-build">
               <Hammer aria-hidden="true" />{build.isPending ? "Asking for the build" : "Build"}
             </Button>
+            {sample && <SaveTest build={wanted} />}
           </div>
         )}
         <div className="mt-6 flex justify-between gap-3 border-t border-border/60 pt-4">

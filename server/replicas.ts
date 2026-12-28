@@ -11,6 +11,7 @@
  *   POST /api/replicas/prompt/read, /prompt/plan, /prompt/build, /outside
  *   DELETE /api/replicas/<id>                                   take a copy away
  *   POST /api/replicas/<id>/key                                 the answer key
+ *   /api/replicas/saved and what is under it                    the saved tests (server/saved-tests.ts)
  *
  * and GET /api/replicas/about, answered here: whether a service is set, and what
  * the person who asks may do.
@@ -56,6 +57,7 @@ import { ACCOUNT_REFRESH_MS, actor, asyncHandler, requireAdmin, sessionUser } fr
 import { whoAmI } from "./backend-scans";
 import * as dnsCache from "./dns-cache";
 import { boundedRelayRead, currentReadSignal } from "./read-deadline";
+import { registerSavedTestRoutes, withOpenResult } from "./saved-tests";
 import { storage } from "./storage-unified";
 import { REPLICAS_NOT_CONFIGURED, REPLICA_ID, type ReplicasAbout } from "@shared/replicas";
 import { withoutTrailingSlashes } from "@shared/trim";
@@ -67,6 +69,7 @@ export const REPLICA_KEY_ENVS = {
   build: "ATHENA_REPLICA_BUILD_KEY",
   stop: "ATHENA_REPLICA_STOP_KEY",
   referee: "ATHENA_REPLICA_REFEREE_KEY",
+  keep: "ATHENA_REPLICA_KEEPER_KEY",
 } as const;
 type Side = keyof typeof REPLICA_KEY_ENVS;
 const KEY_HEADER = "X-Minotaur-Key";
@@ -202,7 +205,7 @@ function documentOf({ status, document }: { status: number; document: unknown })
 // ---- the open side ----
 
 /** What a row of the list, or a job, holds for its readers. */
-const ROW = ["id", "kind", "replica", "sample", "blind", "state", "why", "by", "asked_at", "began_at", "ended_at", "built_on"] as const;
+const ROW = ["id", "kind", "replica", "sample", "blind", "state", "why", "by", "asked_at", "began_at", "ended_at", "built_on", "step", "how_far"] as const;
 const JOB = [...ROW, "waits_behind", "result"] as const;
 /** The service's word for a job that is a model's reading of a person's words, and no build. */
 const ASKED = "asked";
@@ -366,6 +369,10 @@ export function registerReplicaRoutes(app: Express): void {
   app.use("/api/replicas", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
   app.use("/api/replicas", boundedRelayRead({ who: "The replica service", what: "this read" }));
 
+  registerSavedTestRoutes<Service>(app, {
+    answered, ask, documentOf, whyNotBuild, noted, mayKeep: ({ keys }) => keys.keep !== undefined, refusal: (...said) => new NotRelayed(...said),
+  });
+
   app.get("/api/replicas/about", asyncHandler(async (req, res) => {
     const configured = theService() !== null;
     const why = configured ? await whyNotBuild(req) : null;
@@ -384,7 +391,7 @@ export function registerReplicaRoutes(app: Express): void {
     read(from, "/replicas/samples", from.keys.build !== undefined && (await whyNotBuild(req)) === null ? "build" : "read")));
   app.get("/api/replicas/map", answered((_req, from) => read(from, "/replicas/map")));
   app.get("/api/replicas/jobs/:id", answered(async (req, from) => {
-    const job = cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB);
+    const job = withOpenResult(cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB));
     // What a model read in a person's words can name a weakness: for who may build alone, as the words are.
     return job.kind === ASKED && (await whyNotBuild(req)) !== null ? { ...job, result: null } : job;
   }));

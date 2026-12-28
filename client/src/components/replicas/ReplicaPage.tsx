@@ -16,6 +16,7 @@ import { dayWords, momentWords, spanWords } from "@/lib/timeWords";
 import { OPEN_STATES } from "@shared/replicas";
 import { blindWords, byWords } from "./ReplicaList";
 import { Copied, Panel, StopReplica, TD, TH, WhatAResultMeans, Word, replicasChanged } from "./parts";
+import { SaveThisReplica } from "./saved/SaveTest";
 import { TakeAway, WhatStays } from "./TakeAway";
 
 const AREA = "w-full rounded-md border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
@@ -365,6 +366,7 @@ export default function ReplicaPage({ id, mayBuild, mayOpenKeys }: { id: string;
         <>
           <WhatAResultMeans sentences={likeness.transfer} />
           {replica.last_sheet && <WhatStays sheet={replica.last_sheet} />}
+          {mayBuild && !going && <SaveThisReplica key={`save ${replica.id}`} replica={replica} />}
           <LikenessTable likeness={likeness} />
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <div className="space-y-6">

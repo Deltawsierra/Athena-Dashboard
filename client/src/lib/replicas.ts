@@ -42,6 +42,8 @@ export interface Checked { does_not_go_together: Conflict[]; unlikely_together: 
 export interface JobRow {
   id: string; kind: string; replica: string; sample: string | null; blind: boolean | null; state: string; why: string | null;
   by: string | null; pressed_by?: string | null; asked_at: string | null; began_at: string | null; ended_at: string | null; built_on?: string | null;
+  /** What it does now, and how far a day is: only while it runs, and never from an older service. */
+  step?: string | null; how_far?: { seconds: number; passed: number; runs: number; runs_begun: number } | null;
 }
 export interface RepairProof {
   word: string; why: string; said_of: string;
