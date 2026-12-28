@@ -106,6 +106,12 @@ it("the way through a company is on the referee's page alone, and in no address 
   await open(`/replicas/companies/${COMPANY}`, "member");
   expect((await screen.findByTestId("walk-done", {}, slow)).textContent).toContain("is with the referee");
   expect(screen.queryByTestId("referees-side")).toBeNull();
+  // The yardsticks a house key is given are for an administrator: a member reads nothing of them.
+  await waitFor(() => expect(queryClient.getQueryData(["/api/replicas/yardsticks"])).toEqual({ results: null }), slow);
+  expect(screen.queryByTestId("tab-yardsticks")).toBeNull();
+  cleanup();
+  queryClient.clear();
+  await open(`/replicas/companies/${COMPANY}`);
   fireEvent.click(await screen.findByTestId("tab-yardsticks", {}, slow));
   expect((await screen.findByTestId("yardstick", {}, slow)).textContent).toMatch(/AgentDojo.*MIT.*do not show.*65 of 97/s);
 }, 60_000);
