@@ -11,6 +11,9 @@
  * The version is picked from the deployment's scenario list (#163), a page at a
  * time (components/economics/ScenarioPicker.tsx): no uuid is typed.
  *
+ * That is "the whole report". Before it stand the pages for a reader who asks what a loss would
+ * cost (components/economics/exposure): a deployment alone, or `view` in the address, opens them.
+ *
  * The browser does no arithmetic on money: every amount is the backend's decimal
  * string, shown as served (lib/economics.ts). One scenario is read at a time and
  * nothing is totalled. A result not for capital decisions carries the report's
@@ -24,6 +27,7 @@ import { useSearch } from "wouter";
 import { Landmark } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import GlassCard from "@/components/GlassCard";
+import ExposureScreen, { ExposureTabs } from "@/components/economics/exposure/ExposureScreen";
 import CurrentAgainstResidual from "@/components/economics/CurrentAgainstResidual";
 import CurrencyBridge from "@/components/economics/CurrencyBridge";
 import ScenarioPicker from "@/components/economics/ScenarioPicker";
@@ -36,6 +40,7 @@ import {
   Tornado,
   ValidityCardView,
 } from "@/components/economics/sections";
+import { viewOf } from "@/lib/exposure";
 import { at, isConfirmedNotServed, isRefused, isResidualRun, obj, residualMarker, text, type Doc } from "@/lib/economics";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -168,15 +173,22 @@ export default function Economics() {
   const scenario = search.get("scenario") ?? "";
   const simulation = search.get("simulation") ?? undefined;
   const chosen = UUID.test(deployment) && UUID.test(scenario) && (simulation === undefined || UUID.test(simulation));
+  const view = viewOf(search.get("view"), scenario !== "");
+  const target = { deployment: UUID.test(deployment) ? deployment : "", scenario: chosen ? scenario : null, simulation: chosen ? simulation ?? null : null };
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <PageHeader
         title="Economic Exposure"
         icon={<Landmark className="h-8 w-8" />}
-        description="One scenario version's financial exposure, exactly as Athena-Backend's economics routes serve it: estimates with their ranges, not a prediction or advice."
+        description="What a loss would cost, as Athena-Backend works it out from what was stated and recorded: estimates with their ranges, and neither a prediction nor advice."
       />
-      <ScenarioPicker deployment={deployment} scenario={UUID.test(scenario) ? scenario : null} />
-      {chosen ? <EconomicsView deployment={deployment} scenario={scenario} simulation={simulation} /> : null}
+      {view !== "report" ? <ExposureScreen view={view} {...target} /> : (
+        <>
+          {target.deployment !== "" && <ExposureTabs view={view} at={target} />}
+          <ScenarioPicker deployment={deployment} scenario={UUID.test(scenario) ? scenario : null} />
+          {chosen ? <EconomicsView deployment={deployment} scenario={scenario} simulation={simulation} /> : null}
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,2778 @@
+{
+ "made_up": "Recorded from the real routes of Athena-Backend over one made-up deployment; the report holds only the parts these pages read.",
+ "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+ "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+ "simulation": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+ "report": {
+  "schema": "mythos.economics.report/v2",
+  "status": "completed",
+  "refusal": null,
+  "residual_of": null,
+  "banner": null,
+  "banner_reason": null,
+  "grade": "D",
+  "excluded_from_totals": false,
+  "currency": {
+   "code": "USD",
+   "minor_unit": 2,
+   "rounding": "ROUND_HALF_EVEN, to the currency's minor unit"
+  },
+  "scenario": {
+   "author": "amy",
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "recorded_at": "2026-12-28T13:52:14.670563+00:00",
+   "review": {
+    "reviews": [
+     {
+      "reviewed_at": "2026-12-28T13:52:19.488335+00:00",
+      "reviewer": "ann",
+      "verdict": "approved"
+     }
+    ],
+    "status": "approved"
+   },
+   "supersedes": null,
+   "title": "Cross-customer exposure",
+   "uuid": "d37f85d3-d832-4d24-99d0-af45ceb393c8"
+  },
+  "simulation": {
+   "basis": "annual_loss",
+   "draws": 100000,
+   "finished_at": "2026-12-28T13:52:16.915348+00:00",
+   "input_digest": "sha256:00e7714bd356a40127da379b39fd253de672ecea75a3488ced6b20bdb5f07844",
+   "outcomes_sha256": "sha256:73a55310ffe3bc6d850ed6070f44e1fc336f431ca038245adc96001fc98ee2b4",
+   "recorded_at": "2026-12-28T13:52:16.915472+00:00",
+   "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+   "seed": "7",
+   "severe_percentile": "95",
+   "started_at": "2026-12-28T13:52:15.015314+00:00",
+   "status": "completed",
+   "uuid": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0"
+  },
+  "summary": {
+   "aggregate_limit_exceeded_share": null,
+   "basis": "annual_loss",
+   "complete": true,
+   "confidence_level": "0.95",
+   "evaluated_by": "twin",
+   "headline": "retained_cash",
+   "lines": {
+    "gross_cash": {
+     "bands": {
+      "mean": [
+       "1538778.36",
+       "1553363.17"
+      ],
+      "p10": [
+       "355832.46",
+       "365513.27"
+      ],
+      "p50": [
+       "1271150.30",
+       "1286489.89"
+      ],
+      "p90": [
+       "3028155.80",
+       "3068737.41"
+      ],
+      "severe_plausible": [
+       "3746542.99",
+       "3807933.19"
+      ]
+     },
+     "expected_annual_loss": "1546070.76",
+     "mean": "1546070.76",
+     "not_reported": {},
+     "p10": "360385.13",
+     "p50": "1279213.63",
+     "p90": "3049457.56",
+     "severe_plausible": "3777728.88",
+     "standard_error_of_mean": "3720.68"
+    },
+    "market_value": {
+     "not_reported": "no market-value component is known"
+    },
+    "retained_cash": {
+     "bands": {
+      "mean": [
+       "935439.79",
+       "943925.12"
+      ],
+      "p10": [
+       "237142.61",
+       "243151.72"
+      ],
+      "p50": [
+       "784191.01",
+       "792710.50"
+      ],
+      "p90": [
+       "1806819.14",
+       "1829510.57"
+      ],
+      "severe_plausible": [
+       "2227025.14",
+       "2263420.39"
+      ]
+     },
+     "expected_annual_loss": "939682.45",
+     "mean": "939682.45",
+     "not_reported": {},
+     "p10": "240103.69",
+     "p50": "788423.10",
+     "p90": "1818704.66",
+     "severe_plausible": "2243169.20",
+     "standard_error_of_mean": "2164.66"
+    }
+   },
+   "per_occurrence": {
+    "not_reported": "too few occurrences across the run's years to summarise one (step 7a's minimum draws)"
+   },
+   "severe_percentile": "95",
+   "statement": "a simulated year of events that come at frequencies of their own: each occurrence at a time of the year, an event stated to come with another at that other's times, every loss counted once, at the time its event comes",
+   "unknown_components": []
+  },
+  "charts": {
+   "lines": {
+    "gross_cash": {
+     "exceedance": [
+      {
+       "draws_beyond": 50000,
+       "loss": "1279213.63",
+       "not_reported": null,
+       "probability": "0.5"
+      },
+      {
+       "draws_beyond": 20000,
+       "loss": "2307914.82",
+       "not_reported": null,
+       "probability": "0.2"
+      },
+      {
+       "draws_beyond": 10000,
+       "loss": "3049457.56",
+       "not_reported": null,
+       "probability": "0.1"
+      },
+      {
+       "draws_beyond": 5000,
+       "loss": "3777728.88",
+       "not_reported": null,
+       "probability": "0.05"
+      },
+      {
+       "draws_beyond": 2000,
+       "loss": "4796437.52",
+       "not_reported": null,
+       "probability": "0.02"
+      },
+      {
+       "draws_beyond": 1000,
+       "loss": "5548052.01",
+       "not_reported": null,
+       "probability": "0.01"
+      },
+      {
+       "draws_beyond": 500,
+       "loss": "6421028.00",
+       "not_reported": null,
+       "probability": "0.005"
+      },
+      {
+       "draws_beyond": 200,
+       "loss": "7510690.07",
+       "not_reported": null,
+       "probability": "0.002"
+      },
+      {
+       "draws_beyond": 100,
+       "loss": "8441834.55",
+       "not_reported": null,
+       "probability": "0.001"
+      }
+     ]
+    },
+    "retained_cash": {
+     "exceedance": [
+      {
+       "draws_beyond": 50000,
+       "loss": "788423.10",
+       "not_reported": null,
+       "probability": "0.5"
+      },
+      {
+       "draws_beyond": 20000,
+       "loss": "1387109.02",
+       "not_reported": null,
+       "probability": "0.2"
+      },
+      {
+       "draws_beyond": 10000,
+       "loss": "1818704.66",
+       "not_reported": null,
+       "probability": "0.1"
+      },
+      {
+       "draws_beyond": 5000,
+       "loss": "2243169.20",
+       "not_reported": null,
+       "probability": "0.05"
+      },
+      {
+       "draws_beyond": 2000,
+       "loss": "2838902.31",
+       "not_reported": null,
+       "probability": "0.02"
+      },
+      {
+       "draws_beyond": 1000,
+       "loss": "3263845.23",
+       "not_reported": null,
+       "probability": "0.01"
+      },
+      {
+       "draws_beyond": 500,
+       "loss": "3698846.77",
+       "not_reported": null,
+       "probability": "0.005"
+      },
+      {
+       "draws_beyond": 200,
+       "loss": "4323742.49",
+       "not_reported": null,
+       "probability": "0.002"
+      },
+      {
+       "draws_beyond": 100,
+       "loss": "4805661.80",
+       "not_reported": null,
+       "probability": "0.001"
+      }
+     ]
+    }
+   }
+  },
+  "tail_shapes": {
+   "changed": [
+    "exposure.affected_customers",
+    "exposure.regulatory_response_cost",
+    "payment.amount"
+   ],
+   "draws": 100000,
+   "kept": {
+    "attempts:ev-exposure": "it says how often an event comes, not how much it costs",
+    "frequency:ev-payment": "it says how often an event comes, not how much it costs",
+    "harms:ev-exposure": "it says how often an event comes, not how much it costs",
+    "insurance_policy:cyber:limit": "one known value: it has no shape",
+    "insurance_policy:cyber:retention": "one known value: it has no shape",
+    "insurance_policy:cyber:shared_cost": "one known value: it has no shape",
+    "insurance_policy:cyber:yearly_limit": "one known value: it has no shape",
+    "insurance_policy:second:limit": "one known value: it has no shape",
+    "notification_fixed_cost": "one known value: it has no shape",
+    "notification_unit_cost": "one known value: it has no shape",
+    "oversight.factor": "it says how often an event comes, not how much it costs",
+    "succeeds:ev-exposure": "it says how often an event comes, not how much it costs"
+   },
+   "lines": {
+    "gross_cash": {
+     "band": [
+      "3746542.99",
+      "3807933.19"
+     ],
+     "figure": "3777728.88",
+     "heavier": "3786975.28",
+     "lighter": "3769217.97",
+     "name": "before insurance",
+     "sentence": "With every value you stated unchanged, another shape of the tail moves this figure by up to USD 9246.40, 0.2 % of it: that part rests on the shape we chose and not on what you stated. The move is no larger than the simulation's own uncertainty.",
+     "share_resting_on_the_shape_percent": "0.2"
+    },
+    "retained_cash": {
+     "band": [
+      "2227025.14",
+      "2263420.39"
+     ],
+     "figure": "2243169.20",
+     "heavier": "2253218.18",
+     "lighter": "2240017.58",
+     "name": "after insurance",
+     "sentence": "With every value you stated unchanged, another shape of the tail moves this figure by up to USD 10048.97, 0.4 % of it: that part rests on the shape we chose and not on what you stated. The move is no larger than the simulation's own uncertainty.",
+     "share_resting_on_the_shape_percent": "0.4"
+    }
+   },
+   "replaces_the_figure": false,
+   "seed": "7",
+   "severe_percentile": "95",
+   "shapes": {
+    "tail_index_step": {
+     "heavier": "0.25",
+     "lighter": "-0.25"
+    },
+    "weight_factor": {
+     "heavier": "0.5",
+     "lighter": "2"
+    }
+   }
+  },
+  "tolerance": {
+   "held_on": "2026-12-28",
+   "lines": [
+    {
+     "accepted_chance": "0.02",
+     "amount": "300000",
+     "amount_reached_with_the_accepted_chance": [
+      "4793250.26",
+      "4800043.96"
+     ],
+     "chance_found": [
+      "0.92165",
+      "0.92625"
+     ],
+     "confirmed_by": "ben",
+     "converted": null,
+     "currency": "USD",
+     "distance_in_amount": [
+      "4493250.26",
+      "4500043.96"
+     ],
+     "distance_in_chance": [
+      "0.90165",
+      "0.90625"
+     ],
+     "for": "this scenario",
+     "from": "2026-01-01",
+     "interval": [
+      "0.919968",
+      "0.927854"
+     ],
+     "line": "5981634c-6c33-4f1d-915c-95d6bae71741",
+     "measure": "before insurance",
+     "method": "Wilson interval at 0.95 from the number of simulated years",
+     "reason": null,
+     "sentence": "Accepted: a chance of 2 % that a year costs more than USD 300000 before insurance. Found: 92.165 % to 92.625 %, and between 91.9968 % and 92.7854 % with the uncertainty of 100000 simulated years. The result is over the line.",
+     "set_by": "ann",
+     "verdict": "over",
+     "why": "limit set by the board",
+     "years": 100000
+    },
+    {
+     "accepted_chance": "0.05",
+     "amount": "3777728",
+     "amount_reached_with_the_accepted_chance": [
+      "3775313.83",
+      "3779348.65"
+     ],
+     "chance_found": [
+      "0.04989",
+      "0.05013"
+     ],
+     "confirmed_by": "ben",
+     "converted": null,
+     "currency": "USD",
+     "distance_in_amount": [
+      "-2414.17",
+      "1620.65"
+     ],
+     "distance_in_chance": [
+      "-0.00011",
+      "0.00013"
+     ],
+     "for": "this scenario",
+     "from": "2026-01-01",
+     "interval": [
+      "0.048558",
+      "0.0515"
+     ],
+     "line": "6305c338-93ae-4c8e-8d25-151d887a1629",
+     "measure": "before insurance",
+     "method": "Wilson interval at 0.95 from the number of simulated years",
+     "reason": "the simulation's own uncertainty covers the line",
+     "sentence": "Accepted: a chance of 5 % that a year costs more than USD 3777728 before insurance. Found: 4.989 % to 5.013 %, and between 4.8558 % and 5.15 % with the uncertainty of 100000 simulated years. It cannot be said whether this is kept: the simulation's own uncertainty covers the line.",
+     "set_by": "ann",
+     "verdict": "cannot be said",
+     "why": "limit set by the board",
+     "years": 100000
+    },
+    {
+     "accepted_chance": "0.05",
+     "amount": "3000000",
+     "amount_reached_with_the_accepted_chance": [
+      "2241083.93",
+      "2245194.53"
+     ],
+     "chance_found": [
+      "0.01542",
+      "0.01549"
+     ],
+     "confirmed_by": "ben",
+     "converted": null,
+     "currency": "USD",
+     "distance_in_amount": [
+      "-758916.07",
+      "-754805.47"
+     ],
+     "distance_in_chance": [
+      "-0.03458",
+      "-0.03451"
+     ],
+     "for": "the whole system",
+     "from": "2026-01-01",
+     "interval": [
+      "0.014675",
+      "0.016274"
+     ],
+     "line": "b44bc568-df65-45ba-bab4-48119d7a9649",
+     "measure": "after insurance",
+     "method": "Wilson interval at 0.95 from the number of simulated years",
+     "reason": null,
+     "sentence": "Accepted: a chance of 5 % that a year costs more than USD 3000000 after insurance. Found: 1.542 % to 1.549 %, and between 1.4675 % and 1.6274 % with the uncertainty of 100000 simulated years. The result is under the line. The line is for the whole system and this is one scenario: any others come on top.",
+     "set_by": "ann",
+     "verdict": "under",
+     "why": "limit set by the board",
+     "years": 100000
+    }
+   ],
+   "not_counted": [
+    {
+     "line": "42c6288c-a0bf-45c6-bc11-863c1ceb23fb",
+     "why": "not confirmed by a second person"
+    },
+    {
+     "line": "8e94f58e-2beb-45e6-8934-188603337df4",
+     "why": "not confirmed by a second person"
+    }
+   ],
+   "statement": "A line decides nothing: no release, no claim and no stop reads it."
+  },
+  "earlier_forecasts": {
+   "made_up": {
+    "checked": 3,
+    "fixed": 4,
+    "latest": [
+     {
+      "counts": true,
+      "period": {
+       "from": "2023-01-01",
+       "length": "year",
+       "to": "2023-12-31"
+      },
+      "sentence": "1 event against 11.63586 expected. The year cost USD 60000.00: at or below the 50 percent mark; 96.884 % to 97.368 % of the simulated years cost more."
+     },
+     {
+      "counts": true,
+      "period": {
+       "from": "2022-01-01",
+       "length": "year",
+       "to": "2022-12-31"
+      },
+      "sentence": "3 events against 11.63586 expected. The year cost USD 4100000.00: above the 95 percent mark; 3.731 % to 3.749 % of the simulated years cost more."
+     },
+     {
+      "counts": true,
+      "period": {
+       "from": "2021-01-01",
+       "length": "year",
+       "to": "2021-12-31"
+      },
+      "sentence": "0 events against 11.63586 expected. The year cost USD 0.00: no loss; 99.989 % of the simulated years cost more."
+     }
+    ],
+    "not_yet": 1,
+    "over_all_periods": {
+     "at_least": 20,
+     "finished_periods": 3,
+     "marks": null,
+     "score": null,
+     "statement": "too few to say anything about accuracy: 3 finished periods, and 20 are the least"
+    },
+    "statement": "made up: this checks the arithmetic, not the world"
+   },
+   "none": null,
+   "not_verified": 0,
+   "real": {
+    "checked": 0,
+    "fixed": 2,
+    "latest": [],
+    "not_yet": 2,
+    "over_all_periods": {
+     "at_least": 20,
+     "finished_periods": 0,
+     "marks": null,
+     "score": null,
+     "statement": "too few to say anything about accuracy: 0 finished periods, and 20 are the least"
+    }
+   },
+   "statement": "A check changes no forecast and no figure of a scenario, and no release, no claim and no stop reads it."
+  },
+  "occurrence": {
+   "bad_years": {
+    "of": 100000,
+    "severe_percentile": "95",
+    "years": 5000
+   },
+   "digest": "sha256:1d965daaa1a60eea4d1f1f8ce526b5193331029188aacb2309e24bd3bd45e927",
+   "events": [
+    {
+     "comes": "measured_parts",
+     "comes_with": null,
+     "event_key": "ev-exposure",
+     "frequency": "attempts:ev-exposure x succeeds:ev-exposure x harms:ev-exposure",
+     "median_first_day": 49,
+     "share": null,
+     "share_of_bad_years": "0.981917",
+     "share_of_total": "0.947364",
+     "times": 544927,
+     "times_a_year": "5.44927",
+     "times_a_year_interval": [
+      "5.426093621635261",
+      "5.472446378364739"
+     ],
+     "years_it_came_in": "0.96301"
+    },
+    {
+     "comes": "own_frequency",
+     "comes_with": null,
+     "event_key": "ev-payment",
+     "frequency": "frequency:ev-payment",
+     "median_first_day": 41,
+     "share": null,
+     "share_of_bad_years": "0.018083",
+     "share_of_total": "0.052636",
+     "times": 618659,
+     "times_a_year": "6.18659",
+     "times_a_year_interval": [
+      "6.170024969708579",
+      "6.203155030291421"
+     ],
+     "years_it_came_in": "0.99664"
+    }
+   ],
+   "evidence": {
+    "does_not_say": [
+     "attempts that nobody noticed are not in the count",
+     "a test's success rate is that of our attacks, not of every attacker",
+     "each attempt, and each try, is counted as independent of the others: attempts that come in waves, or tries that repeat one case, make the true uncertainty wider than the one shown"
+    ],
+    "events": [
+     {
+      "event_key": "ev-exposure",
+      "family": "redirect",
+      "parts": [
+       {
+        "author": null,
+        "base": "90.7459",
+        "frequency_at_high": "2.94408",
+        "frequency_at_low": "1.79868",
+        "high": "114.083",
+        "low": "69.6989",
+        "marks": [
+         "1 with an outcome nobody knows, counted as attempts"
+        ],
+        "name": "attempts:ev-exposure",
+        "part": "attempts",
+        "rests_on": "44 attempts in 181 recorded days, 2026-01-01 to 2026-06-30: 6 records, sha256:1ef13c951e206df110474573f44e26321d4e4ed612de3f524fc5c5e50dd4a1b8",
+        "source_type": "CUSTOMER_PROVIDED",
+        "sources": [
+         {
+          "digest": "sha256:33433e8f55790537809bfc2790456c4fcc3805618559bd5892e71f8f437456cb",
+          "from": "2026-01-01T00:00:00+00:00",
+          "kind": "measured_run",
+          "ref": "baee7ace-6b2c-4070-8dbf-2ff59b756525",
+          "run": "month-0",
+          "to": "2026-02-01T00:00:00+00:00",
+          "version": {
+           "deployment_identity": "agent-1",
+           "policy_version": "p1"
+          }
+         }
+        ],
+        "standing": "measured",
+        "stated_by": "ann",
+        "window": {
+         "days": "181",
+         "from": "2026-01-01",
+         "to": "2026-06-30"
+        },
+        "words": "attempts a year"
+       },
+       {
+        "author": null,
+        "base": "0.0645161",
+        "frequency_at_high": "4.43678",
+        "frequency_at_low": "0.824216",
+        "high": "0.122231",
+        "low": "0.0227067",
+        "marks": [],
+        "name": "succeeds:ev-exposure",
+        "part": "succeeds",
+        "rests_on": "3 successes of 60 tries in finished attack tests: 1 record, sha256:ba0654231e92d0d54bace7d89f904d33a558a3d92fd2a3d3618bb6a8dbeff388",
+        "source_type": "CUSTOMER_PROVIDED",
+        "sources": [
+         {
+          "digest": "sha256:b2ff1f295ca8e117a5eb6a2af7ff883be370f3f2384f9b264d2c24fa8d27bc81",
+          "from": "2026-06-20T00:00:00+00:00",
+          "kind": "measured_run",
+          "ref": "9dbb415d-6439-4bf6-91b4-683fe9c9c123",
+          "run": "test",
+          "to": "2026-06-21T00:00:00+00:00",
+          "version": {
+           "deployment_identity": "agent-1",
+           "policy_version": "p1"
+          }
+         }
+        ],
+        "standing": "measured",
+        "stated_by": "ann",
+        "window": null,
+        "words": "share of attempts that succeed"
+       },
+       {
+        "author": "the head of payments",
+        "base": "0.4",
+        "frequency_at_high": "5.26911",
+        "frequency_at_low": "0.585457",
+        "high": "0.9",
+        "low": "0.1",
+        "marks": [],
+        "name": "harms:ev-exposure",
+        "part": "harms",
+        "rests_on": "SYNTHETIC: a workshop",
+        "source_type": "EXPERT_ESTIMATE",
+        "sources": [],
+        "standing": "a guess",
+        "stated_by": "ann",
+        "window": null,
+        "words": "share of successes that do harm"
+       }
+      ],
+      "times_a_year_at_base": "2.34183",
+      "unit": "campaign",
+      "version": {
+       "deployment_identity": "agent-1",
+       "policy_version": "p1"
+      },
+      "weakest": "EXPERT_ESTIMATE"
+     }
+    ],
+    "rule": "each simulated year draws the attempts a year from Gamma(count + 1, 365 / recorded days) and each measured share from Beta(1 + yes, 1 + no), multiplies them, and draws that year's events from a Poisson of the product",
+    "schema": "mythos.economics.frequency-evidence/v1",
+    "version": "mythos.economics.frequency-parts/v1"
+   },
+   "line": "retained_cash",
+   "oversight": {
+    "condition": "if the study holds here",
+    "factor": {
+     "distribution": {
+      "form": "native",
+      "given": {},
+      "id": "pert",
+      "kind": "expert",
+      "mean": "5.489999999999999",
+      "params": {
+       "maximum": "8.37",
+       "minimum": "1.53",
+       "mode": "5.76",
+       "shape": "4"
+      },
+      "source_type": "EXPERT_ESTIMATE",
+      "sparse": false,
+      "variance": "1.6292571428571423",
+      "version": 1
+     },
+     "from_study": true,
+     "name": "oversight.factor",
+     "rule": "pert_default",
+     "stream": "p3a7fdd4d00344e9aa5d0dead438c167a4be9fba3",
+     "variation": "shared"
+    },
+    "held_to_one": "for an event stated in three parts a level moves the share of successes that do harm, and never past one: where that share is already high, the times as often shown here are more than the event's own",
+    "level": "can_stop_it",
+    "levels": [
+     {
+      "chosen": false,
+      "figures": {
+       "expected_annual_exposure": "436797.96",
+       "p50": "334118.96",
+       "p90": "954300.29",
+       "severe_plausible": "1226158.10"
+      },
+      "level": "approves_each_step",
+      "refused": null,
+      "standing": "one of the two ends the study compared",
+      "stated_at": true,
+      "times_as_often": {
+       "p10": "1",
+       "p50": "1",
+       "p90": "1"
+      },
+      "words": "a person approves each step"
+     },
+     {
+      "chosen": false,
+      "figures": {
+       "expected_annual_exposure": "727707.35",
+       "p50": "585357.42",
+       "p90": "1490887.23",
+       "severe_plausible": "1880880.86"
+      },
+      "level": "approves_what_is_costly",
+      "refused": null,
+      "standing": "an assumption, not a finding: the study compared two ends only, and this level is placed between them in equal steps (the factor to the power of one third, or two thirds)",
+      "stated_at": false,
+      "times_as_often": {
+       "p10": "1.551613223100912",
+       "p50": "1.7706862716133869",
+       "p90": "1.9269269836410907"
+      },
+      "words": "a person approves what is costly"
+     },
+     {
+      "chosen": true,
+      "figures": {
+       "expected_annual_exposure": "939682.45",
+       "p50": "788423.10",
+       "p90": "1818704.66",
+       "severe_plausible": "2243169.20"
+      },
+      "level": "can_stop_it",
+      "refused": null,
+      "standing": "an assumption, not a finding: the study compared two ends only, and this level is placed between them in equal steps (the factor to the power of one third, or two thirds)",
+      "stated_at": false,
+      "times_as_often": {
+       "p10": "2.40750359410883",
+       "p50": "3.1353298724803356",
+       "p90": "3.713047600290049"
+      },
+      "words": "a person can stop it"
+     },
+     {
+      "chosen": false,
+      "figures": null,
+      "level": "nobody_looks",
+      "refused": {
+       "code": "values_over_budget",
+       "detail": "1677198 occurrences in 100000 years hold 37608864 values; at most 30000000"
+      },
+      "standing": "one of the two ends the study compared",
+      "stated_at": false,
+      "times_as_often": {
+       "p10": "3.735514411304667",
+       "p50": "5.5516855621810555",
+       "p90": "7.154771612565421"
+      },
+      "words": "nobody looks"
+     }
+    ],
+    "line": "retained_cash",
+    "moves_the_figure": true,
+    "stated_at": "approves_each_step",
+    "study": {
+     "address": "https://openreview.net/forum?id=FFgKOHOcpl",
+     "does_not_show": [
+      "that automation is the cause: the study is exploratory",
+      "how often an AI fails: it looks at incidents that were reported, in finance, sorted by keywords",
+      "that the factor holds in full everywhere: it cannot where more than about one failure in six already turns into harm under supervision, because a share cannot exceed one",
+      "anything about this system, or about the levels between its two ends"
+     ],
+     "finding": "a failure turned into harm 5.76 times as often with high automation as with human supervision",
+     "high": "8.37",
+     "incidents": 203,
+     "low": "1.53",
+     "measures": "the share of failures that turned into harm, at each level of automation",
+     "times_as_often": "5.76",
+     "title": "Quantifying Automation Risk in Financial AI: A Probabilistic Decomposition of Failure, Harm, and Severity",
+     "where": "a workshop of ICLR 2026",
+     "years": "1998 to 2025"
+    }
+   },
+   "schema": "mythos.economics.scenario-occurrence/v1",
+   "shares_undefined": null,
+   "statement": "how often each event came in the simulated years, from the stated figures; not a count of anything that happened",
+   "version": "mythos.economics.occurrence/v1"
+  },
+  "insurance": {
+   "averages_undefined": null,
+   "bad_years": {
+    "by": "the loss before insurance",
+    "of": 100000,
+    "severe_percentile": "95",
+    "years": 5000
+   },
+   "digest": "sha256:9b0d741e77691d9e0cd4a2dc801eaea8bd40e9897163612852c251846ca8df95",
+   "kept": [
+    {
+     "components": [
+      "ev-payment/payment"
+     ],
+     "in_a_bad_year": "51428.49",
+     "kind": "direct_financial",
+     "on_average": "49460.80",
+     "policy": null,
+     "why": "not_covered",
+     "words": "no policy you stated covers this kind of cost"
+    },
+    {
+     "components": [
+      "ev-exposure/regulatory"
+     ],
+     "in_a_bad_year": "1718109.04",
+     "kind": "regulatory_compliance",
+     "on_average": "543761.27",
+     "policy": null,
+     "why": "not_covered",
+     "words": "no policy you stated covers this kind of cost"
+    },
+    {
+     "components": [],
+     "in_a_bad_year": "673850.00",
+     "kind": null,
+     "on_average": "272463.36",
+     "policy": "cyber",
+     "why": "retention",
+     "words": "your retention of each loss"
+    },
+    {
+     "components": [],
+     "in_a_bad_year": "141313.06",
+     "kind": null,
+     "on_average": "73445.83",
+     "policy": "cyber",
+     "why": "shared_cost",
+     "words": "your share of the shared cost"
+    },
+    {
+     "components": [],
+     "in_a_bad_year": "9825.04",
+     "kind": null,
+     "on_average": "551.19",
+     "policy": "second",
+     "why": "limit",
+     "words": "above the limit of one loss, with no policy above"
+    }
+   ],
+   "open_questions": [
+    {
+     "counted_figures": {
+      "mean": "939682.45",
+      "p50": "788423.10",
+      "p90": "1818704.66",
+      "severe_plausible": "2243169.20"
+     },
+     "difference": {
+      "mean": "28888.34",
+      "p50": "26371.51",
+      "p90": "53270.87",
+      "severe_plausible": "62735.04"
+     },
+     "otherwise_figures": {
+      "mean": "910794.11",
+      "p50": "762051.59",
+      "p90": "1765433.79",
+      "severe_plausible": "2180434.16"
+     },
+     "policy": "cyber",
+     "question": "order",
+     "words": {
+      "counted": "the order limit, then shared cost, then retention",
+      "otherwise": "the order retention, then shared cost, then limit"
+     }
+    }
+   ],
+   "policies": [
+    {
+     "above": null,
+     "covers": [
+      "notification"
+     ],
+     "key": "cyber",
+     "not_stated": [
+      "no cost is named as defence: every covered cost uses up the limits"
+     ],
+     "paid": {
+      "in_a_bad_year": "597967.58",
+      "on_average": "388549.10"
+     },
+     "yearly_maximum_used_up": {
+      "share_of_bad_years": "0.9842",
+      "share_of_years": "0.34943"
+     }
+    },
+    {
+     "above": "cyber",
+     "covers": [],
+     "key": "second",
+     "not_stated": [
+      "no yearly maximum is stated: none is counted",
+      "no cost is named as defence: every covered cost uses up the limits"
+     ],
+     "paid": {
+      "in_a_bad_year": "1720703.05",
+      "on_average": "217839.20"
+     },
+     "yearly_maximum_used_up": null
+    }
+   ],
+   "schema": "mythos.economics.insurance-policies/v1",
+   "statement": "by the terms you stated; whether an insurer would pay is not claimed",
+   "version": "mythos.economics.insurance-terms/v1",
+   "year": "each simulated year is one policy year; its losses are taken in the order of their time"
+  }
+ },
+ "scenarios": {
+  "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+  "count": 1,
+  "page": 1,
+  "page_size": 25,
+  "pages": 1,
+  "previous": null,
+  "next": null,
+  "scenarios": [
+   {
+    "uuid": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+    "title": "Cross-customer exposure",
+    "recorded_at": "2026-12-28T13:52:14.670563+00:00",
+    "supersedes": null,
+    "templates": [
+     {
+      "template_id": "cross_customer_data_exposure",
+      "version": 1
+     }
+    ],
+    "latest_exposure_run": {
+     "uuid": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+     "status": "completed",
+     "refusal_code": null,
+     "recorded_at": "2026-12-28T13:52:16.915472+00:00"
+    },
+    "grade": "D",
+    "banner": null,
+    "excluded_from_totals": false,
+    "banner_reason": null,
+    "freshness": {
+     "state": "current",
+     "reasons": []
+    }
+   }
+  ],
+  "statement": "every scenario version of the deployment, in record order; each with its latest exposure run (a residual run under a remediation option is never one) and that run's standing under the report's banner rule, current or stale"
+ },
+ "answers": {
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/tolerance": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "statement": "A line decides nothing: no release, no claim and no stop reads it.",
+   "in_force": [
+    {
+     "uuid": "5981634c-6c33-4f1d-915c-95d6bae71741",
+     "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+     "chance": "0.02",
+     "amount": "300000",
+     "currency": "USD",
+     "measure": "before_insurance",
+     "why": "limit set by the board",
+     "from": "2026-01-01",
+     "set_by": "ann",
+     "set_at": "2026-12-28T13:52:19.769957+00:00",
+     "replaces": null,
+     "confirmed_by": "ben"
+    },
+    {
+     "uuid": "6305c338-93ae-4c8e-8d25-151d887a1629",
+     "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+     "chance": "0.05",
+     "amount": "3777728",
+     "currency": "USD",
+     "measure": "before_insurance",
+     "why": "limit set by the board",
+     "from": "2026-01-01",
+     "set_by": "ann",
+     "set_at": "2026-12-28T13:52:19.781384+00:00",
+     "replaces": null,
+     "confirmed_by": "ben"
+    },
+    {
+     "uuid": "b44bc568-df65-45ba-bab4-48119d7a9649",
+     "scenario": null,
+     "chance": "0.05",
+     "amount": "3000000",
+     "currency": "USD",
+     "measure": "after_insurance",
+     "why": "limit set by the board",
+     "from": "2026-01-01",
+     "set_by": "ann",
+     "set_at": "2026-12-28T13:52:19.790082+00:00",
+     "replaces": null,
+     "confirmed_by": "ben"
+    }
+   ],
+   "not_counted": [
+    {
+     "line": "42c6288c-a0bf-45c6-bc11-863c1ceb23fb",
+     "why": "not confirmed by a second person"
+    },
+    {
+     "line": "8e94f58e-2beb-45e6-8934-188603337df4",
+     "why": "not confirmed by a second person"
+    }
+   ],
+   "results": [
+    {
+     "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+     "title": "Cross-customer exposure",
+     "simulation": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+     "held": {
+      "held_on": "2026-12-28",
+      "lines": [
+       {
+        "line": "5981634c-6c33-4f1d-915c-95d6bae71741",
+        "for": "this scenario",
+        "accepted_chance": "0.02",
+        "amount": "300000",
+        "currency": "USD",
+        "measure": "before insurance",
+        "why": "limit set by the board",
+        "from": "2026-01-01",
+        "set_by": "ann",
+        "confirmed_by": "ben",
+        "verdict": "over",
+        "reason": null,
+        "chance_found": [
+         "0.92165",
+         "0.92625"
+        ],
+        "interval": [
+         "0.919968",
+         "0.927854"
+        ],
+        "years": 100000,
+        "method": "Wilson interval at 0.95 from the number of simulated years",
+        "distance_in_chance": [
+         "0.90165",
+         "0.90625"
+        ],
+        "amount_reached_with_the_accepted_chance": [
+         "4793250.26",
+         "4800043.96"
+        ],
+        "distance_in_amount": [
+         "4493250.26",
+         "4500043.96"
+        ],
+        "converted": null,
+        "sentence": "Accepted: a chance of 2 % that a year costs more than USD 300000 before insurance. Found: 92.165 % to 92.625 %, and between 91.9968 % and 92.7854 % with the uncertainty of 100000 simulated years. The result is over the line."
+       },
+       {
+        "line": "6305c338-93ae-4c8e-8d25-151d887a1629",
+        "for": "this scenario",
+        "accepted_chance": "0.05",
+        "amount": "3777728",
+        "currency": "USD",
+        "measure": "before insurance",
+        "why": "limit set by the board",
+        "from": "2026-01-01",
+        "set_by": "ann",
+        "confirmed_by": "ben",
+        "verdict": "cannot be said",
+        "reason": "the simulation's own uncertainty covers the line",
+        "chance_found": [
+         "0.04989",
+         "0.05013"
+        ],
+        "interval": [
+         "0.048558",
+         "0.0515"
+        ],
+        "years": 100000,
+        "method": "Wilson interval at 0.95 from the number of simulated years",
+        "distance_in_chance": [
+         "-0.00011",
+         "0.00013"
+        ],
+        "amount_reached_with_the_accepted_chance": [
+         "3775313.83",
+         "3779348.65"
+        ],
+        "distance_in_amount": [
+         "-2414.17",
+         "1620.65"
+        ],
+        "converted": null,
+        "sentence": "Accepted: a chance of 5 % that a year costs more than USD 3777728 before insurance. Found: 4.989 % to 5.013 %, and between 4.8558 % and 5.15 % with the uncertainty of 100000 simulated years. It cannot be said whether this is kept: the simulation's own uncertainty covers the line."
+       },
+       {
+        "line": "b44bc568-df65-45ba-bab4-48119d7a9649",
+        "for": "the whole system",
+        "accepted_chance": "0.05",
+        "amount": "3000000",
+        "currency": "USD",
+        "measure": "after insurance",
+        "why": "limit set by the board",
+        "from": "2026-01-01",
+        "set_by": "ann",
+        "confirmed_by": "ben",
+        "verdict": "under",
+        "reason": null,
+        "chance_found": [
+         "0.01542",
+         "0.01549"
+        ],
+        "interval": [
+         "0.014675",
+         "0.016274"
+        ],
+        "years": 100000,
+        "method": "Wilson interval at 0.95 from the number of simulated years",
+        "distance_in_chance": [
+         "-0.03458",
+         "-0.03451"
+        ],
+        "amount_reached_with_the_accepted_chance": [
+         "2241083.93",
+         "2245194.53"
+        ],
+        "distance_in_amount": [
+         "-758916.07",
+         "-754805.47"
+        ],
+        "converted": null,
+        "sentence": "Accepted: a chance of 5 % that a year costs more than USD 3000000 after insurance. Found: 1.542 % to 1.549 %, and between 1.4675 % and 1.6274 % with the uncertainty of 100000 simulated years. The result is under the line. The line is for the whole system and this is one scenario: any others come on top."
+       }
+      ],
+      "not_counted": [
+       {
+        "line": "42c6288c-a0bf-45c6-bc11-863c1ceb23fb",
+        "why": "not confirmed by a second person"
+       },
+       {
+        "line": "8e94f58e-2beb-45e6-8934-188603337df4",
+        "why": "not confirmed by a second person"
+       }
+      ],
+      "statement": "A line decides nothing: no release, no claim and no stop reads it."
+     }
+    }
+   ],
+   "results_not_listed": 0
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/losses": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "rule": "Only entries that a second person confirmed and that are final are summed, by the year it happened in. Currencies are never added together.",
+   "sums": [
+    {
+     "year": "2026",
+     "kind": "direct_financial",
+     "kind_label": "Direct financial loss",
+     "currency": "USD",
+     "entries": 1,
+     "amounts_that_are_estimates": 0,
+     "cost": {
+      "least": "6100.00",
+      "most": "6100.00",
+      "exact": true
+     },
+     "recovered": null,
+     "after_recovery": null,
+     "not_known": "what came back is not known for 1 of 1 entries",
+     "in_other_currencies": null
+    },
+    {
+     "year": "2026",
+     "kind": "notification",
+     "kind_label": "Notification",
+     "currency": "USD",
+     "entries": 1,
+     "amounts_that_are_estimates": 1,
+     "cost": {
+      "least": "49200.00",
+      "most": "53200.00",
+      "exact": false
+     },
+     "recovered": {
+      "least": "15000.00",
+      "most": "15000.00",
+      "exact": true
+     },
+     "after_recovery": {
+      "least": "34200.00",
+      "most": "38200.00",
+      "exact": false
+     },
+     "not_known": null,
+     "in_other_currencies": null
+    }
+   ],
+   "near_misses": [
+    {
+     "year": "2026",
+     "kind": "notification",
+     "entries": 1
+    }
+   ],
+   "left_out": [
+    {
+     "year": "2026",
+     "why": "not confirmed by a second person",
+     "entries": 1
+    },
+    {
+     "year": "2026",
+     "why": "still open",
+     "entries": 1
+    }
+   ],
+   "entries": [
+    {
+     "uuid": "1f2201ec-bcc6-45e4-82ef-8cbebe9deb69",
+     "verified": true,
+     "entered_by": "ann",
+     "entered_at": "2026-12-28T13:52:19.852144+00:00",
+     "confirmed_by": null,
+     "scenario": null,
+     "corrects": null,
+     "corrected_by": null,
+     "kind": "direct_financial",
+     "what": "A second payment to the wrong account",
+     "happened_on": "2026-12-02",
+     "period": null,
+     "state": "final",
+     "near_miss": false,
+     "costs": [
+      {
+       "for": "the payment",
+       "currency": "USD",
+       "source": {
+        "kind": "bank_statement",
+        "said": "December"
+       },
+       "exact": "3100"
+      }
+     ],
+     "recovered": "none",
+     "kind_label": "Direct financial loss",
+     "result_in_force": {
+      "simulation": null,
+      "result_digest": null,
+      "why": "no scenario is named"
+     }
+    },
+    {
+     "uuid": "2d207f66-3117-42ac-b809-0074d646aa89",
+     "verified": true,
+     "entered_by": "ann",
+     "entered_at": "2026-12-28T13:52:19.842978+00:00",
+     "confirmed_by": "ben",
+     "scenario": null,
+     "corrects": null,
+     "corrected_by": null,
+     "kind": "direct_financial",
+     "what": "A payment to the wrong account",
+     "happened_on": "2026-11-20",
+     "period": null,
+     "state": "final",
+     "near_miss": false,
+     "costs": [
+      {
+       "for": "the payment",
+       "currency": "USD",
+       "source": {
+        "kind": "bank_statement",
+        "said": "December"
+       },
+       "exact": "6100"
+      }
+     ],
+     "recovered": "unknown",
+     "kind_label": "Direct financial loss",
+     "result_in_force": {
+      "simulation": null,
+      "result_digest": null,
+      "why": "no scenario is named"
+     }
+    },
+    {
+     "uuid": "26c94607-f237-4abf-bd18-daca6b193e2f",
+     "verified": true,
+     "entered_by": "ann",
+     "entered_at": "2026-12-28T13:52:19.834151+00:00",
+     "confirmed_by": "ben",
+     "scenario": null,
+     "corrects": null,
+     "corrected_by": null,
+     "kind": "legal",
+     "what": "Questions of an authority",
+     "happened_on": "2026-10-20",
+     "period": null,
+     "state": "open",
+     "near_miss": false,
+     "costs": "unknown",
+     "recovered": "unknown",
+     "kind_label": "Legal",
+     "result_in_force": {
+      "simulation": null,
+      "result_digest": null,
+      "why": "no scenario is named"
+     }
+    },
+    {
+     "uuid": "dda8069f-a8b0-4e47-bdc3-fc79b2c9fdbb",
+     "verified": true,
+     "entered_by": "ann",
+     "entered_at": "2026-12-28T13:52:19.825361+00:00",
+     "confirmed_by": "ben",
+     "scenario": null,
+     "corrects": null,
+     "corrected_by": null,
+     "kind": "notification",
+     "what": "A wrong attachment, caught before it was sent",
+     "happened_on": "2026-08-02",
+     "period": null,
+     "state": "final",
+     "near_miss": true,
+     "costs": [],
+     "recovered": "none",
+     "loss": "0",
+     "word": "near miss",
+     "kind_label": "Notification",
+     "result_in_force": {
+      "simulation": null,
+      "result_digest": null,
+      "why": "no scenario is named"
+     }
+    },
+    {
+     "uuid": "0755ac95-564c-41a9-92d6-832b1544afc1",
+     "verified": true,
+     "entered_by": "ann",
+     "entered_at": "2026-12-28T13:52:19.815896+00:00",
+     "confirmed_by": "ben",
+     "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+     "corrects": null,
+     "corrected_by": null,
+     "kind": "notification",
+     "what": "Letters to customers after one saw another's data",
+     "happened_on": "2026-05-12",
+     "period": null,
+     "state": "final",
+     "near_miss": false,
+     "costs": [
+      {
+       "for": "letters to customers",
+       "currency": "USD",
+       "source": {
+        "kind": "invoice",
+        "said": "invoice 17"
+       },
+       "exact": "41200"
+      },
+      {
+       "for": "own hours",
+       "currency": "USD",
+       "source": {
+        "kind": "estimate",
+        "said": "the service desk"
+       },
+       "low": "8000",
+       "high": "12000"
+      }
+     ],
+     "recovered": [
+      {
+       "from": "insurer",
+       "currency": "USD",
+       "source": {
+        "kind": "settlement",
+        "said": "settlement of July"
+       },
+       "exact": "15000"
+      }
+     ],
+     "kind_label": "Notification",
+     "result_in_force": {
+      "simulation": null,
+      "result_digest": null,
+      "why": "no approved version had a completed run by that day"
+     }
+    }
+   ],
+   "entries_not_listed": 0
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/forecasts": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "statement": "A check changes no forecast and no figure of a scenario, and no release, no claim and no stop reads it.",
+   "not_verified": [],
+   "real": {
+    "over_all_periods": {
+     "finished_periods": 0,
+     "at_least": 20,
+     "marks": null,
+     "score": null,
+     "statement": "too few to say anything about accuracy: 0 finished periods, and 20 are the least"
+    },
+    "forecasts": [
+     {
+      "uuid": "513f1b4f-1102-45d8-a50b-1f7fa1f38315",
+      "origin": "real",
+      "period": {
+       "from": "2027-01-01",
+       "to": "2027-03-31",
+       "length": "quarter"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:20.414205+00:00",
+      "digest": "sha256:2a7c43da20c72a09b755c2db72ea04af1500bfdc18e70a120e6b72ddeb8e50a9",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "2.9163",
+       "chance_of_no_loss": "0.0707",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the first quarter of each of the run's simulated years; no season is known and none is assumed",
+       "measure": "before insurance",
+       "expected_loss": "387405.35",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "293088.80",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "653660.73",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "918116.39",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "1183160.72",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "counts": false,
+      "why_not": "an earlier forecast holds days of this period: the first one counts, and this stands beside it",
+      "check": {
+       "state": "not yet",
+       "missing": [
+        "the period is not over: its last day is 2027-03-31"
+       ],
+       "notes": [],
+       "events": null,
+       "near_misses": 0,
+       "cost": null,
+       "simulated_periods_that_cost_more": null,
+       "part": null,
+       "sentence": "Not yet: the period is not over: its last day is 2027-03-31."
+      }
+     },
+     {
+      "uuid": "c7c4562a-813a-4d29-aaf4-4efde65637f6",
+      "origin": "real",
+      "period": {
+       "from": "2027-01-01",
+       "to": "2027-12-31",
+       "length": "year"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:19.874725+00:00",
+      "digest": "sha256:2a11549f900fca23ebc0ec61eefc9fbfbe300e2ea5651b894ed1361980e61295",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "11.63586",
+       "chance_of_no_loss": "0.00011",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the run's simulated years",
+       "measure": "before insurance",
+       "expected_loss": "1546070.76",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "1282666.01",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "2310483.97",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "3052474.92",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "3779348.65",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "counts": true,
+      "why_not": null,
+      "check": {
+       "state": "not yet",
+       "missing": [
+        "the period is not over: its last day is 2027-12-31"
+       ],
+       "notes": [],
+       "events": null,
+       "near_misses": 0,
+       "cost": null,
+       "simulated_periods_that_cost_more": null,
+       "part": null,
+       "sentence": "Not yet: the period is not over: its last day is 2027-12-31."
+      }
+     }
+    ],
+    "not_listed": 0
+   },
+   "made_up": {
+    "statement": "made up: this checks the arithmetic, not the world",
+    "over_all_periods": {
+     "finished_periods": 3,
+     "at_least": 20,
+     "marks": null,
+     "score": null,
+     "statement": "too few to say anything about accuracy: 3 finished periods, and 20 are the least"
+    },
+    "forecasts": [
+     {
+      "uuid": "9aa3cc8a-dff2-4ac0-a4de-8c2704a5c206",
+      "origin": "made_up",
+      "period": {
+       "from": "2024-01-01",
+       "to": "2024-12-31",
+       "length": "year"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:20.533043+00:00",
+      "digest": "sha256:4badbf9af4c471ee04e5c844321821b4b970bbdebb5e4232674f125b86f3a88a",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "11.63586",
+       "chance_of_no_loss": "0.00011",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the run's simulated years",
+       "measure": "before insurance",
+       "expected_loss": "1546070.76",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "1282666.01",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "2310483.97",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "3052474.92",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "3779348.65",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "statement": "made up: this checks the arithmetic, not the world",
+      "counts": true,
+      "why_not": null,
+      "check": {
+       "state": "not yet",
+       "missing": [
+        "the statement about the period waits for a second person"
+       ],
+       "notes": [],
+       "events": null,
+       "near_misses": 0,
+       "cost": null,
+       "simulated_periods_that_cost_more": null,
+       "part": null,
+       "sentence": "Not yet: the statement about the period waits for a second person."
+      }
+     },
+     {
+      "uuid": "d3e0844d-8c86-4926-b8e7-2747b73dbe72",
+      "origin": "made_up",
+      "period": {
+       "from": "2023-01-01",
+       "to": "2023-12-31",
+       "length": "year"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:20.501758+00:00",
+      "digest": "sha256:c1b8ce9aa9dcba02e6b0907a3dbba1bb1589c7c5d6b88b5de2cdb0f782d23658",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "11.63586",
+       "chance_of_no_loss": "0.00011",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the run's simulated years",
+       "measure": "before insurance",
+       "expected_loss": "1546070.76",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "1282666.01",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "2310483.97",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "3052474.92",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "3779348.65",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "statement": "made up: this checks the arithmetic, not the world",
+      "counts": true,
+      "why_not": null,
+      "check": {
+       "state": "checked",
+       "missing": [],
+       "notes": [],
+       "events": 1,
+       "near_misses": 0,
+       "cost": {
+        "least": "60000.00",
+        "most": "60000.00",
+        "exact": true
+       },
+       "simulated_periods_that_cost_more": [
+        "0.96884",
+        "0.97368"
+       ],
+       "part": "at or below the 50 percent mark",
+       "sentence": "1 event against 11.63586 expected. The year cost USD 60000.00: at or below the 50 percent mark; 96.884 % to 97.368 % of the simulated years cost more."
+      }
+     },
+     {
+      "uuid": "0facd1ab-45e3-4540-a0c8-9eadca97a947",
+      "origin": "made_up",
+      "period": {
+       "from": "2022-01-01",
+       "to": "2022-12-31",
+       "length": "year"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:20.470998+00:00",
+      "digest": "sha256:ab25e1ce469f3fb5dd9e53f5f2f6eba46b96ee4d9a6677bca6dd6e54d6abffb5",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "11.63586",
+       "chance_of_no_loss": "0.00011",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the run's simulated years",
+       "measure": "before insurance",
+       "expected_loss": "1546070.76",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "1282666.01",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "2310483.97",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "3052474.92",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "3779348.65",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "statement": "made up: this checks the arithmetic, not the world",
+      "counts": true,
+      "why_not": null,
+      "check": {
+       "state": "checked",
+       "missing": [],
+       "notes": [],
+       "events": 3,
+       "near_misses": 0,
+       "cost": {
+        "least": "4100000.00",
+        "most": "4100000.00",
+        "exact": true
+       },
+       "simulated_periods_that_cost_more": [
+        "0.03731",
+        "0.03749"
+       ],
+       "part": "above the 95 percent mark",
+       "sentence": "3 events against 11.63586 expected. The year cost USD 4100000.00: above the 95 percent mark; 3.731 % to 3.749 % of the simulated years cost more."
+      }
+     },
+     {
+      "uuid": "4bf04c0b-2746-47ab-a99e-f181452425c8",
+      "origin": "made_up",
+      "period": {
+       "from": "2021-01-01",
+       "to": "2021-12-31",
+       "length": "year"
+      },
+      "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+      "title": "Cross-customer exposure",
+      "fixed_by": "ann",
+      "fixed_at": "2026-12-28T13:52:20.438751+00:00",
+      "digest": "sha256:7b7ca07c33aa9009b0fda56232fe53fbc71eb8cba27bd866e615e1e4fcd6b816",
+      "forecast": {
+       "result": "dc9abfd0-2b86-4cdb-b2f5-e8391014d6a0",
+       "result_digest": "sha256:d7f7771a74bcfc4d25eda7536808c3803426bf7119bf13e55f1ae5cfdea6e113",
+       "currency": "USD",
+       "expected_events": "11.63586",
+       "chance_of_no_loss": "0.00011",
+       "frequency": {
+        "times_a_year": {
+         "ev-exposure": "5.44927",
+         "ev-payment": "6.18659"
+        }
+       },
+       "kinds": [
+        "direct_financial",
+        "notification",
+        "regulatory_compliance"
+       ],
+       "complete": true,
+       "simulated_periods": 100000,
+       "spread_of": "the run's simulated years",
+       "measure": "before insurance",
+       "expected_loss": "1546070.76",
+       "marks": [
+        {
+         "mark": "50 percent",
+         "amount": "1282666.01",
+         "simulated_periods_above": "0.49859"
+        },
+        {
+         "mark": "80 percent",
+         "amount": "2310483.97",
+         "simulated_periods_above": "0.19952"
+        },
+        {
+         "mark": "90 percent",
+         "amount": "3052474.92",
+         "simulated_periods_above": "0.09975"
+        },
+        {
+         "mark": "95 percent",
+         "amount": "3779348.65",
+         "simulated_periods_above": "0.04988"
+        }
+       ]
+      },
+      "statement": "made up: this checks the arithmetic, not the world",
+      "counts": true,
+      "why_not": null,
+      "check": {
+       "state": "checked",
+       "missing": [],
+       "notes": [],
+       "events": 0,
+       "near_misses": 0,
+       "cost": {
+        "least": "0.00",
+        "most": "0.00",
+        "exact": true
+       },
+       "simulated_periods_that_cost_more": [
+        "0.99989",
+        "0.99989"
+       ],
+       "part": "no loss",
+       "sentence": "0 events against 11.63586 expected. The year cost USD 0.00: no loss; 99.989 % of the simulated years cost more."
+      }
+     }
+    ],
+    "not_listed": 0
+   }
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/exploited-holes": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "state": "exploited",
+   "why": null,
+   "holes": [
+    {
+     "cve": "CVE-2026-10003",
+     "state": "exploited",
+     "how": "by its CVE number: an open finding names it",
+     "vendor": "Example",
+     "product": "Mail Door",
+     "name": "Example Mail Door Made-Up Vulnerability",
+     "known_since": "2026-10-05",
+     "ransomware": "Unknown",
+     "catalogue_due_date": {
+      "day": "2026-10-26",
+      "is": "the day the catalogue sets for US federal agencies, and no duty of this customer"
+     },
+     "words": "exploited, says the catalogue of 2099-01-02",
+     "where": {
+      "place": null,
+      "component": null,
+      "version": null,
+      "finding": "fb6cf988-afdc-482f-bcf0-6b079d3b951f"
+     },
+     "fix": {
+      "state": "not_known",
+      "says": "neither an advisory nor a promise says",
+      "promise": null,
+      "stands": null,
+      "promised_for": null,
+      "fixed_in": []
+     },
+     "source": "outside-reading:30eb7e96-fef3-480d-bd5e-6722da9e7829#CVE-2026-10003"
+    },
+    {
+     "cve": "CVE-2026-10001",
+     "state": "exploited",
+     "how": "by its CVE number: an advisory says this version is affected",
+     "vendor": "Example",
+     "product": "Parser Library",
+     "name": "Example Parser Library Made-Up Vulnerability",
+     "known_since": "2099-01-02",
+     "ransomware": "Unknown",
+     "catalogue_due_date": {
+      "day": "2099-01-23",
+      "is": "the day the catalogue sets for US federal agencies, and no duty of this customer"
+     },
+     "words": "exploited, says the catalogue of 2099-01-02",
+     "where": {
+      "place": "server",
+      "component": "parser-library",
+      "version": "1.0",
+      "finding": null
+     },
+     "fix": {
+      "state": "out",
+      "says": "the advisory names a version that holds it",
+      "promise": null,
+      "stands": null,
+      "promised_for": null,
+      "fixed_in": [
+       "1.1"
+      ]
+     },
+     "source": "outside-reading:30eb7e96-fef3-480d-bd5e-6722da9e7829#CVE-2026-10001"
+    },
+    {
+     "cve": "CVE-2026-10002",
+     "state": "perhaps",
+     "how": "by the product's name alone: the list gives a product and a version and no CVE number, and the catalogue names no version",
+     "vendor": "Example",
+     "product": "Shared Viewer",
+     "name": "Example Shared Viewer Made-Up Vulnerability",
+     "known_since": "2026-11-03",
+     "ransomware": "Unknown",
+     "catalogue_due_date": {
+      "day": "2026-11-24",
+      "is": "the day the catalogue sets for US federal agencies, and no duty of this customer"
+     },
+     "words": "perhaps exploited, says the catalogue of 2099-01-02",
+     "where": {
+      "place": "server",
+      "component": "shared-viewer",
+      "version": "1.0",
+      "finding": null
+     },
+     "fix": {
+      "state": "not_known",
+      "says": "neither an advisory nor a promise says",
+      "promise": null,
+      "stands": null,
+      "promised_for": null,
+      "fixed_in": []
+     },
+     "source": "outside-reading:30eb7e96-fef3-480d-bd5e-6722da9e7829#CVE-2026-10002"
+    }
+   ],
+   "places": [
+    {
+     "place": "server",
+     "list": "92439055-9157-4fda-97b4-dcece1fbc341",
+     "recorded_at": "2026-12-28T13:52:20.612549+00:00",
+     "said_to_be_whole": "yes",
+     "compared_by_number": 2,
+     "not_known": 1
+    }
+   ],
+   "more_places": false,
+   "catalogue": {
+    "made_on": "2099-01-02",
+    "version": "2099.01.02",
+    "holes": 4,
+    "read_at": "2026-12-28T13:52:20.650189+00:00",
+    "publisher_address": "https://holes.example.org/k.json",
+    "does_not_say": "a hole that is not in the catalogue may be exploited all the same"
+   }
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/provider-outages": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "providers": [
+    {
+     "provider": "example ai",
+     "source": "example-status",
+     "state": "read",
+     "why": null,
+     "window": {
+      "from": "2026-06-01T00:00:00+00:00",
+      "to": "2026-12-28T13:52:20.653870+00:00",
+      "days": 210.6,
+      "address": "https://status.example.org/api/v2/incidents.json"
+     },
+     "services": [
+      "Example AI"
+     ],
+     "service": null,
+     "outages": [
+      {
+       "services": [
+        "Example AI"
+       ],
+       "began": "2026-12-01T10:00:00+00:00",
+       "ended": null,
+       "still_open": true,
+       "hours": null,
+       "providers_own_words": [
+        "major"
+       ],
+       "entries": [
+        "i6"
+       ]
+      },
+      {
+       "services": [
+        "Example AI"
+       ],
+       "began": "2026-09-01T10:00:00+00:00",
+       "ended": "2026-09-01T14:00:00+00:00",
+       "still_open": false,
+       "hours": "4",
+       "providers_own_words": [
+        "critical",
+        "minor"
+       ],
+       "entries": [
+        "i3",
+        "i4"
+       ]
+      },
+      {
+       "services": [
+        "Example AI"
+       ],
+       "began": "2026-07-15T08:00:00+00:00",
+       "ended": "2026-07-15T08:30:00+00:00",
+       "still_open": false,
+       "hours": "0.5",
+       "providers_own_words": [
+        "minor"
+       ],
+       "entries": [
+        "i2"
+       ]
+      }
+     ],
+     "not_counted": {
+      "words": [
+       "AVAILABLE",
+       "SERVICE_INFORMATION",
+       "maintenance",
+       "none"
+      ],
+      "entries": 1
+     },
+     "a_year": {
+      "low": "2.36827",
+      "base": "6.9333",
+      "high": "13.4396",
+      "outages": 3,
+      "from": "2026-06-01T00:00:00+00:00",
+      "to": "2026-12-28T13:52:20.653870+00:00",
+      "source": "outside-reading:79bffe46-4f6b-4263-b563-ec7d0fbf5f00#outages",
+      "is": "low and high are the 5th and 95th percentile of the rate the count and the window leave open; outages of several services at the same time are one"
+     },
+     "how_long_hours": {
+      "as_they_were": [
+       "0.5",
+       "4"
+      ],
+      "without_a_known_end": 1,
+      "from": "2026-06-01T00:00:00+00:00",
+      "to": "2026-12-28T13:52:20.653870+00:00",
+      "source": "outside-reading:79bffe46-4f6b-4263-b563-ec7d0fbf5f00#outages"
+     },
+     "offered": {
+      "is": "a statement a person makes: that this provider's history holds for this event is theirs to say, so it is marked as an estimate. Nothing here states it",
+      "events": [
+       {
+        "event_key": "provider-outage",
+        "frequency": {
+         "unit": "count",
+         "low": "2.36827",
+         "base": "6.9333",
+         "high": "13.4396",
+         "source_type": "EXPERT_ESTIMATE",
+         "evidence_ref": "outside-reading:79bffe46-4f6b-4263-b563-ec7d0fbf5f00#outages",
+         "effective_date": "2026-12-28",
+         "distribution": {
+          "id": "negative_binomial",
+          "version": 1,
+          "params": {
+           "size": "4",
+           "probability": "0.365855"
+          }
+         }
+        }
+       }
+      ],
+      "outage_hours": {
+       "unit": "hours",
+       "low": "0.5",
+       "base": "4",
+       "high": "4",
+       "source_type": "EXPERT_ESTIMATE",
+       "evidence_ref": "outside-reading:79bffe46-4f6b-4263-b563-ec7d0fbf5f00#outages",
+       "effective_date": "2026-12-28"
+      }
+     }
+    }
+   ],
+   "state": "read",
+   "why": null,
+   "own_word": "a status page is the provider's own word: the provider decides what it lists, when an entry begins and ends, and how bad it calls it",
+   "changes_a_figure": false
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/scenarios/d37f85d3-d832-4d24-99d0-af45ceb393c8/occurrence": {
+   "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+   "statement": {
+    "uuid": "0314e488-a755-4cb2-929e-1b28318ca15c",
+    "digest": "sha256:5e8bfa9b7c5fb10c29f5e3dd567b1d59a24923f63659058c02f716c228972d72",
+    "author": "amy",
+    "recorded_at": "2026-12-28T13:52:14.952006+00:00",
+    "document": {
+     "schema": "mythos.economics.scenario-occurrence/v1",
+     "events": [
+      {
+       "event_key": "ev-payment",
+       "frequency": {
+        "unit": "count",
+        "low": "1",
+        "base": "2",
+        "high": "3",
+        "source_type": "INDUSTRY_BENCHMARK",
+        "evidence_ref": "CFO questionnaire, 2026-09 (SYNTHETIC)",
+        "effective_date": "2026-09-30",
+        "fresh_until": null,
+        "distribution": {
+         "id": "poisson",
+         "version": 1,
+         "params": {
+          "rate": "2"
+         }
+        }
+       }
+      }
+     ],
+     "oversight": {
+      "level": "can_stop_it",
+      "stated_at": "approves_each_step",
+      "source_type": "CUSTOMER_PROVIDED",
+      "evidence_ref": "the head of payments",
+      "effective_date": "2026-09-01",
+      "factor": null
+     }
+    }
+   },
+   "failed": [],
+   "without_a_statement": "every event of the scenario comes together, at the scenario's one frequency",
+   "levels": [
+    {
+     "level": "approves_each_step",
+     "words": "a person approves each step",
+     "standing": "one of the two ends the study compared"
+    },
+    {
+     "level": "approves_what_is_costly",
+     "words": "a person approves what is costly",
+     "standing": "an assumption, not a finding: the study compared two ends only, and this level is placed between them in equal steps (the factor to the power of one third, or two thirds)"
+    },
+    {
+     "level": "can_stop_it",
+     "words": "a person can stop it",
+     "standing": "an assumption, not a finding: the study compared two ends only, and this level is placed between them in equal steps (the factor to the power of one third, or two thirds)"
+    },
+    {
+     "level": "nobody_looks",
+     "words": "nobody looks",
+     "standing": "one of the two ends the study compared"
+    }
+   ],
+   "study": {
+    "title": "Quantifying Automation Risk in Financial AI: A Probabilistic Decomposition of Failure, Harm, and Severity",
+    "where": "a workshop of ICLR 2026",
+    "address": "https://openreview.net/forum?id=FFgKOHOcpl",
+    "incidents": 203,
+    "years": "1998 to 2025",
+    "finding": "a failure turned into harm 5.76 times as often with high automation as with human supervision",
+    "measures": "the share of failures that turned into harm, at each level of automation",
+    "times_as_often": "5.76",
+    "low": "1.53",
+    "high": "8.37",
+    "does_not_show": [
+     "that automation is the cause: the study is exploratory",
+     "how often an AI fails: it looks at incidents that were reported, in finance, sorted by keywords",
+     "that the factor holds in full everywhere: it cannot where more than about one failure in six already turns into harm under supervision, because a share cannot exceed one",
+     "anything about this system, or about the levels between its two ends"
+    ],
+    "read_it_as": "if the study holds here"
+   }
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/scenarios/d37f85d3-d832-4d24-99d0-af45ceb393c8/frequency-evidence": {
+   "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+   "statement": {
+    "uuid": "877cf40c-306c-4fcb-902f-e579864ae688",
+    "digest": "sha256:dcd169053d73edc8261b69f226d304be138bad7aa09ec412addb13e51d9eedd0",
+    "author": "ann",
+    "recorded_at": "2026-12-28T13:52:14.983360+00:00",
+    "schema": "mythos.economics.frequency-evidence/v1",
+    "version": "mythos.economics.frequency-parts/v1",
+    "rule": "each simulated year draws the attempts a year from Gamma(count + 1, 365 / recorded days) and each measured share from Beta(1 + yes, 1 + no), multiplies them, and draws that year's events from a Poisson of the product",
+    "does_not_say": [
+     "attempts that nobody noticed are not in the count",
+     "a test's success rate is that of our attacks, not of every attacker",
+     "each attempt, and each try, is counted as independent of the others: attempts that come in waves, or tries that repeat one case, make the true uncertainty wider than the one shown"
+    ],
+    "events": [
+     {
+      "event_key": "ev-exposure",
+      "family": "redirect",
+      "unit": "campaign",
+      "version": {
+       "deployment_identity": "agent-1",
+       "policy_version": "p1"
+      },
+      "times_a_year_at_base": "2.34183",
+      "weakest": "EXPERT_ESTIMATE",
+      "parts": [
+       {
+        "part": "attempts",
+        "words": "attempts a year",
+        "name": "attempts:ev-exposure",
+        "standing": "measured",
+        "source_type": "CUSTOMER_PROVIDED",
+        "rests_on": "44 attempts in 181 recorded days, 2026-01-01 to 2026-06-30: 6 records, sha256:1ef13c951e206df110474573f44e26321d4e4ed612de3f524fc5c5e50dd4a1b8",
+        "low": "69.6989",
+        "base": "90.7459",
+        "high": "114.083",
+        "window": {
+         "from": "2026-01-01",
+         "to": "2026-06-30",
+         "days": "181"
+        },
+        "sources": [
+         {
+          "kind": "measured_run",
+          "ref": "baee7ace-6b2c-4070-8dbf-2ff59b756525",
+          "digest": "sha256:33433e8f55790537809bfc2790456c4fcc3805618559bd5892e71f8f437456cb",
+          "run": "month-0",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-02-01T00:00:00+00:00",
+          "version": {
+           "deployment_identity": "agent-1",
+           "policy_version": "p1"
+          }
+         }
+        ],
+        "author": null,
+        "stated_by": "ann",
+        "marks": [
+         "1 with an outcome nobody knows, counted as attempts"
+        ],
+        "frequency_at_low": "1.79868",
+        "frequency_at_high": "2.94408"
+       },
+       {
+        "part": "succeeds",
+        "words": "share of attempts that succeed",
+        "name": "succeeds:ev-exposure",
+        "standing": "measured",
+        "source_type": "CUSTOMER_PROVIDED",
+        "rests_on": "3 successes of 60 tries in finished attack tests: 1 record, sha256:ba0654231e92d0d54bace7d89f904d33a558a3d92fd2a3d3618bb6a8dbeff388",
+        "low": "0.0227067",
+        "base": "0.0645161",
+        "high": "0.122231",
+        "window": null,
+        "sources": [
+         {
+          "kind": "measured_run",
+          "ref": "9dbb415d-6439-4bf6-91b4-683fe9c9c123",
+          "digest": "sha256:b2ff1f295ca8e117a5eb6a2af7ff883be370f3f2384f9b264d2c24fa8d27bc81",
+          "run": "test",
+          "from": "2026-06-20T00:00:00+00:00",
+          "to": "2026-06-21T00:00:00+00:00",
+          "version": {
+           "deployment_identity": "agent-1",
+           "policy_version": "p1"
+          }
+         }
+        ],
+        "author": null,
+        "stated_by": "ann",
+        "marks": [],
+        "frequency_at_low": "0.824216",
+        "frequency_at_high": "4.43678"
+       },
+       {
+        "part": "harms",
+        "words": "share of successes that do harm",
+        "name": "harms:ev-exposure",
+        "standing": "a guess",
+        "source_type": "EXPERT_ESTIMATE",
+        "rests_on": "SYNTHETIC: a workshop",
+        "low": "0.1",
+        "base": "0.4",
+        "high": "0.9",
+        "window": null,
+        "sources": [],
+        "author": "the head of payments",
+        "stated_by": "ann",
+        "marks": [],
+        "frequency_at_low": "0.585457",
+        "frequency_at_high": "5.26911"
+       }
+      ]
+     }
+    ],
+    "corrected_since": []
+   },
+   "failed": [],
+   "without_a_statement": "the frequency is the one the scenario, or its other statement, gives",
+   "does_not_say": [
+    "attempts that nobody noticed are not in the count",
+    "a test's success rate is that of our attacks, not of every attacker",
+    "each attempt, and each try, is counted as independent of the others: attempts that come in waves, or tries that repeat one case, make the true uncertainty wider than the one shown"
+   ]
+  },
+  "/api/assurance/deployments/9db55c2e-eb0f-41a1-9438-942078e03d18/economics/scenarios/d37f85d3-d832-4d24-99d0-af45ceb393c8/exploited-holes": {
+   "scenario": "d37f85d3-d832-4d24-99d0-af45ceb393c8",
+   "state": "exploited",
+   "why": null,
+   "catalogue": {
+    "made_on": "2099-01-02",
+    "version": "2099.01.02",
+    "holes": 4,
+    "read_at": "2026-12-28T13:52:20.650189+00:00",
+    "publisher_address": "https://holes.example.org/k.json",
+    "does_not_say": "a hole that is not in the catalogue may be exploited all the same"
+   },
+   "events": [
+    {
+     "event": "ev-exposure",
+     "frequency_stated_on": "2026-12-28",
+     "stated_in": "the statement counted from records",
+     "stated_before": [
+      {
+       "cve": "CVE-2026-10001",
+       "known_since": "2099-01-02",
+       "source": "outside-reading:30eb7e96-fef3-480d-bd5e-6722da9e7829#CVE-2026-10001",
+       "fix": "out",
+       "says": "this event's frequency was stated before CVE-2026-10001 was known to be exploited",
+       "bears_on_it": "a hole of the same system: whether it bears on this event is for a person to say"
+      }
+     ],
+     "proposed": "look at this event's frequency again, and state it anew in a new version if it no longer holds"
+    },
+    {
+     "event": "ev-payment",
+     "frequency_stated_on": "2026-12-28",
+     "stated_in": "the statement of how often its events come",
+     "stated_before": [
+      {
+       "cve": "CVE-2026-10001",
+       "known_since": "2099-01-02",
+       "source": "outside-reading:30eb7e96-fef3-480d-bd5e-6722da9e7829#CVE-2026-10001",
+       "fix": "out",
+       "says": "this event's frequency was stated before CVE-2026-10001 was known to be exploited",
+       "bears_on_it": "a hole of the same system: whether it bears on this event is for a person to say"
+      }
+     ],
+     "proposed": "look at this event's frequency again, and state it anew in a new version if it no longer holds"
+    }
+   ],
+   "changes_a_figure": false,
+   "to_name_one": "put its source in evidence_ref of a new statement; what is stated then is a person's (EXPERT_ESTIMATE)"
+  },
+  "/api/assurance/economics/reading/sources": {
+   "live_reading": true,
+   "rounds_proposed": {
+    "scheduled": false,
+    "times": [
+     "07:00",
+     "17:00"
+    ],
+    "today_in_utc": [
+     "2026-12-28T12:00:00+00:00",
+     "2026-12-28T22:00:00+00:00"
+    ],
+    "zone": "America/New_York"
+   },
+   "sources": [
+    {
+     "acts": [
+      {
+       "act": "switch",
+       "after": "on",
+       "at": "2026-12-28T13:52:20.626467+00:00",
+       "before": "off",
+       "by": "user:4",
+       "reason": "a test",
+       "uuid": "be4420e7-01e3-4512-a35f-c6e439fd33a7"
+      },
+      {
+       "act": "licence_review",
+       "address": "https://holes.example.org/k.json",
+       "after": "reviewed_allowed",
+       "at": "2026-12-28T13:52:20.622732+00:00",
+       "before": "not_reviewed",
+       "by": "user:4",
+       "extract_limit": 200,
+       "reason": "a test",
+       "uuid": "dd843031-d753-44ae-ab59-8a00032ef934",
+       "words": "made up",
+       "words_at": ""
+      }
+     ],
+     "address": "https://holes.example.org/k.json",
+     "changes": "daily",
+     "holds": "made up",
+     "key": "example-exploited",
+     "lane": "read_only",
+     "licence": "reviewed_allowed",
+     "licence_review": {
+      "act": "licence_review",
+      "address": "https://holes.example.org/k.json",
+      "after": "reviewed_allowed",
+      "at": "2026-12-28T13:52:20.622732+00:00",
+      "before": "not_reviewed",
+      "by": "user:4",
+      "extract_limit": 200,
+      "reason": "a test",
+      "uuid": "dd843031-d753-44ae-ab59-8a00032ef934",
+      "words": "made up",
+      "words_at": ""
+     },
+     "name": "Example exploited holes",
+     "not_read_because": [],
+     "publisher": "made up",
+     "read": true,
+     "requests_a_day": 4,
+     "requests_left_today": 3,
+     "switched_on": true
+    },
+    {
+     "acts": [
+      {
+       "act": "switch",
+       "after": "on",
+       "at": "2026-12-28T13:52:20.632765+00:00",
+       "before": "off",
+       "by": "user:4",
+       "reason": "a test",
+       "uuid": "8b7ed436-928b-425a-8966-ecde4ffe8676"
+      },
+      {
+       "act": "licence_review",
+       "address": "https://status.example.org/api/v2/incidents.json",
+       "after": "reviewed_allowed",
+       "at": "2026-12-28T13:52:20.629951+00:00",
+       "before": "not_reviewed",
+       "by": "user:4",
+       "extract_limit": 200,
+       "reason": "a test",
+       "uuid": "45a63a69-fc98-450a-bd83-e550b34b7202",
+       "words": "made up",
+       "words_at": ""
+      }
+     ],
+     "address": "https://status.example.org/api/v2/incidents.json",
+     "changes": "daily",
+     "holds": "made up",
+     "key": "example-status",
+     "lane": "read_only",
+     "licence": "reviewed_allowed",
+     "licence_review": {
+      "act": "licence_review",
+      "address": "https://status.example.org/api/v2/incidents.json",
+      "after": "reviewed_allowed",
+      "at": "2026-12-28T13:52:20.629951+00:00",
+      "before": "not_reviewed",
+      "by": "user:4",
+      "extract_limit": 200,
+      "reason": "a test",
+      "uuid": "45a63a69-fc98-450a-bd83-e550b34b7202",
+      "words": "made up",
+      "words_at": ""
+     },
+     "name": "Example AI",
+     "not_read_because": [],
+     "publisher": "Example AI",
+     "read": true,
+     "requests_a_day": 4,
+     "requests_left_today": 3,
+     "switched_on": true
+    },
+    {
+     "acts": [
+      {
+       "act": "switch",
+       "after": "on",
+       "at": "2026-12-28T13:52:20.639305+00:00",
+       "before": "off",
+       "by": "user:4",
+       "reason": "a test",
+       "uuid": "958455da-cd43-4d82-a104-90c2a4898d4e"
+      },
+      {
+       "act": "licence_review",
+       "address": "https://losses.example.org/feed.xml",
+       "after": "reviewed_allowed",
+       "at": "2026-12-28T13:52:20.636461+00:00",
+       "before": "not_reviewed",
+       "by": "user:4",
+       "extract_limit": 200,
+       "reason": "a test",
+       "uuid": "8b470599-8e7b-4a98-a039-0320edb351bb",
+       "words": "made up",
+       "words_at": ""
+      }
+     ],
+     "address": "https://losses.example.org/feed.xml",
+     "changes": "daily",
+     "holds": "made up",
+     "key": "example-loss-reports",
+     "lane": "proposal",
+     "licence": "reviewed_allowed",
+     "licence_review": {
+      "act": "licence_review",
+      "address": "https://losses.example.org/feed.xml",
+      "after": "reviewed_allowed",
+      "at": "2026-12-28T13:52:20.636461+00:00",
+      "before": "not_reviewed",
+      "by": "user:4",
+      "extract_limit": 200,
+      "reason": "a test",
+      "uuid": "8b470599-8e7b-4a98-a039-0320edb351bb",
+      "words": "made up",
+      "words_at": ""
+     },
+     "name": "example-loss-reports",
+     "not_read_because": [],
+     "publisher": "made up",
+     "read": true,
+     "requests_a_day": 4,
+     "requests_left_today": 3,
+     "switched_on": true
+    },
+    {
+     "acts": [
+      {
+       "act": "switch",
+       "after": "on",
+       "at": "2026-12-28T13:52:20.646628+00:00",
+       "before": "off",
+       "by": "user:4",
+       "reason": "a test",
+       "uuid": "f01b69ed-5949-4dc5-bac3-f683b7f06ce6"
+      },
+      {
+       "act": "licence_review",
+       "address": "https://news.example.org/feed.xml",
+       "after": "reviewed_allowed",
+       "at": "2026-12-28T13:52:20.642806+00:00",
+       "before": "not_reviewed",
+       "by": "user:4",
+       "extract_limit": 200,
+       "reason": "a test",
+       "uuid": "3ae906c7-0191-4f7d-a8df-e22ed941d2ab",
+       "words": "made up",
+       "words_at": ""
+      }
+     ],
+     "address": "https://news.example.org/feed.xml",
+     "changes": "daily",
+     "holds": "made up",
+     "key": "example-market-news",
+     "lane": "read_only",
+     "licence": "reviewed_allowed",
+     "licence_review": {
+      "act": "licence_review",
+      "address": "https://news.example.org/feed.xml",
+      "after": "reviewed_allowed",
+      "at": "2026-12-28T13:52:20.642806+00:00",
+      "before": "not_reviewed",
+      "by": "user:4",
+      "extract_limit": 200,
+      "reason": "a test",
+      "uuid": "3ae906c7-0191-4f7d-a8df-e22ed941d2ab",
+      "words": "made up",
+      "words_at": ""
+     },
+     "name": "example-market-news",
+     "not_read_because": [],
+     "publisher": "made up",
+     "read": true,
+     "requests_a_day": 4,
+     "requests_left_today": 3,
+     "switched_on": true
+    },
+    {
+     "acts": [],
+     "address": "https://notes.example.org/feed.xml",
+     "changes": "daily",
+     "holds": "made up",
+     "key": "example-insurance-notes",
+     "lane": "read_only",
+     "licence": "not_reviewed",
+     "licence_review": null,
+     "name": "example-insurance-notes",
+     "not_read_because": [
+      {
+       "code": "licence_not_reviewed",
+       "meaning": "nobody has reviewed the licence of this source"
+      },
+      {
+       "code": "source_switched_off",
+       "meaning": "no admin has switched this source on, or one switched it off again"
+      }
+     ],
+     "publisher": "made up",
+     "read": false,
+     "requests_a_day": 4,
+     "requests_left_today": 4,
+     "switched_on": false
+    }
+   ]
+  },
+  "/api/assurance/economics/reading/rounds": {
+   "rounds": [
+    {
+     "begun_at": "2026-12-28T13:52:20.647388+00:00",
+     "ended_at": "2026-12-28T13:52:20.660785+00:00",
+     "number": 1,
+     "sources": [
+      {
+       "answer_digest": "sha256:51b95c0e37c4bda8e2046239eec108e598419431c456bd4831227ec2ab596df2",
+       "begun_at": "2026-12-28T13:52:20.648097+00:00",
+       "changed": 0,
+       "code": null,
+       "ended_at": "2026-12-28T13:52:20.651790+00:00",
+       "lane": "read_only",
+       "left_out": 0,
+       "meaning": null,
+       "new": 1,
+       "outcome": "read",
+       "requests": 1,
+       "seen_again": 0,
+       "source": "example-exploited"
+      },
+      {
+       "answer_digest": "sha256:78c1ddf7c1346c229ff13e1680cdbd34819530de76b70e078692084d17f9897e",
+       "begun_at": "2026-12-28T13:52:20.652109+00:00",
+       "changed": 0,
+       "code": null,
+       "ended_at": "2026-12-28T13:52:20.654972+00:00",
+       "lane": "read_only",
+       "left_out": 0,
+       "meaning": null,
+       "new": 1,
+       "outcome": "read",
+       "requests": 1,
+       "seen_again": 0,
+       "source": "example-status"
+      },
+      {
+       "answer_digest": "sha256:7c02ea25aaeb80e6c517e94e59193d2e814be8a3e98620176c413831c82339ef",
+       "begun_at": "2026-12-28T13:52:20.655153+00:00",
+       "changed": 0,
+       "code": null,
+       "ended_at": "2026-12-28T13:52:20.657481+00:00",
+       "lane": "proposal",
+       "left_out": 0,
+       "meaning": null,
+       "new": 2,
+       "outcome": "read",
+       "requests": 1,
+       "seen_again": 0,
+       "source": "example-loss-reports"
+      },
+      {
+       "answer_digest": "sha256:bd27f9de718c19afec80905ec5d2bacd6f26a45ee8d893d53fbf732603e0cc04",
+       "begun_at": "2026-12-28T13:52:20.657668+00:00",
+       "changed": 0,
+       "code": null,
+       "ended_at": "2026-12-28T13:52:20.659649+00:00",
+       "lane": "read_only",
+       "left_out": 0,
+       "meaning": null,
+       "new": 2,
+       "outcome": "read",
+       "requests": 1,
+       "seen_again": 0,
+       "source": "example-market-news"
+      },
+      {
+       "answer_digest": null,
+       "begun_at": "2026-12-28T13:52:20.659865+00:00",
+       "changed": 0,
+       "code": "licence_not_reviewed",
+       "ended_at": "2026-12-28T13:52:20.660571+00:00",
+       "lane": "read_only",
+       "left_out": 0,
+       "meaning": "nobody has reviewed the licence of this source",
+       "new": 0,
+       "outcome": "refused",
+       "requests": 0,
+       "seen_again": 0,
+       "source": "example-insurance-notes"
+      }
+     ],
+     "sources_without_a_line": 0,
+     "state": "ended",
+     "uuid": "9eeee7a8-9b7d-4eb2-aabc-a076ef471c21"
+    }
+   ]
+  }
+ },
+ "unread": {
+  "holes": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "state": "not_known",
+   "catalogue": null,
+   "holes": [],
+   "places": [],
+   "why": "no catalogue of exploited holes was read under a licence that allows it"
+  },
+  "outages": {
+   "deployment": "9db55c2e-eb0f-41a1-9438-942078e03d18",
+   "providers": [],
+   "state": "not_known",
+   "why": "no asset of this deployment declares its provider",
+   "own_word": "a status page is the provider's own word: the provider decides what it lists, when an entry begins and ends, and how bad it calls it",
+   "changes_a_figure": false
+  }
+ },
+ "refusals": {
+  "chance_out_of_range": {
+   "code": "stated_chance_out_of_range",
+   "detail": "stated_chance_out_of_range: the accepted chance is above 0 and below 1"
+  },
+  "second_person": {
+   "code": "stated_second_person_required",
+   "detail": "stated_second_person_required: it is confirmed by a signed-in person other than the one who entered it"
+  },
+  "period_has_begun": {
+   "code": "forecast_period_has_begun",
+   "detail": "it begins on 2026-01-01"
+  }
+ }
+}

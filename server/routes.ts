@@ -43,6 +43,7 @@ import { gatewayHandler, gatewayWatchHandler } from "./gateway";
 import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
 import type { StopList } from "@shared/stop-list";
 import { registerEconomicsRoutes } from "./economics";
+import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
@@ -8372,6 +8373,28 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/fix-promises/:promise/looks", requireAdmin, writeLookHandler);
   app.post("/api/assurance/deployments/:uuid/failure-cards", requireAdmin, writeCardHandler);
   app.post("/api/assurance/deployments/:uuid/people-counts", requireAdmin, writeCountHandler);
+  // What people state about losses, and what stands beside a loss figure (server/economics-stated.ts):
+  // read and written as the person, and Athena-Backend says who may write and refuses in its own words.
+  app.get("/api/assurance/deployments/:uuid/economics/tolerance", stated.toleranceHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/losses", stated.lossesHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/forecasts", stated.forecastsHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/exploited-holes", stated.exploitedHolesHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/provider-outages", stated.providerOutagesHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/occurrence", stated.occurrenceHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/frequency-evidence", stated.frequencyEvidenceHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/scenarios/:scenario/exploited-holes", stated.scenarioHolesHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/tolerance", stated.writeLineHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/tolerance/:line/confirm", stated.confirmLineHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/losses", stated.writeLossHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/losses/:entry/confirm", stated.confirmLossHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/forecasts", stated.writeForecastHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/forecasts/:forecast/complete", stated.completePeriodHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/forecasts/complete/:statement/confirm", stated.confirmPeriodHandler);
+  // The reading desk is the installation's: its two acts take an administrator, here and there.
+  app.get("/api/assurance/economics/reading/sources", stated.readingSourcesHandler);
+  app.get("/api/assurance/economics/reading/rounds", stated.readingRoundsHandler);
+  app.post("/api/assurance/economics/reading/sources/:key/licence-reviews", requireAdmin, stated.reviewLicenceHandler);
+  app.post("/api/assurance/economics/reading/sources/:key/switch", requireAdmin, stated.switchSourceHandler);
   // The gateway's blocking: how it stands, and off, which is a stop (server/gateway.ts).
   app.get("/api/assurance/gateway", gatewayHandler);
   app.post("/api/assurance/gateway/watch", requireAdmin, gatewayWatchHandler);

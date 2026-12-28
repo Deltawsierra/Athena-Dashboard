@@ -15,18 +15,18 @@ const RECORD_WRITE = ["assurance-record-write"] as const;
 export interface RecordWrite<T> {
   /** What is written, as "Whether Athena-Backend recorded ... is not known" says it. */
   what: string;
-  /** What to say once it is recorded. */
-  recorded: string;
+  /** What to say once it is recorded, with the number it was given where this console's server names one. */
+  recorded: string | ((number: string | null) => string);
   /** The reads it feeds: every one whose address begins so. */
-  feeds: string;
+  feeds: string | readonly string[];
   /** Each code this write can be refused with, in words that say what to do. */
   refused: Record<string, string>;
   onRecorded: () => void;
   send: (body: T) => [url: string, body: unknown];
 }
 
-function readAgain(client: QueryClient, feeds: string): void {
-  const fed = (query: { queryKey: readonly unknown[] }) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith(feeds);
+function readAgain(client: QueryClient, feeds: string | readonly string[]): void {
+  const fed = ({ queryKey: [at] }: { queryKey: readonly unknown[] }) => typeof at === "string" && [feeds].flat().some((one) => at.startsWith(one));
   void client.cancelQueries({ predicate: fed });
   void client.invalidateQueries({ predicate: fed });
 }
@@ -42,9 +42,11 @@ export function useRecordWrite<T>({ what, recorded, feeds, refused, onRecorded, 
       const response = await apiRequest("POST", url, sent);
       // Only this console's 201 says it was recorded; any other answer leaves it unknown.
       if (response.status !== 201) throw new ApiError(`answered ${response.status}`, response.status, null);
+      const answer = (await response.json().catch(() => null)) as { number?: unknown } | null;
+      return typeof answer?.number === "string" ? answer.number : null;
     },
     onMutate: () => setSaid(null),
-    onSuccess: () => { readAgain(client, feeds); onRecorded(); setSaid({ tone: "recorded", code: null, text: recorded }); },
+    onSuccess: (number) => { readAgain(client, feeds); onRecorded(); setSaid({ tone: "recorded", code: null, text: typeof recorded === "string" ? recorded : recorded(number) }); },
     onError: (error: unknown) => {
       const now = saidOfWrite(error, what, refused);
       if (now.tone === "unknown") readAgain(client, feeds);

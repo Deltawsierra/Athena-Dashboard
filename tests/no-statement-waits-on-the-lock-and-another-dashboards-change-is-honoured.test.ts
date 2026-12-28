@@ -256,8 +256,12 @@ describe("a burst of writes started in one turn of the loop, under a held lock",
       const pressed = Date.now();
       const kill = agent.patch("/api/ai-control").send({ killSwitchEnabled: true }).then((r) => r);
       expect(await arrived("POST /api/scans/ks-run-99/abort", 5_000)).toBeDefined();
-      // The flag is stored by now; a backup takes the write lock while the engine answers the stops.
-      expect((await storage.getAIControlSettings())!.killSwitchEnabled).toBe(true);
+      // The press is held in memory and the stops wait for no write, so the last one can reach the
+      // engine before the flag is on the disk: wait for that, well inside the engine's 1.5 s.
+      const stored = async () => (await storage.getAIControlSettings())!.killSwitchEnabled;
+      while (!(await stored()) && Date.now() - pressed < 1_000) await sleep(5);
+      expect(await stored()).toBe(true);
+      // A backup takes the write lock while the engine answers the stops.
       release = holdTheWriteLock(dbPath);
       phase = "kill switch: lock held, stops awaiting the engine";
       lag = loopLag("kill100");

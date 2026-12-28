@@ -175,7 +175,7 @@ export function ScenarioList({ deployment, chosen }: { deployment: string; chose
 }
 
 /** The deployment to read, from the assurance deployments list. */
-function DeploymentChoice({ deployment }: { deployment: string }) {
+export function DeploymentChoice({ deployment }: { deployment: string }) {
   const [, setLocation] = useLocation();
   const deployments = useQuery<DeploymentOption[]>({ queryKey: ["/api/assurance/deployments"] });
   const someUnread = useSomeUnread(["/api/assurance/deployments"]);
