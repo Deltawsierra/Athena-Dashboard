@@ -103,13 +103,13 @@ export default function QuestionField({ question, value, locked, changed, onAnsw
       <div className="flex items-start justify-between gap-3">
         <p id={id} className="pt-1.5 text-[15px] font-medium leading-snug text-foreground">
           {question.text}
-          {changed && <span className="ml-2 whitespace-nowrap rounded bg-gold/15 px-1.5 py-0.5 text-xs font-normal text-gold">changed</span>}
+          {changed && <span className="ml-2 whitespace-nowrap rounded bg-gold/10 px-1.5 py-0.5 text-xs font-normal text-gold">changed</span>}
         </p>
         <button type="button" disabled={!answered} aria-pressed={locked} onClick={() => onLock(!locked)}
           aria-label={`Lock the answer to: ${question.text}`}
           title={!answered ? "Only an answer can be locked" : locked ? "Locked: the scramble leaves it as it is" : "Not locked: the scramble may change it"}
           className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
-            locked ? "border-gold/60 bg-gold/15 font-medium text-gold" : "border-border text-muted-foreground hover:text-foreground")}
+            locked ? "border-gold/60 bg-gold/10 font-medium text-gold" : "border-border text-muted-foreground hover:text-foreground")}
         >
           {locked ? <Lock className="h-3.5 w-3.5" aria-hidden="true" /> : <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />}
           <span className="hidden sm:inline">{locked ? "Locked" : "Lock"}</span>

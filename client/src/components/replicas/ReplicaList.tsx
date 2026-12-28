@@ -52,7 +52,7 @@ export default function ReplicaList({ mayBuild }: { mayBuild: boolean }) {
               {rows.map((row) => (
                 <tr key={row.id} data-testid={`replica-${row.id}`} className="hover:bg-surface-1/40">
                   <td className={TD}>
-                    <Link href={`/replicas/${row.id}`} className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
+                    <Link href={`/replicas/${encodeURIComponent(row.id)}`} className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
                       {row.sample ?? "sample not known"}
                     </Link>
                     <span className="mt-0.5 block font-mono text-xs text-muted-foreground" title={row.id}>{row.id.slice(0, 8)}</span>

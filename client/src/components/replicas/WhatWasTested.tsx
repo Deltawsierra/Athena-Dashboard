@@ -41,7 +41,7 @@ function Coverage({ name, title, counts, questions }: { name: string; title: str
   );
 }
 
-const linkOf = (values: Value[]) => `/replicas/new?with=${values.map((one) => `${one.question}:${one.value}`).join(",")}`;
+const linkOf = (values: Value[]) => `/replicas/new?with=${values.map((one) => `${encodeURIComponent(one.question)}:${encodeURIComponent(String(one.value))}`).join(",")}`;
 
 export default function WhatWasTested({ mayBuild }: { mayBuild: boolean }) {
   const map = useQuery<TestedMap>({ queryKey: ["/api/replicas/map"] });

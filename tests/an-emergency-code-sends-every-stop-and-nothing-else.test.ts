@@ -124,11 +124,17 @@ describe("an emergency code", () => {
     }
     expect(engineCalls.filter((one) => /run-7.*abort|abort.*run-7/.test(one)).length).toBeGreaterThan(0);
 
+    // A replica's stops too. No service is set here, and that is the answer: they were not refused.
+    for (const url of ["/api/replicas/stop-all", "/api/replicas/0a9857a952b39c69ebf239c8ebf05143/stop"]) {
+      const got = await agent.post(url).send({});
+      expect([got.status, got.body.code], url).toEqual([503, "not_configured"]);
+    }
+
     // Everything else, walked from the server's own table: refused, and nothing sent on.
     const before = plane.seen.length;
     const others = routes().filter((one) => /^(GET|POST|PATCH|PUT|DELETE) \/api\//.test(one)
       && !one.includes("/api/auth/") && !/\/(abort|signatures)$/.test(one) && !/^DELETE \/api\/api-keys/.test(one)
-      && !/^GET \/api\/(stop-list|assurance\/owed-pauses|failsafe\/(status|state|commands|commands\/:uuid))$/.test(one) && one !== "POST /api/assurance/gateway/watch");
+      && !/^GET \/api\/(stop-list|assurance\/owed-pauses|failsafe\/(status|state|commands|commands\/:uuid))$/.test(one) && one !== "POST /api/assurance/gateway/watch" && !/^POST \/api\/replicas\/(stop-all|:\w+\/stop)$/.test(one));
     expect(others.length).toBeGreaterThan(80);
     for (const route of others) {
       const [method, path] = route.split(" ");

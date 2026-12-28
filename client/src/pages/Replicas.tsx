@@ -40,7 +40,7 @@ export default function Replicas({ params }: { params: { screen?: string } }) {
       <PageHeader
         title="Replicas"
         icon={<Copy className="h-8 w-8" aria-hidden="true" />}
-        description="Sealed, running copies of sample programs, built to try security products on. A copy can hold one teaching weakness, and its answer key is kept apart."
+        description="Sealed, running copies of sample programs, built to try security products on. A copy can carry one teaching weakness, and its answer key is kept apart."
         actions={none ? undefined : <StopAllReplicas />}
       />
       {none ? <p className="text-sm text-foreground" data-testid="replicas-not-configured">{REPLICAS_NOT_CONFIGURED}</p> : (

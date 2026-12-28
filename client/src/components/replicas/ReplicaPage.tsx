@@ -110,7 +110,7 @@ function Accounts({ accounts }: { accounts: Replica["accounts"] }) {
   return (
     <Panel title="Accounts to sign in with" about="Accounts that the copy holds. The service starts no copy for a visitor, so there is no address to open here." testId="accounts">
       <table className="w-full"><caption className="sr-only">Accounts of the copy</caption>
-        <thead className="border-b border-border"><tr><th scope="col" className={`${TH} pl-0`}>Name</th><th scope="col" className={TH}>Pass phrase</th></tr></thead>
+        <thead className="border-b border-border"><tr><th scope="col" className={`${TH} pl-0`}>Name</th><th scope="col" className={TH}>Sign-in words</th></tr></thead>
         <tbody className="divide-y divide-border/60">
           {accounts.map((one) => <tr key={one.login}><td className={`${TD} pl-0`}><code className="font-mono text-sm">{one.login}</code></td><td className={TD}><code className="font-mono text-sm">{one.phrase}</code></td></tr>)}
         </tbody>
