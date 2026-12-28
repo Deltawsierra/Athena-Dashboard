@@ -1778,6 +1778,40 @@ no test and takes no access back. Each version opens as plain text, to print
 looked at", with why. Looked at is not a result. Beside each claim and each measured run stands
 where its evidence comes from, in Athena-Backend's one word, with what the word means.
 
+### Back to service
+
+`/authority/back?deployment=<uuid>&finding=<uuid>`, reached from an incident under Recovery records,
+draws its way back to service as Athena-Backend keeps it (`.../deployments/<uuid>/recoveries`). One
+sentence comes first: whether service may be called back, and if not, what is missing. Under it stand
+the eight gates, each open, not open or not known, with who said so and what it rests on. A gate that a
+second person accepted, for a reason and until an end, keeps its own reading. Whether service is back
+and whether remote control can be trusted are two questions with two owners. A step done out of turn
+stays shown as that. An answer that does not hold together reads not known.
+
+Under it, and under the plans of repairs, stand the retests that are owed (`.../result-parts`): which
+part changed, who does the test again, and by which day. On a finding's plan, the runs handed in after
+its repair can be read side by side. This console sends no attack.
+
+A word on a part, an acceptance, a step done and who does a retest are each sent once, as the person.
+Athena-Backend decides who may. A recovery is closed, and a part's version recorded, at Athena-Backend.
+
+### What the engine keeps
+
+`/kept` shows, for each of five kinds of record, the rule, who chose it, its end and how much was not
+written (`GET /api/kept` on the engine). An administrator changes a rule or an end under their own name;
+the form says that a shorter end reaches older records seven days later. `/kept/confirmations` lists
+first the confirmations that lead back to whoever asked, `/kept/routes` the AI routes that were asked
+for, `/kept/people` the notices that something exposes a person, by kind and place and never what was
+found, and `/kept/assistants` what assistants on computers may open. Confirmations, people and
+assistants are for administrators and operators. The engine sees this console's key and no person, so
+this console decides that, and each write carries the signed-in account's name.
+
+None of these is on a stop's path, and none polls. Each read has a time of its own, and a list that could
+not be read is said to be that. Tests:
+`tests/service-comes-back-only-through-eight-gates-and-an-owed-retest-names-who-does-it.test.tsx`,
+`tests/a-shorter-end-says-it-reaches-older-records-and-a-confirmation-that-leads-back-stands-first.test.tsx` and
+`tests/the-engine-s-lists-are-asked-with-this-console-s-key-and-hold-no-stop.test.ts`.
+
 ### Stop exercises
 
 `/authority/exercises` lists the records of stop exercises that the engine behind the action gate

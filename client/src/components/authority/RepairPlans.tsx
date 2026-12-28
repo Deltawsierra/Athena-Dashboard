@@ -26,6 +26,7 @@ import { CARD, FIELD, Labelled, NOTE, Say, WARN, counted, recordsAt, useForms, t
 import { Absent, Chip, Digest, Fact, NotInHand, Section, Moment, served, unreadableIn } from "./parts";
 import { HistoryPageFrame, HistoryPages, OnDemand, type PageSlot } from "./history";
 import { ActForm, PlanForm } from "./RepairPlanForm";
+import RetestsOwed from "./RetestsOwed";
 
 const PLANS = "repair_plans", TRIES = "repair_tries";
 const TEXT = "text-[13px] text-foreground [overflow-wrap:anywhere]";
@@ -348,6 +349,36 @@ function PlansPage({ deployment, finding, slot, doing }: { deployment: string; f
   );
 }
 
+/** The most runs set beside each other: more do not fit a page. */
+const BESIDE = 3;
+
+/**
+ * What each run made of the same things, side by side, the oldest first: so an attack that still worked
+ * before the repair stands beside what became of it after. A thing a run does not name reads that, and
+ * one that was named and not sent reads "not tried", never "stopped".
+ */
+export function SideBySide({ runs }: { runs: Doc[] }) {
+  const told = runs.filter((one) => one.said === true).slice(0, BESIDE).reverse();
+  if (told.length < 2) return null;
+  const rowsOf = (run: Doc) => [
+    ...(obj(run.attack) === null ? [] : [{ kind: "the attack", one: obj(run.attack)! }]),
+    ...list(run.variants).map(obj).flatMap((one) => (one === null ? [] : [{ kind: "variant", one }])),
+    ...list(run.tasks).map(obj).flatMap((one) => (one === null ? [] : [{ kind: "ordinary work", one }])),
+  ];
+  const all = told.map((run) => new Map(rowsOf(run).map(({ kind, one }) => [`${kind}: ${text(one.name) ?? "not named"}`, text(one.reads) ?? "not known"])));
+  const names = Array.from(new Set(all.flatMap((one) => Array.from(one.keys()))));
+  return (
+    <div className="overflow-x-auto" data-testid="side-by-side">
+      <table className="w-full min-w-[28rem] text-left text-[12px]">
+        <caption className="pb-1 text-left text-[12px] text-muted-foreground">The same things in each run, the oldest first{runs.length > told.length ? ` (${told.length} of the ${runs.length} runs read here)` : ""}. Whether a run was before or after the repair is not on its record: look at the version it names.</caption>
+        <thead><tr><th scope="col" className="py-1 pr-3 font-medium text-muted-foreground">What was sent</th>{told.map((run, i) => <th key={i} scope="col" className="py-1 pr-3 font-medium text-foreground"><Say value={obj(run.tested)?.name} absent="a version that was not named" /><span className="block font-normal text-muted-foreground"><Moment iso={text(run.recorded_at)} /></span></th>)}</tr></thead>
+        <tbody>{names.map((name) => <tr key={name} className="border-t border-border/40 align-top"><th scope="row" className="py-1 pr-3 font-normal text-foreground [overflow-wrap:anywhere]">{name}</th>{all.map((one, i) => <td key={i} className={cn("py-1 pr-3 font-medium", RAN[one.get(name) ?? ""] ?? "text-foreground")}>{one.get(name) ?? "not in this run"}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+const RAN: Record<string, string> = { "not tried": "text-amber-400", "not clear": "text-amber-400", "still works": "text-sev-high", broken: "text-sev-high" };
+
 /** Every run a runner handed in after a repair of the finding, the newest first. */
 function TriesPage({ deployment, finding, slot }: { deployment: string; finding: string; slot: PageSlot }) {
   const query = useQuery<unknown>({
@@ -359,7 +390,7 @@ function TriesPage({ deployment, finding, slot }: { deployment: string; finding:
     <HistoryPageFrame<RecordPage> source={source.state === "ready" ? { state: "ready", data: page! } : source} deployment={deployment} slot={slot} what="what was tried" list={TRIES} count={(one) => one.count} rows={(one) => one.rows.length}>
       {(one) => one.rows.length === 0 && unreadableIn(one, TRIES) === 0
         ? <p className={NOTE}>{one.count === 0 ? "No runner has handed in a run of this repair: it reads “not tried”." : "Whether anything was tried was not said."}</p>
-        : <ul className="space-y-3">{one.rows.map((tried, i) => <li key={text(tried.evidence) ?? i} className={CARD}><Tried tried={tried} /></li>)}</ul>}
+        : <><SideBySide runs={one.rows} /><ul className="space-y-3">{one.rows.map((tried, i) => <li key={text(tried.evidence) ?? i} className={CARD}><Tried tried={tried} /></li>)}</ul></>}
     </HistoryPageFrame>
   );
 }
@@ -393,6 +424,7 @@ export default function RepairPlansScreen({ deployment, finding = "" }: { deploy
   });
   const doing: Doing = { deployment, writes: true, forms };
   return (
+    <>
     <Section title={finding === "" ? "Plans of repairs" : "The plan of a repair"} icon={ICON} testId="repair-plans-section">
       {forms.became}
       <HistoryPages key={`${deployment} ${finding}`} page={(slot) => <PlansPage deployment={deployment} finding={finding} slot={slot} doing={doing} />} />
@@ -408,5 +440,7 @@ export default function RepairPlansScreen({ deployment, finding = "" }: { deploy
       )}
       <Intro />
     </Section>
+    <RetestsOwed deployment={deployment} />
+    </>
   );
 }

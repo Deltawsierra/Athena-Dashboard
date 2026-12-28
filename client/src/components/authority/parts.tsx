@@ -105,6 +105,12 @@ export function Moment({ iso, absent = "not recorded", exact = false }: { iso: s
   return <time dateTime={iso} className="text-foreground/90">{words.replace(/\u202f/g, " ")} UTC</time>;
 }
 
+/** A day as served ("2027-03-28", or the day of an instant), as an American reader says it: "Mar 28, 2027". What is no day is shown as served. */
+export function dayWords(served: string): string {
+  const at = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T|$)/.test(served) ? new Date(`${served.slice(0, 10)}T00:00:00Z`) : null;
+  return at === null || Number.isNaN(at.getTime()) ? served : at.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
+}
+
 /** A count as served, or "not said" when the backend served none: never a zero nobody measured. */
 export function Count({ value, testId }: { value: number | null; testId?: string }) {
   if (value === null) return <Absent testId={testId}>not said</Absent>;

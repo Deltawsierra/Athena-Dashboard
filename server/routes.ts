@@ -14,7 +14,7 @@ import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
-  requireAuth, requireAdmin, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
+  requireAuth, requireAdmin, requireAdminOrOperator, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp, PROVIDER_SESSION_MS, whyStopsOnly,
   asTheSessionHoldsIt, isStopFromTheRequest,
@@ -51,6 +51,9 @@ import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { reapprovalsHandler, stopExerciseHandler, stopExercisesHandler } from "./action-gate";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
+import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
+import { aiRoutesHandler, assistantReachHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, protectionOwnerHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { registerReplicaRoutes } from "./replicas";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
@@ -3526,6 +3529,11 @@ async function answerRetestStatus(
 export const ENGINE_RELAY_READS = [
   "/api/engine/status",
   "/api/engine/runs",
+  "/api/engine/kept",
+  "/api/engine/value-sources",
+  "/api/engine/ai-routes",
+  "/api/engine/exposed-persons",
+  "/api/engine/assistant-reach",
   "/api/scans/:testId",
   "/api/tests/:testId/decisions",
   "/api/compliance/:clientId",
@@ -6825,6 +6833,20 @@ export function registerRoutes(app: Express): void {
     }
   }));
 
+  // ==== THE ENGINE'S OWN LISTS ====
+  // What is kept and until when, where confirmations lead, AI routes, notices about people, and what
+  // assistants may open (server/engine-lists.ts). The engine sees this console's key and no person, so
+  // the account's role is asked here. On no stop's path; the reads are bounded above (ENGINE_RELAY_READS).
+  const peoplesLists = requireAdminOrOperator(PEOPLE_READ_REFUSED, "role_reads_no_people");
+  app.get("/api/engine/kept", keptHandler);
+  app.get("/api/engine/ai-routes", aiRoutesHandler);
+  app.get("/api/engine/value-sources", peoplesLists, valueSourcesHandler);
+  app.get("/api/engine/exposed-persons", peoplesLists, exposedPersonsHandler);
+  app.get("/api/engine/assistant-reach", peoplesLists, assistantReachHandler);
+  app.post("/api/engine/kept", requireAdmin, chooseKeptHandler);
+  app.post("/api/engine/exposed-persons/owner", requireAdmin, protectionOwnerHandler);
+  app.post("/api/engine/exposed-persons/:notice/taken-up", peoplesLists, takeUpNoticeHandler);
+
   // ==== DOCUMENTS ====
   app.get("/api/documents", asyncHandler(async (req, res) => {
     const clientId = typeof req.query.clientId === "string" ? req.query.clientId : undefined;
@@ -8896,6 +8918,13 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/stage-coverage", stageCoverageHandler);
   app.post("/api/assurance/deployments/:uuid/repair-plans", writePlanHandler);
   app.post("/api/assurance/deployments/:uuid/repair-plans/:plan/acts", writePlanActHandler);
+  // An incident's way back to service, and the retests that are owed (server/recoveries.ts): as above.
+  app.get("/api/assurance/deployments/:uuid/recoveries", recoveriesHandler);
+  app.get("/api/assurance/deployments/:uuid/recoveries/:finding/text", recoveryTextHandler);
+  app.get("/api/assurance/deployments/:uuid/result-parts", resultPartsHandler);
+  app.post("/api/assurance/deployments/:uuid/recoveries", writeWordHandler);
+  app.post("/api/assurance/deployments/:uuid/recoveries/:finding/acts", writeRecoveryActHandler);
+  app.post("/api/assurance/deployments/:uuid/result-parts/owners", writeRetestOwnerHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

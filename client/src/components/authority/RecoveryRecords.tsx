@@ -55,6 +55,7 @@ import { HistoryPages, OnDemand, answeredFor, nextOffset, type PageSlot } from "
 import {
   IncidentScopeSummary, OneScopeAtATime, ScopeStandingChip, StepScopeFacts, scopeGapInWords, scopeStanding,
 } from "./IncidentScope";
+import { backHref } from "@/lib/recovery";
 import DeclareScope, { OneDeclarationAtATime } from "./DeclareScope";
 
 // ---- the words: S1's state names as served, and the release words and gaps in words ----
@@ -480,6 +481,11 @@ export function IncidentCard({ incident, deployment, now, alone = false }: {
         <span className="text-[12px] text-muted-foreground">
           severity {incident.severity ?? <Absent>not served</Absent>}
         </span>
+        {incident.finding && (
+          <Link href={backHref(deployment, incident.finding)} className="text-[12px] font-medium text-primary hover:underline" data-testid="link-back-to-service">
+            Back to service
+          </Link>
+        )}
         <code className="break-all font-mono text-[11px] text-muted-foreground">{incident.finding ?? "no finding id served"}</code>
       </div>
       <IncidentScopeSummary incident={incident} deployment={deployment} />
