@@ -23,6 +23,9 @@
  *                          administrator and agreed to by another, each version by itself.
  *   /authority/lists       Fixed lists: the checklist and the fraud follow-through, in the words
  *                          Athena-Backend has in force, or said to have none.
+ *   /authority/outcomes    Time and wrong alarms: how long until a weakness was found and
+ *                          answered, how many alarms were wrong, and what a change did to a
+ *                          fixed list of cases.
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -52,8 +55,9 @@ import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/Rea
 import CriteriaScreen from "@/components/authority/Criteria";
 import FixedListsScreen from "@/components/authority/FixedLists";
 import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
+import OutcomesScreen, { OutcomesSampleScreen } from "@/components/authority/Outcomes";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
-import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, reachSample, reapprovalsSample } from "@/sample";
+import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, reachSample, reapprovalsSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -70,6 +74,7 @@ export const SCREENS = [
   { key: "runs", label: "Measured runs" },
   { key: "criteria", label: "Acceptance criteria" },
   { key: "lists", label: "Fixed lists" },
+  { key: "outcomes", label: "Time and wrong alarms" },
   { key: "reapprovals", label: "Re-approvals" },
 ] as const;
 
@@ -183,6 +188,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <FixedListsScreen key={deployment} deployment={deployment} />;
     case "criteria":
       return <CriteriaScreen key={deployment} deployment={deployment} />;
+    case "outcomes":
+      return <OutcomesScreen key={deployment} deployment={deployment} />;
     case "reach":
       return <ReachMapScreen key={deployment} deployment={deployment} />;
     case "recovery":
@@ -203,6 +210,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   reach: () => <ReachMapSampleScreen figures={reachSample()} />,
   chains: () => <AuthorityChainsSampleScreen figures={effectsSample()} />,
   runs: () => <MeasuredRunsSampleScreen answer={measuredRunsSample()} />,
+  outcomes: () => <OutcomesSampleScreen answer={outcomesSample()} />,
 };
 
 /** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */

@@ -33,7 +33,7 @@ import * as failsafe from "./failsafe";
 import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
-import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, writeCriteriaHandler } from "./assurance-records";
+import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, writeCriteriaHandler } from "./assurance-records";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -8124,6 +8124,7 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/fixed-lists/:list/answers", listAnswersHandler);
   app.post("/api/assurance/deployments/:uuid/acceptance-criteria", requireAdmin, writeCriteriaHandler);
   app.post("/api/assurance/deployments/:uuid/fixed-lists/:list/agreement", requireAdmin, agreeCriteriaHandler);
+  app.get("/api/assurance/deployments/:uuid/outcome-measures", outcomeMeasuresHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import request from "supertest";
 
 import { makeApp, signIn, signInToBackend } from "./helpers";
@@ -16,16 +18,21 @@ import { recorded } from "./helpers/assurance-records";
 
 const RUNS = recorded("runs");
 const RUNS_AT = `/api/assurance/deployments/${RUNS.deployment}/measured-runs`;
+const MEASURES_AT = `/api/assurance/deployments/${RUNS.deployment}/outcome-measures`;
+const MEASURES = fs.readFileSync(path.join(__dirname, "fixtures", "assurance-records", "outcome-measures.json"), "utf8");
 const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD"] as const;
 const saved = Object.fromEntries(ENV.map((key) => [key, process.env[key]]));
 
 let backend: EconomicsStandIn;
 let admin: ReturnType<typeof request.agent>;
 let app: Awaited<ReturnType<typeof makeApp>>;
-const asked = () => backend.seen.filter((one) => /measured-runs|fixed-lists/.test(one.path));
+const asked = () => backend.seen.filter((one) => /measured-runs|fixed-lists|outcome-measures/.test(one.path));
 
 beforeAll(async () => {
-  backend = await economicsStandIn(RUNS.exchanges);
+  backend = await economicsStandIn([
+    ...RUNS.exchanges,
+    { name: "outcome-measures", method: "GET", path: `${MEASURES_AT}/`, status: 200, content_type: "application/json", body: MEASURES } as (typeof RUNS.exchanges)[number],
+  ]);
   Object.assign(process.env, { ATHENA_FAILSAFE_URL: backend.url, ATHENA_FAILSAFE_USER: "svc-dashboard", ATHENA_FAILSAFE_PASSWORD: "stand-in-only" }); // pragma: allowlist secret
   app = await makeApp();
   admin = await signIn(app);
@@ -81,6 +88,25 @@ describe("what a deployment's runs measured", () => {
 
   it("no run is written from here", async () => {
     for (const method of ["post", "put", "patch", "delete"] as const) expect((await admin[method](RUNS_AT).send({ inputs: {} })).status, method).toBe(404);
+    expect(asked()).toEqual([]);
+  });
+});
+
+describe("a deployment's times and wrong alarms", () => {
+  it("are passed on byte for byte, read as the person, for the window named and no other filter", async () => {
+    const res = await admin.get(`${MEASURES_AT}?from=2026-10-01&to=2026-11-01&tenant=all`);
+    expect([res.status, res.text]).toEqual([200, MEASURES]);
+    expect([res.headers["cache-control"], res.headers["x-content-type-options"]]).toEqual(["no-store", "nosniff"]);
+    expect(asked().map((one) => `${one.path}${one.query}`)).toEqual([`${MEASURES_AT}/?from=2026-10-01&to=2026-11-01`]);
+    expect(asked()[0].bearer).toMatch(/^access-/);
+  });
+
+  it("a window that is not two days is refused here, and nothing is asked or written", async () => {
+    for (const query of ["from=yesterday", "from=2026-1-1", "to=2026-10-01T00:00:00Z", "from=2026-10-01&from=2026-10-02", "to="]) {
+      expect((await admin.get(`${MEASURES_AT}?${query}`)).status, query).toBe(400);
+    }
+    for (const method of ["post", "put", "patch", "delete"] as const) expect((await admin[method](MEASURES_AT).send({})).status, method).toBe(404);
+    expect((await request(app).get(MEASURES_AT)).status).toBe(401);
     expect(asked()).toEqual([]);
   });
 });
