@@ -40,6 +40,8 @@ import { FILE_NAME_MAX, safeFileName } from "@/lib/appFile";
 /* ---- the hostile inputs, for the one thing that names a saved file ------------- */
 
 const HOSTILE: Array<{ name: string; input: string }> = [
+  { file: "client/src/components/StartAnswers.tsx", text: "href={line.href}", why: "the start page's own answers: routes of this app, a deployment's id only as an encoded query value (lib/startAnswers.ts)" },
+  { file: "client/src/pages/MovedOut.tsx", text: "href={address}", why: "the operator's own setting, held to a plain https address on the server and again here (shared/other-consoles.ts plainHttps)" },
   { name: "a script tag", input: `<script>alert(1)</script>.json` },
   { name: "an img with onerror", input: `<img src=x onerror="alert(1)">.json` },
   { name: "an unclosed tag", input: `<b class="x.json` },
