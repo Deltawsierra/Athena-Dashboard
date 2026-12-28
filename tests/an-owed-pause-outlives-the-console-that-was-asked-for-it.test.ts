@@ -189,8 +189,11 @@ describe.each(BACKENDS)("on the $name store", ({ setUp, anew }) => {
 
     backend.takes.add(landing.deployment);
     for (const on of [first, other]) await vi.waitFor(async () => expect((await standing(on, landing.deployment))?.state).toBe("paused"), { timeout: 20_000 });
+    // The record follows the state, in its own time: waited for, and then nothing comes after it.
+    const recorded = ["pause_in_force", "pause_owed"];
+    await vi.waitFor(async () => expect(await logged(landing.deployment)).toEqual(recorded), { timeout: 20_000 });
     await new Promise((r) => setTimeout(r, 300));
-    expect(await logged(landing.deployment)).toEqual(["pause_in_force", "pause_owed"]);
+    expect(await logged(landing.deployment)).toEqual(recorded);
   });
 
   describe("SAFETY: the store is never waited on", () => {
