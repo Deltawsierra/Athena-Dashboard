@@ -44,6 +44,7 @@ import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
+import { registerReplicaRoutes } from "./replicas";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
   ATTEMPT_COOKIE, OIDC_TIMING, SignInRefused, beginSignIn, codeOf, finishSignIn, loadProvider, providerLabel, watchProviderSession, type ProviderPerson, type SignInReason,
@@ -2208,6 +2209,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // A replica's Stop, and all of them (server/replicas.ts).
+  if (method === "POST" && /^\/api\/replicas\/(stop-all|[^/]+\/stop)$/i.test(fullPath)) return { kind: "stop" };
   // So does letting go of somebody the identity provider knows.
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
@@ -8362,6 +8365,9 @@ export function registerRoutes(app: Express): void {
   // at once and never waited on, read in the background with one total deadline
   // and back-off on failure. On no stop's path (server/backend-health.ts).
   registerBackendHealthRoutes(app);
+
+  // ==== REPLICAS (sealed copies of sample programs; its two stops go first: server/replicas.ts) ====
+  registerReplicaRoutes(app);
 
   // ==== REMEDIATION WORKFLOW (Phase 2.3; admin-only writes) ====
   //

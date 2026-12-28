@@ -138,6 +138,11 @@ export class Output {
     }
   }
 
+  /** Whether nothing is kept and no write is in flight. */
+  isOut(): boolean {
+    return this.writing === null && this.kept.length === 0;
+  }
+
   /**
    * The process is ending: write what is kept, now. Answers false when a write has
    * been taking too long to come back: nobody is reading, and one more would never
@@ -146,8 +151,11 @@ export class Output {
   last(): boolean {
     if (this.writing !== null && this.now() - this.writing.since > STUCK_MS) return false;
     this.sayDropped();
+    // The write in flight is made by a thread of the pool, and comes before the rest: it is given
+    // a moment, for nothing can be heard of it here.
+    if (this.writing !== null && this.kept.length > this.writing.lines) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     try {
-      // The write in flight is finished by the pool as the process ends; the rest goes here.
+      // It is finished as the process ends; the rest goes here.
       for (const line of this.kept.splice(this.writing?.lines ?? 0)) fs.writeSync(this.fd, line);
     } catch {
       // An output that takes nothing is no reason to stay.
@@ -174,6 +182,20 @@ let taken: Output[] = [];
 /** Write what is kept of both outputs now, as a process that ends does: false when nothing is taking one of them. */
 export function writeWhatIsLeft(): boolean {
   return taken.map((output) => output.last()).every(Boolean);
+}
+
+/**
+ * Do `then` once every line kept so far is out, or after `mostMs`. For an end by a signal: it
+ * takes the process at once, and with it a write that a thread of the pool has not made yet.
+ */
+export function onceWritten(then: () => void, mostMs = 250): void {
+  const ends = Date.now() + mostMs;
+  const look = () => {
+    if (!taken.every((output) => output.isOut()) && Date.now() < ends) return void setTimeout(look, 5);
+    writeWhatIsLeft();
+    then();
+  };
+  look();
 }
 
 /**

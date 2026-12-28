@@ -289,6 +289,8 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
 | `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
 | `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads that one list. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
+| `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service, for the Replicas pages. Unset, or without the reading key, the pages say in one sentence that no service is set. |
+| `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_STOP_KEY`, `ATHENA_REPLICA_REFEREE_KEY` | unset | One key of that service for each role: `replica-reader`, `replica-builder`, `replica-stopper` and `replica-referee`, all of one tenant. Without a key to stop with, a stop goes with the key that builds. Read once at start, never logged and never sent to a browser. |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
 Database location, in order: `ATHENA_DB_PATH`, then `ATHENA_USER_DATA/athena.db`,
@@ -1545,6 +1547,27 @@ no sign-in to Athena-Backend.
 Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-administrator.test.ts`,
 `tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
 `tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
+
+### Replicas: sealed copies of sample programs
+
+`/replicas` lists the replicas of this console, `/replicas/new` is the question form with the
+scramble and the build, `/replicas/<id>` is one replica, and `/replicas/map` is what was tested and
+what never was. The relay is `server/replicas.ts`; the service decides everything the pages show.
+
+- **The stops go first.** `POST /api/replicas/<id>/stop` and `/api/replicas/stop-all` are authorised
+  from memory, pass an engaged kill switch and leave on a connection of their own, so they wait for
+  no read, no build and no store. None is cut: past 15 s the page says that the stop was sent and
+  not answered. The kill switch refuses new builds; it does not stop one that runs.
+- **Who.** Everybody signed in reads. An administrator of this console, or an analyst or
+  administrator in Athena-Backend, builds and stops. A stop is refused only to a person this console
+  already knows as a viewer there. An administrator of this console alone opens an answer key.
+- **The answer key** comes by one route, with a reason, and the service marks the copy used first.
+  Every other answer about a replica is cut to the fields of its open side here.
+- **The form** is kept in the browser, by account. A number brings a target back when the same
+  starting form is at hand: the form it was drawn from is kept beside it in that browser.
+
+Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`
+and `tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`.
 
 ### What a deployment's runs measured
 
