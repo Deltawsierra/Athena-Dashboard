@@ -16,6 +16,24 @@ import {
 import type { OverviewModel } from "@/pages/Overview";
 
 export const OVERVIEW_SAMPLE: OverviewModel = {
+  start: {
+    stopped: [
+      { text: "Kill switch: not engaged." },
+      { text: "Deployments: 1 of 42 paused: Vendor Data Extractor.", alarm: true },
+      { text: "Achilles and Minotaur: no stop was sent from here since this console started. What their own consoles stopped is not known here." },
+    ],
+    waiting: [
+      { text: "Findings: 23 open, 1 critical and 4 high.", alarm: true, href: "/findings" },
+      { text: "Release decisions that wait: 2 for a repair, 5 for more evidence.", href: "/authority/release" },
+      { text: "Promised fixes, retests and second signatures are listed for one deployment at a time, under Open tasks. They are not counted here.", href: "/authority/records" },
+    ],
+    live: [
+      { text: "Fraud Detection, production: Ready", href: "/authority/release" },
+      { text: "Customer Support Agent, production: Requires remediation", href: "/authority/release" },
+      { text: "Internal Knowledge Copilot, staging: Requires additional evidence", href: "/authority/release" },
+      { text: "39 more deployments: choose one on its release decision", href: "/authority/release" },
+    ],
+  },
   metrics: [
     { key: "systems", label: "Systems Registered", value: 42, icon: Boxes, delta: { value: "+16%", direction: "up", good: true, note: "vs. last month" } },
     { key: "scans", label: "Scans In Progress", value: 18, icon: ScanLine, delta: { value: "+6%", direction: "up", good: true, note: "vs. last month" } },

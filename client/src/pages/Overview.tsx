@@ -1,5 +1,7 @@
 /**
- * Overview: the assurance program at a glance. Five headline figures, then the
+ * Overview, the start page. First three questions with their answers: is anything
+ * stopped, what waits for a person, may this go live (lib/startAnswers.ts). Below
+ * them the assurance program at a glance: five headline figures, then the
  * three readings a leader scans first -- overall posture, how findings are
  * arriving, and which environments carry the open ones -- over the working
  * lists (scan coverage, systems needing attention, recent scans, reviews, and
@@ -31,6 +33,9 @@
  * "Open" is open or acknowledged (in review); accepted risks and verified
  * fixes are not open, and every all-clear on this page says so.
  * - assurance decisions            /api/assurance/deployments
+ * - what is stopped                /api/ai-control, /api/stop-list and the same
+ *                                  deployments: read once as the page opens, never
+ *                                  polled, and let go of when it is left
  * - overall risk score, compliance readiness, the review schedule
  *                                  nothing computes these, so they say so
  *
@@ -78,6 +83,8 @@ import {
   ENGINE_NOT_CONFIGURED, OVERVIEW_RECORD_SOURCES, OVERVIEW_SOURCES, OWN_FINDINGS_LABEL, OWN_FINDINGS_SUBLABEL, OWN_FINDINGS_UNREAD,
   backendFindingsSublabel, engineLiveLine,
 } from "@/lib/sourceLabels";
+import StartAnswers from "@/components/StartAnswers";
+import { startAnswers, type StartModel } from "@/lib/startAnswers";
 import { Label, SeverityPill, severityFrom, type Severity } from "@/components/mythos/atoms";
 import { isSampleMode, overviewSample, SampleModeBanner, SamplePanelLabel } from "@/sample";
 import { cn } from "@/lib/utils";
@@ -116,6 +123,8 @@ export interface TrendRow {
 }
 
 export interface OverviewModel {
+  /** The three questions the page answers first. */
+  start: StartModel;
   metrics: OverviewMetric[];
   /** A scored posture, or why there is no score. */
   posture: { pct: number; label: string; summary: string } | { note: string };
@@ -154,7 +163,7 @@ interface ApiTest {
   startedAt: string; completedAt: string | null; vulnerabilitiesFound: number;
   criticalCount: number; highCount: number; mediumCount: number; lowCount: number; findings?: unknown;
 }
-interface ApiDeployment { uuid: string; decision: string | null; findingCount?: number }
+interface ApiDeployment { uuid: string; name?: string; environment?: string; decision: string | null; decisionLabel?: string; findingCount?: number }
 /** The engine's list of live runs (GET /api/engine/runs): read from the engine, or said to be unread. */
 interface EngineRuns { runs: Array<{ state?: string | null }>; configured: boolean }
 
@@ -262,12 +271,16 @@ function recentMeta(test: ApiTest): string {
 }
 
 function useLiveOverview(): OverviewModel {
+  // What is stopped is asked first, and anew each time the page opens: an answer from before a press would say the opposite.
+  const killSwitch = loaded(useQuery<unknown>({ queryKey: ["/api/ai-control"], staleTime: 0 }));
+  const stopList = loaded(useQuery<unknown>({ queryKey: ["/api/stop-list"], staleTime: 0 }));
   const clients = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const sites = loaded(useQuery<ApiSite[]>({ queryKey: ["/api/sites"] }));
   const tests = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"], refetchInterval: whileRunsAreOpen }));
   const deployments = loaded(useQuery<ApiDeployment[]>({ queryKey: ["/api/assurance/deployments"] }));
   // A deployment that could not be read is in neither figure drawn from the list: each says so.
-  const uncounted = useSomeUnread(["/api/assurance/deployments"]) ? " · some deployments could not be read, and are not counted" : "";
+  const someUnread = useSomeUnread(["/api/assurance/deployments"]);
+  const uncounted = someUnread ? " · some deployments could not be read, and are not counted" : "";
   // Every client's findings, counted once on the server. It answers for every
   // client or errors -- a total over whichever clients happened to read cleanly
   // would be wrong and look right -- so there is no partial total to guard
@@ -522,6 +535,7 @@ function useLiveOverview(): OverviewModel {
   })();
 
   return {
+    start: startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat: untrackedCaveat }),
     record: { backendFindings, ownFindings, engineLive },
     metrics,
     posture: {
@@ -634,6 +648,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
         background="vista"
         verbs={["Analyze", "Evidence", "Deploy"]}
       />
+      <div className="mt-5"><StartAnswers model={model.start} tag={tag} /></div>
       {sample ? (
         <SampleModeBanner />
       ) : (

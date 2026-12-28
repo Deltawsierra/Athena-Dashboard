@@ -26,7 +26,7 @@ export default function MovedOut({ to }: { to: keyof typeof PRODUCTS }) {
   const address = consoles$.state === "ready" ? plainHttps(consoles$.data[to]) : null;
   return (
     <div className="space-y-6 p-6" data-testid={`moved-to-${to}`}>
-      <PageHeader title={`This is in ${its} now`} description={`${pages} are there, with ${name}'s own sign-in.`} />
+      <PageHeader title={`This is in ${its} now`} description={`${pages} are there. That console has a sign-in of its own.`} />
       <GlassCard hover={false} className="max-w-2xl">
         {address !== null ? (
           <a href={address} rel="noreferrer" className="inline-flex items-center gap-2 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-other-console">

@@ -67,7 +67,7 @@ type AuthStatus = "loading" | "authenticated" | "anonymous";
  * for non-admins, so they fall through to NotFound rather than rendering a page
  * whose API calls would 403.
  */
-function AppRoutes({ admin }: { admin: boolean }) {
+export function AppRoutes({ admin }: { admin: boolean }) {
   return (
     <Switch>
       <Route path="/login">
