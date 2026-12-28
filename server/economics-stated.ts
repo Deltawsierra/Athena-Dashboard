@@ -51,13 +51,13 @@
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { UUID, deployment, malformed, write } from "./assurance-records";
+import { UUID, deployment, malformed, write, type Done } from "./assurance-records";
 import { asyncHandler } from "./auth";
 import { Refused, relayWhole } from "./economics";
 
 const SOURCE_KEY = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 
-function scenario(req: Request): string {
+export function scenario(req: Request): string {
   if (!UUID.test(req.params.scenario)) throw new Refused("a scenario is one uuid, lowercase");
   return req.params.scenario;
 }
@@ -100,7 +100,7 @@ export const watchesHandler = asyncHandler((req, res) => relayWhole(req, res, "t
   ({ path: "/api/assurance/economics/watches/" })));
 
 /** The parameters a read takes, each named once and in its form, as a query string. Any other is dropped, never forwarded. */
-function asked(req: Request, takes: Record<string, RegExp>): string {
+export function asked(req: Request, takes: Record<string, RegExp>): string {
   const named = new URLSearchParams();
   for (const [name, form] of Object.entries(takes)) {
     const value = req.query[name];
@@ -120,12 +120,12 @@ export const incidentsHandler = asyncHandler((req, res) => relayWhole(req, res, 
   return { path: `/api/assurance/economics/incidents/${query}` };
 }));
 
-const day = z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
-const uuid = z.string().regex(UUID);
+export const day = z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+export const uuid = z.string().regex(UUID);
 /** An amount or a chance as it was typed: plain digits, never a JSON number. */
-const decimal = z.string().regex(/^[0-9]{1,18}(\.[0-9]{1,12})?$/);
-const currency = z.string().regex(/^[A-Z]{3}$/);
-const words = z.string().trim().min(1).max(2000);
+export const decimal = z.string().regex(/^[0-9]{1,18}(\.[0-9]{1,12})?$/);
+export const currency = z.string().regex(/^[A-Z]{3}$/);
+export const words = z.string().trim().min(1).max(2000);
 
 const lineBody = z.object({
   chance: decimal, amount: decimal, currency, measure: z.enum(["before_insurance", "after_insurance"]), why: words, from: day,
@@ -152,7 +152,7 @@ const reviewBody = z.object({
 }).strict();
 const switchBody = z.object({ on: z.boolean(), reason: words }).strict();
 /** The second person's confirmation: with the digest of what was read, where Athena-Backend showed it. */
-const confirmBody = z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional() }).strict();
+export const confirmBody = z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional() }).strict();
 
 const key = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 const figure = { low: decimal, base: decimal, high: decimal, source_type: z.literal("CUSTOMER_PROVIDED").or(z.literal("EXPERT_ESTIMATE")), evidence_ref: words, effective_date: day };
@@ -174,18 +174,18 @@ const bestBody = z.object({
 const acceptBody = z.object({ why: words }).strict();
 
 /** One write: its form is checked here, its sense by Athena-Backend, which decides. */
-function stated<T extends object>(what: string, form: z.ZodType<T>, named: Record<string, RegExp>, path: (at: Record<string, string>) => string, action: string) {
+export function stated<T extends object>(what: string, form: z.ZodType<T>, named: Record<string, RegExp>, path: (at: Record<string, string>) => string, action: string, more: Pick<Done, "same" | "withinMs"> = {}) {
   return asyncHandler(async (req: Request, res: Response) => {
     const read = form.safeParse(req.body ?? {});
     if (Object.entries(named).some(([part, one]) => !one.test(req.params[part] ?? "")) || !read.success) return malformed(res, `this is not ${what} as this console sends one`);
     const { uuid: of, ...parts } = req.params;
     await write(req, res, path(req.params), read.data, {
-      action, details: parts, quote: true, ...(of === undefined ? { entity: { type: req.params.key === undefined ? "incident_report" : "reading_source", id: req.params.key ?? req.params.report } } : {}),
+      action, details: parts, quote: true, ...more, ...(of === undefined ? { entity: { type: req.params.key === undefined ? "incident_report" : "reading_source", id: req.params.key ?? req.params.report } } : {}),
     });
   });
 }
 
-const D = { uuid: UUID };
+export const D = { uuid: UUID };
 export const writeLineHandler = stated("a line", lineBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/tolerance/`, "loss_line_stated");
 export const confirmLineHandler = stated("a confirmation", confirmBody, { ...D, line: UUID }, (at) => `/api/assurance/deployments/${at.uuid}/economics/tolerance/${at.line}/confirm/`, "loss_line_confirmed");
 export const writeLossHandler = stated("an entry of the ledger", lossBody, D, (at) => `/api/assurance/deployments/${at.uuid}/economics/losses/`, "loss_entered");

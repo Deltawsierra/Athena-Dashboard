@@ -9,13 +9,14 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import GlassCard from "@/components/GlassCard";
-import { NOTE, WARN } from "@/components/records/parts";
+import { BUTTON, NOTE, WARN } from "@/components/records/parts";
 import { Chip } from "@/components/authority/parts";
 import { Banner } from "@/components/economics/sections";
 import { isRefused, list, obj, residualMarker, servedAmount, text, type Doc } from "@/lib/economics";
-import { grouped, notKeptYet, viewHref, withCurrency, type At, type View } from "@/lib/exposure";
+import { directed, grouped, notKeptYet, viewHref, withCurrency, type At, type View } from "@/lib/exposure";
 
 export const economicsAt = (deployment: string, path: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/economics/${path}`;
 export const FIGURE = "font-mono tabular-nums text-foreground";
@@ -43,6 +44,12 @@ export function Amount({ value, currency, why = null }: { value: unknown; curren
 export function Priced({ value }: { value: unknown }) {
   const both = withCurrency(value);
   return <Amount value={both?.amount ?? null} currency={both?.currency ?? null} />;
+}
+/** A difference in money, its direction in a word before its digits, and never by a colour alone. */
+export function Difference({ value, currency }: { value: unknown; currency: string | null }) {
+  const said = directed(value);
+  if (said === null) return <span className="text-muted-foreground" data-not-known="">not known</span>;
+  return said.way === "none" ? <span className="text-muted-foreground">nothing</span> : <span className="whitespace-nowrap" data-way={said.way}>{said.way} by <Amount value={said.digits} currency={currency} /></span>;
 }
 /** What every figure of a simulation wears: it was worked out, and nobody measured or promises it. */
 export const Modelled = () => <Chip tone="info">modelled</Chip>;
@@ -91,20 +98,41 @@ export function Notes({ of, testId }: { of: Array<string | null>; testId?: strin
   return said.length === 0 ? null : <ul className="list-disc space-y-1 pl-5 text-[12px] leading-relaxed text-muted-foreground" data-testid={testId}>{said.map((one) => <li key={one}>{one}</li>)}</ul>;
 }
 
-export interface ReadOf { doc: Doc | null; over: boolean; instead: ReactNode }
+/** `refused`: the code Athena-Backend refused the read with. `late`: this console's server stopped waiting for it. */
+export interface ReadOf { doc: Doc | null; over: boolean; instead: ReactNode; refused?: string | null; late?: boolean }
 /**
  * One read by its key, which each caller writes out (a test walks every key to its route): the
  * document, or what stands in its place. `over`: the next read may begin.
  */
 export function useRead(key: [string] | [string, Record<string, string | undefined>], what: string, { enabled = true }: { enabled?: boolean } = {}): ReadOf {
   const read = useQuery<unknown>({ queryKey: key, enabled });
-  const doc = read.isSuccess ? obj(read.data) : null;
+  // Another question's answer, kept on screen by the app while this one is read, is not this one's.
+  const answered = read.isSuccess && !read.isPlaceholderData, doc = answered ? obj(read.data) : null;
+  const failed = read.isError ? (read.error as { body?: { code?: unknown; error?: unknown } | null }).body ?? null : null;
   const instead = read.isError
     ? notKeptYet(read.error) ? <p className={NOTE} data-testid="not-kept-yet">Not known: this Athena-Backend does not keep this yet ({what}).</p>
       : <p className={WARN} data-testid="read-failed">Not known: {what} could not be read. {read.error instanceof Error ? read.error.message : "No reason came back"}.</p>
-    : !read.isSuccess ? <p className={NOTE} data-testid="being-read">Reading {what}…</p>
+    : !answered ? <p className={NOTE} data-testid="being-read">Reading {what}…</p>
       : doc === null ? <p className={WARN}>Not known: the answer about {what} could not be read.</p> : null;
-  return { doc, over: read.isSuccess || read.isError, instead };
+  return { doc, over: answered || read.isError, instead, refused: /\(([a-z][a-z0-9_]*)[:)]/.exec(text(failed?.error) ?? "")?.[1] ?? null, late: failed?.code === "backend_timeout" };
+}
+
+/**
+ * A read that draws simulated years, where it met the time a page's read has: the same one with up
+ * to two minutes, at a person's press and never by itself. `url`: its address with its question.
+ */
+export function useLonger(read: ReadOf, url: string, what: string): ReadOf {
+  const longer = useMutation({ mutationFn: async (asked: string) => ({ asked, doc: obj(await (await apiRequest("POST", asked, {})).json()) }) });
+  if (read.late !== true) return read;
+  const mine = longer.data?.asked === url ? longer.data.doc : null;
+  if (mine !== null) return { ...read, doc: mine, instead: null };
+  return { ...read, instead: (
+    <div className="space-y-2" data-testid="took-long">
+      <p className={TEXT}>Not known yet: Athena-Backend is still working out {what}, and a page waits 20 seconds.</p>
+      <button type="button" className={BUTTON} disabled={longer.isPending} onClick={() => longer.mutate(url)}>{longer.isPending ? "Working it out…" : "Give it up to two minutes"}</button>
+      {longer.isError && <p role="alert" className={WARN}>Not known: there is no answer. {longer.error instanceof Error ? longer.error.message : "No reason came back"}.</p>}
+    </div>
+  ) };
 }
 
 /** The report of one stored result, by the same address the whole report is read from. */

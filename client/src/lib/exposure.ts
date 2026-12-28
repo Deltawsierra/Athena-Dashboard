@@ -9,25 +9,33 @@
  */
 import { list, obj, servedAmount, text, type Doc } from "@/lib/economics";
 
-const COST = "What it could cost", DO = "What to do about it", OUTSIDE = "What others report";
+const COST = "What it could cost", WHY = "How it happens", DO = "What to do about it", OUTSIDE = "What others report";
 /** `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
 export const VIEWS = [
   { key: "glance", label: "At a glance", group: COST, scenario: true },
+  { key: "changed", label: "What changed", group: COST, scenario: true },
+  { key: "company", label: "The whole company", group: COST, scenario: false },
   { key: "lines", label: "The lines we accept", group: COST, scenario: true },
   { key: "often", label: "How often", group: COST, scenario: true },
   { key: "insurance", label: "Insurance", group: COST, scenario: true },
   { key: "checks", label: "Real losses and forecasts", group: COST, scenario: true },
   { key: "report", label: "The whole report", group: COST, scenario: true },
+  { key: "path", label: "The path to the money", group: WHY, scenario: false },
+  { key: "together", label: "Costs that rise together", group: WHY, scenario: true },
+  { key: "learning", label: "Your figures and the evidence", group: WHY, scenario: true },
+  { key: "measure", label: "What to measure next", group: WHY, scenario: false },
   { key: "repairs", label: "Best repairs", group: DO, scenario: false },
   { key: "waiting", label: "Waiting for a second person", group: DO, scenario: false },
   { key: "cover", label: "Insurance and AI", group: DO, scenario: false },
   { key: "provider", label: "If one provider falls", group: DO, scenario: false },
   { key: "ahead", label: "The next twelve months", group: DO, scenario: false },
+  { key: "reports", label: "Reports to print", group: DO, scenario: true },
+  { key: "concerns", label: "What the news means for you", group: OUTSIDE, scenario: false },
   { key: "outside", label: "News from outside", group: OUTSIDE, scenario: true },
   { key: "others", label: "Losses of others", group: OUTSIDE, scenario: false },
   { key: "desk", label: "Reading desk", group: OUTSIDE, scenario: false },
 ] as const;
-export const GROUPS = [COST, DO, OUTSIDE] as const;
+export const GROUPS = [COST, WHY, DO, OUTSIDE] as const;
 export type View = (typeof VIEWS)[number]["key"];
 export const asksForScenario = (view: View): boolean => VIEWS.find((one) => one.key === view)?.scenario ?? true;
 
@@ -151,3 +159,29 @@ export function dayOf(value: unknown): string | null {
 }
 /** One of the service's own short words, readable: "new_exclusion" as "new exclusion". */
 export const plainWord = (value: unknown): string | null => (typeof value !== "string" || value === "" || value === "not_known" ? null : value.replace(/_/g, " "));
+
+/** A difference as its direction and its digits: "-99710.49" is less, by 99710.49. The sign is read off the text. */
+export function directed(value: unknown): { way: "more" | "less" | "none"; digits: string } | null {
+  const amount = servedAmount(value);
+  if (amount.kind !== "amount") return null;
+  const digits = amount.text.replace(/^-/, "");
+  return { way: /^[0.]+$/.test(digits) ? "none" : amount.text.startsWith("-") ? "less" : "more", digits };
+}
+/** A difference of two chances, from 0 to 1, in percentage points and without its sign; null: it was not served as one. */
+export function points(value: unknown): string | null {
+  const number = plain(value);
+  if (number === null) return null;
+  const whole = Math.abs(number) * 100;
+  return whole > 0 && whole < 0.01 ? "less than 0.01 percentage points" : `${trimmed(whole, 2)} percentage points`;
+}
+/** The name of a figure as a person reads it: "exposure.regulatory_response_cost" as "exposure: regulatory response cost". */
+export const figureWords = (name: unknown): string => (text(name) ?? "a figure without a name").replace(/_/g, " ").replace(/\./g, ": ");
+/** A sentence of the service's with commas in its long whole numbers: the same digits, no number of five digits or more left bare. */
+export const spaced = (sentence: string): string => sentence.replace(/(?<![\w.-])[0-9]{5,}(?![\w-])/g, (digits) => grouped(digits));
+/** "A, B and C" */
+export const joined = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+/** Which page of this console does what an address of Athena-Backend is for; null: none does. */
+export function pageFor(address: unknown): View | null {
+  const said = typeof address === "string" ? /\/economics\/(repairs|losses|provider-outages|tolerance)\//.exec(address)?.[1] : undefined;
+  return said === "repairs" ? "repairs" : said === "losses" ? "checks" : said === "tolerance" ? "lines" : said === "provider-outages" ? "outside" : null;
+}

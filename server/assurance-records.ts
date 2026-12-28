@@ -108,11 +108,15 @@ const criteriaBody = z.object({
 }).strict();
 const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).strict();
 
-/** What a write leaves in this console's own log, and whether the backend's refusal is passed on in its own words. */
-export interface Done { action: string; details: Record<string, unknown>; entity?: { type: string; id: string }; quote?: boolean }
+/**
+ * What a write leaves in this console's own log, and whether the backend's refusal is passed on in
+ * its own words. `same`: the backend answers 200 where the very same is on record already.
+ * `withinMs`: how long its answer may take to begin, where it works something out before it records.
+ */
+export interface Done { action: string; details: Record<string, unknown>; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
 
 /** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
-const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity"]);
+const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
 
 /** A refusal's code and its own words (athena-backend's `detail`), as text: the code is not said twice. */
 async function refusalWords(upstream: globalThis.Response): Promise<{ code: string | null; said: string | null }> {
@@ -128,7 +132,7 @@ async function refusalWords(upstream: globalThis.Response): Promise<{ code: stri
 export async function write(req: Request, res: Response, path: string, body: object, done: Done): Promise<void> {
   let upstream: globalThis.Response;
   try {
-    upstream = await call(path, { method: "POST", body: JSON.stringify(body) });
+    upstream = await call(path, { method: "POST", body: JSON.stringify(body), ...(done.withinMs === undefined ? {} : { timeoutMs: done.withinMs }) });
   } catch (cause) {
     if (cause instanceof ControlPlaneSignInRequired) return void res.status(503).json({ error: cause.message, code: cause.code });
     // Sent, and no answer came back: it may have been recorded.
@@ -137,12 +141,12 @@ export async function write(req: Request, res: Response, path: string, body: obj
     throw cause;
   }
   const { status } = upstream;
-  if (status === 201) {
+  if (status === 201 || (status === 200 && done.same === true)) {
     // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
     const number = done.quote ? (/"uuid":\s*"([0-9a-f-]{36})"/.exec(await quoted(upstream))?.[1] ?? null) : undefined;
     if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
-    storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
+    if (status === 201) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }) });
   }

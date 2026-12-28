@@ -150,3 +150,14 @@ export async function saveAppFile(path: string, fileName: string): Promise<void>
   }
   saveBlob(await response.blob(), fileName);
 }
+
+/**
+ * The same for a page to print that Athena-Backend made: it is `text/html`, and is a file only where
+ * the server says so (an attachment, server/economics.ts `relayPage`). The app's own page never is.
+ */
+export async function savePage(path: string, name: string): Promise<void> {
+  const response = await fetch(path, { credentials: "include" });
+  await throwIfResNotOk(response);
+  if (!/^attachment\b/i.test(response.headers.get("Content-Disposition") ?? "")) throw new Error("This app holds no file at that address.");
+  saveBlob(await response.blob(), `${name}.html`);
+}

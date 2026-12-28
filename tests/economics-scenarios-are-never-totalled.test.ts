@@ -65,6 +65,8 @@ describe("no economics route totals scenarios", () => {
     ...["exploited-holes", "frequency-evidence", "occurrence"].map((one) => `${D}/scenarios/:scenario/${one}`),
     ...["forecasts", "forecasts/:forecast/complete", "forecasts/complete/:statement/confirm", "losses", "losses/:entry/confirm", "tolerance", "tolerance/:line/confirm"].map((one) => `${D}/${one}`),
     ...["dates-ahead", "duties", "insurance-check", "insurance-watch", "provider-concentration", "repairs", "repairs", "repairs/:list/best"].map((one) => `${D}/${one}`),
+    ...["company", "company", "company/:total/confirm", "concerns", "measure-next", "paths", "paths", "reports/:name", "reports/:name/page"].map((one) => `${D}/${one}`),
+    ...["changes", "changes", "changes/page", "learning", "learning", "together", "together"].map((one) => `${D}/scenarios/:scenario/${one}`),
     ...["incidents", "incidents/use", "incidents/reports/:report/accept", "watches"].map((one) => `/api/assurance/economics/${one}`),
     ...["rounds", "sources", "sources/:key/licence-reviews", "sources/:key/switch"].map((one) => `${DESK}/${one}`),
   ];
@@ -75,7 +77,8 @@ describe("no economics route totals scenarios", () => {
     expect(paths.length).toBeGreaterThan(100);
     const named = paths.filter((path) => /total|portfolio|aggregat|econom|financ|exposure/i.test(path));
     expect(named.sort()).toEqual([...READS, ...STATED].sort());
-    expect(named.filter((path) => /total|portfolio|aggregat/i.test(path))).toEqual([]);
+    // The one figure of several systems is drawn by Athena-Backend, which draws them together; ":total" names one of these.
+    expect(named.filter((path) => /total|portfolio|aggregat/i.test(path))).toEqual([`${D}/company/:total/confirm`]);
   });
 
   it("a total or a portfolio is no route here", async () => {
