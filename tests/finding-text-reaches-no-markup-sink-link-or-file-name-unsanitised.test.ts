@@ -40,8 +40,6 @@ import { FILE_NAME_MAX, safeFileName } from "@/lib/appFile";
 /* ---- the hostile inputs, for the one thing that names a saved file ------------- */
 
 const HOSTILE: Array<{ name: string; input: string }> = [
-  { file: "client/src/components/StartAnswers.tsx", text: "href={line.href}", why: "the start page's own answers: routes of this app, a deployment's id only as an encoded query value (lib/startAnswers.ts)" },
-  { file: "client/src/pages/MovedOut.tsx", text: "href={address}", why: "the operator's own setting, held to a plain https address on the server and again here (shared/other-consoles.ts plainHttps)" },
   { name: "a script tag", input: `<script>alert(1)</script>.json` },
   { name: "an img with onerror", input: `<img src=x onerror="alert(1)">.json` },
   { name: "an unclosed tag", input: `<b class="x.json` },
@@ -113,6 +111,8 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  * with why. Exact: the file, and the attribute's or assignment's own text.
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/components/StartAnswers.tsx", text: "href={line.href}", why: "the start page's own answers: routes of this app, a deployment's id only as an encoded query value (lib/startAnswers.ts)" },
+  { file: "client/src/pages/MovedOut.tsx", text: "href={address}", why: "the operator's own setting, held to a plain https address on the server and again here (shared/other-consoles.ts plainHttps)" },
   { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
   { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },
   { file: "client/src/pages/Assurance.tsx", text: "href={`/authority/records?deployment=${encodeURIComponent(d.uuid)}`}", why: "this app's own page of a deployment's records; the deployment rides only as an encoded query value" },
