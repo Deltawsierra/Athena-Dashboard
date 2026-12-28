@@ -29,16 +29,21 @@
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
+ *   /authority/gateway     Gateway: whether Athena-Backend's gateway refuses requests or only
+ *                          watches, who turned that on, and the press that turns it off. It
+ *                          needs no deployment.
  *
  * The deployment is chosen from the deployments Athena-Backend lists for you
  * (?deployment=<uuid>). Every read goes there as you, through this console's
  * server (server/assurance.ts), exactly as the Assurance page's do: the backend's
  * tenant scoping and role checks apply, and a person with no backend sign-in signs
- * in from the banner here. Nothing on these screens starts or stops anything, and the
- * writes are an administrator's: an incident's next scope revision on the recovery screen
+ * in from the banner here. Nothing on these screens starts anything, and one of them stops
+ * something: the gateway's blocking, turned off by one press that waits for no read
+ * (components/authority/GatewayMode.tsx). The other writes are an administrator's: an
+ * incident's next scope revision on the recovery screen
  * (components/authority/DeclareScope.tsx), and acceptance criteria and the agreement to them
  * (components/authority/Criteria.tsx). No Stop waits on any of them;
- * the live poll and every Stop are elsewhere and untouched.
+ * the live poll and every other Stop are elsewhere and untouched.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
@@ -55,6 +60,7 @@ import ReachMapScreen, { ReachMapSampleScreen } from "@/components/authority/Rea
 import CriteriaScreen from "@/components/authority/Criteria";
 import FixedListsScreen from "@/components/authority/FixedLists";
 import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
+import GatewayModeScreen from "@/components/authority/GatewayMode";
 import OutcomesScreen, { OutcomesSampleScreen } from "@/components/authority/Outcomes";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, reachSample, reapprovalsSample } from "@/sample";
@@ -76,6 +82,7 @@ export const SCREENS = [
   { key: "lists", label: "Fixed lists" },
   { key: "outcomes", label: "Time and wrong alarms" },
   { key: "reapprovals", label: "Re-approvals" },
+  { key: "gateway", label: "Gateway" },
 ] as const;
 
 export type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -230,8 +237,25 @@ function ReapprovalsPage() {
   );
 }
 
+/** Whether the gateway refuses, and the press that turns that off: with no deployment, and with the press there whatever is read. */
+function GatewayPage() {
+  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
+  return (
+    <div className="space-y-6 p-6" data-authority-screen="gateway">
+      <PageHeader
+        title="Gateway"
+        icon={<Waypoints className="h-8 w-8" />}
+        description="Whether Athena-Backend's gateway refuses requests or only watches, who turned that on and until when, and one press that turns it off."
+        actions={<ScreenTabs current="gateway" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
+      />
+      <GatewayModeScreen />
+    </div>
+  );
+}
+
 export default function Authority({ params }: { params?: { screen?: string } }) {
   const screen = screenOf(params?.screen);
+  if (screen === "gateway") return <GatewayPage />;
   // A page of its own: the others all read Athena-Backend, and this one asks nothing of it.
   return screen === "reapprovals" ? <ReapprovalsPage /> : <BackendScreens screen={screen} />;
 }

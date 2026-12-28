@@ -34,6 +34,7 @@ import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
 import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, writeCriteriaHandler } from "./assurance-records";
+import { gatewayHandler, gatewayWatchHandler } from "./gateway";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -8125,6 +8126,9 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/acceptance-criteria", requireAdmin, writeCriteriaHandler);
   app.post("/api/assurance/deployments/:uuid/fixed-lists/:list/agreement", requireAdmin, agreeCriteriaHandler);
   app.get("/api/assurance/deployments/:uuid/outcome-measures", outcomeMeasuresHandler);
+  // The gateway's blocking: how it stands, and off, which is a stop (server/gateway.ts).
+  app.get("/api/assurance/gateway", gatewayHandler);
+  app.post("/api/assurance/gateway/watch", requireAdmin, gatewayWatchHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

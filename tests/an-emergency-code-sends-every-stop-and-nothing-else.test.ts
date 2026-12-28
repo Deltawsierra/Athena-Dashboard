@@ -111,6 +111,7 @@ describe("an emergency code", () => {
       ]),
       ["post", `/api/failsafe/commands/${commandOf.resume}/cancel`, {}],
       ["post", `/api/assurance/deployments/${randomUUID()}/recompute`, { paused: true }],
+      ["post", "/api/assurance/gateway/watch", {}],
       ["patch", "/api/ai-control", { killSwitchEnabled: true }],
     ];
     for (const [method, url, body] of stops) {
@@ -125,7 +126,7 @@ describe("an emergency code", () => {
     const before = plane.seen.length;
     const others = routes().filter((one) => /^(GET|POST|PATCH|PUT|DELETE) \/api\//.test(one)
       && !one.includes("/api/auth/") && !/\/(abort|signatures)$/.test(one) && !/^DELETE \/api\/api-keys/.test(one)
-      && !/^GET \/api\/failsafe\/(status|state|commands|commands\/:uuid)$/.test(one));
+      && !/^GET \/api\/failsafe\/(status|state|commands|commands\/:uuid)$/.test(one) && one !== "POST /api/assurance/gateway/watch");
     expect(others.length).toBeGreaterThan(80);
     for (const route of others) {
       const [method, path] = route.split(" ");
