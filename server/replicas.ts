@@ -43,8 +43,9 @@
  * said to be open, no count leaves this server.
  *
  * PAPERS are passed on byte for byte, as a file to save, and only when they have the digest that the
- * service gives with them. The names are a fixed list. The recorded YARDSTICKS are given to who the
- * service gives them to; to anybody else the answer says nothing but that there are none.
+ * service gives with them. The names are a fixed list. The recorded YARDSTICKS go to an
+ * administrator of this console, when the service gives them to its key; to anybody else the
+ * answer says nothing but that there are none.
  *
  * THE PROMPT BOX. A person's words, the plan made of them and the weakness it names go to who may
  * build alone, and so does what a model made of the words (a job of the kind ASKED). The words
@@ -489,8 +490,10 @@ export function registerReplicaRoutes(app: Express): void {
   app.post("/api/replicas/companies", write(() => "/replicas/companies", { older: LATER, then: askedFor, status: 202 }));
   app.post("/api/replicas/companies/:id/walk", write((req) => `/replicas/companies/${nameOf(req)}/walk`, { older: LATER, then: begunOn("replica_walk_asked_for"), status: 202 }));
 
-  // The recorded yardsticks: for who is given none, nothing but that.
-  app.get("/api/replicas/yardsticks", answered(async (_req, from) => {
+  // The recorded yardsticks are for the house's own eyes: for an administrator of this console
+  // alone. For who is given none, nothing but that, and the service is not asked.
+  app.get("/api/replicas/yardsticks", answered(async (req, from) => {
+    if (req.currentUser?.role !== "admin") return { results: null };
     const said = await readLater(from, "/replicas/yardsticks", true);
     return Array.isArray(said.results) ? cutTo(said, ["tests", "results", "not_read"]) : { results: null };
   }));

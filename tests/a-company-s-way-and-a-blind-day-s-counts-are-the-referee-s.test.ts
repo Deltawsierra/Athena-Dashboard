@@ -51,6 +51,10 @@ it("only the referee reads the way, nobody reads a blind day's counts, and no pa
 
   // A tenant is told of no yardstick, not even that there are some.
   expect((await admin.get("/api/replicas/yardsticks")).body).toEqual({ results: null });
+  // A house key's numbers are for the house's own eyes: an administrator reads them, a member does not.
+  service.house = true;
+  expect((await admin.get("/api/replicas/yardsticks")).body.results).toHaveLength(AROUND.yardsticks.results.length);
+  expect((await member.get("/api/replicas/yardsticks")).body).toEqual({ results: null });
 
   const paper = `/api/replicas/${BUILT}/papers/proof-pack.md`;
   const saved = await admin.get(paper);
