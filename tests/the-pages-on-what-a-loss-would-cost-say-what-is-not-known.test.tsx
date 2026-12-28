@@ -46,7 +46,7 @@ it("what is not known is said, never as nothing: an old backend, no line, no pol
   await waitFor(() => expect(words("outages-short")).toContain("not known, because no asset of this deployment declares its provider"));
   expect(words("not-kept-yet")).toContain("this Athena-Backend does not keep this yet");
   expect(words("within")).toContain("is not known");
-  expect(words("q-sure")).toContain("How much rests on the shape we chose for dear years: not known.");
+  expect(words("q-sure")).toContain("How much rests on the shape we chose for expensive years: not known.");
   expect(words("q-insurance")).toContain("No policy is stated by its terms.");
   cleanup();
   open("glance", (method, url, body) => (url.startsWith("/api/economics/report?") ? [200, { ...REPORT, residual_of: { option: "x" } }] : served(method, url, body)));

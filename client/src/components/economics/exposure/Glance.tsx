@@ -67,7 +67,7 @@ function Sure({ report }: { report: Doc }) {
         {parts.length === 0 ? "No part of it is counted from your own records: it rests on what people stated." : guesses === 0 ? `All ${parts.length} parts of the counted frequency are measured.` : `${parts.length - guesses} of ${parts.length} parts of the counted frequency are measured, and ${guesses} ${guesses === 1 ? "is a guess" : "are guesses"}.`}
       </p>
       {parts.length > 0 && <ul className="space-y-1.5" aria-label="Measured or a guess">{parts.map((part, index) => <li key={text(part.name) ?? index} className="flex flex-wrap items-center gap-2 text-[13px] text-foreground"><Standing part={part} /><Known value={text(part.words)} /></li>)}</ul>}
-      <p className={TEXT}>{share === null ? <>How much rests on the shape we chose for dear years: not known.</> : <>The shape we chose for dear years moves the bad year by up to {share} percent.</>}</p>
+      <p className={TEXT}>{share === null ? <>How much rests on the shape we chose for expensive years: not known.</> : <>The shape we chose for expensive years moves the bad year by up to {share} percent.</>}</p>
       <p className={TEXT}>Grade: <strong>{grade ?? "not known"}</strong>. It says what the figure rests on, from A (records) to D (estimates), and not that it is right.</p>
     </>
   );
@@ -81,7 +81,7 @@ function Insured({ report }: { report: Doc }) {
       <div><p className={BIG} data-testid="left-with"><Amount value={line?.severe_plausible} currency={code} why={why} /></p><p className="text-[12px] text-muted-foreground">Stays with you in a bad year, after insurance.</p></div>
       <p className={TEXT}>On average a year: <Amount value={line?.expected_annual_loss ?? line?.mean} currency={code} why={why} /> stays, of <Amount value={inside(report, "summary", "lines", "gross_cash", "expected_annual_loss")} currency={code} /> before insurance.</p>
       {policies.length === 0 ? <p className={TEXT}>No policy is stated by its terms.</p> : used.map((one) => <p key={one} className={TEXT}>{one}</p>)}
-      {list(inside(report, "insurance", "open_questions")).length > 0 && <p className={TEXT}>A term of a policy is unclear: both readings are shown, and the dearer one is counted.</p>}
+      {list(inside(report, "insurance", "open_questions")).length > 0 && <p className={TEXT}>A term of a policy is unclear: both readings are shown, and the costlier one is counted.</p>}
     </>
   );
 }
@@ -94,7 +94,7 @@ export default function Glance({ at }: { at: At }) {
     <div className="space-y-4">
       {report.doc !== null && <Banner doc={report.doc} />}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Question id="q-bad-year" at={at} view="lines" link="The lines, and the chance of a dear year" asks="What could a bad year cost, and is that within the line we accepted?" means="An estimate from many simulated years, held against what somebody here said is acceptable.">{figures((doc) => <BadYear report={doc} />)}</Question>
+        <Question id="q-bad-year" at={at} view="lines" link="The lines, and the chance of an expensive year" asks="What could a bad year cost, and is that within the line we accepted?" means="An estimate from many simulated years, held against what somebody here said is acceptable.">{figures((doc) => <BadYear report={doc} />)}</Question>
         <Question id="q-sure" at={at} view="often" link="How often each event comes, and what that rests on" asks="How sure is this figure?" means="A figure is as good as what it was given. Some of it was measured, and some of it is somebody's best guess.">{figures((doc) => <Sure report={doc} />)}</Question>
         <Question id="q-insurance" at={at} view="insurance" link="What each policy pays, and why the rest stays" asks="What would our insurance leave us with?" means="By the terms you stated. Whether an insurer would pay is not claimed.">{figures((doc) => <Insured report={doc} />)}</Question>
         <Question id="q-outside" at={at} view="outside" link="Exploited weaknesses and outages in full" asks="What has changed from outside since it was stated?" means="Weaknesses that attackers now use, and outages of the services your AI stands on. They change no figure by themselves."><SinceStated read={since} brief /><OutagesInShort read={outages} /></Question>

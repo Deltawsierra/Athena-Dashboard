@@ -3,7 +3,7 @@
  * the points the report holds, with the accepted lines drawn in and, at the bad year, how far a
  * lighter and a heavier tail move the figure. Its table holds every point.
  *
- * The chance is on a scale of tenfold steps, or the rare and dear years could not be seen. A place
+ * The chance is on a scale of tenfold steps, or the rare and expensive years could not be seen. A place
  * on the chart is worked out in whole numbers (lib/exposure.ts `units`), and every amount shown is
  * the served text. The reading under the chart moves with the pointer, and with the arrow keys
  * on its slider.
@@ -37,7 +37,7 @@ export default function ChanceChart({ report, lines }: { report: Doc; lines: Doc
   const chances = Array.from(new Set(curves.flatMap((one) => one.points.map((point) => point.said)))).sort((a, b) => Number(b) - Number(a));
   const bad = severe === null ? -1 : chances.findIndex((one) => Math.abs(Number(one) - (100 - severe) / 100) < 1e-9);
   const [picked, pick] = useState<number | null>(null);
-  if (curves.length === 0) return <p className="text-[13px] text-muted-foreground" data-testid="no-chart">No chart: the report holds no curve of its simulated years, so the chance of a dearer year is not known here.</p>;
+  if (curves.length === 0) return <p className="text-[13px] text-muted-foreground" data-testid="no-chart">No chart: the report holds no curve of its simulated years, so the chance of a costlier year is not known here.</p>;
 
   const drawn = lines.flatMap((line, index) => {
     const amount = units(line.amount), chance = chanceOf(line.accepted_chance), key = measureOf(text(line.measure));

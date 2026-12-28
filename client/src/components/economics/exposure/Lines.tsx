@@ -49,7 +49,7 @@ export default function Lines({ at }: { at: At }) {
   const lines = list(held?.lines).map(obj).filter((one): one is Doc => one !== null), waiting = list(read.doc?.not_counted).map(obj);
   return (
     <>
-      <Panel title="The lines we accept" id="lines" says="A line says how likely a dear year may be: for example, that one year in fifty may cost more than an amount. Below, each line stands beside what the simulated years show. A line decides nothing by itself and stops nothing.">
+      <Panel title="The lines we accept" id="lines" says="A line says how likely an expensive year may be: for example, that one year in fifty may cost more than an amount. Below, each line stands beside what the simulated years show. A line decides nothing by itself and stops nothing.">
         {read.doc === null ? read.instead : (
           <>
             {lines.length > 0 ? (
@@ -90,7 +90,7 @@ export default function Lines({ at }: { at: At }) {
           </>
         )}
       </Panel>
-      <Panel title="How likely is a dear year?" id="chance" says="Read it from left to right: the further right, the more a year costs; the lower the curve, the rarer such a year. The figures come from simulated years and are an estimate, not a forecast of one year.">
+      <Panel title="How likely is an expensive year?" id="chance" says="Read it from left to right: the further right, the more a year costs; the lower the curve, the rarer such a year. The figures come from simulated years and are an estimate, not a forecast of one year.">
         <Figures read={report}>{(doc) => <><ChanceChart report={doc} lines={lines} /><TailShapes report={doc} /></>}</Figures>
       </Panel>
     </>
