@@ -1,0 +1,110 @@
+/**
+ * What the pages on what a loss would cost share: a read and what stands in its place, a panel
+ * that says in plain words what it means before its figures, a table a screen reader can walk,
+ * and an amount with its digits as served.
+ *
+ * A read has five ends, never taken for one another: being read; this Athena-Backend does not
+ * keep it yet; refused or not reached, in the words that came; an answer that cannot be read; and
+ * the answer. No page here starts, stops or polls anything.
+ */
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import GlassCard from "@/components/GlassCard";
+import { NOTE, WARN } from "@/components/records/parts";
+import { Banner } from "@/components/economics/sections";
+import { isRefused, obj, residualMarker, servedAmount, text, type Doc } from "@/lib/economics";
+import { grouped, notKeptYet, type At } from "@/lib/exposure";
+
+export const economicsAt = (deployment: string, path: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/economics/${path}`;
+export const FIGURE = "font-mono tabular-nums text-foreground";
+export const TEXT = "text-[13px] leading-relaxed text-foreground";
+
+export function Panel({ title, id, says, children }: { title: string; id: string; says?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-labelledby={`${id}-title`} data-testid={id}>
+      <GlassCard hover={false} glow={false}>
+        <h2 id={`${id}-title`} className="text-lg font-semibold tracking-tight">{title}</h2>
+        {says !== undefined && <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{says}</p>}
+        <div className="mt-4 space-y-4">{children}</div>
+      </GlassCard>
+    </section>
+  );
+}
+
+/** An amount as served, its thousands set apart; or that it is not known, with why. */
+export function Amount({ value, currency, why = null }: { value: unknown; currency: string | null; why?: string | null }) {
+  const amount = servedAmount(value);
+  if (amount.kind !== "amount") return <span className="text-muted-foreground" data-not-known="">not known{amount.kind === "unreadable" ? `: ${amount.why}` : why !== null ? `: ${why}` : ""}</span>;
+  return <span className="whitespace-nowrap font-mono tabular-nums" data-money="" data-amount={amount.text}>{currency ?? "currency not known"} {grouped(amount.text)}</span>;
+}
+/** A sum that is a range where one of its amounts is an estimate. */
+export function Between({ value, currency }: { value: unknown; currency: string | null }) {
+  const both = obj(value);
+  if (both === null) return <span className="text-muted-foreground" data-not-known="">not known</span>;
+  return both.exact === true ? <Amount value={both.least} currency={currency} /> : <><Amount value={both.least} currency={currency} /> to <Amount value={both.most} currency={currency} /></>;
+}
+export function Known({ value, absent = "not known" }: { value: string | null; absent?: string }) {
+  return value === null || value === "" ? <span className="text-muted-foreground" data-not-known="">{absent}</span> : <span className="[overflow-wrap:anywhere]">{value}</span>;
+}
+
+/** A table with its caption, column headers and row headers; it scrolls by itself on a narrow screen, by keyboard too. */
+export function Table({ caption, columns, rows, testId }: { caption: string; columns: string[]; rows: Array<{ key: string; mark?: boolean; cells: ReactNode[] }>; testId?: string }) {
+  return (
+    <div className="space-y-2">
+    <p className="text-[12px] text-muted-foreground" aria-hidden="true">{caption}</p>
+    <div className="overflow-x-auto rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" role="region" aria-label={caption} tabIndex={0} data-testid={testId}>
+      <table className="w-full min-w-[34rem] border-collapse text-left text-[13px]">
+        <caption className="sr-only">{caption}</caption>
+        <thead><tr>{columns.map((one) => <th key={one} scope="col" className="border-b border-border px-2 py-1.5 align-bottom text-[12px] font-medium text-muted-foreground">{one}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ key, mark, cells: [first, ...rest] }) => (
+            <tr key={key} data-marked={mark ? "true" : undefined} className={mark ? "bg-primary/10" : undefined}>
+              <th scope="row" className="border-b border-border/50 px-2 py-2 align-top font-medium text-foreground">{first}</th>
+              {rest.map((cell, index) => <td key={index} className="border-b border-border/50 px-2 py-2 align-top text-foreground">{cell}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    </div>
+  );
+}
+
+/** Texts of the backend's, one under the other. */
+export function Notes({ of, testId }: { of: Array<string | null>; testId?: string }) {
+  const said = of.filter((one): one is string => one !== null && one !== "");
+  return said.length === 0 ? null : <ul className="list-disc space-y-1 pl-5 text-[12px] leading-relaxed text-muted-foreground" data-testid={testId}>{said.map((one) => <li key={one}>{one}</li>)}</ul>;
+}
+
+export interface ReadOf { doc: Doc | null; over: boolean; instead: ReactNode }
+/**
+ * One read by its key, which each caller writes out (a test walks every key to its route): the
+ * document, or what stands in its place. `over`: the next read may begin.
+ */
+export function useRead(key: [string] | [string, Record<string, string | undefined>], what: string, { enabled = true }: { enabled?: boolean } = {}): ReadOf {
+  const read = useQuery<unknown>({ queryKey: key, enabled });
+  const doc = read.isSuccess ? obj(read.data) : null;
+  const instead = read.isError
+    ? notKeptYet(read.error) ? <p className={NOTE} data-testid="not-kept-yet">Not known: this Athena-Backend does not keep this yet ({what}).</p>
+      : <p className={WARN} data-testid="read-failed">Not known: {what} could not be read. {read.error instanceof Error ? read.error.message : "No reason came back"}.</p>
+    : !read.isSuccess ? <p className={NOTE} data-testid="being-read">Reading {what}…</p>
+      : doc === null ? <p className={WARN}>Not known: the answer about {what} could not be read.</p> : null;
+  return { doc, over: read.isSuccess || read.isError, instead };
+}
+
+/** The report of one stored result, by the same address the whole report is read from. */
+export const useReport = ({ deployment, scenario, simulation }: At) =>
+  useRead(["/api/economics/report", { deployment, scenario: scenario ?? undefined, simulation: simulation ?? undefined }], "the report of this scenario", { enabled: scenario !== null });
+
+/**
+ * A report's figures, or why none is shown: a refused run has none, and the counterfactual run of
+ * a remediation, or one that does not say whether it is one, is never read as exposure. What
+ * stands on a result that is not for capital decisions is said above every figure.
+ */
+export function Figures({ read, children }: { read: ReadOf; children: (report: Doc) => ReactNode }) {
+  if (read.doc === null) return <>{read.instead}</>;
+  const report = read.doc;
+  if (residualMarker(report) !== "own") return <p className={WARN} data-testid="no-figures">No figure is shown: this result is not known to be the scenario&apos;s own run, and only that is exposure.</p>;
+  if (isRefused(report)) return <p className={WARN} data-testid="no-figures">There are no figures: the run was refused ({text(obj(report.refusal)?.code) ?? "no reason was served"}). The whole report shows what was kept of it.</p>;
+  return <><Banner doc={report} />{children(report)}</>;
+}

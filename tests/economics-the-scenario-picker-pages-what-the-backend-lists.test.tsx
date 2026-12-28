@@ -84,7 +84,7 @@ describe("the scenario picker", () => {
 
   it("lists a deployment's versions as served: templates, latest run, grade, banner, exclusion and why", async () => {
     answering();
-    mount(`/economics?deployment=${deployment}`);
+    mount(`/economics?deployment=${deployment}&view=report`);
     await waitFor(() => expect(listed()).toEqual(pages[0].scenarios.map((one: any) => one.uuid)));
     const all = [...pages[0].scenarios, ...pages[1].scenarios, ...pages[2].scenarios] as Array<Record<string, any>>;
     expect(all).toHaveLength(pages[0].count);
@@ -105,7 +105,7 @@ describe("the scenario picker", () => {
 
   it("a version not graded A to D carries its banner, as served; a graded one carries none", async () => {
     answering();
-    mount(`/economics?deployment=${deployment}`);
+    mount(`/economics?deployment=${deployment}&view=report`);
     const all = [...pages[0].scenarios, ...pages[1].scenarios, ...pages[2].scenarios] as Array<Record<string, any>>;
     const unknown = all.find((one) => one.grade === "Unknown")!;
     const graded = all.find((one) => ["A", "B", "C", "D"].includes(one.grade) && one.banner === null)!;
@@ -126,7 +126,7 @@ describe("the scenario picker", () => {
 
   it("pages only to the pages the list names: next and previous as served, none past either end", async () => {
     const requested = answering();
-    mount(`/economics?deployment=${deployment}`);
+    mount(`/economics?deployment=${deployment}&view=report`);
     await waitFor(() => expect(listed()).toEqual(pages[0].scenarios.map((one: any) => one.uuid)));
     expect(pages[0].previous).toBeNull();
     expect(screen.queryByTestId("scenarios-previous")).toBeNull();
@@ -144,7 +144,7 @@ describe("the scenario picker", () => {
 
   it("picking a version reads its latest exposure run; a version never run has no result to read", async () => {
     answering();
-    const { location } = mount(`/economics?deployment=${deployment}`);
+    const { location } = mount(`/economics?deployment=${deployment}&view=report`);
     await waitFor(() => expect(listed()).toEqual(pages[0].scenarios.map((one: any) => one.uuid)));
     const first = pages[0].scenarios[0] as Record<string, any>;
     fireEvent.click(within(entries()[0]).getByTestId("entry-read"));
@@ -165,7 +165,7 @@ describe("the scenario picker", () => {
 
   it("adds nothing up: no amount, no decimal, and the list's own count", async () => {
     answering();
-    const { container } = mount(`/economics?deployment=${deployment}`);
+    const { container } = mount(`/economics?deployment=${deployment}&view=report`);
     await waitFor(() => expect(listed()).toHaveLength(pages[0].scenarios.length));
     expect(container.querySelectorAll("[data-money]")).toHaveLength(0);
     // The only decimals shown are the fractions of the times the list serves (when each was recorded).
@@ -183,8 +183,8 @@ describe("the scenario picker", () => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });
     }));
-    const { unmount } = mount(`/economics?deployment=${deployment}`);
-    await waitFor(() => expect(reads.map((one) => one.url.split("?")[0]).sort()).toEqual(["/api/assurance/deployments", "/api/economics/scenarios"]));
+    const { unmount } = mount(`/economics?deployment=${deployment}&view=report`);
+    await waitFor(() => expect(reads.map((one) => one.url.split("?")[0]).sort()).toEqual(["/api/assurance/deployments", "/api/auth/check", "/api/economics/scenarios"]));
     for (const read of reads) expect(read.signal?.aborted, read.url).toBe(false);
     unmount();
     await waitFor(() => expect(reads.every((one) => one.signal?.aborted)).toBe(true));
