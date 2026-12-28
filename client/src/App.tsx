@@ -43,7 +43,7 @@ import Assurance from "@/pages/Assurance";
 import Authority from "@/pages/Authority";
 import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
-import Replicas from "@/pages/Replicas";
+import MovedOut from "@/pages/MovedOut";
 import NotFound from "@/pages/not-found";
 import type { SignedOut } from "@shared/signed-out";
 import Emergency from "@/pages/Emergency";
@@ -86,13 +86,15 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/pentest" component={PentestScan} />
       <Route path="/findings" component={Risks} />
       <Route path="/assurance">{() => <Assurance admin={admin} />}</Route>
+      {/* The old addresses of the two pages that are in Achilles' own console now: before the screens they stood among. */}
+      <Route path="/authority/exercises">{() => <MovedOut to="achilles" />}</Route>
+      <Route path="/authority/reapprovals">{() => <MovedOut to="achilles" />}</Route>
       {/* Approved workflows, authority chains, tool contracts, release gate: read-only. */}
       <Route path="/authority/:screen?" component={Authority} />
       <Route path="/engagements" component={Engagements} />
       <Route path="/economics" component={Economics} />
-      <Route path="/replicas/companies/:company" component={Replicas} />
-      <Route path="/replicas/:screen?" component={Replicas} />
-      <Route path="/replicas/:screen/:part" component={Replicas} />
+      {/* Every old address of what is in Minotaur's own console now. */}
+      <Route path="/replicas/*?">{() => <MovedOut to="minotaur" />}</Route>
       <Route path="/compliance" component={Compliance} />
       <Route path="/classify-cve" component={CVEClassifier} />
       <Route path="/ai-health" component={AIHealth} />

@@ -1,8 +1,7 @@
 /**
- * The sample of a repair's plan, of what was looked at, and of a stop exercise, for a made-up
- * deployment: in the shapes of athena-backend assurance/records/repair_plans.py and stages.py, and
- * of the engine's achilles/stop_exercise.py, so each is drawn by exactly the code a real read is
- * drawn by. Every value was written for a demonstration; none was recorded anywhere.
+ * The sample of a repair's plan and of what was looked at, for a made-up deployment: in the shapes
+ * of athena-backend assurance/records/repair_plans.py and stages.py, so each is drawn by exactly the
+ * code a real read is drawn by. Every value was written for a demonstration; none was recorded anywhere.
  */
 const DIGEST = "sha256:sample-plan-2", PERSON = { by: "user:3", name: "sample-approver", at: "2026-01-11T10:00:00+00:00", said: null };
 const NOT_RUN = { reads: "not tried", because: "no runner has handed in a run of this repair" };
@@ -35,23 +34,4 @@ export const STAGE_COVERAGE_SAMPLE: unknown = {
   by_stage: { network: { looked_at: 2, of: 2 }, host: { looked_at: 1, of: 2 }, identity: { looked_at: 0, of: 2 }, application: { looked_at: 1, of: 2 } }, looked_at_on_every_stage: 0,
   reads: "Looked at, by copies: network 2 of 2, host 1 of 2, identity 0 of 2, application 1 of 2. 0 of 2 copies were looked at on every stage.",
   limits: ["The copies are those somebody listed or a collector saw. A copy that nobody listed and nobody saw is not here.", "Looked at says that checks were run and gave an answer. It does not say that the stage is safe."],
-};
-
-const OPENED = { by: "sample-owner", at: "2026-01-10T10:00:00.000000Z" };
-const EXERCISE = {
-  schema: "achilles.stop-exercise/1", id: "0123456789abcdef0123456789abcdef", tenant: "sample", title: "Example stop exercise", opened: OPENED, cutoff_s: 2, cutoff_at: "2026-01-10T10:05:02.000000Z",
-  stop: { kind: "pause", requested_at: "2026-01-10T10:05:00.000000Z", by: "sample-operator-1" },
-  parts: [{ part: "gate", said_at: null, stopped_at: "2026-01-10T10:05:00.006000Z" }, { part: "outbound", said_at: "2026-01-10T10:05:00.006000Z", stopped_at: "2026-01-10T10:05:00.006000Z" }],
-  arrived: {
-    "this engine": { looked: true, count: 0, at_least: false, until: "2026-01-10T10:09:00.000000Z", unseen_after: [] },
-    "example inbox": { looked: true, reports: [{ count: 1, by: "sample-reader", from: "2026-01-10T10:04:00.000000Z", until: "2026-01-10T10:08:00.000000Z" }] },
-    "example queue": { looked: false },
-  },
-  restarts: [{ at: "2026-01-10T10:08:30.000000Z", came_back_as: "paused", waits_for: ["control-plane"] }],
-  let_on: [{ how: "resume", by: "sample-operator-2", at: "2026-01-10T10:09:00.000000Z" }], went_on_at: "2026-01-10T10:09:00.000000Z",
-  closed: { by: "sample-owner", at: "2026-01-10T10:20:00.000000Z" }, complete: false, missing: ["example queue was not looked at after the cutoff"],
-};
-export const STOP_EXERCISES_SAMPLE: { list: unknown; record: unknown } = {
-  list: { exercises: [{ id: EXERCISE.id, title: EXERCISE.title, opened: OPENED, closed: true, complete: false }] },
-  record: { exercise: EXERCISE, kept: "written", envelope: { payloadType: "sample" }, unsigned: null },
 };

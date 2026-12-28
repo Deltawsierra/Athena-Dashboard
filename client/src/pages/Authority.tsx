@@ -1,7 +1,6 @@
 /**
  * Authority: the read-only screens over the assurance records Athena-Backend
- * keeps for a deployment, and one over what the action gate lists, each at its
- * own route.
+ * keeps for a deployment, each at its own route.
  *
  *   /authority/workflows   Approved workflows: what is approved, the tools each
  *                          approval binds, and the contract each was approved under.
@@ -46,11 +45,6 @@
  *                          looked at.
  *   /authority/looked      What was looked at: each running copy, and which of its network, host,
  *                          identity and application were looked at, or not and why.
- *   /authority/exercises   Stop exercises: the records the engine behind the action gate keeps of
- *                          them. It asks nothing of Athena-Backend and needs no deployment.
- *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
- *                          gate lists them. It asks nothing of Athena-Backend and needs
- *                          no deployment (components/authority/Reapprovals.tsx).
  *   /authority/gateway     Gateway: whether Athena-Backend's gateway refuses requests or only
  *                          watches, who turned that on, and the press that turns it off. It
  *                          needs no deployment.
@@ -89,7 +83,6 @@ import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/autho
 import GatewayModeScreen from "@/components/authority/GatewayMode";
 import OutcomesScreen, { OutcomesSampleScreen } from "@/components/authority/Outcomes";
 import RecordsScreen from "@/components/records/RecordsScreen";
-import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
@@ -98,8 +91,7 @@ import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
 import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
-import StopExercisesScreen from "@/components/authority/StopExercises";
-import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, reapprovalsSample, repairPlansSample, stageCoverageSample, stopExercisesSample, watchedSample } from "@/sample";
+import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -124,8 +116,6 @@ export const SCREENS = [
   { key: "outside", label: "Other tools" },
   { key: "repairs", label: "Plans of repairs" },
   { key: "looked", label: "What was looked at" },
-  { key: "exercises", label: "Stop exercises" },
-  { key: "reapprovals", label: "Re-approvals" },
   { key: "gateway", label: "Gateway" },
   { key: "unanswered", label: "Without an answer" },
   { key: "records", label: "Records to act on" },
@@ -286,40 +276,6 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
 };
 
-/** The approvals a stop cancelled, as the action gate lists them: read with no deployment and no sign-in to Athena-Backend. */
-function ReapprovalsPage() {
-  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
-  return (
-    <div className="space-y-6 p-6" data-authority-screen="reapprovals">
-      <PageHeader
-        title="Re-approvals"
-        icon={<Waypoints className="h-8 w-8" />}
-        description="The approvals a pause, stand-down or terminate cancelled, as the action gate lists them, for their approvers to sign again."
-        actions={<ScreenTabs current="reapprovals" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
-      />
-      {isSampleMode() && <SampleModeBanner />}
-      <ReapprovalsScreen sample={isSampleMode() ? reapprovalsSample() : undefined} />
-    </div>
-  );
-}
-
-/** The records of stop exercises, as the engine behind the action gate keeps them: read with no deployment and no sign-in to Athena-Backend. */
-function ExercisesPage() {
-  const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
-  return (
-    <div className="space-y-6 p-6" data-authority-screen="exercises">
-      <PageHeader
-        title="Stop exercises"
-        icon={<Waypoints className="h-8 w-8" />}
-        description="What was agreed before a stop that was pressed on purpose, when each part stopped, what still arrived after it, and who let it go on."
-        actions={<ScreenTabs current="exercises" deployment={DEPLOYMENT_ID.test(asked) ? asked : ""} />}
-      />
-      {isSampleMode() && <SampleModeBanner />}
-      <StopExercisesScreen sample={isSampleMode() ? stopExercisesSample() : undefined} />
-    </div>
-  );
-}
-
 /** Whether the gateway refuses, and the press that turns that off: with no deployment, and with the press there whatever is read. */
 function GatewayPage() {
   const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
@@ -356,9 +312,7 @@ export default function Authority({ params }: { params?: { screen?: string } }) 
   const screen = screenOf(params?.screen);
   if (screen === "gateway") return <GatewayPage />;
   if (screen === "unanswered") return <UnansweredPage />;
-  // Pages of their own: the others all read Athena-Backend, and these ask nothing of it.
-  if (screen === "exercises") return <ExercisesPage />;
-  return screen === "reapprovals" ? <ReapprovalsPage /> : <BackendScreens screen={screen} />;
+  return <BackendScreens screen={screen} />;
 }
 
 function BackendScreens({ screen }: { screen: ScreenKey }) {

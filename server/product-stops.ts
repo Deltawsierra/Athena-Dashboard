@@ -239,11 +239,11 @@ const pressing = (chosen: (req: Request) => { asked: Target[]; none: string | nu
       code: refused ? "stop_refused" : "stop_unanswered", products,
     });
   }
-  // The replica pages read the count.
+  // How many jobs the stop of all replicas ended, beside how every stop stands.
   res.json({ ...(set[0].customer === null ? { count: products.minotaur.last?.count ?? null } : {}), products });
 });
 
-/** Mounted before the replica pages' routes, behind the `/api` guards (server/routes.ts). */
+/** Mounted behind the `/api` guards (server/routes.ts). */
 export function registerProductStops(app: Express): void {
   loadReplicaService();
   loadAchillesStops();

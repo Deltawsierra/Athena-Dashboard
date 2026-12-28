@@ -195,6 +195,30 @@ Code: `server/product-stops.ts`, `server/achilles-stops.ts`, `server/stop-wire.t
 `tests/the-stop-of-all-replicas-needs-the-address-and-the-stop-key-alone.test.ts` and
 `tests/the-page-says-what-came-of-each-product-s-stop-by-itself.test.tsx`.
 
+### Where the pages of the other two products are
+
+Each product has a console of its own. What stood here and belongs to another one has left:
+
+- **Minotaur's own console** has the replicas, the companies, the days, the saved tests and the
+  yardsticks. `/replicas` and every address under it say so.
+- **Achilles' own console** has the stop exercises and the approvals that a stop canceled.
+  `/authority/exercises` and `/authority/reapprovals` say so.
+
+An old address shows the way there where the operator set `ATHENA_MINOTAUR_CONSOLE_URL` or
+`ATHENA_ACHILLES_CONSOLE_URL`. Every stop of the two products stays here, as described above, and is
+sent as before. The stop of one replica by itself is in Minotaur's console; the stop of all of them
+is here too.
+
+**To act on when you update:** this console uses none of these any more:
+`ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_REFEREE_KEY`,
+`ATHENA_REPLICA_KEEPER_KEY`, `ATHENA_ACTION_GATE_URL` and `ATHENA_ACTION_GATE_REVIEW_KEY`. Take them
+out, and **withdraw each key at the service that gave it** (Minotaur the four, Achilles the last one,
+which can also revoke): this console held them, so taking the variable away is not enough. A server
+that starts with one of the keys still set says so by its name. `ATHENA_REPLICA_URL` and
+`ATHENA_REPLICA_STOP_KEY` stay, for the stop.
+
+Code: `server/other-consoles.ts`, `client/src/pages/MovedOut.tsx`.
+
 Earlier releases seeded two accounts with fixed passwords, published in this
 repository. An install that still has either is found when the server starts,
 and that account must set a new password at its next sign-in.
@@ -324,14 +348,12 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops and by that read. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
-| `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled and the records of stop exercises. Unset, the two screens say no gate is set and nothing is asked. |
-| `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads those two. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
 | `ATHENA_ACHILLES_STOP_URL` | unset | Where the Achilles engine takes its stops, for "stop this customer". Unset, the Stops page says that Achilles is not set up here. See [Stops of all three products](#stops-of-all-three-products). |
 | `ATHENA_ACHILLES_STOP_CUSTOMERS` | unset | The customers that can be stopped from here, by name, with commas between. |
 | `ATHENA_ACHILLES_STOP_KEY_<CUSTOMER>` | unset | That customer's key of the engine's role `stop`, and no other key: capitals, and `_` for every character that is no letter or digit (`Harbor Bank` is `..._HARBOR_BANK`). |
-| `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service (Minotaur), for the stop of all replicas and, until they move out, for the Replicas pages. |
+| `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service (Minotaur), for the stop of all replicas and nothing else. |
 | `ATHENA_REPLICA_STOP_KEY` | unset | A key of that service that can stop. **No other key stands in for it**: see below. |
-| `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_REFEREE_KEY`, `ATHENA_REPLICA_KEEPER_KEY` | unset | For the Replicas pages alone: keys of the roles `replica-reader`, `replica-builder`, `replica-referee` and `replica-keeper` of one tenant. Each opens more than a stop and goes away with those pages; a server that starts with one says so. Without the reading key the pages say that no service is set. |
+| `ATHENA_MINOTAUR_CONSOLE_URL`, `ATHENA_ACHILLES_CONSOLE_URL` | unset | Where Minotaur's and Achilles' own consoles are: a plain https address each. An old address here links to them; unset, it says that no address is set. See [Where the pages of the other two products are](#where-the-pages-of-the-other-two-products-are). |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
 Database location, in order: `ATHENA_DB_PATH`, then `ATHENA_USER_DATA/athena.db`,
@@ -363,8 +385,7 @@ every affected panel carries the label "Sample data — not from your
 environment". The sample figures live only in `client/src/sample/`; pages reach
 them through `@/sample`, whose accessors refuse when sample mode is off. Of the
 authority screens, the reach map and the chains screen (one observed effect and
-the chains that cite it) draw their sample in place of a deployment's records, and
-the Re-approvals screen draws three sample entries.
+the chains that cite it) draw their sample in place of a deployment's records.
 
 ### Seeded sample rows (demo installs only)
 
@@ -1581,88 +1602,6 @@ starts again. Tests:
 `tests/fixtures/engine-idempotency/`) and
 `tests/a-press-keeps-its-key-only-while-its-outcome-is-unknown.test.ts`.
 
-### Re-approvals: the approvals a stop cancelled
-
-A pause, a stand-down or a terminate cancels every approval granted before it, and a resume
-revives none. `/authority/reapprovals` lists what a stop cancelled, as the action gate
-(Achilles) serves it at `GET /action-gate/reapprovals`, for each approver to sign again. It
-approves nothing and offers no way to. An administrator reads it; it needs no deployment and
-no sign-in to Athena-Backend.
-
-- **Straight from the gate** (`server/action-gate.ts`, `GET /api/action-gate/reapprovals`),
-  with the gate's `reviewer` key: one GET, on a connection of its own and never more than one,
-  5 s in all, 1 MB at most, no redirect and no retry. Presses made while a read is open share
-  it. It is read on opening and on "Read again"; nothing polls and nothing is stored.
-- **On no stop's path.** No file a stop goes through imports it, and a pause, a scan's Stop
-  and the kill switch each go at once while the gate never answers, or while its name is
-  never looked up. The Failsafe console links to the list and reads nothing of it.
-- **Not known is never none.** "The gate lists no approval" is said only when the gate's
-  `total` is 0. An entry the gate could not read in full is listed as not known, and counted
-  over the total, which can be more than the 500 it sends. Rows it could not read (no
-  total), a key it refused, a gate that does not serve the list, one that could not be
-  reached, one that did not answer in time and an answer longer than is read each have their
-  own words. Late is not down: with several readers at once a gate can take longer than 5 s,
-  and the screen says to read it again.
-- **What it cannot show.** A cancelled approval stays listed after it is signed again, until
-  it expires, is spent or is revoked. One nobody had presented to the gate before the stop is
-  cancelled too, and is not listed. A gate that keeps its rows in memory lists nothing from
-  before it last started, and says so.
-
-Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-administrator.test.ts`,
-`tests/the-re-approvals-tab-says-each-state-in-words-and-approves-nothing.test.tsx` and
-`tests/a-stop-goes-while-the-action-gate-never-answers.test.ts`.
-
-### Replicas: sealed copies of sample programs
-
-`/replicas` lists the replicas of this console, `/replicas/new` is where one is asked for (in words
-first, by the question form with its scramble second), `/replicas/<id>` is one replica, and
-`/replicas/map` is what was tested and what never was. The relay is `server/replicas.ts`; the service decides everything the pages show.
-
-- **The stops go first.** `POST /api/replicas/<id>/stop` and `/api/replicas/stop-all` are authorised
-  from memory, pass an engaged kill switch and leave on a connection of their own, so they wait for
-  no read, no build and no store. None is cut: the page is told when no answer came, after 15 s for
-  one replica and after 3 s for all, whose stop is then sent again. The kill switch refuses new
-  builds; it does not stop one that runs.
-- **Who.** Everybody signed in reads. An administrator of this console, or an analyst or
-  administrator in Athena-Backend, builds. The stop of one replica is refused only to a person this
-  console already knows as a viewer there, and the stop of all of them to nobody signed in. An administrator of this console alone opens an answer key.
-- **The answer key** comes by one route, with a reason, and the service marks the copy used first.
-  Every other answer about a replica is cut to the fields of its open side here.
-- **In words.** `POST /api/replicas/prompt/read` gives each answer with the words it came from, and
-  what was not understood; `/prompt/plan` the plan; `/prompt/build` builds it. A yes is the digest of
-  the plan on the screen, passed on as it came. When the plan has changed since, nothing is built,
-  and the new one is shown and needs a new yes. The words are neither logged nor kept.
-- **A model** reads the words too only where the service has one: what would go out and the most it
-  can cost are shown first, and a second press sends exactly that. Else fixed rules read them alone.
-- **Taking away and outside software.** `DELETE /api/replicas/<id>` deletes a copy; the record that
-  it existed stays. `POST /api/replicas/outside` checks a permission, and no file is taken.
-- **Saved tests** (`/replicas/saved`, relay `server/saved-tests.ts`) keep what is built and tested, to
-  run it again and hold the results against each other. A run is a job that the two stops end. The
-  words, form and weakness of a test go to who may build alone; what a blind test holds back is not
-  shown, and the digest of the referee's papers does not leave this server.
-- **A company.** `/replicas/companies` builds three connected systems of one invented company and
-  draws who may talk to whom. Everybody reads that the referee's walk through one was done; the way,
-  each proof and the smallest change that ends it come by `POST /api/replicas/companies/<id>/key`,
-  to an administrator, with a reason. The page holds them in memory alone.
-- **A day on a copy** runs the same attacks with and without people at work and with and without a
-  defender. A company, a walk and a day end by the two stops above. A blind copy's counts are taken
-  out here even if the service sent them.
-- **Papers** are passed on byte for byte, and only with the digest the service gives with them.
-- **Yardsticks**, where the service gives results, go to an administrator; nobody else sees that
-  there are any.
-- **An older service** without these routes is named as one (501); the form goes on working.
-- **The form** is kept in the browser, by account. A number brings a target back when the same
-  starting form is at hand: the form it was drawn from is kept beside it in that browser.
-
-Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`,
-`tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`,
-`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx`,
-`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`,
-`tests/a-company-s-way-and-a-blind-day-s-counts-are-the-referee-s.test.ts`,
-`tests/a-day-on-a-replica-can-be-stopped-while-the-service-hangs-and-the-way-is-shown-to-the-referee-alone.test.tsx`,
-`tests/a-saved-test-says-first-that-its-copy-changed-and-never-guesses-an-outcome.test.tsx` and
-`tests/a-saved-test-s-words-go-to-who-may-build-and-a-keeper-s-key-alone-deletes-it.test.ts`.
-
 ### What a deployment's runs measured
 
 `/authority/runs` draws what Athena-Backend records of a deployment's measured runs
@@ -1819,6 +1758,10 @@ no test and takes no access back. Each version opens as plain text, to print
 looked at", with why. Looked at is not a result. Beside each claim and each measured run stands
 where its evidence comes from, in Athena-Backend's one word, with what the word means.
 
+Neither this page nor the plan of a repair is on a stop's path, and neither polls. An older service without a route is said to
+be that. Tests: `tests/a-repair-is-called-done-only-as-athena-backend-says-it-and-a-test-nobody-ran-reads-not-tried.test.tsx` and
+`tests/a-repair-s-plan-goes-to-athena-backend-as-the-person.test.ts`.
+
 ### Back to service
 
 `/authority/back?deployment=<uuid>&finding=<uuid>`, reached from an incident under Recovery records,
@@ -1882,18 +1825,6 @@ that was sent in parts.
 No Stop is on these pages, none polls, and each read has a time of its own. Tests:
 `tests/a-person-s-name-is-shown-only-under-a-second-yes-and-a-text-match-is-said-to-refuse-or-not.test.tsx` and
 `tests/own-incidents-and-alerts-go-to-their-service-as-the-person-and-hold-no-stop.test.ts`.
-
-### Stop exercises
-
-`/authority/exercises` lists the records of stop exercises that the engine behind the action gate
-keeps (`GET /stop-exercises` there), for an administrator and read only, with the same address, key,
-connection and limits as the re-approvals. An incomplete record says so first, and a place nobody
-looked at reads that, never zero. This console checks no signature on a record.
-
-None of these pages is on a stop's path, and none polls. An older service without a route is said to
-be that. Tests: `tests/a-repair-is-called-done-only-as-athena-backend-says-it-and-a-test-nobody-ran-reads-not-tried.test.tsx`,
-`tests/a-repair-s-plan-goes-to-athena-backend-as-the-person-and-stop-exercises-are-only-read.test.ts` and
-`tests/a-stop-exercise-says-first-what-its-record-lacks-and-a-place-nobody-looked-at-is-never-zero.test.tsx`.
 
 ## No failed read takes a stop away
 

@@ -14,10 +14,9 @@ import { SETTINGS_SAMPLE } from "./settings";
 import { SHELL_SAMPLE } from "./shell";
 import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
-import { REAPPROVALS_SAMPLE } from "./reapprovals";
 import { MEASURED_RUNS_SAMPLE, OUTSIDE_REPORTS_SAMPLE, WATCHED_SAMPLE } from "./assurance-records";
 import { OUTCOMES_SAMPLE } from "./outcomes";
-import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE, STOP_EXERCISES_SAMPLE } from "./repairs";
+import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE } from "./repairs";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 export { SAMPLE_LABEL, SampleModeBanner, SamplePanelLabel } from "./labels";
@@ -68,18 +67,10 @@ export function outsideReportsSample() {
   return guarded("other tools", OUTSIDE_REPORTS_SAMPLE);
 }
 
-export function reapprovalsSample() {
-  return guarded("re-approvals", REAPPROVALS_SAMPLE);
-}
-
 export function repairPlansSample() {
   return guarded("plans of repairs", REPAIR_PLANS_SAMPLE);
 }
 
 export function stageCoverageSample() {
   return guarded("what was looked at", STAGE_COVERAGE_SAMPLE);
-}
-
-export function stopExercisesSample() {
-  return guarded("stop exercises", STOP_EXERCISES_SAMPLE);
 }

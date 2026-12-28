@@ -74,7 +74,7 @@ describe("the stops of all three products", () => {
       ["POST", "/action-gate/revoke", `Bearer ${key}`, { answer: { step: "stop_customer" } }]));
 
     // The switch is engaged now: they pass it, and how they stand is read from memory.
-    expect((await send("POST", "/api/achilles/customers/acme/stop")).status).toBe(200);
+    for (const path of ["/api/achilles/customers/acme/stop", "/api/replicas/stop-all"]) expect((await send("POST", path)).status, path).toBe(200);
     const text = await (await send("GET", "/api/stop-list")).text();
     const { products } = JSON.parse(text);
     expect(products.minotaur).toMatchObject({ notSetUp: null, last: { state: "taken", count: 2 } });

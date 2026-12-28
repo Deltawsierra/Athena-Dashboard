@@ -124,8 +124,8 @@ describe("an emergency code", () => {
     }
     expect(engineCalls.filter((one) => /run-7.*abort|abort.*run-7/.test(one)).length).toBeGreaterThan(0);
 
-    // A replica's stops too, and a customer's at Achilles. No service is set here, and that is the answer: they were not refused.
-    for (const url of ["/api/replicas/stop-all", "/api/replicas/0a9857a952b39c69ebf239c8ebf05143/stop", "/api/achilles/stop-all", "/api/achilles/customers/acme/stop"]) {
+    // The stop of all replicas too, and a customer's at Achilles. No service is set here, and that is the answer: they were not refused.
+    for (const url of ["/api/replicas/stop-all", "/api/achilles/stop-all", "/api/achilles/customers/acme/stop"]) {
       const got = await agent.post(url).send({});
       expect([got.status, got.body.code], url).toEqual([503, "not_configured"]);
     }

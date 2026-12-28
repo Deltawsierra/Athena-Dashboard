@@ -1527,11 +1527,11 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
             </GlassCard>
           ))}
         </div>
-        {/* A link and nothing more: this page reads nothing of that list, and no control here waits for it. */}
+        {/* A link and nothing more: this page reads nothing of Achilles, and no control here waits for it. */}
         <p className="mt-3 text-[12px] text-muted-foreground">
           A pause, stand-down or terminate cancels every approval granted before it.{" "}
           <Link href="/authority/reapprovals" className="text-primary underline-offset-2 hover:underline" data-testid="link-reapprovals">
-            See the approvals a stop cancelled
+            Achilles&apos; own console lists them
           </Link>
           , for their approvers to sign again.
         </p>
