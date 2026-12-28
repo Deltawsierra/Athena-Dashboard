@@ -26,6 +26,9 @@
  *   /authority/outcomes    Time and wrong alarms: how long until a weakness was found and
  *                          answered, how many alarms were wrong, and what a change did to a
  *                          fixed list of cases.
+ *   /authority/records     Records to act on: what needs somebody today, and in full the promised
+ *                          fixes, what is in each copy, the devices, the failure cards, the people
+ *                          affected and the suppliers (?record=).
  *   /authority/reapprovals Re-approvals: the approvals a stop cancelled, as the action
  *                          gate lists them. It asks nothing of Athena-Backend and needs
  *                          no deployment (components/authority/Reapprovals.tsx).
@@ -62,6 +65,7 @@ import FixedListsScreen from "@/components/authority/FixedLists";
 import MeasuredRunsScreen, { MeasuredRunsSampleScreen } from "@/components/authority/MeasuredRuns";
 import GatewayModeScreen from "@/components/authority/GatewayMode";
 import OutcomesScreen, { OutcomesSampleScreen } from "@/components/authority/Outcomes";
+import RecordsScreen from "@/components/records/RecordsScreen";
 import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, reachSample, reapprovalsSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
@@ -83,6 +87,7 @@ export const SCREENS = [
   { key: "outcomes", label: "Time and wrong alarms" },
   { key: "reapprovals", label: "Re-approvals" },
   { key: "gateway", label: "Gateway" },
+  { key: "records", label: "Records to act on" },
 ] as const;
 
 export type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -165,7 +170,7 @@ function DeploymentPicker({
       <select
         id="authority-deployment"
         data-testid="authority-deployment"
-        className="rounded-md border border-border/60 bg-surface-1/60 px-2 py-1 text-[12px] text-foreground"
+        className="max-w-full rounded-md border border-border/60 bg-surface-1/60 px-2 py-1 text-[12px] text-foreground"
         value={selected}
         onChange={(event) => onChoose(event.target.value)}
       >
@@ -189,6 +194,8 @@ function DeploymentPicker({
 function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deployment: string; finding: string }) {
   // Keyed by the deployment, so nothing read for one deployment is ever drawn under another.
   switch (screen) {
+    case "records":
+      return <RecordsScreen key={deployment} deployment={deployment} />;
     case "runs":
       return <MeasuredRunsScreen key={deployment} deployment={deployment} />;
     case "lists":
@@ -278,7 +285,9 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
     <PageHeader
       title={title}
       icon={<Waypoints className="h-8 w-8" />}
-      description="Approvals, the authority behind each effect, the contracts tools are approved under, the release decision, each incident's recovery record, and the recorded reach, as Athena-Backend records them. An administrator may declare an incident's scope."
+      description={screen === "records"
+        ? "Promised fixes, what is in each copy, what devices are set to, who mends a failure, how many people are affected, and what suppliers have: first what needs somebody today, then each record in full."
+        : "Approvals, the authority behind each effect, the contracts tools are approved under, the release decision, each incident's recovery record, and the recorded reach, as Athena-Backend records them. An administrator may declare an incident's scope."}
       actions={<ScreenTabs current={screen} deployment={deployment} />}
     />
   );

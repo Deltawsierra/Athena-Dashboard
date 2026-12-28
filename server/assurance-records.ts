@@ -31,7 +31,8 @@
  *
  * SAFETY: none of these is a stop and none is on a stop's path. Each read is under the
  * read deadline laid on every `/api/assurance` read (server/routes.ts), holds no lock and
- * takes nothing a stop needs. No file a stop goes through imports this one
+ * takes nothing a stop needs. The records people act on (server/deployment-records.ts) go
+ * through this file's reads and its one way to write. No file a stop goes through imports this one
  * (tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts).
  */
 import type { Request, Response } from "express";
@@ -44,14 +45,14 @@ import { Refused, relayWhole } from "./economics";
 import { storage } from "./storage-unified";
 
 /** A deployment's id as the backend's route takes one: a uuid, lowercase. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** What a fixed list is for (athena-backend fixed_lists.py PURPOSES), as far as this console reads one. */
 const PURPOSE = /^(?:acceptance_criteria|checklist|fraud_follow_through)$/;
 /** The largest offset the backend takes here (api.py MAX_OFFSET). */
 const MOST_OFFSET = 100_000;
 
 /** The deployment a request names, or Refused. */
-function deployment(req: Request): string {
+export function deployment(req: Request): string {
   if (!UUID.test(req.params.uuid)) throw new Refused("a deployment is one uuid, lowercase");
   return req.params.uuid;
 }
@@ -63,7 +64,7 @@ function fixedList(req: Request): string {
 }
 
 /** The query the backend is asked with: each filter it takes, once and in its form, or Refused. Anything else in the request is dropped, never passed on. */
-function filtersOf(req: Request, filters: Record<string, RegExp>): string {
+export function filtersOf(req: Request, filters: Record<string, RegExp>): string {
   const asked = new URLSearchParams();
   for (const [name, form] of Object.entries({ ...filters, offset: /^[0-9]{1,6}$/ })) {
     const value = req.query[name];
@@ -107,7 +108,7 @@ const criteriaBody = z.object({
 const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).strict();
 
 /** Sent once; what Athena-Backend made of it is answered, and a record of it kept here where it was taken. */
-async function write(req: Request, res: Response, path: string, body: object, done: { action: string; details: Record<string, unknown> }): Promise<void> {
+export async function write(req: Request, res: Response, path: string, body: object, done: { action: string; details: Record<string, unknown> }): Promise<void> {
   let upstream: globalThis.Response;
   try {
     upstream = await call(path, { method: "POST", body: JSON.stringify(body) });
@@ -142,7 +143,7 @@ function notKnown(res: Response, status: number | null): void {
   });
 }
 
-const malformed = (res: Response, why: string) => void res.status(400).json({ error: `Nothing was sent: ${why}`, code: "refused_here" });
+export const malformed = (res: Response, why: string) => void res.status(400).json({ error: `Nothing was sent: ${why}`, code: "refused_here" });
 
 /** Acceptance criteria, or a new version of them, by an administrator. */
 export const writeCriteriaHandler = asyncHandler(async (req, res) => {

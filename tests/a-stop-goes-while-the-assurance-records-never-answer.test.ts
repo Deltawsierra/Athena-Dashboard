@@ -32,6 +32,11 @@ const HELD: Array<[method: string, path: string, body?: unknown]> = [
   ["GET", `${OF}/fixed-lists?purpose=acceptance_criteria`], ["GET", `${OF}/fixed-lists/${LIST}/answers`],
   ["POST", `${OF}/fixed-lists/${LIST}/agreement`, { criteria: `sha256:${"0".repeat(64)}` }],
 ];
+/** The same for the records people act on: one page read, one thing open on it, the first page's one read, and the one write. */
+const ACTED_ON: typeof HELD = [
+  ["GET", `${OF}/fix-promises`], ["GET", `${OF}/fix-promises/${LIST}/looks`], ["GET", `${OF}/copy-tables`], ["GET", `${OF}/devices/cooling-1/reports`],
+  ["POST", `${OF}/fix-promises/${LIST}/looks`, { looked_on: "2026-12-28", found: "could_not_look", saw: "The portal was down", look_again_on: "2026-12-29" }],
+];
 
 interface Engine { port: number; calls: Array<{ line: string; at: number }>; kill: () => void }
 async function spawnEngine(): Promise<Engine> {
@@ -61,11 +66,16 @@ async function until<T>(test: () => T | undefined | false, what: string): Promis
 /** Athena-Backend: it takes a request for a record and never answers it, or stops after its first bytes; the control plane's stand-in answers the rest. */
 async function inFrontOf(plane: ControlPlaneStandIn) {
   const held = new Set<http.ServerResponse>();
-  const front = { url: "", stall: false, holding: () => held.size, close: async () => undefined as void };
+  const front = { url: "", stall: false, holding: () => held.size,
+    /** How many it has taken in this case: a write whose answer began is let go within milliseconds, and was there. */
+    taken: 0, close: async () => undefined as void,
+    /** Ends what is still held of one case, so that the next one counts only its own. */
+    letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); front.taken = 0; } };
   const server = http.createServer((req, res) => {
-    if (/\/(measured-runs|fixed-lists|outcome-measures)\//.test(req.url ?? "")) {
+    if (/\/(measured-runs|fixed-lists|outcome-measures|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
       req.resume();
       held.add(res);
+      front.taken += 1;
       res.on("close", () => held.delete(res));
       if (front.stall) { res.writeHead(200, { "Content-Type": "application/json" }); res.write('{"measured_runs": ['); }
       return;
@@ -128,7 +138,7 @@ beforeAll(async () => {
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   port = (server.address() as AddressInfo).port;
 }, 120_000);
-afterEach(() => { pool?.destroy(); });
+afterEach(async () => { pool?.destroy(); await front.letGo(); });
 afterAll(async () => {
   engine?.kill();
   await front?.close();
@@ -145,15 +155,15 @@ async function runningScan(runId: string): Promise<string> {
 }
 
 describe("while the backend takes every request a page of the records can make and answers none", () => {
-  for (const stall of [false, true]) {
-    it(`a scan's Stop, a pause and the kill switch each go within ${STOP_BOUND_MS} ms (${stall ? "stalled mid-answer" : "never answered"})`, async () => {
+  for (const [records, stall, holds] of [["measured", false, HELD], ["measured", true, HELD], ["acted-on", false, ACTED_ON]] as const) {
+    it(`a scan's Stop, a pause and the kill switch each go within ${STOP_BOUND_MS} ms (the ${records} records, ${stall ? "stalled mid-answer" : "never answered"})`, async () => {
       front.stall = stall;
-      const runId = `records-${stall ? "stall" : "hang"}`;
+      const runId = `records-${records}-${stall ? "stall" : "hang"}`;
       const testId = await runningScan(runId);
       pool = new http.Agent({ keepAlive: true, maxSockets: 6 });
       let settled = 0;
-      for (const [method, at, body] of HELD) void call(method, at, body).then(() => { settled += 1; });
-      await until(() => front.holding() === HELD.length, "the backend holding them all");
+      for (const [method, at, body] of holds) void call(method, at, body).then(() => { settled += 1; });
+      await until(() => front.taken === holds.length, "the backend taking them all");
 
       engine.calls.length = 0;
       let pressed = Date.now();
@@ -181,8 +191,8 @@ describe("while the backend takes every request a page of the records can make a
 
       // Every read was held through all four; and the write, but where the answer to it had begun: this server
       // has its status then, which is no recording, and says so at once (outcome_unknown), holding nothing.
-      expect(settled).toBe(stall ? HELD.filter(([method]) => method !== "GET").length : 0);
-      if (!stall) expect(front.holding()).toBe(HELD.length);
+      expect(settled).toBe(stall ? holds.filter(([method]) => method !== "GET").length : 0);
+      if (!stall) expect(front.holding()).toBe(holds.length);
       await call("PATCH", "/api/ai-control", { killSwitchEnabled: false });
     }, 60_000);
   }
@@ -192,12 +202,13 @@ describe("the assurance records share nothing with a stop", () => {
   const code = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
   it("no file a stop goes through imports them, and they hold no timer, no poll and no retry", () => {
-    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records/);
-    for (const one of ["setInterval", "setTimeout", "retry"]) expect(code("server/assurance-records.ts").includes(one), one).toBe(false);
-    const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx"];
+    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records/);
+    for (const file of ["server/assurance-records.ts", "server/deployment-records.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
+    const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/recordWrite.tsx",
+      ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/records")).map((file) => `components/records/${file}`)];
     for (const file of screens) for (const one of ["refetchInterval", "setInterval", "setTimeout", "useEffect"]) expect(code(`client/src/${file}`).includes(one), `${file} ${one}`).toBe(false);
     for (const file of ["pages/Failsafe.tsx", "pages/AIControlPanel.tsx", "pages/Tests.tsx", "pages/AthenaScan.tsx", "pages/PentestScan.tsx", "components/RunningScans.tsx", "components/AppShell.tsx"]) {
-      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|authority\/(?:MeasuredRuns|Outcomes)/);
+      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|authority\/(?:MeasuredRuns|Outcomes)|components\/records/);
     }
   });
 });
