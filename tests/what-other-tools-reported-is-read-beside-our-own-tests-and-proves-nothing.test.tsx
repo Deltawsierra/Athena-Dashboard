@@ -75,6 +75,14 @@ describe("what other tools reported", () => {
     expect(within(fourth).getByTestId("line-claim").textContent).toBe("not recognised here: toString");
   });
 
+  it("one report's lines are open at a time, so the page holds one read more than its list at the most", async () => {
+    mount([200, reports()]);
+    await open();
+    const other = await report("00000000-0000-4000-8000-00000000e001");
+    fireEvent.click(within(other).getByTestId("report-lines-toggle"));
+    expect(screen.getAllByTestId("report-lines").map((one) => one.dataset.open)).toEqual(["false", "true"]);
+  });
+
   it("a hostile text in a report is drawn as text: no element, no link", async () => {
     const hostile = `<img src=x onerror=alert(1)> [press](javascript:alert(1)) https://evil.example/`;
     mount([200, reports()], () => [200, lines([line(1, { rule: hostile, says: hostile, place: hostile, texts: [{ what: hostile, text: hostile, cut: false }], notes: [hostile] })])]);

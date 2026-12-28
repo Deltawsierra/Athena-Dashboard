@@ -33,7 +33,7 @@ export function answerOf(question: Doc, typed: Typed): { body: Record<string, un
     return { body: { ...named, not_known: start === null ? "leave_open" : typed.unknown } };
   }
   if (typed.way === "records") {
-    if (order(typed.exact) === null) return { problem: `Say the figure your records hold. ${IN_DIGITS}` };
+    if (order(typed.exact) === null) return { problem: `Say the figure that stands in your records. ${IN_DIGITS}` };
     if (typed.stands_in.trim() === "") return { problem: "Say where it stands, so that somebody else can find it." };
     return { body: { ...named, exact: typed.exact.trim(), stands_in: typed.stands_in.trim() } };
   }

@@ -7474,17 +7474,15 @@ function recoveryStep(raw: unknown): RecoveryStep {
 function followThrough(raw: unknown): FollowThrough | null {
   const told = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (typeof told.declared !== "boolean" || !Array.isArray(told.lists) || told.declared !== told.lists.length > 0) return null;
+  const unread: UnreadableRows = {};
   const lists: FollowThroughList[] = [];
-  for (const one of told.lists as unknown[]) {
-    if (one === null || typeof one !== "object" || Array.isArray(one)) return null;
-    const list = one as Record<string, unknown>;
-    const answers = Object.fromEntries(FOLLOW_THROUGH_ANSWERS.map((answer) => [answer, numOrNull(list[answer])])) as FollowThroughList["answers"];
-    const lines = Array.isArray(list.unanswered) ? (list.unanswered as unknown[]).map((line) => (line !== null && typeof line === "object" ? (line as Record<string, unknown>) : {})) : null;
-    lists.push({
-      key: strOrNull(list.key), version: numOrNull(list.version), answers,
-      unanswered: lines === null ? null : lines.map((line) => ({ id: strOrNull(line.id), text: strOrNull(line.text) })),
-    });
+  for (const list of rowsOf(told.lists, unread, "lists")) {
+    const answers = Object.fromEntries(FOLLOW_THROUGH_ANSWERS.map((answer) => [answer, numOrNull(list[answer])])) as FollowThroughList["answers"], odd: UnreadableRows = {};
+    const lines = rowsOf(list.unanswered, odd, "unanswered").map((line) => ({ id: strOrNull(line.id), text: strOrNull(line.text) })), nameless = typeof odd.unanswered === "number" ? odd.unanswered : 0;
+    // A line that cannot be read is still one that nobody answered: it stays, without a name.
+    lists.push({ key: strOrNull(list.key), version: numOrNull(list.version), answers, unanswered: Array.isArray(list.unanswered) ? [...lines, ...Array.from({ length: nameless }, () => ({ id: null, text: null }))] : null });
   }
+  if (unread.lists !== undefined) return null;
   return { declared: told.declared, lists };
 }
 

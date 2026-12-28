@@ -28,8 +28,6 @@ const LIST = "0b0b0b0b-0000-4000-8000-00000000000b";
 /** Everything any page of these records can have under way at once, and more: the reads of all of them. */
 const HELD: Array<[method: string, path: string, body?: unknown]> = [
   ["GET", `${OF}/measured-runs`], ["GET", `${OF}/outcome-measures`],
-  // What still arrives, and what other tools reported: the list of reports and the lines of one.
-  ["GET", `${OF}/watched`], ["GET", `${OF}/outside-reports`], ["GET", `${OF}/outside-reports/${LIST}`],
   // The criteria's page: its lists, the one version read against the runs, and the one write there can be in the whole console.
   ["GET", `${OF}/fixed-lists?purpose=acceptance_criteria`], ["GET", `${OF}/fixed-lists/${LIST}/answers`],
   ["POST", `${OF}/fixed-lists/${LIST}/agreement`, { criteria: `sha256:${"0".repeat(64)}` }],
@@ -38,6 +36,11 @@ const HELD: Array<[method: string, path: string, body?: unknown]> = [
 const ACTED_ON: typeof HELD = [
   ["GET", `${OF}/fix-promises`], ["GET", `${OF}/fix-promises/${LIST}/looks`], ["GET", `${OF}/copy-tables`], ["GET", `${OF}/devices/cooling-1/reports`],
   ["POST", `${OF}/fix-promises/${LIST}/looks`, { looked_on: "2026-12-28", found: "could_not_look", saw: "The portal was down", look_again_on: "2026-12-29" }],
+];
+/** What other tools said (its list, and the lines of the one report that can be open), what still arrives, and a first answer: its round and its run. */
+const ASKED: typeof HELD = [
+  ["GET", `${OF}/outside-reports`], ["GET", `${OF}/outside-reports/${LIST}`], ["GET", `${OF}/watched`],
+  ["GET", `${OF}/economics/guided/${LIST}`], ["POST", `${OF}/economics/scenarios/${LIST}/simulate`, { seed: 7, policy: "quick_10k" }],
 ];
 
 interface Engine { port: number; calls: Array<{ line: string; at: number }>; kill: () => void }
@@ -74,7 +77,7 @@ async function inFrontOf(plane: ControlPlaneStandIn) {
     /** Ends what is still held of one case, so that the next one counts only its own. */
     letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); front.taken = 0; } };
   const server = http.createServer((req, res) => {
-    if (/\/(measured-runs|fixed-lists|outcome-measures|watched|outside-reports|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
+    if (/\/(measured-runs|fixed-lists|outcome-measures|watched|outside-reports|simulate|guided\/[0-9a-f-]+|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
       req.resume();
       held.add(res);
       front.taken += 1;
@@ -157,7 +160,7 @@ async function runningScan(runId: string): Promise<string> {
 }
 
 describe("while the backend takes every request a page of the records can make and answers none", () => {
-  for (const [records, stall, holds] of [["measured", false, HELD], ["measured", true, HELD], ["acted-on", false, ACTED_ON]] as const) {
+  for (const [records, stall, holds] of [["measured", false, HELD], ["measured", true, HELD], ["acted-on", false, ACTED_ON], ["asked", false, ASKED]] as const) {
     it(`a scan's Stop, a pause and the kill switch each go within ${STOP_BOUND_MS} ms (the ${records} records, ${stall ? "stalled mid-answer" : "never answered"})`, async () => {
       front.stall = stall;
       const runId = `records-${records}-${stall ? "stall" : "hang"}`;

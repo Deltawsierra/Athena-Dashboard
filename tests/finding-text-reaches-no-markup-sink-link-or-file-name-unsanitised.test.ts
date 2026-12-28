@@ -128,6 +128,9 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/economics/exposure/Glance.tsx", text: "href={viewHref(view, at)}", why: "the same page, the detail of one question (viewHref)" },
   { file: "client/src/components/economics/exposure/parts.tsx", text: "href={viewHref(view, at)}", why: "another page of the same deployment, named by a constant, the ids encoded (viewHref)" },
   { file: "client/src/components/economics/exposure/Reports.tsx", text: "href={page}", why: "this server's own route of a page to print, its names constants and its ids encoded; the page runs under a policy that lets nothing in it run (server/economics.ts relayPage)" },
+  { file: "client/src/components/economics/exposure/First.tsx", text: 'href={viewHref("first", { ...at, scenario: null, simulation: null })}', why: "the same page without a round, the ids encoded (viewHref)" },
+  { file: "client/src/components/economics/exposure/First.tsx", text: 'href={firstHref(at, { round: text(one.round) ?? "" })}', why: "the same page with one round of questions, its number encoded (firstHref)" },
+  { file: "client/src/components/economics/exposure/Places.tsx", text: 'href={firstHref(at, { pack: text(one.pack) ?? "", template: text(one.template) ?? "", place: id })}', why: "the questions of a ready scenario, its names and the place's digest encoded (firstHref)" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {

@@ -51,7 +51,7 @@ function Place({ place, word, at, url, forms }: { place: Doc; word: Word; at: At
       {record !== null && <p className={NOTE}>The record: “<Known value={text(record.name)} />”, {(table !== null && Object.hasOwn(TABLES, table) ? TABLES[table] : table) ?? "a record of a kind not known"}.</p>}
       {chosen !== null && (
         <p className={NOTE} data-testid="place-chosen">
-          {text(chosen.by) ?? "Somebody"} {chosen.choice === "taken" ? "took it" : "dropped it"} on {dayInWords(chosen.recorded_at) ?? "a day not known"}: “<Known value={text(chosen.reason)} />”.
+          {text(chosen.by) ?? "Somebody"} {chosen.choice === "taken" ? "took it" : "dropped it"} on {dayInWords(chosen.recorded_at) ?? "a day not known"}: “<Known value={text(chosen.reason)} />”
           {chosen.record_changed_since === true && <strong className="text-foreground"> The record says something else since then, so it is asked again.</strong>}
         </p>
       )}
@@ -92,7 +92,7 @@ export default function Places({ at }: { at: At }) {
         {forms.became}
         {doc === null ? read.instead : (
           <>
-            <p className="text-lg font-semibold text-foreground" data-testid="places-count">{count("seen")} seen, {count("perhaps")} perhaps, and {count("asked")} kinds that no record speaks of.</p>
+            <p className="text-lg font-semibold text-foreground" data-testid="places-count">{count("seen")} seen, {count("perhaps")} perhaps, and {count("asked")} kinds that no record speaks of.{dropped.length > 0 && <> Of these, somebody dropped {dropped.length}.</>}</p>
             <p className={NOTE}><Known value={text(doc.says)} /></p>
             <Notes of={rowsOf(doc.notes).length === 0 ? [] : (doc.notes as unknown[]).map(text)} testId="places-notes" />
           </>
@@ -102,7 +102,7 @@ export default function Places({ at }: { at: At }) {
       {doc !== null && (
         <>
           {part("seen", proposals.filter((one) => one.word === "seen"), "No record says that money moves here. That is not a no.")}
-          {part("perhaps", proposals.filter((one) => one.word !== "seen"), "No name hints at one.")}
+          {part("perhaps", proposals.filter((one) => one.word !== "seen"), dropped.some((one) => one.word === "perhaps") ? "None is left: what a name hinted at was dropped." : "No name hints at one.")}
           {part("asked", rowsOf(doc.asked), "Every kind is spoken of by a record, or was dropped.")}
           {dropped.length > 0 && (
             <Panel title="Dropped" id="places-dropped" says="Somebody said that these are none. A dropped place comes back when its record says something else.">

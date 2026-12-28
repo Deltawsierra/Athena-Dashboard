@@ -46,7 +46,7 @@ export default function FirstRange({ at, url, confirmed, questions, left }: { at
   const start = `/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/scenarios/${encodeURIComponent(scenario ?? "")}/simulate`;
   const write = useRecordWrite<Record<string, unknown>>({ what: "the run", recorded: "The run is done.", feeds: [url, "/api/economics/"], refused: {}, onRecorded: () => undefined, send: (body) => [start, body] });
   return (
-    <Panel title="A first range" id="range" says="What the answers come to, in many simulated years. Somebody estimated or assumed most of it: nobody measured it.">
+    <Panel title="A first range" id="range" says="What the answers come to, in many simulated years. It is worked out from them, and nobody measured it.">
       {run === null ? (
         <div className="space-y-2">
           <p className={TEXT}>The scenario is built and was not run yet, so there is no figure.</p>

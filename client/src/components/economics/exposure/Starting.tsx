@@ -9,7 +9,7 @@
  * is drawn at a person's press and recorded nowhere. Releases are made, confirmed and withdrawn on
  * Athena-Backend, and so are values taken over.
  */
-import { useMutation } from "@tanstack/react-query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { badYear, dayInWords, dayOf, figureWords, grouped, plainWord, type At } from "@/lib/exposure";
 import { apiRequest } from "@/lib/queryClient";
@@ -95,14 +95,17 @@ function useRelease() {
   ) };
 }
 
+/** One question at a time in the whole console: each takes up to two minutes, and a page never holds so many that a Stop finds no connection. */
+const WORTH = ["starting-value-worth"] as const;
 function Worth({ at, figure }: { at: At; figure: string }) {
   const url = `/api/assurance/deployments/${encodeURIComponent(at.deployment)}/economics/scenarios/${encodeURIComponent(at.scenario ?? "")}/outside-values/worth`;
-  const ask = useMutation({ mutationFn: async () => obj(await (await apiRequest("POST", url, { figure, seed: 7, policy: "standard_100k" })).json()) });
+  const busy = useIsMutating({ mutationKey: WORTH }) > 0;
+  const ask = useMutation({ mutationKey: WORTH, mutationFn: async () => obj(await (await apiRequest("POST", url, { figure, seed: 7, policy: "standard_100k" })).json()) });
   const doc = ask.data ?? null, ours = doc !== null && doc.scenario === at.scenario && doc.figure === figure, code = text(doc?.currency);
   const row = (name: string, held: Doc | null) => ({ key: name, cells: [name, <Amount key="n" value={held?.now} currency={code} />, <Amount key="t" value={held?.then} currency={code} />, held?.can_be_told === false ? <Known key="d" value={null} absent={text(held.says) ?? "no difference that can be told"} /> : <Difference key="d" value={held?.difference} currency={code} />] });
   return (
     <div className="space-y-2" data-testid="worth">
-      <button type="button" className={BUTTON} disabled={ask.isPending} onClick={() => ask.mutate()} data-testid="button-worth">{ask.isPending ? "Working it out…" : "Work out what it would change"}</button>
+      <button type="button" className={BUTTON} disabled={busy} onClick={() => ask.mutate()} data-testid="button-worth">{ask.isPending ? "Working it out…" : "Work out what it would change"}</button>
       {ask.isPending && <p role="status" className={NOTE}>Athena-Backend draws the years with both values. This can take up to two minutes. Nothing is recorded by asking.</p>}
       {ask.isError && <p role="alert" className={WARN}>Not known: there is no answer. {ask.error instanceof Error ? ask.error.message : "No reason came back"}.</p>}
       {ask.isSuccess && !ours && <p role="alert" className={WARN}>Not known: the answer was not about this figure, so it is not shown.</p>}
@@ -110,7 +113,7 @@ function Worth({ at, figure }: { at: At; figure: string }) {
         <>
           <Table testId="worth-table" caption={`From ${typeof doc.draws === "number" ? grouped(String(doc.draws)) : "an unknown number of"} simulated years, ${doc.after_insurance === true ? "after" : "before"} insurance.`} columns={["", "With your value now", "With the newer one", "Difference"]}
             rows={[row("An average year", obj(doc.average_year)), row(`A bad year: ${badYear(obj(doc.bad_year)?.percentile)}`, obj(doc.bad_year))]} />
-          <p className={TEXT}><Modelled /> <Known value={text(doc.statement)} /></p>
+          <p className={TEXT}><Modelled /> It was worked out and recorded nowhere.</p>
         </>
       )}
     </div>
@@ -122,11 +125,11 @@ function Price({ price }: { price: Doc }) {
   const row = (name: string, key: string) => ({ key, cells: [name, <Amount key="s" value={stated?.[key]} currency={code} />, <Amount key="p" value={published?.[key]} currency={other} />] });
   return (
     <section className="space-y-3 border-t border-border/60 pt-4 first:border-0 first:pt-0" data-testid="price">
-      <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground"><Known value={text(price.model)} />, {text(price.provider) ?? "a provider not named"}{price.differs === true && <Chip tone="caution">another price is published</Chip>}</h3>
+      <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground"><span><Known value={text(price.model)} />, {text(price.provider) ?? "a provider not named"}</span>{price.differs === true && <Chip tone="caution">another price is published</Chip>}</h3>
       <p className="text-[15px] font-medium text-foreground" data-testid="price-says"><Known value={text(price.says)} absent="Whether the published price is still the same is not known." /></p>
       <Table testId="price-table" caption="The price of a million tokens." columns={["", `Stated for ${dayInWords(price.on) ?? "a day not known"}`, published === null ? "Published: none on record" : `Published, in force from ${dayOf(published.from) ?? "a day not known"}`]} rows={[row("Tokens in", "in"), row("Tokens out", "out")]} />
       {each !== null && unit !== null && <p className={TEXT} data-testid="price-of-a-unit">For {grouped(String(unit.tokens_in))} tokens in and {grouped(String(unit.tokens_out))} out: <Amount value={each.stated} currency={code} /> stated, <Amount value={each.published} currency={other} /> published.</p>}
-      <p className={NOTE}>{text(price.by) ?? "Somebody not named"} stated it, because: “<Known value={text(price.because)} />”.{published !== null && <> Published by {text(published.publisher) ?? "a publisher not named"}, read on {dayOf(published.published) ?? "a day not known"}: <span className="break-all">{text(published.address) ?? "address not known"}</span></>}</p>
+      <p className={NOTE}>{text(price.by) ?? "Somebody not named"} stated it, because: “<Known value={text(price.because)} />”{published !== null && <span className="block">Published by {text(published.publisher) ?? "a publisher not named"}, read on {dayOf(published.published) ?? "a day not known"}: <span className="break-all">{text(published.address) ?? "address not known"}</span></span>}</p>
       {price.verified !== true && <p className={WARN}>What was stated no longer matches its own digest.</p>}
       {again?.is_due === true && <p className={WARN}>{text(again.says) ?? "The published price is due to be looked at again."}</p>}
     </section>

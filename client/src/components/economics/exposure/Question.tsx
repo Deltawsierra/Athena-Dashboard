@@ -25,7 +25,7 @@ const CHOICE = "flex min-h-[4.5rem] w-full cursor-pointer items-start gap-3 roun
 function Choice({ name, value, chosen, title, children, onChoose, disabled }: { name: string; value: string; chosen: boolean; title: string; children: ReactNode; onChoose: () => void; disabled: boolean }) {
   return (
     <label className={cn(CHOICE, chosen ? "border-primary bg-primary/10" : "border-border hover:bg-surface-1/50")}>
-      <input type="radio" className="mt-1" name={name} value={value} checked={chosen} disabled={disabled} onChange={onChoose} data-testid={`${name}-${value}`} />
+      <input type="radio" className="mt-1 accent-[hsl(var(--primary))]" name={name} value={value} checked={chosen} disabled={disabled} onChange={onChoose} data-testid={`${name}-${value}`} />
       <span className="min-w-0"><span className="block text-[14px] font-semibold text-foreground">{title}</span><span className="block text-[12px] leading-relaxed text-muted-foreground">{children}</span></span>
     </label>
   );
@@ -69,7 +69,7 @@ export default function Question({ question, steps, earlier, round, person, numb
         <legend className="mb-2 text-[13px] font-semibold text-foreground">How do you answer?</legend>
         <div className={cn("grid gap-2", only ? "sm:grid-cols-2" : "sm:grid-cols-3")} data-testid="ways">
           {!only && way("range", "I can give a range", "It counts as a person's estimate.")}
-          {way("records", "Our records hold it", "It counts as your own figure, with the place where it stands.")}
+          {way("records", "Our records have it", "It counts as your own figure, with the place where it stands.")}
           {way("unknown", "I do not know", start === null ? "It stays open. It is not counted as nought." : "It stays open, or an assumption stands in and is marked as one.")}
         </div>
       </fieldset>

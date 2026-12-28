@@ -154,7 +154,7 @@ function LinesPage({ report, deployment, standing, claim, slot }: { report: stri
   );
 }
 
-function Report({ row, deployment }: { row: Doc; deployment: string | null }) {
+function Report({ row, deployment, open, toggle }: { row: Doc; deployment: string | null; open: boolean; toggle: (open: boolean) => void }) {
   const uuid = text(row.uuid), claims = pairs(row.claims), left = pairs(row.left_out), unread = whole(row.unread);
   const tools = list(row.tools).map((one) => obj(one));
   return (
@@ -183,7 +183,7 @@ function Report({ row, deployment }: { row: Doc; deployment: string | null }) {
         <Fact label="Its file"><Digest value={text(row.file_digest)} /></Fact>
       </div>
       {uuid !== null && deployment !== null && (
-        <OnDemand label="its lines" testId="report-lines">
+        <OnDemand label="its lines" testId="report-lines" open={open} onToggle={toggle}>
           {() => <Lines report={uuid} deployment={deployment} />}
         </OnDemand>
       )}
@@ -191,7 +191,8 @@ function Report({ row, deployment }: { row: Doc; deployment: string | null }) {
   );
 }
 
-export function ReportsView({ page, deployment }: { page: RecordPage; deployment: string | null }) {
+/** One report's lines are open at a time: each open one is a read of its own, and a page never holds so many that a Stop finds no connection. */
+export function ReportsView({ page, deployment, open, setOpen }: { page: RecordPage; deployment: string | null; open: string | null; setOpen: (report: string | null) => void }) {
   if (page.rows.length === 0 && unreadableIn(page, REPORTS) === 0) {
     return (
       <p className="text-[13px] text-muted-foreground" data-testid="reports-none">
@@ -200,7 +201,7 @@ export function ReportsView({ page, deployment }: { page: RecordPage; deployment
       </p>
     );
   }
-  return <ul className="space-y-3">{page.rows.map((row, i) => <Report key={text(row.uuid) ?? i} row={row} deployment={deployment} />)}</ul>;
+  return <ul className="space-y-3">{page.rows.map((row, i) => <Report key={text(row.uuid) ?? i} row={row} deployment={deployment} open={open !== null && open === text(row.uuid)} toggle={(now) => setOpen(now ? text(row.uuid) : null)} />)}</ul>;
 }
 
 function Intro() {
@@ -211,7 +212,7 @@ function Intro() {
   );
 }
 
-function ReportsPage({ deployment, slot }: { deployment: string; slot: PageSlot }) {
+function ReportsPage({ deployment, slot, open, setOpen }: { deployment: string; slot: PageSlot; open: string | null; setOpen: (report: string | null) => void }) {
   const query = useQuery<unknown>({
     queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/outside-reports`, slot.offset === 0 ? {} : { offset: slot.offset }],
   });
@@ -224,7 +225,7 @@ function ReportsPage({ deployment, slot }: { deployment: string; slot: PageSlot 
       source={source.state === "ready" ? { state: "ready", data: page! } : source} deployment={deployment} slot={slot} what="what other tools reported" list={REPORTS}
       count={(one) => one.count} rows={(one) => one.rows.length}
     >
-      {(one) => <ReportsView page={one} deployment={deployment} />}
+      {(one) => <ReportsView page={one} deployment={deployment} open={open} setOpen={setOpen} />}
     </HistoryPageFrame>
   );
 }
@@ -237,16 +238,17 @@ export function OutsideReportsSampleScreen({ answer }: { answer: unknown }) {
     <Section title="Other tools" icon={ICON} testId="outside-reports-section">
       <SamplePanelLabel />
       <Intro />
-      <ReportsView page={recordPage(answer, REPORTS, "outside_report_count")!} deployment={null} />
+      <ReportsView page={recordPage(answer, REPORTS, "outside_report_count")!} deployment={null} open={null} setOpen={() => undefined} />
     </Section>
   );
 }
 
 export default function OutsideReportsScreen({ deployment }: { deployment: string }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <Section title="Other tools" icon={ICON} testId="outside-reports-section">
       <Intro />
-      <HistoryPages key={deployment} page={(slot) => <ReportsPage deployment={deployment} slot={slot} />} />
+      <HistoryPages key={deployment} page={(slot) => <ReportsPage deployment={deployment} slot={slot} open={open} setOpen={setOpen} />} />
     </Section>
   );
 }

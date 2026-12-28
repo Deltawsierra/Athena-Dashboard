@@ -98,16 +98,15 @@ function Start({ at, asked }: { at: At; asked: URLSearchParams }) {
 /** What each question was answered with, what it counts as, and where that comes from. */
 function Answers({ questions, answers, change, caption }: { questions: Doc[]; answers: Doc[]; change: ((question: string) => void) | null; caption: string }) {
   return (
-    <Table testId="answers" caption={caption} columns={["Question", "Answer", "Counts as", "Where it comes from", ...(change === null ? [] : ["Change"])]}
+    <Table testId="answers" caption={caption} columns={["Question", "Answer", "Counts as", "Where it comes from"]}
       rows={questions.flatMap((one) => {
         const answer = answers.find((held) => held.question === one.question), name = text(one.question);
         if (answer === undefined || name === null) return [];
         const how = text(answer.how) ?? "", rests = text(answer.stands_in) ?? text(answer.rests_on);
         return [{ key: name, cells: [
-          <Known key="q" value={text(one.asks)} />, how === "open" ? "not known" : <span key="a" className="tabular-nums">{rangeWords(answer) ?? "not known"} <span className="text-muted-foreground">{text(one.unit)}</span></span>,
+          <span key="q"><Known value={text(one.asks)} />{change !== null && <button type="button" className={cn(BUTTON, "mt-1 block")} onClick={() => change(name)} aria-label={`Change the answer to: ${text(one.asks) ?? name}`} data-testid="button-change">Change</button>}</span>, how === "open" ? "not known" : <span key="a" className="tabular-nums">{rangeWords(answer) ?? "not known"} <span className="text-muted-foreground">{text(one.unit)}</span></span>,
           <span key="c" data-counts-as={how}>{Object.hasOwn(COUNTS_AS, how) ? COUNTS_AS[how] : "not known"}</span>,
           <span key="s">{rests !== null ? <Known value={rests} /> : how === "open" ? "nobody knows it yet" : "what this person knows"}<span className="block text-[12px] text-muted-foreground">{text(answer.by) ?? "somebody not named"}, {dayInWords(answer.recorded_at) ?? "day not known"}</span></span>,
-          ...(change === null ? [] : [<button key="b" type="button" className={BUTTON} onClick={() => change(name)} aria-label={`Change the answer to: ${text(one.asks) ?? name}`} data-testid="button-change">Change</button>]),
         ] }];
       })} />
   );
@@ -157,8 +156,8 @@ function Round({ at, id }: { at: At; id: string }) {
     <>
       <Panel title={confirmed !== null ? "Confirmed" : question === undefined && !turning ? "Every question has an answer" : "A few short questions"} id="first" says={<>“<Known value={text(doc.title)} absent="a round without a name" />”: <Known value={text(doc.name)} />.</>}>
         <div className="space-y-1">
-          <label className="block text-[12px] text-muted-foreground" htmlFor="how-far">{done} of {of} questions answered</label>
-          <progress id="how-far" className="h-2 w-full max-w-md accent-[hsl(var(--primary))]" value={done} max={of} data-testid="how-far" />
+          <p className="text-[12px] text-muted-foreground" data-testid="how-far">{done} of {of} questions answered</p>
+          <span className="flex max-w-md gap-1" aria-hidden="true">{questions.map((one, index) => <span key={index} className={cn("h-1.5 flex-1 rounded-full", answers.some((held) => held.question === one.question) ? "bg-primary" : "bg-muted-foreground/25")} />)}</span>
         </div>
         <WhatBecame said={write.said?.tone === "recorded" || changing !== null || question === undefined ? write.said : null} testId="answer-said" />
         {turning ? <p role="status" className={TEXT} data-testid="turning">Reading the next question…</p>
