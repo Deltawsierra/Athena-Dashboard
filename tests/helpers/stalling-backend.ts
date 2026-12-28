@@ -60,8 +60,10 @@ export async function stallingBackend() {
         return;
       }
       if (method === "GET") {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.write('{"results": [');
+        // What asks for a page to print is answered as one, and stalls all the same.
+        const page = req.headers.accept === "text/html";
+        res.writeHead(200, { "Content-Type": page ? "text/html; charset=utf-8" : "application/json" });
+        res.write(page ? "<!doctype html><title>" : '{"results": [');
         res.on("close", () => {
           if (!closed.has(res)) {
             closed.add(res);
