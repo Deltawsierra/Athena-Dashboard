@@ -7,6 +7,8 @@ import { withoutTrailingSlashes } from "@shared/trim";
 import { hashApiKey, API_KEY_PREFIX } from "./api-keys";
 import { endedByCap } from "./session-cap";
 import { patiently } from "./store-protocol";
+import { emergencySession } from "./emergency";
+import { EMERGENCY_STOPS_ONLY } from "@shared/emergency";
 
 declare module "express-session" {
   interface SessionData {
@@ -433,7 +435,13 @@ export function isStopRequest(req: Request): boolean {
  */
 export function sessionUser(req: Request): { id: string; role: string | null } | null {
   const id = req.session?.userId;
-  if (!id || endedByCap(req.sessionID)?.stopsStillGo === false) return null;
+  if (!id) {
+    // An emergency session holds no account, and sends every stop an administrator does (emergency.ts).
+    // Only stops are ever decided from here, so it gains nothing else.
+    const emergency = emergencySession(req);
+    return emergency ? { id: emergency.actor, role: "admin" } : null;
+  }
+  if (endedByCap(req.sessionID)?.stopsStillGo === false) return null;
   const known = accounts.get(id);
   if (known === null) return null;
   if (known !== undefined) return known.isActive ? { id, role: known.role } : null;
@@ -554,8 +562,16 @@ export const requirePasswordChanged: RequestHandler = (req, res, next) => {
   next();
 };
 
-/** 401, and why when the server ended the session itself; a stop is told that it was not sent. */
+/**
+ * 401, and why when the server ended the session itself; a stop is told that it was not sent.
+ * An emergency session's request that is not a stop is answered 403 with a code of its own
+ * instead: a 401 sends the page to the sign-in screen, away from the kill switch it is there for.
+ */
 export function refuseNotSignedIn(req: Request, res: import("express").Response): void {
+  if (emergencySession(req)) {
+    res.status(403).json({ code: EMERGENCY_STOPS_ONLY, message: "An emergency session sends stops and nothing else. Sign in as yourself for this." });
+    return;
+  }
   const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
   if (ended === null) {
     res.status(401).json({ message: "Authentication required" });
@@ -734,7 +750,7 @@ export function accountNow(req: Request): Promise<User | undefined> {
  *  back to the session's own id. */
 export function actor(req: Request): { userId: string | null; ipAddress: string | null } {
   return {
-    userId: req.currentUser?.id ?? req.session?.userId ?? req.apiKeyHolder?.id ?? null,
+    userId: req.currentUser?.id ?? req.session?.userId ?? emergencySession(req)?.actor ?? req.apiKeyHolder?.id ?? null,
     ipAddress: req.ip ?? null,
   };
 }

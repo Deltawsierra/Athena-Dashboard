@@ -246,4 +246,19 @@ describe("SQLite storage", () => {
     // A revoked key is no longer found by the live-key lookup.
     expect(await storage.findActiveApiKeyByHash(hashApiKey(secret))).toBeUndefined();
   });
+
+  it("keeps an emergency account: its use until it is acknowledged, its last drill, and its withdrawal", async () => {
+    const made = await storage.createEmergencyAccount({ holder: "The night lead", codeHash: "a-hash", createdBy: "admin-id" });
+    expect(made).toMatchObject({ holder: "The night lead", lastUsedAt: null, lastDrillAt: null, revokedAt: null });
+    const row = async () => (await storage.getAllEmergencyAccounts()).find((one) => one.id === made.id)!;
+    const at = new Date();
+    await storage.noteEmergencyUse(made.id, { lastUsedAt: at, lastUsedFrom: "10.0.0.7", lastUseWasDrill: true, lastDrillAt: at });
+    expect(await row()).toMatchObject({ lastUsedAt: at, lastUsedFrom: "10.0.0.7", lastUseWasDrill: true, lastDrillAt: at, acknowledgedAt: null });
+    expect(await storage.acknowledgeEmergencyUse(made.id, "admin")).toMatchObject({ acknowledgedBy: "admin", acknowledgedAt: expect.any(Date) });
+    // Used again, and not in a drill: said again, and the last drill is still the last.
+    await storage.noteEmergencyUse(made.id, { lastUsedAt: new Date(), lastUsedFrom: null, lastUseWasDrill: false });
+    expect(await row()).toMatchObject({ acknowledgedAt: null, acknowledgedBy: null, lastUseWasDrill: false, lastDrillAt: at });
+    expect((await storage.revokeEmergencyAccount(made.id))?.revokedAt).toBeInstanceOf(Date);
+    expect(await storage.revokeEmergencyAccount("no-such-account")).toBeUndefined();
+  });
 });

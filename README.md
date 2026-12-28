@@ -69,6 +69,35 @@ itself, and send stops -- every scan and retest Stop, the kill switch, and a
 failsafe pause, stand-down or terminate, which are never held back. Delete the
 password file once you have signed in.
 
+### Emergency codes: the stops, when nobody can sign in
+
+Signing in with a password needs this server's database. An emergency code does
+not. An administrator makes one for a named person on the Teams
+page, under "Access & Permissions". The code is shown once; only its SHA-256 is
+kept. Its holder enters it on the sign-in page, under "Cannot sign in, and
+something has to be stopped?".
+
+- **It sends stops and nothing else.** The kill switch; a scan's Stop; drafting or
+  signing a failsafe pause, stand-down or terminate; withdrawing a resume or a
+  release; a deployment paused. It cannot lift a stop, start anything, read a
+  finding, make a key or change an account. A failsafe command still needs its
+  operators' own signatures.
+- **It is checked from memory.** This server reads the emergency accounts as it
+  starts, and again every minute, in the background. A database that stops
+  answering later does not hold a code up. If it could not be read since the
+  start, the answer says the code is not known yet, never that it is wrong.
+- **It is loud.** Every signed-in screen says whose code was used and when, until an
+  administrator acknowledges it. The log says it at once. The audit log has it, and
+  every stop sent with it, under `emergency:<holder>`.
+- **It is not shut out.** Wrong codes are counted into one line every ten minutes and
+  lock nobody out: a code is 256 random bits.
+
+Keep at least two, held by two people who are not away together, somewhere that
+needs no sign-in to reach. Try each in a drill every 90 days: tick "This is a
+drill". The stops on the page are real in a drill too. After a real use, make its
+holder a new code and withdraw the old one. A code withdrawn on another dashboard
+of the same database is refused here within a minute.
+
 Earlier releases seeded two accounts with fixed passwords, published in this
 repository. An install that still has either is found when the server starts,
 and that account must set a new password at its next sign-in.

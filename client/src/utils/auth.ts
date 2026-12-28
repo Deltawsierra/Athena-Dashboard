@@ -29,6 +29,8 @@ export interface AuthState {
    * on knowing -- the kill switch -- is offered then (App.tsx).
    */
   unread?: string;
+  /** An emergency session (server/emergency.ts): whose code it is. It has no user, and sends stops only. */
+  emergency?: { holder: string };
 }
 
 /** The longest the session's check is waited for before the page goes on without it. */
@@ -44,8 +46,12 @@ export async function checkAuth(): Promise<AuthState> {
     const res = await Promise.race([fetch(apiUrl("/api/auth/check"), { credentials: "include", signal: cut.signal }), late]);
     // 401 is the server's own word that nobody is signed in.
     if (!res.ok) return { authenticated: false, user: null, ...(res.status === 401 ? {} : { unread: `this server answered HTTP ${res.status}` }) };
-    const data = (await Promise.race([res.json(), late])) as { authenticated?: boolean; user?: PublicUser };
-    return { authenticated: Boolean(data.authenticated), user: data.user ?? null, signedOut: signedOutFrom(data) };
+    const data = (await Promise.race([res.json(), late])) as { authenticated?: boolean; user?: PublicUser; emergency?: { holder?: unknown } };
+    const holder = data.emergency?.holder;
+    return {
+      authenticated: Boolean(data.authenticated), user: data.user ?? null, signedOut: signedOutFrom(data),
+      ...(typeof holder === "string" ? { emergency: { holder } } : {}),
+    };
   } catch (cause) {
     // Server unreachable is treated as signed out rather than a crash, and said to be unread.
     return { authenticated: false, user: null, unread: cause instanceof Error ? cause.message : String(cause) };
@@ -94,6 +100,21 @@ export async function login(
 
   const data = (await res.json()) as { user: PublicUser };
   return data.user;
+}
+
+/** Sign in with an emergency code: a session that sends stops and nothing else. Whose code it is, or the server's own sentence. */
+export async function emergencySignIn(code: string, drill: boolean): Promise<{ holder: string }> {
+  const res = await fetch(apiUrl("/api/auth/emergency"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ code, drill }),
+  });
+  const body = (await res.json().catch(() => null)) as { emergency?: { holder?: unknown }; message?: unknown } | null;
+  if (!res.ok || typeof body?.emergency?.holder !== "string") {
+    throw new Error(typeof body?.message === "string" ? body.message : `The code was not taken (status ${res.status}). Send it again.`);
+  }
+  return { holder: body.emergency.holder };
 }
 
 /**

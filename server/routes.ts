@@ -40,6 +40,10 @@ import { citingChainsHandler } from "./citing-chains";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
+import {
+  EMERGENCY_TIMING, emergencyAccountFor, emergencyAccountsKnown, emergencyNotices, emergencyRefused, emergencySession, emergencyUsed,
+  forgetEmergencyAccount, generateEmergencyCode, hashEmergencyCode, keepEmergencyAccountsLearnt, noteEmergencyAccount,
+} from "./emergency";
 import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
@@ -78,6 +82,7 @@ import {
   type User, type PublicUser,
   SETTABLE_FINDING_STATUS,
   createApiKeySchema, type ApiKey, type PublicApiKey,
+  createEmergencyAccountSchema, type EmergencyAccount, type PublicEmergencyAccount,
 } from "@shared/schema";
 
 /**
@@ -2056,6 +2061,7 @@ const updateUserSchema = z
   .partial()
   .strict();
 
+const emergencySignInSchema = z.object({ code: z.string().trim().min(1).max(256), drill: z.boolean().optional() });
 const loginSchema = z.object({
   username: z.string().min(1).max(64),
   password: z.string().min(1).max(256),
@@ -2148,6 +2154,8 @@ const killSwitchExempt = new Set([
   "/api/ai-control", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password",
   // Signing in to Athena-Backend starts nothing: it is how a person reads as themselves (T6).
   "/api/auth/backend-sign-in",
+  // An emergency account's code opens the stops and nothing else (server/emergency.ts).
+  "/api/auth/emergency",
 ]);
 
 /**
@@ -2189,6 +2197,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
+  if (method === "DELETE" && /^\/api\/emergency-accounts\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
@@ -3514,6 +3524,8 @@ export function registerRoutes(app: Express): void {
   // And every live API key, with the account behind it, so a Stop presented with one goes from memory
   // (auth.ts apiKeyStopHolder) without asking the database. Holds up nothing.
   setImmediate(() => void learnApiKeys().catch(() => undefined));
+  // And the emergency accounts, so a code is known without asking the database (server/emergency.ts). Holds up nothing.
+  setImmediate(keepEmergencyAccountsLearnt);
   /** The retests being asked of the engine right now, by test and twin. */
   const retestsInFlight = new Set<string>();
   /**
@@ -3727,6 +3739,35 @@ export function registerRoutes(app: Express): void {
     }),
   );
 
+  // ==== AN EMERGENCY CODE (server/emergency.ts) ====
+  // SAFETY: the way to the stops when nobody can sign in the ordinary way. It reads no store and asks no other
+  // server: the code is known, or not, from memory. It counts no failures: nobody is kept out by another's guesses.
+  app.post(
+    "/api/auth/emergency",
+    asyncHandler(async (req, res) => {
+      const parsed = emergencySignInSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ message: "The emergency code is required" });
+        return;
+      }
+      const from = req.ip ?? null;
+      const account = emergencyAccountFor(parsed.data.code);
+      if (!account) {
+        if (!emergencyAccountsKnown()) {
+          res.status(503).json({ message: "This server has not been able to read its emergency accounts since it started, so it does not know this code yet. It keeps trying: send it again shortly." });
+          return;
+        }
+        emergencyRefused(from);
+        res.status(401).json({ message: "This code opens no emergency account" });
+        return;
+      }
+      await regenerateSession(req);
+      req.session.emergency = { id: account.id, holder: account.holder, until: Date.now() + EMERGENCY_TIMING.sessionMs };
+      emergencyUsed(account, from, parsed.data.drill === true);
+      res.json({ emergency: { holder: account.holder } });
+    }),
+  );
+
   app.post(
     "/api/auth/logout",
     asyncHandler(async (req, res) => {
@@ -3743,6 +3784,12 @@ export function registerRoutes(app: Express): void {
   app.get(
     "/api/auth/check",
     asyncHandler(async (req, res) => {
+      // From memory: this page is the one left when the store does not answer.
+      const emergency = emergencySession(req);
+      if (emergency) {
+        res.json({ authenticated: true, emergency: { holder: emergency.holder } });
+        return;
+      }
       const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
       if (ended !== null) {
         res.json({ authenticated: false, signedOut: ended.signedOut });
@@ -6428,6 +6475,58 @@ export function registerRoutes(app: Express): void {
       details: { name: revoked.name, prefix: revoked.prefix }, ...actor(req),
     });
     res.json(publicApiKey(revoked));
+  }));
+
+  // ==== EMERGENCY ACCOUNTS (server/emergency.ts) ====
+  /** An emergency account as it is shown to an administrator: never its hash. */
+  const publicEmergencyAccount = ({ codeHash: _codeHash, ...rest }: EmergencyAccount): PublicEmergencyAccount => rest;
+
+  // Every signed-in screen says a use nobody has acknowledged. From memory. The address is an administrator's to see.
+  app.get("/api/emergency-notices", (req, res) => {
+    const admin = req.currentUser?.role === "admin";
+    res.json(emergencyNotices().map((one) => (admin ? one : { ...one, from: null })));
+  });
+
+  app.get("/api/emergency-accounts", requireAdmin, asyncHandler(async (_req, res) => {
+    res.json((await storage.getAllEmergencyAccounts()).map(publicEmergencyAccount));
+  }));
+
+  app.post("/api/emergency-accounts", requireAdmin, asyncHandler(async (req, res) => {
+    if (!req.session.userId) {
+      return void res.status(403).json({ message: "An emergency account is made from a signed-in session, not with an API key" });
+    }
+    const { holder } = createEmergencyAccountSchema.parse(req.body);
+    const code = generateEmergencyCode();
+    const account = await storage.createEmergencyAccount({ holder, codeHash: hashEmergencyCode(code), createdBy: req.session.userId });
+    noteEmergencyAccount(account);
+    // Whose it is, never the code: it is on the wire this once, and stored nowhere.
+    await storage.createActivityLog({
+      action: "created", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    res.status(201).json({ account: publicEmergencyAccount(account), code });
+  }));
+
+  app.post("/api/emergency-accounts/:id/acknowledge", requireAdmin, asyncHandler(async (req, res) => {
+    const account = await storage.acknowledgeEmergencyUse(req.params.id, req.currentUser?.username ?? null);
+    if (!account) return notFound(res, "Emergency account");
+    noteEmergencyAccount(account);
+    await storage.createActivityLog({
+      action: "acknowledged", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    res.json(publicEmergencyAccount(account));
+  }));
+
+  // Taking access away is never refused, the last account's included: how many are left is said.
+  app.delete("/api/emergency-accounts/:id", requireAdmin, asyncHandler(async (req, res) => {
+    forgetEmergencyAccount(req.params.id);
+    const account = await storage.revokeEmergencyAccount(req.params.id);
+    if (!account) return notFound(res, "Emergency account");
+    noteEmergencyAccount(account);
+    await storage.createActivityLog({
+      action: "revoked", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    const left = (await storage.getAllEmergencyAccounts()).filter((one) => one.revokedAt == null).length;
+    res.json({ account: publicEmergencyAccount(account), left });
   }));
 
   // ==== AI CONTROL ====

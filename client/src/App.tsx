@@ -42,6 +42,7 @@ import Engagements from "@/pages/Engagements";
 import Economics from "@/pages/Economics";
 import NotFound from "@/pages/not-found";
 import type { SignedOut } from "@shared/signed-out";
+import Emergency from "@/pages/Emergency";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -142,6 +143,8 @@ function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
   // Why this browser was signed out, when the server ended its session itself: said on the sign-in page.
   const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
+  /** An emergency session: whose code it is. It has no user, and its one page has the stops. */
+  const [emergency, setEmergency] = useState<{ holder: string } | null>(null);
   /** Why the session could not be read, while it could not: then nobody is known to be signed out. */
   const [unread, setUnread] = useState<string | null>(null);
 
@@ -158,6 +161,7 @@ function App() {
       setUser(state.user);
       // A check that could not be read takes back no reason already known.
       setSignedOut((known) => state.signedOut ?? (state.unread !== undefined ? known : null));
+      setEmergency(state.emergency ?? null);
       setUnread(state.unread ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
@@ -179,6 +183,7 @@ function App() {
           // Every read of a page is refused at once: one that says nothing of it takes no reason back.
           setSignedOut((known) => why ?? known);
           setUser(null);
+          setEmergency(null);
           setStatus("anonymous");
         });
         queryClient.clear();
@@ -220,10 +225,18 @@ function App() {
     [setLocation],
   );
 
+  const handleEmergency = useCallback((session: { holder: string }) => {
+    queryClient.clear();
+    setSignedOut(null);
+    setUnread(null);
+    setEmergency(session);
+  }, []);
+
   const handleLogout = useCallback(async () => {
     await apiLogout();
     queryClient.clear();
     setUser(null);
+    setEmergency(null);
     setStatus("anonymous");
     setLocation("/login");
   }, [setLocation]);
@@ -239,11 +252,13 @@ function App() {
         />
       </div>
     );
+  } else if (!user && emergency !== null) {
+    content = <Emergency holder={emergency.holder} onLogout={handleLogout} />;
   } else if (!user) {
     content = (
       <>
         {unread !== null && <SessionUnread why={unread} onAgain={() => setChecks((n) => n + 1)} />}
-        <Login onAuthenticated={handleAuthenticated} signedOut={signedOut} />
+        <Login onAuthenticated={handleAuthenticated} onEmergency={handleEmergency} signedOut={signedOut} />
       </>
     );
   } else if (mustChangePassword(user)) {

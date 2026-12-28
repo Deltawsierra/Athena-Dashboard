@@ -68,8 +68,8 @@ export default function StoreNotice({ signedIn, className }: { signedIn: boolean
           ? `Every Stop, every pause and the kill switch are still sent. ${signedIn ? "This session" : "A session"} ends with this server; a kill switch ` +
             "engaged now, and a pause still owed, are in its memory only until they can be stored, which it does by itself."
           : signedIn
-            ? "Every Stop, every pause and the kill switch are still sent from this page. Keep it open and stay signed in: nobody can sign in until it can."
-            : `Nobody can sign in until it can. ${STOPS_WITHOUT_THIS_CONSOLE}`}
+            ? "Every Stop, every pause and the kill switch are still sent from this page. Keep it open and stay signed in: nobody can sign in with a password until it can."
+            : `Nobody can sign in with a password until it can; an emergency code is still taken if this server read it before. ${STOPS_WITHOUT_THIS_CONSOLE}`}
       </p>
       {unread && <p className="text-sev-medium" data-testid="text-store-notice-unread">This is as last read: this server does not answer now.</p>}
     </section>
