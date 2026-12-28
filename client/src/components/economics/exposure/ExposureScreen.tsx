@@ -6,41 +6,60 @@
  */
 import { Link, useLocation } from "wouter";
 import { list, obj, text, type Doc } from "@/lib/economics";
-import { VIEWS, viewHref, type At, type View } from "@/lib/exposure";
+import { GROUPS, VIEWS, asksForScenario, viewHref, type At, type View } from "@/lib/exposure";
 import { cn } from "@/lib/utils";
 import GlassCard from "@/components/GlassCard";
 import { DeploymentChoice } from "@/components/economics/ScenarioPicker";
 import { FIELD, NOTE, useAdmin } from "@/components/records/parts";
+import Ahead from "./Ahead";
 import Checks from "./Checks";
+import Cover from "./Cover";
 import Desk from "./Desk";
 import Glance from "./Glance";
 import HowOften from "./HowOften";
 import Insurance from "./Insurance";
 import Lines from "./Lines";
+import Others from "./Others";
 import Outside from "./Outside";
+import OneProvider from "./OneProvider";
+import Repairs from "./Repairs";
+import Waiting from "./Waiting";
 import { TEXT, useRead } from "./parts";
 
-const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside };
+const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside, repairs: Repairs, waiting: Waiting, cover: Cover, provider: OneProvider, ahead: Ahead, others: Others };
 
 export function ExposureTabs({ view, at }: { view: View; at: At }) {
-  const admin = useAdmin();
+  const admin = useAdmin(), [, setLocation] = useLocation();
+  const shown = VIEWS.filter((one) => one.key !== "desk" || admin);
   return (
-    <nav className="flex flex-wrap gap-2" aria-label="Economic exposure of this deployment">
-      {VIEWS.filter((one) => one.key !== "desk" || admin).map((one) => (
-        <Link key={one.key} href={viewHref(one.key, at)} aria-current={view === one.key ? "page" : undefined} data-testid={`exposure-tab-${one.key}`}
-          className={cn("rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors", view === one.key ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>
-          {one.label}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <label className="block space-y-1 text-[12px] text-muted-foreground md:hidden"><span>Page</span>
+        <select className={cn(FIELD, "py-2 text-sm")} value={view} onChange={(event) => setLocation(viewHref(event.target.value as View, at))} data-testid="exposure-page">
+          {GROUPS.map((group) => <optgroup key={group} label={group}>{shown.filter((one) => one.group === group).map((one) => <option key={one.key} value={one.key}>{one.label}</option>)}</optgroup>)}
+        </select>
+      </label>
+      <nav className="hidden space-y-2 md:block" aria-label="Economic exposure of this deployment">
+        {GROUPS.map((group) => (
+          <div key={group} role="group" aria-label={group} className="flex flex-wrap items-center gap-2">
+            <span className="w-36 shrink-0 text-[12px] text-muted-foreground" aria-hidden="true">{group}</span>
+            {shown.filter((one) => one.group === group).map((one) => (
+              <Link key={one.key} href={viewHref(one.key, at)} aria-current={view === one.key ? "page" : undefined} data-testid={`exposure-tab-${one.key}`}
+                className={cn("rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors", view === one.key ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>
+                {one.label}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+    </>
   );
 }
 
 const runOf = (entry: Doc | null | undefined) => text(obj(entry?.latest_exposure_run)?.uuid);
 
 export default function ExposureScreen({ view, deployment, scenario, simulation }: { view: Exclude<View, "report">; deployment: string } & Omit<At, "deployment">) {
-  const [, setLocation] = useLocation();
-  const listed = useRead(["/api/economics/scenarios", { deployment }], "the scenarios of this deployment", { enabled: deployment !== "" && view !== "desk" });
+  const [, setLocation] = useLocation(), asks = asksForScenario(view);
+  const listed = useRead(["/api/economics/scenarios", { deployment }], "the scenarios of this deployment", { enabled: deployment !== "" && asks });
   const entries = list(listed.doc?.scenarios).map(obj).filter((one): one is Doc => one !== null && text(one.uuid) !== null);
   const chosen = scenario ?? text((entries.find((one) => obj(one.latest_exposure_run)?.status === "completed") ?? entries[0])?.uuid);
   const at: At = { deployment, scenario: chosen, simulation: simulation ?? runOf(entries.find((one) => one.uuid === chosen)) };
@@ -50,7 +69,7 @@ export default function ExposureScreen({ view, deployment, scenario, simulation 
       <GlassCard hover={false} glow={false}>
         <div className="grid gap-3 md:grid-cols-2">
           <DeploymentChoice deployment={deployment} />
-          {deployment !== "" && view !== "desk" && (entries.length === 0 ? <div className="self-end">{listed.instead ?? <p className={TEXT} data-testid="no-scenarios">No scenario is recorded for this deployment, so what a loss would cost is not known.</p>}</div> : (
+          {deployment !== "" && asks && (entries.length === 0 ? <div className="self-end">{listed.instead ?? <p className={TEXT} data-testid="no-scenarios">No scenario is recorded for this deployment, so what a loss would cost is not known.</p>}</div> : (
             <label className="block text-sm"><span className="text-muted-foreground">Scenario</span>
               <select className={cn(FIELD, "mt-1 text-sm")} value={chosen ?? ""} data-testid="exposure-scenario"
                 onChange={(event) => setLocation(viewHref(view, { deployment, scenario: event.target.value, simulation: runOf(entries.find((one) => one.uuid === event.target.value)) }))}>
@@ -63,7 +82,7 @@ export default function ExposureScreen({ view, deployment, scenario, simulation 
         </div>
       </GlassCard>
       <ExposureTabs view={view} at={at} />
-      {Page === null ? <Desk /> : deployment === "" ? null : chosen !== null || view === "checks" ? <Page key={`${view} ${deployment} ${chosen}`} at={at} /> : null}
+      {Page === null ? <Desk /> : deployment === "" && view !== "others" ? null : chosen !== null || !asks || view === "checks" ? <Page key={`${view} ${deployment} ${chosen}`} at={at} /> : null}
     </div>
   );
 }

@@ -21,6 +21,8 @@ export interface RecordWrite<T> {
   feeds: string | readonly string[];
   /** Each code this write can be refused with, in words that say what to do. */
   refused: Record<string, string>;
+  /** Refusals that say what is on this page is not what is recorded now: the reads are made again. */
+  changed?: readonly string[];
   onRecorded: () => void;
   send: (body: T) => [url: string, body: unknown];
 }
@@ -31,7 +33,7 @@ function readAgain(client: QueryClient, feeds: string | readonly string[]): void
   void client.invalidateQueries({ predicate: fed });
 }
 
-export function useRecordWrite<T>({ what, recorded, feeds, refused, onRecorded, send }: RecordWrite<T>) {
+export function useRecordWrite<T>({ what, recorded, feeds, refused, changed = [], onRecorded, send }: RecordWrite<T>) {
   const client = useQueryClient();
   const [said, setSaid] = useState<Said | null>(null);
   const inFlight = useIsMutating({ mutationKey: RECORD_WRITE });
@@ -49,7 +51,7 @@ export function useRecordWrite<T>({ what, recorded, feeds, refused, onRecorded, 
     onSuccess: (number) => { readAgain(client, feeds); onRecorded(); setSaid({ tone: "recorded", code: null, text: typeof recorded === "string" ? recorded : recorded(number) }); },
     onError: (error: unknown) => {
       const now = saidOfWrite(error, what, refused);
-      if (now.tone === "unknown") readAgain(client, feeds);
+      if (now.tone === "unknown" || (now.code !== null && changed.includes(now.code))) readAgain(client, feeds);
       setSaid(now);
     },
   });

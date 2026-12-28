@@ -126,6 +126,7 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/records/Today.tsx", text: "href={recordHref(deployment, \"people\")}", why: "the same page, one record of it (recordHref)" },
   { file: "client/src/components/economics/exposure/ExposureScreen.tsx", text: "href={viewHref(one.key, at)}", why: "the tabs of the same page: a constant list, the ids encoded (viewHref)" },
   { file: "client/src/components/economics/exposure/Glance.tsx", text: "href={viewHref(view, at)}", why: "the same page, the detail of one question (viewHref)" },
+  { file: "client/src/components/economics/exposure/parts.tsx", text: "href={viewHref(view, at)}", why: "another page of the same deployment, named by a constant, the ids encoded (viewHref)" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {

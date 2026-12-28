@@ -8390,7 +8390,20 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/economics/forecasts", stated.writeForecastHandler);
   app.post("/api/assurance/deployments/:uuid/economics/forecasts/:forecast/complete", stated.completePeriodHandler);
   app.post("/api/assurance/deployments/:uuid/economics/forecasts/complete/:statement/confirm", stated.confirmPeriodHandler);
-  // The reading desk is the installation's: its two acts take an administrator, here and there.
+  // What to do about a loss: repairs, insurance, one provider, the dates ahead.
+  app.get("/api/assurance/deployments/:uuid/economics/repairs", stated.repairListsHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/insurance-check", stated.insuranceCheckHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/insurance-watch", stated.insuranceWatchHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/provider-concentration", stated.providerConcentrationHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/duties", stated.dutiesHandler);
+  app.get("/api/assurance/deployments/:uuid/economics/dates-ahead", stated.datesAheadHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/repairs", stated.writeRepairsHandler);
+  app.post("/api/assurance/deployments/:uuid/economics/repairs/:list/best", stated.bestRepairsHandler);
+  // Losses of others and the reading desk are the installation's: their acts take an administrator, here and there.
+  app.get("/api/assurance/economics/incidents", stated.incidentsHandler);
+  app.get("/api/assurance/economics/incidents/use", stated.incidentUseHandler);
+  app.get("/api/assurance/economics/watches", stated.watchesHandler);
+  app.post("/api/assurance/economics/incidents/reports/:report/accept", requireAdmin, stated.acceptIncidentHandler);
   app.get("/api/assurance/economics/reading/sources", stated.readingSourcesHandler);
   app.get("/api/assurance/economics/reading/rounds", stated.readingRoundsHandler);
   app.post("/api/assurance/economics/reading/sources/:key/licence-reviews", requireAdmin, stated.reviewLicenceHandler);

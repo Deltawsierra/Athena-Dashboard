@@ -9,17 +9,27 @@
  */
 import { list, obj, servedAmount, text, type Doc } from "@/lib/economics";
 
+const COST = "What it could cost", DO = "What to do about it", OUTSIDE = "What others report";
+/** `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
 export const VIEWS = [
-  { key: "glance", label: "At a glance" },
-  { key: "lines", label: "The lines we accept" },
-  { key: "often", label: "How often" },
-  { key: "insurance", label: "Insurance" },
-  { key: "checks", label: "Real losses and forecasts" },
-  { key: "outside", label: "News from outside" },
-  { key: "report", label: "The whole report" },
-  { key: "desk", label: "Reading desk" },
+  { key: "glance", label: "At a glance", group: COST, scenario: true },
+  { key: "lines", label: "The lines we accept", group: COST, scenario: true },
+  { key: "often", label: "How often", group: COST, scenario: true },
+  { key: "insurance", label: "Insurance", group: COST, scenario: true },
+  { key: "checks", label: "Real losses and forecasts", group: COST, scenario: true },
+  { key: "report", label: "The whole report", group: COST, scenario: true },
+  { key: "repairs", label: "Best repairs", group: DO, scenario: false },
+  { key: "waiting", label: "Waiting for a second person", group: DO, scenario: false },
+  { key: "cover", label: "Insurance and AI", group: DO, scenario: false },
+  { key: "provider", label: "If one provider falls", group: DO, scenario: false },
+  { key: "ahead", label: "The next twelve months", group: DO, scenario: false },
+  { key: "outside", label: "News from outside", group: OUTSIDE, scenario: true },
+  { key: "others", label: "Losses of others", group: OUTSIDE, scenario: false },
+  { key: "desk", label: "Reading desk", group: OUTSIDE, scenario: false },
 ] as const;
+export const GROUPS = [COST, DO, OUTSIDE] as const;
 export type View = (typeof VIEWS)[number]["key"];
+export const asksForScenario = (view: View): boolean => VIEWS.find((one) => one.key === view)?.scenario ?? true;
 
 export interface At { deployment: string; scenario: string | null; simulation: string | null }
 
@@ -119,3 +129,25 @@ export function verdictsOf(lines: Doc[]): Verdicts {
 }
 /** The parts of every event's frequency, with whether each was measured. */
 export const partsOf = (evidence: unknown): Doc[] => list(obj(evidence)?.events).flatMap((event) => list(obj(event)?.parts).map((part) => obj(part) ?? {}));
+
+/** An amount that carries its currency in one text ("119600.00 USD"), as two; null: it is not one. */
+export function withCurrency(value: unknown): { amount: string; currency: string } | null {
+  const found = typeof value === "string" ? /^(-?[0-9]+(?:\.[0-9]+)?) ([A-Z]{3})$/.exec(value) : null;
+  return found === null ? null : { amount: found[1], currency: found[2] };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2027-03-01" as "1 March 2027", and "2027-03" as "March 2027"; anything else is null. */
+export function dayInWords(value: unknown): string | null {
+  const found = typeof value === "string" ? /^([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?(?:T.*)?$/.exec(value) : null;
+  if (found === null) return null;
+  const [, year, month, day] = found, name = month === undefined ? "" : MONTHS[Number(month) - 1];
+  return name === undefined ? null : [day === undefined ? "" : String(Number(day)), name, year].filter((one) => one !== "").join(" ");
+}
+/** A day of a record from outside: {"on": day}, {"about": month}, or "not_known". */
+export function dayOf(value: unknown): string | null {
+  const said = obj(value);
+  return dayInWords(said?.on) ?? (dayInWords(said?.about) === null ? null : `about ${dayInWords(said?.about)}`);
+}
+/** One of the service's own short words, readable: "new_exclusion" as "new exclusion". */
+export const plainWord = (value: unknown): string | null => (typeof value !== "string" || value === "" || value === "not_known" ? null : value.replace(/_/g, " "));

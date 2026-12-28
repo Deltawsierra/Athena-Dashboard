@@ -211,6 +211,12 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "POST /api/assurance/deployments/:uuid/economics/losses": [{ body: { kind: "legal", what: "x", happened_on: "2026-01-01", state: "final", near_miss: true } }],
     "POST /api/assurance/deployments/:uuid/economics/forecasts": [{ body: { scenario: deployment, period: { from: "2030-01-01", length: "year" } } }],
     "POST /api/assurance/deployments/:uuid/economics/forecasts/:forecast/complete": [{ body: { why: "x" } }],
+    "POST /api/assurance/deployments/:uuid/economics/repairs": [{ body: { options: [{
+      key: "one", scenario: deployment, lowers_a_protection: false, removes_a_human_approval: false,
+      option: { title: "x", implementation_cost: { unit: "money", currency: "USD", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" }, recurring_cost: { unit: "money", currency: "USD", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" }, time_to_implement_days: 1, control_effect: { frequency_reduction: { unit: "ratio", low: "1", base: "1", high: "1", source_type: "CUSTOMER_PROVIDED", evidence_ref: "x", effective_date: "2026-01-01" } } },
+    }] } }],
+    "POST /api/assurance/deployments/:uuid/economics/repairs/:list/best": [{ body: { budget: { amount: "1", currency: "USD" }, years: 1, seed: 7 } }],
+    "POST /api/assurance/economics/incidents/reports/:report/accept": [{ params: { report: deployment }, body: { why: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/licence-reviews": [{ body: { state: "reviewed_forbidden", words: "x", extract_limit: 0, reason: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/switch": [{ body: { on: false, reason: "x" } }],
     "PATCH /api/assurance/unknowns/:uuid": [{ body: { status: "investigating" } }],
