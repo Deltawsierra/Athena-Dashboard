@@ -5,7 +5,7 @@
  * by now Athena-Backend refuses it and it is read again. Whoever entered it is told that somebody
  * else has to, and is offered no button. Everything a person typed is shown, whatever it is called.
  */
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { dayInWords, percent, plainWord, type At } from "@/lib/exposure";
 import { Chip } from "@/components/authority/parts";
@@ -94,8 +94,8 @@ export default function Waiting({ at }: { at: At }) {
   ];
   const { open, toggle } = forms, all = parts.flatMap(({ key, read }) => rowsOf(read.doc?.waiting).map((row) => `${key} ${text(row.uuid)}`));
   // What was open and waits no more, as somebody else confirmed it, is closed: what became of a confirmation is then said above.
-  const gone = open !== null && periods.over && !all.includes(open);
-  useEffect(() => { if (gone) toggle(open)(false); }, [gone, open, toggle]);
+  // Done while drawing, for the state is this component's own: it is drawn once more, with nothing open.
+  if (open !== null && periods.over && !all.includes(open)) toggle(open)(false);
   return (
     <>
       <Panel title="What waits for a second person" id="waiting" says="One person enters a figure, and another confirms it. Until then it counts nowhere. Open each one, read all of it, and confirm only what you have checked.">
