@@ -74,6 +74,7 @@ const STOPS = (): Sent[] => [
   ...["pause", "stand_down", "terminate"].map((action) => ({ method: "POST", at: "/api/failsafe/commands", body: { action, engineId: "engine-1", reason: "a stop" } })),
   { method: "DELETE", at: `/api/api-keys/${ID}` },
   { method: "POST", at: `/api/assurance/deployments/${ID}/recompute`, body: { paused: true } },
+  { method: "POST", at: "/api/assurance/gateway/watch", body: {} },
   ...["revoked", "contradicted"].map((toStatus) => ({ method: "POST", at: `/api/assurance/claims/${ID}/transition`, body: { toStatus, note: "x" } })),
   // A signature may be a stop's; one with nothing in it is no signature, and its route refuses it.
   { method: "POST", at: `/api/failsafe/commands/${commands.pause}/signatures`, body: { keyId: "k1", sig: "abcd" } },

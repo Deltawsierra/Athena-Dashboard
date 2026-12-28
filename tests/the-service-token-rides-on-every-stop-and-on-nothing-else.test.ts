@@ -122,6 +122,7 @@ function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp 
 function what(one: Seen, actionOf: (uuid: string) => string | undefined): string {
   const body = (() => { try { return JSON.parse(one.body || "{}") as Record<string, unknown>; } catch { return {}; } })();
   const command = /^\/api\/failsafe\/commands\/([^/]+)\/(signatures\/|cancel\/)?$/.exec(one.path);
+  if (one.path === "/api/audit/gateway/watch/") return "the gateway's blocking off";
   if (/\/recompute\/$/.test(one.path)) return `deployment recompute ${one.body || "{}"}`;
   if (/^\/api\/assurance\/claims\/[^/]+\/transition\/$/.test(one.path)) return `claim ${String(body.to_status)}`;
   if (one.path === "/api/failsafe/state/") return "stop lane: failsafe state";
@@ -136,6 +137,7 @@ function what(one: Seen, actionOf: (uuid: string) => string | undefined): string
 /** The stops this server relays, in the backend's own terms: each must be seen, and each must carry the token. */
 const STOPS_RELAYED = [
   "deployment recompute {\"paused\":true}",
+  "the gateway's blocking off",
   "claim revoked",
   "claim contradicted",
   "stop lane: failsafe state",

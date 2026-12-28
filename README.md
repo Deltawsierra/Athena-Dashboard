@@ -1473,6 +1473,22 @@ It writes nothing and is on no stop's path. Tests:
 `tests/a-time-that-was-not-measured-reads-not-known.test.tsx`, over what the backend's own
 rules make of a made-up deployment.
 
+### The gateway
+
+`/authority/gateway` says whether Athena-Backend's gateway refuses requests or only watches, why,
+who turned that on and until when, and the last changes (`GET /api/assurance/gateway`).
+
+**Turn blocking off** is a stop: one press by one administrator, which asks nothing first and is
+never disabled. It is sent at once, with the failsafe service token where one is configured, and
+waits for no sign-in and no read (`POST /api/assurance/gateway/watch`, `server/gateway.ts`). The
+page then says what came of it: off, off in the process that answered and not yet in the others,
+refused, or not known.
+
+Nothing here turns it on. Two people each sign a record with a key of their own, which this
+console does not hold. Tests:
+`tests/one-press-turns-the-gateways-blocking-off-and-waits-for-no-read.test.tsx` and
+`tests/the-gateways-blocking-goes-off-with-the-sign-in-hung.test.ts`.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

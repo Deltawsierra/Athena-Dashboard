@@ -13,6 +13,7 @@
  * the two account routes):
  *
  *   deployment-recompute         POST  body {paused: true} (a lift or a routine recompute is not)
+ *   gateway-watch                POST  (the gateway's blocking off, whatever its body)
  *   claim-transition             POST  body {to_status: revoked | contradicted}
  *   failsafe:state               GET   always
  *   failsafe:commands            GET   always; POST a pause, stand-down or terminate draft
@@ -120,6 +121,8 @@ export function judgeStop(method: string, path: string, raw: string, actionOf: (
     const data = canonical(raw);
     return verb === "PUT" && fieldsOnly(data, ["enabled"]) && "enabled" in data && asBool(data.enabled) === false;
   }
+  // The gateway's blocking off: a stop for every POST, whatever its body.
+  if (path === "/api/audit/gateway/watch/") return verb === "POST";
   // pentest:stop_pentest_scan is a stop for every POST (athena-backend safety/stops.py).
   if (/^\/api\/pentest\/scans\/[^/]+\/stop\/$/.test(path)) return verb === "POST";
   if (/^\/api\/pentest\/engagements\/\d+\/$/.test(path)) {

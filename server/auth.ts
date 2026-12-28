@@ -471,7 +471,8 @@ const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
  *     drafting a failsafe pause, stand-down or terminate; revoking an API key;
  *   - the stops relayed to the control plane with the failsafe service token
  *     (`stop:` in server/failsafe.ts and server/assurance.ts): pausing a
- *     deployment (recompute with `paused: true`); revoking or contradicting
+ *     deployment (recompute with `paused: true`); turning the gateway's
+ *     blocking off (server/gateway.ts); revoking or contradicting
  *     a claim; and the reads a second operator stops from -- the failsafe
  *     state, its commands, one command, and the console's status (a read of
  *     the state with the service token, which the console reads before it
@@ -490,6 +491,7 @@ export function isStopFromTheRequest(req: Request): boolean {
   const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
   if (req.method === "GET" && /^\/api\/failsafe\/(status|state|commands|commands\/[^/]+)$/i.test(path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/recompute$/i.test(path)) return body.paused === true;
+  if (req.method === "POST" && /^\/api\/assurance\/gateway\/watch$/i.test(path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/claims\/[^/]+\/transition$/i.test(path)) {
     return typeof body.toStatus === "string" && CLAIM_TAKE_DOWN.has(body.toStatus.trim());
   }
