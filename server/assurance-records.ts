@@ -6,25 +6,44 @@
  *   GET /api/assurance/deployments/<d>/measured-runs[?family=&offset=]
  *       -> GET .../deployments/<d>/measured-runs/   the runs, the newest first, 20 a page,
  *          each with the metric set its counts make (mythos.metric-set/v1)
+ *   GET .../deployments/<d>/fixed-lists[?purpose=&offset=]
+ *       -> GET .../fixed-lists/   the lists, each version by itself, the newest first; the
+ *          words a list is made from, and that they are not set where they are not
+ *   GET .../deployments/<d>/fixed-lists/<l>/answers[?offset=]
+ *       -> GET .../fixed-lists/<l>/answers/   one version, read against its answers and runs
+ *   POST .../deployments/<d>/acceptance-criteria             {key, items, supersedes}
+ *       -> POST .../fixed-lists/   criteria, or a new version of them
+ *   POST .../deployments/<d>/fixed-lists/<l>/agreement       {criteria: <digest>}
+ *       -> POST .../fixed-lists/<l>/answers/   another administrator's agreement to one version
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relayWhole`): 200 and the whole of its JSON, or none of
  * it, as the signed-in person, uncached, its refusals said. This server makes no figure of a run, adds up
  * nothing and reads none of it; the page reads it (client/src/lib/assuranceRecords.ts).
  *
+ * TWO WRITES, each an administrator's, sent once and as the person. The criteria are checked
+ * here as the backend checks them (shared/acceptance-criteria.ts), and it decides: who wrote
+ * them may not agree to them, and a later version is the one to agree to. A refusal is said by
+ * its code alone, and an answer that does not come is "not known", never "refused".
+ *
  * SAFETY: none of these is a stop and none is on a stop's path. Each read is under the
  * read deadline laid on every `/api/assurance` read (server/routes.ts), holds no lock and
  * takes nothing a stop needs. No file a stop goes through imports this one
  * (tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts).
  */
-import type { Request } from "express";
-import { asyncHandler } from "./auth";
+import type { Request, Response } from "express";
+import { z } from "zod";
+import { AGREED_HERE, CRITERIA_MOST, RECORD_DIGEST, RECORD_NAME, criteriaProblem, sentCriterion, type Criterion } from "@shared/acceptance-criteria";
+import { refusalCode } from "./assurance";
+import { actor, asyncHandler } from "./auth";
+import { ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable, call } from "./control-plane";
 import { Refused, relayWhole } from "./economics";
+import { storage } from "./storage-unified";
 
 /** A deployment's id as the backend's route takes one: a uuid, lowercase. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** A case family's name, a list's key and an item's id (athena-backend fixed_lists.py NAME). */
-const NAME = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
+/** What a fixed list is for (athena-backend fixed_lists.py PURPOSES), as far as this console reads one. */
+const PURPOSE = /^(?:acceptance_criteria|checklist|fraud_follow_through)$/;
 /** The largest offset the backend takes here (api.py MAX_OFFSET). */
 const MOST_OFFSET = 100_000;
 
@@ -34,6 +53,12 @@ function deployment(req: Request): string {
   return req.params.uuid;
 }
 
+/** The list a request names, or Refused. */
+function fixedList(req: Request): string {
+  if (!UUID.test(req.params.list)) throw new Refused("a list is one uuid, lowercase");
+  return req.params.list;
+}
+
 /** The query the backend is asked with: each filter it takes, once and in its form, or Refused. Anything else in the request is dropped, never passed on. */
 function filtersOf(req: Request, filters: Record<string, RegExp>): string {
   const asked = new URLSearchParams();
@@ -41,7 +66,7 @@ function filtersOf(req: Request, filters: Record<string, RegExp>): string {
     const value = req.query[name];
     if (value === undefined) continue;
     if (typeof value !== "string" || !form.test(value) || (name === "offset" && Number(value) > MOST_OFFSET)) {
-      throw new Refused(name === "offset" ? `offset is a whole number from 0 to ${MOST_OFFSET}, named once` : `${name} is one name, of a-z, 0-9, dot, dash and underscore`);
+      throw new Refused(name === "offset" ? `offset is a whole number from 0 to ${MOST_OFFSET}, named once` : `${name} is one that Athena-Backend takes, named once`);
     }
     asked.set(name, value);
   }
@@ -52,6 +77,89 @@ function filtersOf(req: Request, filters: Record<string, RegExp>): string {
 /** What a deployment's runs measured, a page at a time (registered in server/routes.ts, behind its guards and its read deadline). */
 export const measuredRunsHandler = asyncHandler((req, res) =>
   relayWhole(req, res, "what the deployment's runs measured", () => {
-    const query = filtersOf(req, { family: NAME });
+    const query = filtersOf(req, { family: RECORD_NAME });
     return { path: `/api/assurance/deployments/${deployment(req)}/measured-runs/${query}` };
   }));
+
+/** The lists of a deployment, each version by itself, a page at a time. */
+export const fixedListsHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "the deployment's fixed lists", () => {
+    const query = filtersOf(req, { purpose: PURPOSE });
+    return { path: `/api/assurance/deployments/${deployment(req)}/fixed-lists/${query}` };
+  }));
+
+/** One version of a list, read against its answers and, for criteria, against the runs made under it. */
+export const listAnswersHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "what a fixed list reads", () => {
+    const query = filtersOf(req, {});
+    return { path: `/api/assurance/deployments/${deployment(req)}/fixed-lists/${fixedList(req)}/answers/${query}` };
+  }));
+
+const criterion = z.object({
+  id: z.string(), text: z.string(), family: z.string(), figure: z.string(), on: z.string(), unit: z.string(), limit: z.string(), minItems: z.number().int(), evidence: z.string(),
+}).strict();
+const criteriaBody = z.object({
+  key: z.string().regex(RECORD_NAME), items: z.array(criterion).min(1).max(CRITERIA_MOST), supersedes: z.string().regex(RECORD_DIGEST).nullable(),
+}).strict();
+const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).strict();
+
+/** Sent once; what Athena-Backend made of it is answered, and a record of it kept here where it was taken. */
+async function write(req: Request, res: Response, path: string, body: object, done: { action: string; details: Record<string, unknown> }): Promise<void> {
+  let upstream: globalThis.Response;
+  try {
+    upstream = await call(path, { method: "POST", body: JSON.stringify(body) });
+  } catch (cause) {
+    if (cause instanceof ControlPlaneSignInRequired) return void res.status(503).json({ error: cause.message, code: cause.code });
+    // Sent, and no answer came back: it may have been recorded.
+    if (cause instanceof ControlPlaneUnanswered) return notKnown(res, null);
+    if (cause instanceof ControlPlaneUnavailable) return void res.status(503).json({ error: cause.message, code: "backend_unavailable" });
+    throw cause;
+  }
+  const { status } = upstream;
+  if (status === 201) {
+    void upstream.body?.cancel().catch(() => undefined);
+    // It is recorded there whatever becomes of the line here, so that line is not waited for.
+    storage.createActivityLog({ action: done.action, entityType: "assurance_deployment", entityId: req.params.uuid, details: done.details, ...actor(req) })
+      .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
+    return void res.status(201).json({ recorded: true });
+  }
+  if (status === 400 || status === 403 || status === 404 || status === 409) {
+    const code = await refusalCode(upstream);
+    return void res.status(status).json({ error: `Athena-Backend refused it (${code ?? `it answered ${status} and named no code`})`, code, backendStatus: status });
+  }
+  void upstream.body?.cancel().catch(() => undefined);
+  if (status === 401) return void res.status(503).json({ error: "Athena-Backend did not take your sign-in (it answered 401): sign in to it again", code: "backend_sign_in_required" });
+  notKnown(res, status);
+}
+
+function notKnown(res: Response, status: number | null): void {
+  res.status(503).json({
+    error: `whether Athena-Backend recorded it is not known (${status === null ? "no answer came" : `it answered ${status}`}): read it again before sending it again`,
+    code: "outcome_unknown", backendStatus: status,
+  });
+}
+
+const malformed = (res: Response, why: string) => void res.status(400).json({ error: `Nothing was sent: ${why}`, code: "refused_here" });
+
+/** Acceptance criteria, or a new version of them, by an administrator. */
+export const writeCriteriaHandler = asyncHandler(async (req, res) => {
+  const read = criteriaBody.safeParse(req.body ?? {});
+  if (!UUID.test(req.params.uuid) || !read.success) return malformed(res, "these are not criteria as this console writes them");
+  const { key, supersedes } = read.data;
+  const items: Criterion[] = read.data.items;
+  const problem = criteriaProblem(items);
+  if (problem !== null) return malformed(res, problem);
+  await write(req, res, `/api/assurance/deployments/${req.params.uuid}/fixed-lists/`, {
+    purpose: "acceptance_criteria", key, items: items.map(sentCriterion), ...(supersedes === null ? {} : { supersedes }),
+  }, { action: "acceptance_criteria_written", details: { key, criteria: items.length, supersedes } });
+});
+
+/** Another administrator's agreement to one version of the criteria: to its digest, so to its every word. */
+export const agreeCriteriaHandler = asyncHandler(async (req, res) => {
+  const read = agreementBody.safeParse(req.body ?? {});
+  if (!UUID.test(req.params.uuid) || !UUID.test(req.params.list) || !read.success) return malformed(res, "an agreement names one version of one list");
+  const { criteria } = read.data;
+  await write(req, res, `/api/assurance/deployments/${req.params.uuid}/fixed-lists/${req.params.list}/answers/`, {
+    item: AGREED_HERE, answer: "yes", evidence: [{ kind: "criteria", ref: criteria }],
+  }, { action: "acceptance_criteria_agreed", details: { list: req.params.list, criteria } });
+});

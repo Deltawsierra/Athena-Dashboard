@@ -95,7 +95,8 @@ export async function economicsStandIn(answers: Exchange[]) {
       const answer = replaced ?? (recorded
         ? { status: recorded.status, contentType: recorded.content_type, body: recorded.body, headers: recorded.headers }
         : undefined);
-      if (entry.method !== "GET" || answer === undefined) {
+      // A write no exchange was recorded for is answered only where a test gave its answer.
+      if ((entry.method !== "GET" && replaced === undefined) || answer === undefined) {
         res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
         res.end(DJANGO_404);
         return;

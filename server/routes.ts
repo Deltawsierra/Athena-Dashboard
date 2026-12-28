@@ -33,7 +33,7 @@ import * as failsafe from "./failsafe";
 import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
-import { measuredRunsHandler } from "./assurance-records";
+import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, writeCriteriaHandler } from "./assurance-records";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
@@ -8117,8 +8117,13 @@ export function registerRoutes(app: Express): void {
   // (server/economics.ts).
   registerEconomicsRoutes(app);
   // The assurance records: what runs measured, and the lists fixed before they are answered
-  // (server/assurance-records.ts). Reads as the person, under the read deadline above.
+  // (server/assurance-records.ts). Reads as the person, under the read deadline above; its two
+  // writes are an administrator's, here and there.
   app.get("/api/assurance/deployments/:uuid/measured-runs", measuredRunsHandler);
+  app.get("/api/assurance/deployments/:uuid/fixed-lists", fixedListsHandler);
+  app.get("/api/assurance/deployments/:uuid/fixed-lists/:list/answers", listAnswersHandler);
+  app.post("/api/assurance/deployments/:uuid/acceptance-criteria", requireAdmin, writeCriteriaHandler);
+  app.post("/api/assurance/deployments/:uuid/fixed-lists/:list/agreement", requireAdmin, agreeCriteriaHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

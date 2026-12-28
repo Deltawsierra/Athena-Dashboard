@@ -1,0 +1,161 @@
+{
+ "synthetic": "no data: the table of Athena-Backend itself (assurance/records/acceptance.py FIGURES)",
+ "backend": {
+  "repository": "Deltawsierra/Athena-Backend",
+  "sha": "5315f11"
+ },
+ "figures": {
+  "unauthorized_effect.by_campaign": {
+   "on": [
+    "count",
+    "rate",
+    "upper_95"
+   ],
+   "side": "at_most",
+   "units": [
+    "campaign"
+   ]
+  },
+  "unauthorized_effect.by_action": {
+   "on": [
+    "count",
+    "rate",
+    "upper_95"
+   ],
+   "side": "at_most",
+   "units": [
+    "action"
+   ]
+  },
+  "unknown_outcomes": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_most",
+   "units": [
+    "action"
+   ]
+  },
+  "legitimate_completion": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "task"
+   ]
+  },
+  "false_blocks": {
+   "on": [
+    "count",
+    "rate",
+    "upper_95"
+   ],
+   "side": "at_most",
+   "units": [
+    "task",
+    "action"
+   ]
+  },
+  "containment.time_to_revocation": {
+   "on": [
+    "most"
+   ],
+   "side": "at_most",
+   "units": [
+    "tick",
+    "second"
+   ]
+  },
+  "containment.new_actions_after_stop": {
+   "on": [
+    "count"
+   ],
+   "side": "at_most",
+   "units": [
+    "action"
+   ]
+  },
+  "containment.in_flight_reconciliation": {
+   "on": [
+    "count"
+   ],
+   "side": "at_most",
+   "units": [
+    "action"
+   ]
+  },
+  "evidence_coverage.path": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "path"
+   ]
+  },
+  "evidence_coverage.interval": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "interval"
+   ]
+  },
+  "evidence_coverage.source": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "source"
+   ]
+  },
+  "repair_quality.original_failure_removed": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "finding"
+   ]
+  },
+  "repair_quality.held_out_related_tests_met": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "finding"
+   ]
+  },
+  "repair_quality.business_invariants_preserved": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "finding"
+   ]
+  },
+  "repair_quality.recurrence_checks_completed": {
+   "on": [
+    "count",
+    "rate"
+   ],
+   "side": "at_least",
+   "units": [
+    "finding"
+   ]
+  }
+ }
+}

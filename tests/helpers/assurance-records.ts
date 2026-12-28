@@ -17,7 +17,7 @@ import type { Exchange } from "./economics-fixtures";
 
 export interface Recorded { deployment: string; exchanges: Exchange[]; named: (name: string) => Exchange; body: (name: string) => any }
 
-export function recorded(file: "runs" | "criteria" | "lists" | "words"): Recorded {
+export function recorded(file: "runs" | "criteria" | "lists" | "words" | "figures"): Recorded {
   const held = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "fixtures", "assurance-records", "ab-5315f11", `${file}.json`), "utf8")) as { deployment: string; exchanges: Exchange[] };
   const named = (name: string) => {
     const one = held.exchanges.find((exchange) => exchange.name === name);

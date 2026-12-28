@@ -180,7 +180,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
   const deployment = randomUUID();
   const commandOf = Object.fromEntries(ACTIONS.map((action) => [action, p.command(action)]));
   const param: Record<string, string> = {
-    uuid: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
+    uuid: deployment, list: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
     outcome: "0123456789abcdef0123456789abcdef",
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
@@ -194,6 +194,11 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
       { body: { toStatus: "revoked" } }, { body: { toStatus: "contradicted", note: "its evidence was forged" } },
       { body: { toStatus: "verified" } }, { body: { toStatus: "stale" } },
     ],
+    "POST /api/assurance/deployments/:uuid/acceptance-criteria": [{ body: {
+      key: "pilot", supersedes: null,
+      items: [{ id: "one", text: "One.", family: "f", figure: "unknown_outcomes", on: "count", unit: "action", limit: "0", minItems: 1, evidence: "reported" }],
+    } }],
+    "POST /api/assurance/deployments/:uuid/fixed-lists/:list/agreement": [{ body: { criteria: `sha256:${"0".repeat(64)}` } }],
     "PATCH /api/assurance/unknowns/:uuid": [{ body: { status: "investigating" } }],
     "POST /api/assurance/findings/:uuid/remediation/transition": [{ body: { toState: "triaged" } }],
     "POST /api/assurance/findings/:uuid/remediation/assign": [{ body: { assignee: "alice" } }],
