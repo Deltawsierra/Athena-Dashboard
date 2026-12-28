@@ -25,7 +25,7 @@ afterEach(async () => {
 async function boot(serviceSignIn: TokenFault | null = null) {
   const p = plane = await controlPlaneStandIn({ serviceToken: TOKEN });
   Object.assign(process.env, {
-    ATHENA_FAILSAFE_URL: p.url, ATHENA_FAILSAFE_USER: "svc-failsafe", ATHENA_FAILSAFE_PASSWORD: "svc-password", ATHENA_FAILSAFE_SERVICE_TOKEN: TOKEN,
+    ATHENA_FAILSAFE_URL: p.url, ATHENA_FAILSAFE_USER: "svc-failsafe", ATHENA_FAILSAFE_PASSWORD: "svc-password", ATHENA_FAILSAFE_SERVICE_TOKEN: TOKEN, // pragma: allowlist secret
   });
   vi.resetModules();
   const app = await makeApp();
