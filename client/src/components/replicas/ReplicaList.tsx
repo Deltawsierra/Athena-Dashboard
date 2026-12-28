@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { NotInHand, served } from "@/components/authority/parts";
 import { errorMessage } from "@/lib/loaded";
 import type { JobRow } from "@/lib/replicas";
+import { programName } from "@/lib/replicaPrompt";
 import { dayWords, momentWords } from "@/lib/timeWords";
 import { OPEN_STATES } from "@shared/replicas";
 import { StopReplica, TD, TH, Word } from "./parts";
@@ -31,7 +32,7 @@ export default function ReplicaList({ mayBuild }: { mayBuild: boolean }) {
           <p className="text-base font-medium text-foreground">No replica has been built yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             A replica is a running copy of a sample program, sealed off from every network.
-            {mayBuild ? " Fill in a form, or let the scramble draw one, and build the first." : ""}
+            {mayBuild ? " Say in your own words what to build, or fill in a form." : ""}
           </p>
         </div>
       ) : (
@@ -53,7 +54,7 @@ export default function ReplicaList({ mayBuild }: { mayBuild: boolean }) {
                 <tr key={row.id} data-testid={`replica-${row.id}`} className="hover:bg-surface-1/40">
                   <td className={TD}>
                     <Link href={`/replicas/${encodeURIComponent(row.id)}`} className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
-                      {row.sample ?? "sample not known"}
+                      {programName(row.sample) ?? "sample not known"}
                     </Link>
                     <span className="mt-0.5 block font-mono text-xs text-muted-foreground" title={row.id}>{row.id.slice(0, 8)}</span>
                     <span className="mt-1 block text-xs leading-relaxed text-muted-foreground md:hidden">
@@ -68,7 +69,7 @@ export default function ReplicaList({ mayBuild }: { mayBuild: boolean }) {
                   <td className={`${TD} hidden md:table-cell`}>{blindWords(row.blind)}</td>
                   <td className={`${TD} hidden md:table-cell`}>{byWords(row)}</td>
                   <td className={`${TD} text-right`}>
-                    {OPEN_STATES.has(row.state) && <StopReplica id={row.id} name={`${row.sample ?? "replica"} ${row.id.slice(0, 8)}`} />}
+                    {OPEN_STATES.has(row.state) && <StopReplica id={row.id} name={`${programName(row.sample) ?? "replica"} ${row.id.slice(0, 8)}`} />}
                   </td>
                 </tr>
               ))}

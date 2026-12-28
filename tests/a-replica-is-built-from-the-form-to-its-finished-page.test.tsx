@@ -48,6 +48,7 @@ it("a form is filled, scrambled and built, and its page shows the likeness when 
     <QueryClientProvider client={queryClient}><TooltipProvider><Router hook={hook}><Route path="/replicas/:screen?" component={Replicas} /></Router></TooltipProvider></QueryClientProvider>,
   );
   const slow = { timeout: 10_000 };
+  fireEvent.click(await screen.findByTestId("way-form", {}, slow));
   const type = await screen.findByTestId("question-software_type", {}, slow);
   fireEvent.click(within(type).getByLabelText("Bank portal"));
   fireEvent.click(within(type).getByRole("button", { name: /^Lock the answer/ }));

@@ -8,6 +8,8 @@
  *   POST /api/replicas/stop-all, /api/replicas/<id>/stop        the stops
  *   GET  /api/replicas, /<id>, /jobs/<id>, /questions, /samples, /map
  *   POST /api/replicas, /form/check, /form/scramble, /<id>/repairs, /<id>/hit
+ *   POST /api/replicas/prompt/read, /prompt/plan, /prompt/build, /outside
+ *   DELETE /api/replicas/<id>                                   take a copy away
  *   POST /api/replicas/<id>/key                                 the answer key
  *
  * and GET /api/replicas/about, answered here: whether a service is set, and what
@@ -31,6 +33,12 @@
  * THE ANSWER KEY is given by its own route and by no other: the answers that describe a
  * replica or a job are cut to the fields of the open side before they leave this server, so
  * nothing of the referee's side would pass even if the service sent it.
+ *
+ * THE PROMPT BOX. A person's words, the plan made of them and the weakness it names go to who may
+ * build alone, and so does what a model made of the words (a job of the kind ASKED). The words
+ * are sent on as they came, are not logged, and go to a model only when the request names what was
+ * shown (`send`): the service decides that. A yes to a plan is the digest the browser sends, passed
+ * on and never made here. A service without these routes is said to be an older one.
  *
  * WHAT IT REFUSES: an id that is none, an unknown page size, an answer longer than
  * LONGEST_ANSWER or that is no JSON. The service's own refusals are passed on in its words.
@@ -125,7 +133,7 @@ const agents = {
   "https:": new https.Agent({ keepAlive: false, maxSockets: 16 }),
 };
 
-interface Asked { method: "GET" | "POST"; path: string; body?: unknown; signal?: AbortSignal }
+interface Asked { method: "GET" | "POST" | "DELETE"; path: string; body?: unknown; signal?: AbortSignal }
 
 /** One request with the key of `side`, and the whole of its answer. A stop's goes on a connection of its own. */
 function ask(from: Service, side: Side, { method, path, body, signal }: Asked): Promise<{ status: number; document: unknown }> {
@@ -196,6 +204,8 @@ function documentOf({ status, document }: { status: number; document: unknown })
 /** What a row of the list, or a job, holds for its readers. */
 const ROW = ["id", "kind", "replica", "sample", "blind", "state", "why", "by", "asked_at", "began_at", "ended_at", "built_on"] as const;
 const JOB = [...ROW, "waits_behind", "result"] as const;
+/** The service's word for a job that is a model's reading of a person's words, and no build. */
+const ASKED = "asked";
 const OPEN = [...ROW, "key_opened", "likeness", "accounts", "tasks", "papers", "repairs", "tapes", "last_sheet"] as const;
 
 /** `document` cut to `fields`: whatever else it holds stays here. */
@@ -280,14 +290,34 @@ const read = async (from: Service, path: string, side: Side = "read") =>
   documentOf(await ask(from, side, { method: "GET", path, signal: currentReadSignal() }));
 
 /** A write that is no stop: by somebody who may build, within its deadline. */
-const write = (path: (req: Request) => string, then: (document: Record<string, unknown>, req: Request) => unknown = (d) => d, status = 200) =>
+interface Write {
+  then?: (document: Record<string, unknown>, req: Request) => unknown;
+  status?: number;
+  method?: "POST" | "DELETE";
+  /** The answers of an older service, which has no such route. */
+  older?: readonly number[];
+}
+const write = (path: (req: Request) => string, { then = (d) => d, status = 200, method = "POST", older = [] }: Write = {}) =>
   answered(async (req, from) => {
     const where = path(req);
     const why = await whyNotBuild(req);
     if (why !== null) throw new NotRelayed(403, "may_not_build", `${why} Nothing was sent.`);
-    const body = objectOf(req.body) ?? {};
-    return then(documentOf(await ask(from, "build", { method: "POST", path: where, body, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) })), req);
+    const body = method === "DELETE" ? undefined : objectOf(req.body) ?? {};
+    const answer = await ask(from, "build", { method, path: where, body, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) });
+    if (older.includes(answer.status)) {
+      throw new NotRelayed(501, "older_service", "The replica service of this console is an older version that does not offer this. Nothing was built or changed.");
+    }
+    return then(documentOf(answer), req);
   }, status);
+/** A route that came later answers 404 on an older service, or 405 where its address is known for a read. */
+const LATER = [404, 405] as const;
+
+/** The build that was asked for, once who pressed for it is written down. */
+const askedFor = async (job: Record<string, unknown>, req: Request) => {
+  // The weakness is not written down here: of a blind copy nobody but the referee reads it.
+  await noted(req, "replica_asked_for", typeof job.id === "string" ? job.id : null, { sample: job.sample, blind: job.blind, by: req.currentUser?.username });
+  return cutTo(job, JOB);
+};
 
 /** A stop: sent at once, its answer waited for at most `stopAnswerMs`, and never cut. */
 const stop = (path: (req: Request) => string, action: string) => answered(async (req, from) => {
@@ -353,7 +383,11 @@ export function registerReplicaRoutes(app: Express): void {
   app.get("/api/replicas/samples", answered(async (req, from) =>
     read(from, "/replicas/samples", from.keys.build !== undefined && (await whyNotBuild(req)) === null ? "build" : "read")));
   app.get("/api/replicas/map", answered((_req, from) => read(from, "/replicas/map")));
-  app.get("/api/replicas/jobs/:id", answered(async (req, from) => cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB)));
+  app.get("/api/replicas/jobs/:id", answered(async (req, from) => {
+    const job = cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB);
+    // What a model read in a person's words can name a weakness: for who may build alone, as the words are.
+    return job.kind === ASKED && (await whyNotBuild(req)) !== null ? { ...job, result: null } : job;
+  }));
   app.get("/api/replicas", answered(async (_req, from) => {
     const said = await read(from, "/replicas?limit=100");
     return { count: said.count, there_are: said.there_are, replicas: await Promise.all(rowsOfThe(said.replicas, ROW).map(withPerson)) };
@@ -362,12 +396,31 @@ export function registerReplicaRoutes(app: Express): void {
 
   app.post("/api/replicas/form/check", write(() => "/replicas/form/check"));
   app.post("/api/replicas/form/scramble", write(() => "/replicas/form/scramble"));
-  app.post("/api/replicas", write(() => "/replicas", async (job, req) => {
-    // The weakness is not written down here: of a blind copy nobody but the referee reads it.
-    await noted(req, "replica_asked_for", typeof job.id === "string" ? job.id : null, { sample: job.sample, blind: job.blind, by: req.currentUser?.username });
-    return cutTo(job, JOB);
-  }, 202));
-  app.post("/api/replicas/:id/repairs", write((req) => `/replicas/${nameOf(req)}/repairs`, (job) => cutTo(job, JOB)));
+  app.post("/api/replicas", write(() => "/replicas", { then: askedFor, status: 202 }));
+
+  // The prompt box: words, the plan, and the yes to exactly that plan.
+  app.post("/api/replicas/prompt/read", write(() => "/replicas/prompt/read", {
+    older: LATER,
+    then: async (said, req) => {
+      if (said.kind !== ASKED) return said;
+      // The words went to a model. That they did is written down, and never the words.
+      await noted(req, "replica_words_sent_to_a_model", typeof said.id === "string" ? said.id : null, { by: req.currentUser?.username });
+      return cutTo(said, JOB);
+    },
+  }));
+  app.post("/api/replicas/prompt/plan", write(() => "/replicas/prompt/plan", { older: LATER }));
+  app.post("/api/replicas/prompt/build", write(() => "/replicas/prompt/build", { older: LATER, then: askedFor, status: 202 }));
+  app.post("/api/replicas/outside", write(() => "/replicas/outside", { older: LATER }));
+
+  app.delete("/api/replicas/:id", write((req) => `/replicas/${nameOf(req)}`, {
+    method: "DELETE",
+    older: [405],
+    then: async (said, req) => {
+      await noted(req, "replica_taken_away", nameOf(req), { deleted: said.deleted });
+      return cutTo(said, ["replica", "deleted", "last_sheet"]);
+    },
+  }));
+  app.post("/api/replicas/:id/repairs", write((req) => `/replicas/${nameOf(req)}/repairs`, { then: (job) => cutTo(job, JOB) }));
   app.post("/api/replicas/:id/hit", write((req) => `/replicas/${nameOf(req)}/hit`));
 
   // The referee's side, and the only route to it.

@@ -1550,9 +1550,9 @@ Tests: `tests/the-approvals-a-stop-cancelled-are-read-from-the-gate-for-an-admin
 
 ### Replicas: sealed copies of sample programs
 
-`/replicas` lists the replicas of this console, `/replicas/new` is the question form with the
-scramble and the build, `/replicas/<id>` is one replica, and `/replicas/map` is what was tested and
-what never was. The relay is `server/replicas.ts`; the service decides everything the pages show.
+`/replicas` lists the replicas of this console, `/replicas/new` is where one is asked for (in words
+first, by the question form with its scramble second), `/replicas/<id>` is one replica, and
+`/replicas/map` is what was tested and what never was. The relay is `server/replicas.ts`; the service decides everything the pages show.
 
 - **The stops go first.** `POST /api/replicas/<id>/stop` and `/api/replicas/stop-all` are authorised
   from memory, pass an engaged kill switch and leave on a connection of their own, so they wait for
@@ -1563,11 +1563,22 @@ what never was. The relay is `server/replicas.ts`; the service decides everythin
   already knows as a viewer there. An administrator of this console alone opens an answer key.
 - **The answer key** comes by one route, with a reason, and the service marks the copy used first.
   Every other answer about a replica is cut to the fields of its open side here.
+- **In words.** `POST /api/replicas/prompt/read` gives each answer with the words it came from, and
+  what was not understood; `/prompt/plan` the plan; `/prompt/build` builds it. A yes is the digest of
+  the plan on the screen, passed on as it came. When the plan has changed since, nothing is built,
+  and the new one is shown and needs a new yes. The words are neither logged nor kept.
+- **A model** reads the words too only where the service has one: what would go out and the most it
+  can cost are shown first, and a second press sends exactly that. Else fixed rules read them alone.
+- **Taking away and outside software.** `DELETE /api/replicas/<id>` deletes a copy; the record that
+  it existed stays. `POST /api/replicas/outside` checks a permission, and no file is taken.
+- **An older service** without these routes is named as one (501); the form goes on working.
 - **The form** is kept in the browser, by account. A number brings a target back when the same
   starting form is at hand: the form it was drawn from is kept beside it in that browser.
 
-Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`
-and `tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`.
+Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`,
+`tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`,
+`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx` and
+`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`.
 
 ### What a deployment's runs measured
 
