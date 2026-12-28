@@ -11,10 +11,12 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/loaded";
 import { apiRequest } from "@/lib/queryClient";
 import type { Hit, Job, JobRow, Likeness, Papers, RepairProof, Replica } from "@/lib/replicas";
+import { programName } from "@/lib/replicaPrompt";
 import { dayWords, momentWords, spanWords } from "@/lib/timeWords";
 import { OPEN_STATES } from "@shared/replicas";
 import { blindWords, byWords } from "./ReplicaList";
 import { Copied, Panel, StopReplica, TD, TH, WhatAResultMeans, Word, replicasChanged } from "./parts";
+import { TakeAway, WhatStays } from "./TakeAway";
 
 const AREA = "w-full rounded-md border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 /** What a request to this console may hold (server/app.ts). */
@@ -343,7 +345,7 @@ export default function ReplicaPage({ id, mayBuild, mayOpenKeys }: { id: string;
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl font-semibold text-foreground">{replica.sample ?? "Sample not known"}</h2>
+            <h2 className="text-2xl font-semibold text-foreground">{programName(replica.sample) ?? "Sample not known"}</h2>
             <Word testId="replica-state">{replica.state}</Word>
           </div>
           {likeness && <p className="text-[15px] text-muted-foreground">{likeness.software.what}</p>}
@@ -353,7 +355,8 @@ export default function ReplicaPage({ id, mayBuild, mayOpenKeys }: { id: string;
             {" · "}{blindWords(replica.blind)}{" · "}by {byWords(replica)}
           </p>
         </div>
-        {going && <StopReplica id={replica.id} name={`${replica.sample ?? "replica"} ${replica.id.slice(0, 8)}`} />}
+        {mayBuild && likeness !== null && !going && replica.last_sheet === null && <TakeAway key={replica.id} id={replica.id} name={programName(replica.sample) ?? "this replica"} />}
+        {going && <StopReplica id={replica.id} name={`${programName(replica.sample) ?? "replica"} ${replica.id.slice(0, 8)}`} />}
       </div>
       {read.isError && <p role="status" className="text-sm text-muted-foreground">It could not be read again: {errorMessage(read.error)} What is shown is from the last reading.</p>}
       {replica.why && <p className="border-l-2 border-border pl-4 text-sm leading-relaxed text-foreground" data-testid="replica-why">{replica.why}.</p>}
@@ -361,7 +364,7 @@ export default function ReplicaPage({ id, mayBuild, mayOpenKeys }: { id: string;
       {likeness && (
         <>
           <WhatAResultMeans sentences={likeness.transfer} />
-          {replica.last_sheet && <p className="text-sm text-foreground">The copy was deleted. What was said of it is kept: {replica.last_sheet.copy}.</p>}
+          {replica.last_sheet && <WhatStays sheet={replica.last_sheet} />}
           <LikenessTable likeness={likeness} />
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <div className="space-y-6">

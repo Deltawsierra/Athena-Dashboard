@@ -1,4 +1,4 @@
-/** One question of the form with its lock. The answers it offers are the service's; "Any" leaves the question open. */
+/** One question of the form with its lock, or without one where no draw is made from the form. The answers it offers are the service's; "Any" leaves the question open. */
 import { useId } from "react";
 import { Lock, LockOpen } from "lucide-react";
 import { ANY, NOT_APPLICABLE, type Answer, type Question } from "@/lib/replicas";
@@ -11,10 +11,10 @@ const MOST_SIDE_BY_SIDE = 8;
 interface Props {
   question: Question;
   value: Answer | undefined;
-  locked: boolean;
-  changed: boolean;
+  locked?: boolean;
+  changed?: boolean;
   onAnswer: (value: Answer | undefined) => void;
-  onLock: (locked: boolean) => void;
+  onLock?: (locked: boolean) => void;
 }
 
 function Choice({ kind, name, label, on, onPick }: { kind: "radio" | "checkbox"; name: string; label: string; on: boolean; onPick: () => void }) {
@@ -29,7 +29,7 @@ function Choice({ kind, name, label, on, onPick }: { kind: "radio" | "checkbox";
   );
 }
 
-export default function QuestionField({ question, value, locked, changed, onAnswer, onLock }: Props) {
+export default function QuestionField({ question, value, locked = false, changed = false, onAnswer, onLock }: Props) {
   const id = useId();
   const { kind, values = [] } = question;
   const special = [...(question.any ? [[ANY, "Any"]] : []), ...(question.not_applicable && !question.only_if ? [[NOT_APPLICABLE, "Does not apply"]] : [])];
@@ -105,7 +105,7 @@ export default function QuestionField({ question, value, locked, changed, onAnsw
           {question.text}
           {changed && <span className="ml-2 whitespace-nowrap rounded bg-gold/10 px-1.5 py-0.5 text-xs font-normal text-gold">changed</span>}
         </p>
-        <button type="button" disabled={!answered} aria-pressed={locked} onClick={() => onLock(!locked)}
+        {onLock && <button type="button" disabled={!answered} aria-pressed={locked} onClick={() => onLock(!locked)}
           aria-label={`Lock the answer to: ${question.text}`}
           title={!answered ? "Only an answer can be locked" : locked ? "Locked: the scramble leaves it as it is" : "Not locked: the scramble may change it"}
           className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
@@ -113,7 +113,7 @@ export default function QuestionField({ question, value, locked, changed, onAnsw
         >
           {locked ? <Lock className="h-3.5 w-3.5" aria-hidden="true" /> : <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />}
           <span className="hidden sm:inline">{locked ? "Locked" : "Lock"}</span>
-        </button>
+        </button>}
       </div>
       <div role={kind === "choice" || kind === "yes_no" ? "radiogroup" : "group"} aria-labelledby={id} className="mt-2.5 flex flex-wrap items-center gap-2">{field}</div>
       {(kind === "number" || kind === "range") && (

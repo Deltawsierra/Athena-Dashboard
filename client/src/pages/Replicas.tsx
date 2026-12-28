@@ -2,7 +2,7 @@
  * Replicas: sealed, running copies of sample programs, to try security products on (server/replicas.ts).
  *
  *   /replicas          the list          /replicas/map    what was tested, and what never was
- *   /replicas/new      the question form /replicas/<id>   one replica
+ *   /replicas/new      say what to build /replicas/<id>   one replica
  *
  * "Stop all" stands in the head of each of them and waits for no read: only a console known to have
  * no replica service at all is without it.
@@ -12,10 +12,10 @@ import { Link } from "wouter";
 import { Copy } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { NotInHand, served } from "@/components/authority/parts";
-import NewReplica from "@/components/replicas/NewReplica";
 import { StopAllReplicas } from "@/components/replicas/parts";
 import ReplicaList from "@/components/replicas/ReplicaList";
 import ReplicaPage from "@/components/replicas/ReplicaPage";
+import WaysToBuild from "@/components/replicas/WaysToBuild";
 import WhatWasTested from "@/components/replicas/WhatWasTested";
 import { cn } from "@/lib/utils";
 import { REPLICAS_NOT_CONFIGURED, REPLICA_ID, type ReplicasAbout } from "@shared/replicas";
@@ -24,7 +24,7 @@ const TABS: Array<[string, string]> = [["", "Replicas"], ["new", "New replica"],
 
 function Shown({ screen, about }: { screen: string; about: ReplicasAbout }) {
   if (screen === "new") {
-    return about.mayBuild ? <NewReplica person={about.person ?? "nobody"} /> : <p className="text-sm text-foreground" data-testid="may-not-build">{about.whyNotBuild}</p>;
+    return about.mayBuild ? <WaysToBuild person={about.person ?? "nobody"} /> : <p className="text-sm text-foreground" data-testid="may-not-build">{about.whyNotBuild}</p>;
   }
   if (screen === "map") return <WhatWasTested mayBuild={about.mayBuild} />;
   if (REPLICA_ID.test(screen)) return <ReplicaPage id={screen} mayBuild={about.mayBuild} mayOpenKeys={about.mayOpenKeys} />;
