@@ -149,8 +149,8 @@ not against any vendor's.
 ### The Stops page
 
 `/stops`, in the menu, has everything this console can stop: the kill switch, each
-scan and retest that may be running with its Stop, and each deployment with its
-Pause. It is drawn from this server's memory (`GET /api/stop-list`), so it is there
+scan and retest that may be running with its Stop, each deployment with its Pause,
+and the gateway's blocking, turned off. It is drawn from this server's memory (`GET /api/stop-list`), so it is there
 when the database or Athena-Backend cannot be read. The same list is on the page
 of an emergency code, and on the page that asks for a new password.
 

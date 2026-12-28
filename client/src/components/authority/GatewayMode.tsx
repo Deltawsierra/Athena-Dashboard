@@ -48,7 +48,8 @@ async function turnOff(): Promise<Said> {
   return { tone: "text-sev-high", words: `Not turned off: ${why}. Press again to send it again.` };
 }
 
-function TurnOff({ onAnswered }: { onAnswered: () => void }) {
+/** The press itself, for this screen and for every page that has the stops (components/StopList.tsx). It reads nothing. */
+export function GatewayOff({ onAnswered }: { onAnswered?: () => void }) {
   const [sent, setSent] = useState<{ count: number; said: Said | null } | null>(null);
   const last = useRef(0);
   const press = () => {
@@ -56,7 +57,7 @@ function TurnOff({ onAnswered }: { onAnswered: () => void }) {
     setSent((was) => ({ count: was !== null && was.said === null ? was.count + 1 : 1, said: null }));
     void turnOff().then((said) => {
       if (mine === last.current) setSent({ count: 1, said });
-      onAnswered();
+      onAnswered?.();
     });
   };
   return (
@@ -138,7 +139,7 @@ export default function GatewayModeScreen() {
   const source = served(useQuery<unknown>({ queryKey: READ }));
   return (
     <Section title="Gateway" icon={<ShieldCheck className="h-4 w-4 text-primary" />} testId="gateway-section">
-      <TurnOff onAnswered={() => { void client.invalidateQueries({ queryKey: READ }); }} />
+      <GatewayOff onAnswered={() => { void client.invalidateQueries({ queryKey: READ }); }} />
       {source.state === "ready" ? <GatewayView answer={source.data} /> : <NotInHand source={source} what="how the gateway stands" />}
     </Section>
   );

@@ -17,7 +17,7 @@ import {
   requireAuth, requireAdmin, requireAdminUnlessStop, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp, PROVIDER_SESSION_MS, whyStopsOnly,
-  asTheSessionHoldsIt,
+  asTheSessionHoldsIt, isStopFromTheRequest,
   learnApiKeys, noteApiKey, noteApiKeyRevoked,
   refuseNotSignedIn,
 } from "./auth";
@@ -2588,8 +2588,10 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   }
   const kind = killSwitchClass(req.method, fullPath, req.body);
   // Before the settings are read: a stop does not wait on that read, or fail
-  // with it; and a command's handler decides for itself.
-  if (kind !== null) {
+  // with it; and a command's handler decides for itself. Every stop the request
+  // itself says is one goes by the one list of them (auth.ts isStopFromTheRequest):
+  // a deployment's pause, a claim taken down and the gateway's blocking off among them.
+  if (kind !== null || isStopFromTheRequest(req)) {
     next();
     return;
   }

@@ -110,7 +110,7 @@ export async function login(
 export async function emergencySignIn(code: string, drill: boolean): Promise<{ holder: string }> {
   const res = await fetch(apiUrl("/api/auth/emergency"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", [OWN_PAGE]: "1" },
     credentials: "include",
     body: JSON.stringify({ code, drill }),
   });

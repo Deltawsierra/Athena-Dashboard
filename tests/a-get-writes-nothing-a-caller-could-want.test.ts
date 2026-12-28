@@ -13,12 +13,18 @@ import { controlPlaneStandIn, type ControlPlaneStandIn } from "./helpers/control
 /**
  * A GET is asked for by a link, an image or a page left open, and no guard asks where it came
  * from (server/own-page.ts asks it of the writes). So no GET may write: not to the store, not at
- * the engine and not at Athena-Backend. Two do, by name and with why; neither writes anything
- * the caller says. Held by the code of every GET handler, whichever branch it takes, and by
+ * the engine and not at Athena-Backend. Those that do are named, each with why; none writes
+ * anything the caller says. Held by the code of every GET handler, whichever branch it takes, and by
  * asking them all of a server that has one of everything, with each write watched.
  */
 const ALLOWED: Record<string, { writes: string[]; why: string }> = {
   "/api/scans/:testId": { writes: ["createActivityLog", "updateTestWith"], why: "files what the engine or the backend answered of this scan's own run into its own row, once" },
+  "/api/assurance/rule-map/export": { writes: ["createActivityLog"], why: "records which administrator took an export, before it is handed over" },
+  "/api/auth/oidc/start": { writes: ["createActivityLog"], why: "records a sign-in that could not begin: one line for each reason in ten minutes" },
+  "/api/auth/oidc/callback": {
+    writes: ["createActivityLog", "linkProviderIdentity", "noteProviderSeen"],
+    why: "an identity provider sends the browser back with a GET: it takes only the attempt this browser began, once, and links only for the session that asked",
+  },
   "/api/ai-control": { writes: ["updateAIControlSettings"], why: "makes the settings' one row, as the defaults have it, where there is none yet" },
 };
 /** The store's methods that only read, by their first word; any other is taken for a write. */
@@ -80,7 +86,7 @@ function getsOf(file: ts.SourceFile): Array<{ at: string; writes: string[] }> {
 }
 
 describe("the code of every GET", () => {
-  it("reaches no write of the store, but for the two named, and each of those still does", () => {
+  it("reaches no write of the store, but for those named, and each of those still does", () => {
     const gets = getsOf(routes);
     expect(gets.length).toBeGreaterThan(90);
     const writing = Object.fromEntries(gets.filter((one) => one.writes.length > 0).map(({ at, writes }) => [at, writes]));

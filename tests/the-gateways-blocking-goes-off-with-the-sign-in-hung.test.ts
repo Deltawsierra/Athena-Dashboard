@@ -10,7 +10,8 @@ import { newServiceToken } from "./helpers/control-plane-stand-in";
 /**
  * SAFETY: turning the gateway's blocking off (server/gateway.ts) is a stop. It goes to
  * Athena-Backend with the failsafe service token while the backend's sign-in, and every read of
- * how the gateway stands, never answers; and what the backend said of it is passed on as it is.
+ * how the gateway stands, never answers, and while the kill switch is engaged; and what the
+ * backend said of it is passed on as it is.
  */
 const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD", "ATHENA_FAILSAFE_SERVICE_TOKEN"] as const;
 const TOKEN = newServiceToken();
@@ -66,6 +67,20 @@ describe("turning the gateway's blocking off", () => {
     said = { status, body: JSON.stringify(body) };
     const answer = await press();
     expect([answer.status, answer.body.state]).toEqual([answered, state]);
+  }, 30_000);
+
+  it("goes while the kill switch is engaged, as a deployment's pause and a claim's revocation do; a pause's lift does not", async () => {
+    said = { status: 200, body: JSON.stringify({ mode: "SHADOW", in_force: true }) };
+    expect((await admin.patch("/api/ai-control").send({ killSwitchEnabled: true })).status).toBe(200);
+    expect((await press()).body.state).toBe("off");
+    const id = "11111111-1111-4111-8111-111111111111";
+    const stops = [`POST /api/assurance/deployments/${id}/recompute/`, `POST /api/assurance/claims/${id}/transition/`];
+    // Neither is answered here: that each was sent, with the token, is what is asked.
+    void admin.post(`/api/assurance/deployments/${id}/recompute`).send({ paused: true }).then(() => undefined, () => undefined);
+    void admin.post(`/api/assurance/claims/${id}/transition`).send({ toStatus: "revoked", note: "x" }).then(() => undefined, () => undefined);
+    await vi.waitFor(() => expect(seen.filter((one) => one.token === TOKEN).map((one) => one.line)).toEqual(expect.arrayContaining(stops)));
+    expect((await admin.post(`/api/assurance/deployments/${id}/recompute`).send({ paused: false, reason: "over" })).status).toBe(503);
+    expect(seen.filter((one) => one.line === stops[0])).toHaveLength(1);
   }, 30_000);
 
   it("is an administrator's, and nobody else's", async () => {

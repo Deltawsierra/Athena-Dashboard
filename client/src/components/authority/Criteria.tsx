@@ -57,9 +57,9 @@ const REFUSED: Record<string, string> = {
 const listsAt = (deployment: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`;
 
 function readAgain(client: QueryClient, deployment: string): void {
-  const fed = { predicate: (query: { queryKey: readonly unknown[] }) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith(listsAt(deployment)) };
-  void client.cancelQueries(fed);
-  void client.invalidateQueries(fed);
+  const fed = (query: { queryKey: readonly unknown[] }) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith(listsAt(deployment));
+  void client.cancelQueries({ predicate: fed });
+  void client.invalidateQueries({ predicate: fed });
 }
 
 /** One write, and what became of it. */
@@ -250,7 +250,12 @@ function Lists({ deployment, page, admin }: { deployment: string; page: RecordPa
 }
 
 function CriteriaPage({ deployment, slot, admin }: { deployment: string; slot: PageSlot; admin: boolean }) {
-  const source = served(useQuery<unknown>({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`, { purpose: "acceptance_criteria", ...(slot.offset === 0 ? {} : { offset: slot.offset }) }] }));
+  const source = served(useQuery<unknown>({
+    queryKey: [
+      `/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`,
+      slot.offset === 0 ? { purpose: "acceptance_criteria" } : { purpose: "acceptance_criteria", offset: slot.offset },
+    ],
+  }));
   const page = source.state === "ready" ? recordPage(source.data, "fixed_lists", "fixed_list_count") : null;
   if (source.state === "ready" && (page === null || !answeredFor(page.deployment, deployment))) {
     return <p className="text-[13px] text-amber-400" data-testid="records-unreadable">The answer could not be read as this deployment&apos;s criteria, so what is written is not known here.</p>;

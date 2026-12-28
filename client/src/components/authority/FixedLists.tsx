@@ -80,9 +80,9 @@ function ListCard({ row }: { row: Doc }) {
   );
 }
 
-function ListsPage({ deployment, purpose, slot }: { deployment: string; purpose: string; slot: PageSlot }) {
+function ListsPage({ deployment, purpose, slot }: { deployment: string; purpose: "checklist" | "fraud_follow_through"; slot: PageSlot }) {
   const source = served(useQuery<unknown>({
-    queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`, { purpose, ...(slot.offset === 0 ? {} : { offset: slot.offset }) }],
+    queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`, slot.offset === 0 ? { purpose } : { purpose, offset: slot.offset }],
   }));
   const page = source.state === "ready" ? recordPage(source.data, "fixed_lists", "fixed_list_count") : null;
   if (source.state === "ready" && (page === null || !answeredFor(page.deployment, deployment))) {

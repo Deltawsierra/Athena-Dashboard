@@ -316,6 +316,18 @@ describe("signing in through an identity provider", () => {
     expect(said.some((one) => one.includes("a sign-in through the provider was refused"))).toBe(true);
   });
 
+  it("holds an account signed in through it to the cap on sessions: the one used least recently ends, says why, and still sends its stops", async () => {
+    await accepted("admin");
+    const { sessionCap } = await import("../server/session-cap");
+    sessionCap.perAccount = 2;
+    const [first, second, third] = [await signInThrough(), await signInThrough(), await signInThrough()];
+    const ended = await whoIs(first.agent);
+    expect([ended.authenticated, ended.signedOut?.message]).toEqual([false, expect.stringContaining("signed in at more than 2 places")]);
+    expect((await first.agent.get("/api/clients")).status).toBe(401);
+    expect((await first.agent.patch("/api/ai-control").send({ killSwitchEnabled: true })).status).toBe(200);
+    for (const { agent } of [second, third]) expect(await whoIs(agent)).toMatchObject({ authenticated: true });
+  });
+
   it("signs them in to the backend by the provider's own statement, sent once and waited for by nobody", async () => {
     const seen: Array<{ url: string; body: string; bearer: string | undefined }> = [];
     let answer: () => [number, unknown] | null = () => null;

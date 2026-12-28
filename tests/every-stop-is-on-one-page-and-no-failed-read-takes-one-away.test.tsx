@@ -59,6 +59,8 @@ describe("the stops", () => {
       'POST /api/assurance/deployments/11111111-1111-4111-8111-111111111111/recompute {"paused":true}',
     ]);
     await screen.findByTestId("pause-held");
+    fireEvent.click(screen.getByTestId("button-gateway-off"));
+    expect(sent.at(-1)).toBe("POST /api/assurance/gateway/watch {}");
     // Only the ordinary page lifts one.
     expect(screen.queryByTestId("button-lift-pause") !== null).toBe(page === "the page of stops");
     expect(screen.getByTestId("input-pause-by-id")).toBeTruthy();

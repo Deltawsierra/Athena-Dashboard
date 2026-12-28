@@ -87,7 +87,7 @@ function captureLogs(): string[] {
 
 /**
  * Every backend route the server's code can call that this walk reaches: each
- * /api/assurance/ and /api/failsafe/ path it names (server/assurance.ts reaches
+ * /api/assurance/, /api/failsafe/ and /api/audit/ path it names (server/assurance.ts reaches
  * the backend through server/control-plane.ts, server/failsafe.ts through its
  * own client), and, of server/backend-scans.ts's /api/pentest/ paths, the two
  * list reads -- the engagements and the scans -- which the record routes read
@@ -102,9 +102,9 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/rule-map.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
+    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
   const scans = fs.readFileSync(path.join(ROOT, "server/backend-scans.ts"), "utf8");
   for (const match of scans.matchAll(/[`"](\/api\/pentest\/[^`"\s]*)[`"]/g)) {
@@ -485,7 +485,10 @@ const OWN_FETCHES = new Map<string, string>([
   ["client/src/components/StoreNotice.tsx", "the notice that nothing is being saved: a polled read of /health, which the sign-in page makes too, with no session and no database"],
   ["client/src/components/economics/ReceiptDownload.tsx", "a receipt's bytes, read on a press and checked against their digest before they are saved; nothing caches them"],
   ["client/src/lib/appFile.ts", "a file from this app's origin, saved on a press; nothing caches it"],
-  ["client/src/utils/auth.ts", "the session itself: its check, its sign-in, a password change and its sign-out"],
+  ["client/src/components/EmergencyNotices.tsx", "the notice that an emergency code was used: a polled read, answered from the server's memory"],
+  ["client/src/components/StopList.tsx", "what there is to stop: a polled read of /api/stop-list, answered from the server's memory, on pages that have no other read"],
+  ["client/src/lib/providerSignIn.ts", "whether the sign-in page offers a provider: read with no session"],
+  ["client/src/utils/auth.ts", "the session itself: its check, its sign-in, an emergency code's, a password change and its sign-out"],
 ]);
 
 describe("every read the client makes, in every form, goes as the signed-in person and never with the service token", () => {

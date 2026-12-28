@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { Square } from "lucide-react";
 
+import { GatewayOff } from "@/components/authority/GatewayMode";
 import DeploymentPause from "@/components/DeploymentPause";
 import GlassCard from "@/components/GlassCard";
 import { timeOf } from "@/components/OwedPauses";
@@ -170,6 +171,12 @@ export default function StopList({ admin, stopsOnly = false }: {
         </GlassCard>
       )}
       {admin && <PauseById admin stopsOnly={stopsOnly} onChanged={again} />}
+      {admin && (
+        <GlassCard>
+          <h2 className="mb-2 text-lg font-semibold">The gateway&apos;s blocking</h2>
+          <GatewayOff />
+        </GlassCard>
+      )}
     </div>
   );
 }

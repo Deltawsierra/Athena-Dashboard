@@ -303,6 +303,7 @@ export async function controlPlaneStandIn(opts: StandInOptions = {}) {
         if (command[2] === "cancel/" && method === "POST") known.status = "canceled";
         return json(200, commandJson(known));
       }
+      if (path === "/api/audit/gateway/watch/" && method === "POST") return json(200, { mode: "SHADOW", in_force: true, detail: "This process refuses nothing from now on." });
       if (method === "DELETE") return json(204, undefined);
       if (method === "GET" && LIST_PATHS.some((list) => list.test(path))) return json(200, []);
       return json(200, {});
