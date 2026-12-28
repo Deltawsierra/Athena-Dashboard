@@ -23,7 +23,7 @@ import { notKeptYet } from "@/lib/exposure";
 import { DOES_NOT_STAND, NOT_TRIED, SAYS, STANDS, repairHref, testOf, verdictOf, type Verdict } from "@/lib/repairPlan";
 import { cn } from "@/lib/utils";
 import { CARD, FIELD, Labelled, NOTE, Say, WARN, counted, recordsAt, useForms, type Forms } from "@/components/records/parts";
-import { Absent, Chip, Digest, Fact, NotInHand, Section, When, served, unreadableIn } from "./parts";
+import { Absent, Chip, Digest, Fact, NotInHand, Section, Moment, served, unreadableIn } from "./parts";
 import { HistoryPageFrame, HistoryPages, OnDemand, type PageSlot } from "./history";
 import { ActForm, PlanForm } from "./RepairPlanForm";
 
@@ -97,7 +97,7 @@ function Word({ said, yes, no, testId }: { said: unknown; yes: string; no: strin
   if (one === null) return <p className={said === null ? "text-[12px] text-amber-400" : WARN} data-testid={testId} data-said="false">{said === null ? no : "What was said of it could not be read."}</p>;
   return (
     <p className="text-[12px] text-muted-foreground" data-testid={testId} data-said="true">
-      {yes} <Say value={one.name} absent="somebody whose name was not served" />, <When iso={text(one.at)} />{text(one.said) !== null && <>: “<Say value={one.said} />”</>}
+      {yes} <Say value={one.name} absent="somebody whose name was not served" />, <Moment iso={text(one.at)} />{text(one.said) !== null && <>: “<Say value={one.said} />”</>}
     </p>
   );
 }
@@ -120,7 +120,7 @@ function Tried({ tried }: { tried: Doc }) {
     <div className="space-y-2" data-testid="tried" data-said="true">
       <div className="grid gap-x-4 gap-y-0.5 md:grid-cols-2">
         <Fact label="Run on"><Say value={tested?.name} absent="a version that was not named" /></Fact>
-        <Fact label="Recorded"><When iso={text(tried.recorded_at)} /></Fact>
+        <Fact label="Recorded"><Moment iso={text(tried.recorded_at)} /></Fact>
         <Fact label="By"><Say value={runner?.name} /> <Say value={runner?.version} absent="" />, run <Say value={tried.run} /></Fact>
         <Fact label="Who measured">{tried.origin === "independent" ? "an independent observer" : <Say value={tried.origin} absent="not said" />}</Fact>
       </div>
@@ -187,7 +187,7 @@ export function PlanBody({ plan, doing }: { plan: Doc; doing: Doing | null }) {
               <li key={i} className="space-y-1" data-testid="plan-before-item">
                 <p className={TEXT}>{i + 1}. {text(one?.text) ?? "one that could not be read"}</p>
                 <Word said={one?.holds} yes="So, says" no="Nobody has said that it is so." testId="item-word" />
-                {one?.holds === null && whole(one.item) !== null && form(`holds ${one.item}`, `the form to say that ${i + 1} is so`, (write) => (
+                {one?.holds === null && whole(one.item) !== null && form(`holds ${one.item}`, `the form to say that number ${i + 1} is so`, (write) => (
                   <ActForm write={write} act={{ act: "holds", item: whole(one.item)! }} digest={digest!} press="Say that it is so">Say this only once it is so. It is recorded under your name.</ActForm>
                 ))}
               </li>
@@ -202,7 +202,7 @@ export function PlanBody({ plan, doing }: { plan: Doc; doing: Doing | null }) {
               <li key={i} className="space-y-1" data-testid="plan-access-item">
                 <p className={TEXT}>{i + 1}. {text(one?.what) ?? "one that could not be read"}, held by {text(one?.held_by) ?? "somebody not named"}</p>
                 <Word said={one?.taken_back} yes="Taken back, says" no="Not recorded as taken back." testId="item-word" />
-                {one?.taken_back === null && whole(one.item) !== null && form(`back ${one.item}`, `the form to record that ${i + 1} was taken back`, (write) => (
+                {one?.taken_back === null && whole(one.item) !== null && form(`back ${one.item}`, `the form to record that number ${i + 1} was taken back`, (write) => (
                   <ActForm write={write} act={{ act: "taken_back", item: whole(one.item)! }} digest={digest!} press="Record that it was taken back">Take the access back where it was given, then record it here. This form takes nothing back.</ActForm>
                 ))}
               </li>
@@ -215,7 +215,7 @@ export function PlanBody({ plan, doing }: { plan: Doc; doing: Doing | null }) {
         <Part title="What was tried last">{obj(plan.tried) === null ? <p className={NOTE} data-testid="tried-none">{plan.tried === null ? "No runner has handed in a run of this repair." : "What was tried could not be read."}</p> : <Tried tried={obj(plan.tried)!} />}</Part>
       )}
       <div className="space-y-0.5 border-t border-border/50 pt-3">
-        <Fact label="Recorded"><When iso={text(plan.recorded_at)} /> by <Say value={plan.recorded_by} /></Fact>
+        <Fact label="Recorded"><Moment iso={text(plan.recorded_at)} /> by <Say value={plan.recorded_by} /></Fact>
         <Fact label="Digest of this version"><Digest value={digest} /></Fact>
         {doing !== null && uuid !== null && (
           <a href={recordsAt(doing.deployment, `repair-plans/${encodeURIComponent(uuid)}/text`)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 pt-1 text-[12px] font-medium text-primary hover:underline" data-testid="plan-print">

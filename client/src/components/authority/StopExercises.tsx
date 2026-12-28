@@ -25,7 +25,7 @@ import { list, obj, text, type Doc } from "@/lib/economics";
 import type { Loaded } from "@/lib/loaded";
 import { isAdmin } from "@/utils/auth";
 import { BUTTON, CARD, NOTE, Say, WARN, counted } from "@/components/records/parts";
-import { Chip, Fact, NotInHand, Section, UnreadableRows, When, served } from "./parts";
+import { Chip, Fact, NotInHand, Section, UnreadableRows, Moment, served } from "./parts";
 import { OnDemand } from "./history";
 
 const KINDS: Record<string, string> = {
@@ -59,7 +59,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   return <section className="space-y-1.5 border-t border-border/50 pt-3"><h4 className="text-[13px] font-semibold text-foreground">{title}</h4>{children}</section>;
 }
 const LINE = "text-[12px] text-foreground [overflow-wrap:anywhere]";
-const at = (value: unknown) => <When iso={text(value)} absent="not known" />;
+const at = (value: unknown) => <Moment iso={text(value)} absent="not known" exact />;
 
 /** What one place saw after the cutoff. Nobody looked: that, and never a zero. */
 function Place({ name, row }: { name: string; row: Doc | null }) {
@@ -178,7 +178,7 @@ export function ExercisesView({ answer, readAt, sample }: { answer: unknown; rea
         })}
       </ul>
       <UnreadableRows from={{ unreadable }} list="exercises" label="stop exercises" />
-      <p className={NOTE}>Read at <When iso={readAt} />.</p>
+      <p className={NOTE}>Read at <Moment iso={readAt} />.</p>
     </div>
   );
 }

@@ -92,6 +92,19 @@ export function When({ iso, absent = "not recorded", testId }: { iso: string | n
   );
 }
 
+const IN_WORDS = { timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;
+/**
+ * The same instant as an American reader says it, always in UTC: "Dec 22, 2026, 3:20 PM UTC". `exact`:
+ * with its seconds and thousandths, where a record is about them. What is no instant is shown as served.
+ */
+export function Moment({ iso, absent = "not recorded", exact = false }: { iso: string | null; absent?: string; exact?: boolean }) {
+  if (!iso) return <Absent>{absent}</Absent>;
+  const at = new Date(iso), known = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(iso) && !Number.isNaN(at.getTime());
+  if (!known) return <span className="text-foreground/90 [overflow-wrap:anywhere]">{iso}</span>;
+  const words = at.toLocaleString("en-US", exact ? { ...IN_WORDS, second: "2-digit", fractionalSecondDigits: 3 } : IN_WORDS);
+  return <time dateTime={iso} className="text-foreground/90">{words.replace(/\u202f/g, " ")} UTC</time>;
+}
+
 /** A count as served, or "not said" when the backend served none: never a zero nobody measured. */
 export function Count({ value, testId }: { value: number | null; testId?: string }) {
   if (value === null) return <Absent testId={testId}>not said</Absent>;

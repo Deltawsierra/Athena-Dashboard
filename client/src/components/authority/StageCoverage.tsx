@@ -16,7 +16,7 @@ import { sentence, whole } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { notKeptYet } from "@/lib/exposure";
 import { CARD, NOTE, Say, WARN, counted } from "@/components/records/parts";
-import { Chip, Fact, NotInHand, Section, UnreadableRows, When, served } from "./parts";
+import { Chip, Fact, NotInHand, Section, UnreadableRows, Moment, served } from "./parts";
 import { answeredFor } from "./history";
 
 const LOOKED = "looked at", NOT_LOOKED = "not looked at";
@@ -37,7 +37,7 @@ function Stage({ name, stage }: { name: string; stage: Doc | null }) {
             Of {counted(checks, "check")}: {ANSWERS.map(([key, says]) => `${whole(stage?.[key]) ?? "a number not said"} ${says}`).join(", ")}.
           </p>
         )}
-        {text(stage?.looked_at) !== null && <p className="text-muted-foreground">{reads === LOOKED ? "Looked at" : "The newest look"}: <When iso={text(stage?.looked_at)} />, signed by <Say value={stage?.signed_by} absent="nobody named" /></p>}
+        {text(stage?.looked_at) !== null && <p className="text-muted-foreground">{reads === LOOKED ? "Looked at" : "The newest look"}: <Moment iso={text(stage?.looked_at)} />, signed by <Say value={stage?.signed_by} absent="nobody named" /></p>}
       </dd>
     </div>
   );
@@ -98,7 +98,7 @@ export function CoverageView({ answer }: { answer: unknown }) {
         <p className="text-[12px] font-medium text-foreground">What this does not say</p>
         {limits.length === 0 ? <p className={WARN}>What this leaves out was not served.</p> : <ul className="list-disc space-y-1 pl-5">{limits.map((one, i) => <li key={i} className={NOTE}>{sentence(text(one) ?? "one that could not be read")}</li>)}</ul>}
       </div>
-      <Fact label="Read at"><When iso={text(doc.read_at)} /></Fact>
+      <Fact label="Read at"><Moment iso={text(doc.read_at)} /></Fact>
     </div>
   );
 }
