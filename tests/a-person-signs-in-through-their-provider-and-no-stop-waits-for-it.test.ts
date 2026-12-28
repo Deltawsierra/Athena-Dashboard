@@ -316,6 +316,55 @@ describe("signing in through an identity provider", () => {
     expect(said.some((one) => one.includes("a sign-in through the provider was refused"))).toBe(true);
   });
 
+  it("signs them in to the backend by the provider's own statement, sent once and waited for by nobody", async () => {
+    const seen: Array<{ url: string; body: string; bearer: string | undefined }> = [];
+    let answer: () => [number, unknown] | null = () => null;
+    const backend = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => { body += chunk; });
+      req.on("end", () => {
+        seen.push({ url: req.url ?? "", body, bearer: req.headers.authorization });
+        const said = req.url === "/api/accounts/provider-sign-in/" ? answer() : [200, []] as [number, unknown];
+        if (said === null) return; // it never answers
+        res.writeHead(said[0], { "Content-Type": "application/json" });
+        res.end(JSON.stringify(said[1]));
+      });
+    });
+    await new Promise<void>((ready) => backend.listen(0, "127.0.0.1", ready));
+    process.env.ATHENA_FAILSAFE_URL = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
+    try {
+      await accepted("admin");
+      // It hangs: the person is signed in here all the same.
+      expect((await signInThrough()).ended).toBe("/");
+      // It knows nobody by that name: said in words, and nothing is read as anybody else.
+      answer = () => [403, { code: "no_account", detail: "No account here is linked to this person." }];
+      const unknown = await signInThrough();
+      await vi.waitFor(async () => {
+        const read = await unknown.agent.get("/api/assurance/deployments");
+        expect(read.status).toBe(503);
+        expect(read.body.error).toContain("no account linked to you at your identity provider");
+      });
+      expect(seen.filter((one) => one.url.startsWith("/api/assurance/"))).toEqual([]);
+      answer = () => [200, { access: "an-access-token", refresh: "a-refresh-token", username: "ann.at.the.backend" }];
+      const { agent } = await signInThrough();
+      await agent.get("/api/assurance/deployments");
+      expect(seen.find((one) => one.url.startsWith("/api/assurance/deployments/"))?.bearer).toBe("Bearer an-access-token");
+      const sent = seen.filter((one) => one.url === "/api/accounts/provider-sign-in/").map((one) => JSON.parse(one.body) as { id_token: string });
+      expect(sent).toHaveLength(3);
+      // Three sign-ins, three statements of the provider's own, each sent once; and none is in what is kept or said.
+      expect(new Set(sent.map((one) => one.id_token)).size).toBe(3);
+      for (const { id_token } of sent) {
+        expect(provider.issued).toContain(id_token);
+        expect(JSON.stringify([said, await storage.getAllActivityLogs()])).not.toContain(id_token);
+      }
+      expect(seen.some((one) => one.url === "/api/token/" && one.body.includes("ann"))).toBe(false);
+    } finally {
+      delete process.env.ATHENA_FAILSAFE_URL;
+      backend.closeAllConnections?.();
+      await new Promise<void>((done) => backend.close(() => done()));
+    }
+  }, 60_000);
+
   it("is off with nothing configured, and off, saying why, with something configured wrong", async () => {
     const read = (env: Record<string, string>) => oidc.readProviderSettings(env as NodeJS.ProcessEnv);
     const right = { ATHENA_OIDC_ISSUER: "https://idp.example/realms/one", ATHENA_OIDC_CLIENT_ID: "console", ATHENA_PUBLIC_URL: "https://console.example" };

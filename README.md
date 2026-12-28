@@ -136,10 +136,15 @@ this off.
 - **What is recorded** of a sign-in is who, how, when, and a SHA-256 of the
   provider's statement. No token, code or secret is logged, recorded or answered.
 
-What it does not do yet: Athena-Backend is still signed in to with a password there
-("Each person reaches Athena-Backend as themselves", below). SAML is not built. The
-desktop app opens no other site, so it signs in with a password. It has been tested
-against a provider of the tests' own, and not against any vendor's.
+- **Athena-Backend is signed in to by the same statement**, sent to it once, in the
+  background, in place of a password. It checks the statement itself, with the
+  provider's own keys, and has its own list of who is which account there. A backend
+  without that takes a password, as before ("Each person reaches Athena-Backend as
+  themselves", below).
+
+What it does not do yet: SAML is not built. The desktop app opens no other site, so it
+signs in with a password. It has been tested against a provider of the tests' own, and
+not against any vendor's.
 
 ### The Stops page
 

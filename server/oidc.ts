@@ -241,7 +241,7 @@ let exchanging = 0;
  * Finish the attempt the browser's cookie names with the query it came back with.
  * The attempt is spent here, whatever comes of it. Rejects with SignInRefused only.
  */
-export async function finishSignIn(attempt: string | null, query: string): Promise<{ person: ProviderPerson; link: string | null; refresh: string | null }> {
+export async function finishSignIn(attempt: string | null, query: string): Promise<{ person: ProviderPerson; link: string | null; refresh: string | null; statement: string }> {
   if (settings === null) throw new SignInRefused("off", "no identity provider is configured");
   const one = attempt === null ? undefined : attempts.get(attempt);
   if (attempt !== null) attempts.delete(attempt);
@@ -264,6 +264,8 @@ export async function finishSignIn(attempt: string | null, query: string): Promi
     return {
       link: one.link,
       refresh: tokens.refresh_token ?? null,
+      // The ID token itself, for Athena-Backend to check for itself (person-credential.ts): passed on once, and kept nowhere.
+      statement: tokens.id_token,
       person: {
         issuer: claims.iss, subject: claims.sub, name: text(claims.name, 200) ?? text(claims.preferred_username, 200), email: text(claims.email, 254),
         tokenDigest: crypto.createHash("sha256").update(tokens.id_token).digest("hex"),

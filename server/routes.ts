@@ -42,7 +42,7 @@ import {
   EMERGENCY_TIMING, emergencyAccountFor, emergencyAccountsKnown, emergencyNotices, emergencyRefused, emergencySession, emergencyUsed,
   forgetEmergencyAccount, generateEmergencyCode, hashEmergencyCode, keepEmergencyAccountsLearnt, noteEmergencyAccount,
 } from "./emergency";
-import { SIGN_IN_REQUIRED, asThePerson, signInPerson } from "./person-credential";
+import { SIGN_IN_REQUIRED, asThePerson, signInPersonByStatement, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
@@ -3722,7 +3722,7 @@ export function registerRoutes(app: Express): void {
     } catch (cause) {
       return refuse(cause instanceof SignInRefused ? cause.reason : "not_accepted", codeOf(cause));
     }
-    const { person, link, refresh } = came;
+    const { person, link, refresh, statement } = came;
     if (link !== null) {
       // Linking: only for the session that asked, and only while it holds its account.
       const account = req.session?.userId === link ? await accountNow(req) : undefined;
@@ -3744,6 +3744,9 @@ export function registerRoutes(app: Express): void {
     req.session.provider = { issuer: person.issuer, subject: person.subject, signedInAt: Date.now() };
     watchProviderSession(req.sessionID, person.subject, refresh, Date.now() + PROVIDER_SESSION_MS);
     noteAccount(user);
+    // To Athena-Backend by the provider's own statement, as a password sign-in goes there with the password: in the
+    // background, so this sign-in never waits on the backend, nor on whether it takes such a statement.
+    void signInPersonByStatement(req.sessionID, user.username, statement);
     logSession("login", { userId: user.id, ipAddress: req.ip ?? null }, providerDetails(person));
     backFromProvider(res, null);
   }));
