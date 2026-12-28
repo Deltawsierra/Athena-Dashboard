@@ -109,7 +109,7 @@ const EMPTY = "py-8 text-center text-sm text-muted-foreground";
 function Panel({ children }: { children: ReactNode }) {
   return (
     <div className="mt-8" data-testid="failsafe-trail">
-      <AthenaLabel>Recent failsafe activity</AthenaLabel>
+      <AthenaLabel>Failsafe activity</AthenaLabel>
       <GlassCard className="mt-3" bodyClassName="p-0">
         <div className="divide-y divide-border/50">{children}</div>
       </GlassCard>
@@ -182,7 +182,7 @@ export default function FailsafeTrail({ canOperate, showActivity }: { canOperate
               variant="outline" size="sm" data-testid="button-trail-more"
               onClick={() => setHeld(held === null ? { first, from: [] } : { ...held, from: [...held.from, last.next!] })}
             >
-              {held === null ? `Show the ${events(rows.length)} read` : "Show earlier events"}
+              {held === null ? `Show the ${events(rows.length)} read` : last.total !== null && last.total > given ? `Show earlier events: ${last.total - given} left` : "Show earlier events"}
             </Button>
           </div>
         )}

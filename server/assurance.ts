@@ -7362,7 +7362,7 @@ const REFUSAL_BODY_BYTES = 64 * 1024;
  * short identifier, or null. Past either bound the body is cancelled, which abandons the
  * backend's answer. Its detail is never kept.
  */
-async function refusalCode(response: Response): Promise<string | null> {
+export async function refusalCode(response: Response): Promise<string | null> {
   const stream = response.body;
   if (stream === null) return null;
   const reader = stream.getReader();

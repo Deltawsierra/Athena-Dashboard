@@ -2,7 +2,7 @@
 // so it must not import Vite or anything that depends on import.meta.
 import "./boot-uv"; // Must be first: raises UV_THREADPOOL_SIZE before any libuv threadpool use.
 import "./boot-output"; // Second: nothing written after it is waited for on the event loop.
-import { createServer } from "http";
+import { consoleServer } from "./served-connections";
 import path from "path";
 import { createApp, errorHandler } from "./app";
 import { serveBuiltClient } from "./built-client";
@@ -33,7 +33,7 @@ import { primeNow as primeEngineHost } from "./engine";
   // stop's path; nothing waits on it (server/backend-health.ts).
   startBackendHealthPolling();
 
-  const server = createServer(app);
+  const server = consoleServer(app);
   // The bundle lives in dist/, the client build in dist/public.
   serveBuiltClient(app, path.resolve(__dirname, "public"));
   app.use(errorHandler);

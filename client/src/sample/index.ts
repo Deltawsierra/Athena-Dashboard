@@ -16,6 +16,7 @@ import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
 import { REAPPROVALS_SAMPLE } from "./reapprovals";
 import { MEASURED_RUNS_SAMPLE } from "./assurance-records";
+import { OUTCOMES_SAMPLE } from "./outcomes";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 export { SAMPLE_LABEL, SampleModeBanner, SamplePanelLabel } from "./labels";
@@ -52,6 +53,10 @@ export function effectsSample() {
 
 export function measuredRunsSample() {
   return guarded("measured runs", MEASURED_RUNS_SAMPLE);
+}
+
+export function outcomesSample() {
+  return guarded("time and wrong alarms", OUTCOMES_SAMPLE);
 }
 
 export function reapprovalsSample() {

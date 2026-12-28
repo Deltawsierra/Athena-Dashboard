@@ -1,4 +1,5 @@
 [
+  "tests/a-new-caller-always-comes-in-and-a-stop-never-gives-way.test.ts",
   "tests/no-statement-waits-on-the-lock-and-another-dashboards-change-is-honoured.test.ts",
   "tests/a-stop-s-signature-waits-on-no-read-and-no-start-escapes-the-kill-switch.test.ts",
   "tests/an-api-key-stop-waits-on-no-write-and-no-start-passes-a-pressed-kill-switch.test.ts",

@@ -69,6 +69,95 @@ itself, and send stops -- every scan and retest Stop, the kill switch, and a
 failsafe pause, stand-down or terminate, which are never held back. Delete the
 password file once you have signed in.
 
+### Emergency codes: the stops, when nobody can sign in
+
+Signing in with a password needs this server's database. An emergency code does
+not. An administrator makes one for a named person on the Teams
+page, under "Access & Permissions". The code is shown once; only its SHA-256 is
+kept. Its holder enters it on the sign-in page, under "Cannot sign in, and
+something has to be stopped?".
+
+- **It sends stops and nothing else.** The kill switch; a scan's Stop; drafting or
+  signing a failsafe pause, stand-down or terminate; withdrawing a resume or a
+  release; a deployment paused; the gateway's blocking turned off. It cannot lift a stop, start anything, read a
+  finding, make a key or change an account. A failsafe command still needs its
+  operators' own signatures.
+- **It is checked from memory.** This server reads the emergency accounts as it
+  starts, and again every minute, in the background. A database that stops
+  answering later does not hold a code up. If it could not be read since the
+  start, the answer says the code is not known yet, never that it is wrong.
+- **It is loud.** Every signed-in screen says whose code was used and when, until an
+  administrator acknowledges it. The log says it at once. The audit log has it, and
+  every stop sent with it, under `emergency:<holder>`.
+- **It is not shut out.** Wrong codes are counted into one line every ten minutes and
+  lock nobody out: a code is 256 random bits.
+
+Keep at least two, held by two people who are not away together, somewhere that
+needs no sign-in to reach. Try each in a drill every 90 days: tick "This is a
+drill". The stops on the page are real in a drill too. After a real use, make its
+holder a new code and withdraw the old one. A code withdrawn on another dashboard
+of the same database is refused here within a minute.
+
+### Signing in through an identity provider
+
+Off until it is configured, and beside the password sign-in, never in place of it.
+It is OpenID Connect (the authorization code flow, with PKCE), so any provider that
+speaks it will do, and none is built in. Register this console there as one client,
+with the callback address `<ATHENA_PUBLIC_URL>/api/auth/oidc/callback`, and set:
+
+| Variable | What it is |
+|---|---|
+| `ATHENA_OIDC_ISSUER` | The provider's issuer address. Setting it turns this on. |
+| `ATHENA_OIDC_CLIENT_ID` | This console's id there. |
+| `ATHENA_OIDC_CLIENT_SECRET` | Its secret, where the provider gives one. |
+| `ATHENA_PUBLIC_URL` | This console's own address, as a browser reaches it. |
+| `ATHENA_OIDC_LABEL` | What the sign-in button calls the provider. Optional. |
+| `ATHENA_OIDC_SCOPE` | What is asked for beside `openid`. `profile email` when unset. |
+
+Both addresses must be https, but on this machine itself. With an https address set
+`COOKIE_SECURE=true` too. What is configured wrong is said at start-up, and leaves
+this off.
+
+- **The provider says who somebody is, and an administrator here says what they may
+  do.** Somebody the provider knows and nobody here does gets no session and no
+  account. They wait on the Teams page, under "Access & Permissions", until an
+  administrator gives them an account by name, or dismisses them. A person is their
+  issuer and subject: never an email address, which may be given to somebody else.
+- **An account that was here before is linked by its holder**, signed in to it and
+  giving its password, from the account menu. One person is one account.
+- **Every ten minutes the provider is asked whether it still vouches for a session**,
+  where it gives a refresh token. When it says no, the session holds only its stops
+  from then on, and ends eight hours after the sign-in. When it does not answer for an
+  hour, or eight hours have passed, the session holds only its stops until the person
+  signs in again. An administrator ends a session at once, stops included, by ending
+  the person's access or deactivating the account.
+- **No stop asks the provider anything.** Whoever is signed in sends every stop while
+  it is away. Whoever is not has a password, or an emergency code.
+- **What is recorded** of a sign-in is who, how, when, and a SHA-256 of the
+  provider's statement. No token, code or secret is logged, recorded or answered.
+
+- **Athena-Backend is signed in to by the same statement**, sent to it once, in the
+  background, in place of a password. It checks the statement itself, with the
+  provider's own keys, and has its own list of who is which account there. A backend
+  without that takes a password, as before ("Each person reaches Athena-Backend as
+  themselves", below).
+
+What it does not do yet: SAML is not built. The desktop app opens no other site, so it
+signs in with a password. It has been tested against a provider of the tests' own, and
+not against any vendor's.
+
+### The Stops page
+
+`/stops`, in the menu, has everything this console can stop: the kill switch, each
+scan and retest that may be running with its Stop, each deployment with its Pause,
+and the gateway's blocking, turned off. It is drawn from this server's memory (`GET /api/stop-list`), so it is there
+when the database or Athena-Backend cannot be read. The same list is on the page
+of an emergency code, and on the page that asks for a new password.
+
+For the Pauses, the console keeps the id, name and environment of each deployment
+somebody has read here in the last 90 days, and says when that was. It keeps
+nothing else of one. A deployment nobody has read here is paused by its id.
+
 Earlier releases seeded two accounts with fixed passwords, published in this
 repository. An install that still has either is found when the server starts,
 and that account must set a new password at its next sign-in.
@@ -164,6 +253,16 @@ more, it loses the one it used least recently, never one of another account's an
 never the one that has just signed in. The console that is ended goes to its sign-in
 page and says why. Its Stops, pauses and kill switch still go for two minutes, since
 it looks signed in until its next read; nothing else of it does.
+
+A new caller always comes in. The server holds at most 4,096 connections, and fewer
+where the system lets it open fewer files, so that some are always left for the
+database, the engine and the control plane. When one more arrives, an earlier one is
+closed for it: first one that has asked nothing, then a request from nobody signed in,
+then a signed-in caller's read, the oldest of each first. A signed-in caller's request
+that may be a stop keeps its connection, from its first lines until its answer. The
+first lines of a request are waited for 10 seconds and all of it 30. The log says
+how many were closed, once a minute at most (`server/served-connections.ts`). Behind
+a reverse proxy the connections are the proxy's, so give the proxy limits of its own.
 
 ## Configuration
 
@@ -1355,6 +1454,21 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 `tests/a-row-the-backend-served-that-cannot-be-read-is-counted-never-dropped.test.ts` and
 `tests/a-row-that-cannot-be-read-is-said-on-every-authority-screen.test.tsx`.
 
+## Evidence beside the rules (`/rule-map`)
+
+For administrators, under Tools: for each part of a published rule, which records could be
+evidence for it, what each record leaves out, and what the customer does. Athena-Backend
+works it out and serves it (`server/rule-map.ts` reads it as the signed-in person); this app
+adds no score and never says that a rule is met. A part with no record says "Nothing of
+ours". Until a lawyer has read the map, the notice that says so stays at the top of the
+page, on every page of an export and in its file name.
+
+It is switched off as delivered: with no map on the backend the page says that and shows no
+rule. A map with one part that cannot be read is not shown at all, so the sentence about
+what a record leaves out is never dropped. An export (PDF or JSON) is the backend's own
+bytes, and the activity log says who took it, which map, and the state of each rule. No stop
+goes through these routes or waits on them.
+
 ## Retries and duplicates
 
 People press again when a button's answer never arrives: the connection
@@ -1455,6 +1569,64 @@ Tests: `tests/a-run-s-figures-are-drawn-whole-with-what-they-rest-on.test.tsx`,
 `tests/the-assurance-records-are-read-as-the-person-and-passed-on-as-served.test.ts` and
 `tests/a-stop-goes-while-the-assurance-records-never-answer.test.ts`. What they read was
 recorded from the backend itself (`tests/fixtures/assurance-records/record.py`).
+
+### What the runs are to meet: acceptance criteria
+
+`/authority/criteria` draws a deployment's acceptance criteria, each version by itself. One
+administrator writes them before a run; another agrees to them, and from then on they judge the
+runs made under them. Criteria are never edited: a change is a new version, drawn beside the one
+it follows. "The customer's own agreement is not recorded" is always shown. Asked for, a version is
+read against its runs: each criterion is met, not met or not known, with why and from which run,
+and there is no overall word.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/assurance/deployments/:uuid/fixed-lists?purpose=&offset=` | the lists, a page at a time, as Athena-Backend's bytes |
+| `GET .../fixed-lists/:list/answers` | one version, read against its answers and runs |
+| `POST .../acceptance-criteria` | an administrator writes criteria, or their next version |
+| `POST .../fixed-lists/:list/agreement` | another administrator agrees to one version, by its digest |
+
+What a criterion may ask is Athena-Backend's own table (`shared/acceptance-criteria.ts`), held to
+it by a recording. A write is sent once; one with no answer is said to be not known, and the
+criteria are read again.
+
+### Fixed lists
+
+`/authority/lists` draws the checklist and the fraud follow-through in the words Athena-Backend
+has in force, by version. While it has none it says so, and no draft is shown.
+
+### Time and wrong alarms
+
+`/authority/outcomes` draws how long it took to find a weakness, how long to answer it, and how
+many alarms were wrong, as Athena-Backend serves them
+(`GET /api/assurance/deployments/<uuid>/outcome-measures`, with `from` and `to` as days).
+
+- **Each figure with its count**, and "not known" where nothing was measured, never 0.
+- **Each beside what it cannot be read without**: the time between scans beside the time to
+  find, what is still open beside the time to answer, the undecided beside the wrong alarms,
+  and the attacks still caught beside a change in them.
+- **"Fewer wrong alarms" is the backend's word**, and is drawn only where it says it. A share is
+  its counts, never a percentage.
+
+It writes nothing and is on no stop's path. Tests:
+`tests/a-time-that-was-not-measured-reads-not-known.test.tsx`, over what the backend's own
+rules make of a made-up deployment.
+
+### The gateway
+
+`/authority/gateway` says whether Athena-Backend's gateway refuses requests or only watches, why,
+who turned that on and until when, and the last changes (`GET /api/assurance/gateway`).
+
+**Turn blocking off** is a stop: one press by one administrator, which asks nothing first and is
+never disabled. It is sent at once, with the failsafe service token where one is configured, and
+waits for no sign-in and no read (`POST /api/assurance/gateway/watch`, `server/gateway.ts`). The
+page then says what came of it: off, off in the process that answered and not yet in the others,
+refused, or not known.
+
+Nothing here turns it on. Two people each sign a record with a key of their own, which this
+console does not hold. Tests:
+`tests/one-press-turns-the-gateways-blocking-off-and-waits-for-no-read.test.tsx` and
+`tests/the-gateways-blocking-goes-off-with-the-sign-in-hung.test.ts`.
 
 ## A retest asks what a scan's launch asks
 

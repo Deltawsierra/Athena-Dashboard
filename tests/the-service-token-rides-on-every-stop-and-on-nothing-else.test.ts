@@ -87,7 +87,7 @@ function captureLogs(): string[] {
 
 /**
  * Every backend route the server's code can call that this walk reaches: each
- * /api/assurance/ and /api/failsafe/ path it names (server/assurance.ts reaches
+ * /api/assurance/, /api/failsafe/ and /api/audit/ path it names (server/assurance.ts reaches
  * the backend through server/control-plane.ts, server/failsafe.ts through its
  * own client), and, of server/backend-scans.ts's /api/pentest/ paths, the two
  * list reads -- the engagements and the scans -- which the record routes read
@@ -102,9 +102,9 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
+    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
   const scans = fs.readFileSync(path.join(ROOT, "server/backend-scans.ts"), "utf8");
   for (const match of scans.matchAll(/[`"](\/api\/pentest\/[^`"\s]*)[`"]/g)) {
@@ -122,6 +122,7 @@ function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp 
 function what(one: Seen, actionOf: (uuid: string) => string | undefined): string {
   const body = (() => { try { return JSON.parse(one.body || "{}") as Record<string, unknown>; } catch { return {}; } })();
   const command = /^\/api\/failsafe\/commands\/([^/]+)\/(signatures\/|cancel\/)?$/.exec(one.path);
+  if (one.path === "/api/audit/gateway/watch/") return "the gateway's blocking off";
   if (/\/recompute\/$/.test(one.path)) return `deployment recompute ${one.body || "{}"}`;
   if (/^\/api\/assurance\/claims\/[^/]+\/transition\/$/.test(one.path)) return `claim ${String(body.to_status)}`;
   if (one.path === "/api/failsafe/state/") return "stop lane: failsafe state";
@@ -136,6 +137,7 @@ function what(one: Seen, actionOf: (uuid: string) => string | undefined): string
 /** The stops this server relays, in the backend's own terms: each must be seen, and each must carry the token. */
 const STOPS_RELAYED = [
   "deployment recompute {\"paused\":true}",
+  "the gateway's blocking off",
   "claim revoked",
   "claim contradicted",
   "stop lane: failsafe state",
@@ -180,7 +182,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
   const deployment = randomUUID();
   const commandOf = Object.fromEntries(ACTIONS.map((action) => [action, p.command(action)]));
   const param: Record<string, string> = {
-    uuid: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
+    uuid: deployment, list: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
     outcome: "0123456789abcdef0123456789abcdef",
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
@@ -194,6 +196,11 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
       { body: { toStatus: "revoked" } }, { body: { toStatus: "contradicted", note: "its evidence was forged" } },
       { body: { toStatus: "verified" } }, { body: { toStatus: "stale" } },
     ],
+    "POST /api/assurance/deployments/:uuid/acceptance-criteria": [{ body: {
+      key: "pilot", supersedes: null,
+      items: [{ id: "one", text: "One.", family: "f", figure: "unknown_outcomes", on: "count", unit: "action", limit: "0", minItems: 1, evidence: "reported" }],
+    } }],
+    "POST /api/assurance/deployments/:uuid/fixed-lists/:list/agreement": [{ body: { criteria: `sha256:${"0".repeat(64)}` } }],
     "PATCH /api/assurance/unknowns/:uuid": [{ body: { status: "investigating" } }],
     "POST /api/assurance/findings/:uuid/remediation/transition": [{ body: { toState: "triaged" } }],
     "POST /api/assurance/findings/:uuid/remediation/assign": [{ body: { assignee: "alice" } }],
@@ -204,6 +211,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "PUT /api/assurance/deployments/:uuid/declared-architecture": [{ body: { components: [] } }],
     "POST /api/assurance/deployments/:uuid/connectors/:connector/push": [{ body: { finding: deployment } }],
     // The reach map's reads refuse a request with no instant or no edge before it reaches the backend.
+    "GET /api/assurance/rule-map/export": [{ query: "?output=pdf" }],
     "GET /api/assurance/deployments/:uuid/edge-history": [{ query: "?at=2026-01-01T00:00:00Z" }],
     "GET /api/assurance/deployments/:uuid/edge-history/changes": [{ query: "?kind=invokes&source=a&target=b" }],
   };
@@ -477,7 +485,10 @@ const OWN_FETCHES = new Map<string, string>([
   ["client/src/components/StoreNotice.tsx", "the notice that nothing is being saved: a polled read of /health, which the sign-in page makes too, with no session and no database"],
   ["client/src/components/economics/ReceiptDownload.tsx", "a receipt's bytes, read on a press and checked against their digest before they are saved; nothing caches them"],
   ["client/src/lib/appFile.ts", "a file from this app's origin, saved on a press; nothing caches it"],
-  ["client/src/utils/auth.ts", "the session itself: its check, its sign-in, a password change and its sign-out"],
+  ["client/src/components/EmergencyNotices.tsx", "the notice that an emergency code was used: a polled read, answered from the server's memory"],
+  ["client/src/components/StopList.tsx", "what there is to stop: a polled read of /api/stop-list, answered from the server's memory, on pages that have no other read"],
+  ["client/src/lib/providerSignIn.ts", "whether the sign-in page offers a provider: read with no session"],
+  ["client/src/utils/auth.ts", "the session itself: its check, its sign-in, an emergency code's, a password change and its sign-out"],
 ]);
 
 describe("every read the client makes, in every form, goes as the signed-in person and never with the service token", () => {

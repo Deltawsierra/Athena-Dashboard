@@ -43,6 +43,8 @@ const ALLOWED: Record<string, { times: number; why: string }> = {
   // backend-scans.ts: each reader takes the row as unknown and cannot throw.
   "server/backend-scans.ts object.scope_hosts.filter": { times: 1, why: "an engagement's scope hosts: a list of strings, filtered by typeof; cannot throw" },
   "server/backend-scans.ts object!.candidates.filter": { times: 1, why: "a list of strings, filtered by typeof; cannot throw" },
+  // rule-map.ts: a map is read whole or not at all.
+  "server/rule-map.ts value.map": { times: 1, why: "list: each element is taken as unknown, and one that cannot be read refuses the whole map (ControlPlaneUnavailable), never a 500" },
   // failsafe.ts: the state's lists, the command list and the audit trail are read through rowsOf (DASH-FAILSAFE-ROWS).
   "server/failsafe.ts raw.signers.map": { times: 1, why: "a command's signers: String(s) on each, cannot throw" },
 };

@@ -54,7 +54,12 @@ export function PausesApart({ deployments, readAt, admin, onChanged, more }: {
 }
 
 /** Where the list of deployments is not in hand, or not whole: a deployment paused by its id, and what else stops things. */
-export function PauseById({ admin, onChanged }: { admin: boolean; onChanged: (uuid: string) => void }) {
+export function PauseById({ admin, stopsOnly = false, onChanged }: {
+  admin: boolean;
+  /** For a session that holds its stops only: nothing that lifts one, and no link to a page it cannot open. */
+  stopsOnly?: boolean;
+  onChanged: (uuid: string) => void;
+}) {
   const [typed, setTyped] = useState("");
   const id = typed.trim().toLowerCase();
   return (
@@ -69,14 +74,14 @@ export function PauseById({ admin, onChanged }: { admin: boolean; onChanged: (uu
             <span className="text-muted-foreground">The deployment&apos;s id</span>
             <Input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" className="athena-mono" data-testid="input-pause-by-id" />
           </label>
-          {DEPLOYMENT_ID.test(id) ? <DeploymentPause key={id} uuid={id} name={id} decision={null} readAt={0} admin brief onChanged={() => onChanged(id)} />
+          {DEPLOYMENT_ID.test(id) ? <DeploymentPause key={id} uuid={id} name={id} decision={null} readAt={0} admin brief stopsOnly={stopsOnly} onChanged={() => onChanged(id)} />
             : id !== "" && <p className="mt-1 text-[12px] text-amber-400">That is not a deployment&apos;s id: it is 36 characters, letters a to f, digits and dashes.</p>}
-          <p className="mt-2 text-[12px] text-muted-foreground">
+          {!stopsOnly && <p className="mt-2 text-[12px] text-muted-foreground">
             The <Link href="/ai-control" className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-kill-switch">kill switch on the AI Control page</Link>{" "}
             stops every running scan and retest; the{" "}
             <Link href="/failsafe" className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-failsafe-console">Failsafe console</Link>{" "}
             pauses, stands down or terminates the engine.
-          </p>
+          </p>}
         </>
       ) : <p className="mt-1 text-[12px] text-muted-foreground">An administrator can pause it, from its id or with the kill switch.</p>}
     </GlassCard>

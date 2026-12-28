@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Express, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 import { Readable } from "node:stream";
@@ -15,8 +16,8 @@ import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
   requireAuth, requireAdmin, requireAdminUnlessStop, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
-  requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp,
-  asTheSessionHoldsIt,
+  requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp, PROVIDER_SESSION_MS, whyStopsOnly,
+  asTheSessionHoldsIt, isStopFromTheRequest,
   learnApiKeys, noteApiKey, noteApiKeyRevoked,
   refuseNotSignedIn,
 } from "./auth";
@@ -33,14 +34,25 @@ import * as failsafe from "./failsafe";
 import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
-import { measuredRunsHandler } from "./assurance-records";
+import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, writeCriteriaHandler } from "./assurance-records";
+import { gatewayHandler, gatewayWatchHandler } from "./gateway";
+import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
+import type { StopList } from "@shared/stop-list";
 import { registerEconomicsRoutes } from "./economics";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
+import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { reapprovalsHandler } from "./action-gate";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
-import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPerson } from "./person-credential";
+import {
+  ATTEMPT_COOKIE, OIDC_TIMING, SignInRefused, beginSignIn, codeOf, finishSignIn, loadProvider, providerLabel, watchProviderSession, type ProviderPerson, type SignInReason,
+} from "./oidc";
+import {
+  EMERGENCY_TIMING, emergencyAccountFor, emergencyAccountsKnown, emergencyNotices, emergencyRefused, emergencySession, emergencyUsed,
+  forgetEmergencyAccount, generateEmergencyCode, hashEmergencyCode, keepEmergencyAccountsLearnt, noteEmergencyAccount,
+} from "./emergency";
+import { SIGN_IN_REQUIRED, asThePerson, forgetPerson, signInPersonByStatement, signInPerson } from "./person-credential";
 import * as idempotency from "./idempotency";
 import { controlMap, type ScanFinding } from "./compliance";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS, systemOfScan } from "@shared/ai-systems";
@@ -78,6 +90,7 @@ import {
   type User, type PublicUser,
   SETTABLE_FINDING_STATUS,
   createApiKeySchema, type ApiKey, type PublicApiKey,
+  acceptProviderIdentitySchema, createEmergencyAccountSchema, type EmergencyAccount, type PublicEmergencyAccount,
 } from "@shared/schema";
 
 /**
@@ -2056,6 +2069,10 @@ const updateUserSchema = z
   .partial()
   .strict();
 
+/** Refused sign-ins of one reason are said once, then counted for this long. */
+const REFUSALS_COUNTED_MS = 10 * 60 * 1000;
+
+const emergencySignInSchema = z.object({ code: z.string().trim().min(1).max(256), drill: z.boolean().optional() });
 const loginSchema = z.object({
   username: z.string().min(1).max(64),
   password: z.string().min(1).max(256),
@@ -2148,6 +2165,8 @@ const killSwitchExempt = new Set([
   "/api/ai-control", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password",
   // Signing in to Athena-Backend starts nothing: it is how a person reads as themselves (T6).
   "/api/auth/backend-sign-in",
+  // An emergency account's code opens the stops and nothing else (server/emergency.ts).
+  "/api/auth/emergency",
 ]);
 
 /**
@@ -2189,6 +2208,10 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // So does letting go of somebody the identity provider knows.
+  if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
+  if (method === "DELETE" && /^\/api\/emergency-accounts\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
@@ -2565,8 +2588,10 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   }
   const kind = killSwitchClass(req.method, fullPath, req.body);
   // Before the settings are read: a stop does not wait on that read, or fail
-  // with it; and a command's handler decides for itself.
-  if (kind !== null) {
+  // with it; and a command's handler decides for itself. Every stop the request
+  // itself says is one goes by the one list of them (auth.ts isStopFromTheRequest):
+  // a deployment's pause, a claim taken down and the gateway's blocking off among them.
+  if (kind !== null || isStopFromTheRequest(req)) {
     next();
     return;
   }
@@ -3514,6 +3539,10 @@ export function registerRoutes(app: Express): void {
   // And every live API key, with the account behind it, so a Stop presented with one goes from memory
   // (auth.ts apiKeyStopHolder) without asking the database. Holds up nothing.
   setImmediate(() => void learnApiKeys().catch(() => undefined));
+  // And the deployments there are to pause, as last read (server/stop-list.ts). Holds up nothing.
+  setImmediate(() => void learnKnownDeployments().catch(() => undefined));
+  // And the emergency accounts, so a code is known without asking the database (server/emergency.ts). Holds up nothing.
+  setImmediate(keepEmergencyAccountsLearnt);
   /** The retests being asked of the engine right now, by test and twin. */
   const retestsInFlight = new Set<string>();
   /**
@@ -3612,6 +3641,17 @@ export function registerRoutes(app: Express): void {
     written.catch((cause: unknown) => {
       console.error(`[auth] the ${action} of account ${who.userId} could not be recorded (it went on): ${cause instanceof Error ? cause.message : String(cause)}`);
     });
+  };
+  /**
+   * This account has just signed in, with a password or through its provider. Past its cap, its least recently used
+   * session ends (session-cap.ts): its stops still go for a while, and its sign-in to Athena-Backend ends now.
+   */
+  const endPastTheCap = (req: Request, userId: string): void => {
+    for (const { sid, lastUsedAt } of signedInOnceMore(userId, req.sessionID, (gone) => req.sessionStore.destroy(gone))) {
+      forgetPerson(sid);
+      logSession("session_ended", { userId, ipAddress: req.ip ?? null },
+        { why: "the account's cap on sessions", cap: sessionCap.perAccount, lastUsedAt: new Date(lastUsedAt).toISOString() });
+    }
   };
   const failed = new FailedSignIns(storage);
   app.locals.failedSignIns = failed;
@@ -3715,15 +3755,134 @@ export function registerRoutes(app: Express): void {
       // SAFETY: a record of the sign-in, not a condition of it. Waited for, its failure on a full disk refused the
       // sign-in, and with it every Stop, pause and kill switch of whoever was signing in.
       logSession("login", { userId: user.id, ipAddress: req.ip ?? null });
-      // Past its cap, the account's least recently used session ends (session-cap.ts): its stops still go for a while,
-      // and its sign-in to Athena-Backend ends now.
-      for (const { sid, lastUsedAt } of signedInOnceMore(user.id, req.sessionID, (gone) => req.sessionStore.destroy(gone))) {
-        forgetPerson(sid);
-        logSession("session_ended", { userId: user.id, ipAddress: req.ip ?? null },
-          { why: "the account's cap on sessions", cap: sessionCap.perAccount, lastUsedAt: new Date(lastUsedAt).toISOString() });
-      }
+      endPastTheCap(req, user.id);
 
       res.json({ user: publicUser(user) });
+    }),
+  );
+
+  // ==== PROVIDER SIGN-IN (server/oidc.ts) ====
+  // Beside the password sign-in, and off until it is configured. The provider says who a person is; an administrator
+  // here has said which account that is, or they get nothing. On no stop's path.
+  loadProvider();
+  const attemptCookie = { httpOnly: true, sameSite: "lax" as const, secure: process.env.COOKIE_SECURE === "true", path: "/api/auth/oidc" };
+  /** Back to this app's own page, always the same one, with one word of a fixed list for it to say. */
+  const backFromProvider = (res: Response, said: SignInReason | "linked" | null): void => {
+    res.clearCookie(ATTEMPT_COOKIE, attemptCookie);
+    res.setHeader("Cache-Control", "no-store");
+    // What came of linking is said on the page that began it; the rest on the sign-in page.
+    const page = said === "linked" || said === "already_linked" ? "/link-sign-in" : "/";
+    res.redirect(302, said === null ? "/" : `${page}?signin=${said}`);
+  };
+  /** Sign-ins through the provider that were refused, by reason: the first is said and recorded, the rest counted into the next. */
+  const refusals = new Map<string, { since: number; unsaid: number }>();
+  const providerRefused = (req: Request, reason: SignInReason, detail: string, who: ProviderPerson | null = null): void => {
+    const now = Date.now();
+    const last = refusals.get(reason);
+    if (last && now - last.since < REFUSALS_COUNTED_MS) {
+      last.unsaid += 1;
+      return;
+    }
+    refusals.set(reason, { since: now, unsaid: 0 });
+    const before = last?.unsaid ?? 0;
+    console.warn(logLine(`[oidc] a sign-in through the provider was refused: ${detail}${before > 0 ? `; ${before} more since the line before this one` : ""}`));
+    void Promise.resolve().then(() => storage.createActivityLog({
+      action: "login_refused", entityType: "user", entityId: null, userId: null, ipAddress: req.ip ?? null,
+      details: { how: "oidc", reason, refusedSinceTheLastRecord: before, ...(who ? { issuer: who.issuer, subject: who.subject } : {}) },
+    })).catch((cause: unknown) => console.error(`[oidc] a refused sign-in could not be recorded: ${causeOf(cause)}`));
+  };
+  const attemptOf = (req: Request): string | null => /(?:^|;\s*)athena\.oidc=([\w-]{20,100})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1] ?? null;
+  /** What is recorded of a sign-in: who and how, in the provider's words, and a digest of its statement. Never the statement. */
+  const providerDetails = (person: ProviderPerson) => ({
+    how: "oidc", issuer: person.issuer, subject: person.subject, tokenDigest: person.tokenDigest, providerSaid: { signedInAt: person.signedInAt, methods: person.methods },
+  });
+
+  app.get("/api/auth/providers", (_req, res) => {
+    const label = providerLabel();
+    res.json({ oidc: label === null ? null : { label } });
+  });
+
+  app.get("/api/auth/oidc/start", asyncHandler(async (req, res) => {
+    try {
+      const { attempt, url } = await beginSignIn();
+      res.cookie(ATTEMPT_COOKIE, attempt, { ...attemptCookie, maxAge: OIDC_TIMING.attemptMs });
+      res.setHeader("Cache-Control", "no-store");
+      res.redirect(302, url);
+    } catch (cause) {
+      const reason = cause instanceof SignInRefused ? cause.reason : "not_accepted";
+      providerRefused(req, reason, codeOf(cause));
+      backFromProvider(res, reason);
+    }
+  }));
+
+  app.get("/api/auth/oidc/callback", asyncHandler(async (req, res) => {
+    const refuse = (reason: SignInReason, detail: string, who: ProviderPerson | null = null) => {
+      providerRefused(req, reason, detail, who);
+      backFromProvider(res, reason);
+    };
+    let came: Awaited<ReturnType<typeof finishSignIn>>;
+    try {
+      const at = req.originalUrl.indexOf("?");
+      came = await finishSignIn(attemptOf(req), at < 0 ? "" : req.originalUrl.slice(at));
+    } catch (cause) {
+      return refuse(cause instanceof SignInRefused ? cause.reason : "not_accepted", codeOf(cause));
+    }
+    const { person, link, refresh, statement } = came;
+    if (link !== null) {
+      // Linking: only for the session that asked, and only while it holds its account.
+      const account = req.session?.userId === link ? await accountNow(req) : undefined;
+      if (!account) return refuse("not_signed_in", "the session that began linking is not signed in now", person);
+      const linked = await storage.linkProviderIdentity(person, account.id, account.username);
+      if (!linked) return refuse("already_linked", "the person, or the account, is linked to another", person);
+      await storage.createActivityLog({ action: "provider_linked", entityType: "user", entityId: account.id, details: providerDetails(person), ...actor(req) });
+      return backFromProvider(res, "linked");
+    }
+    const seen = await storage.noteProviderSeen(person);
+    const user = seen?.userId ? await storage.getUser(seen.userId) : undefined;
+    if (!user) return refuse("no_role", "the provider knows them, and nobody here has given them an account", person);
+    if (!user.isActive) return refuse("not_active", "their account here is not active", person);
+    await regenerateSession(req);
+    req.session.userId = user.id;
+    req.session.username = user.username;
+    req.session.role = user.role;
+    req.session.passwordStamp = passwordStamp(user.password);
+    req.session.provider = { issuer: person.issuer, subject: person.subject, signedInAt: Date.now() };
+    watchProviderSession(req.sessionID, person.subject, refresh, Date.now() + PROVIDER_SESSION_MS);
+    noteAccount(user);
+    // To Athena-Backend by the provider's own statement, as a password sign-in goes there with the password: in the
+    // background, so this sign-in never waits on the backend, nor on whether it takes such a statement.
+    void signInPersonByStatement(req.sessionID, user.username, statement);
+    logSession("login", { userId: user.id, ipAddress: req.ip ?? null }, providerDetails(person));
+    endPastTheCap(req, user.id);
+    backFromProvider(res, null);
+  }));
+
+  // ==== AN EMERGENCY CODE (server/emergency.ts) ====
+  // SAFETY: the way to the stops when nobody can sign in the ordinary way. It reads no store and asks no other
+  // server: the code is known, or not, from memory. It counts no failures: nobody is kept out by another's guesses.
+  app.post(
+    "/api/auth/emergency",
+    asyncHandler(async (req, res) => {
+      const parsed = emergencySignInSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ message: "The emergency code is required" });
+        return;
+      }
+      const from = req.ip ?? null;
+      const account = emergencyAccountFor(parsed.data.code);
+      if (!account) {
+        if (!emergencyAccountsKnown()) {
+          res.status(503).json({ message: "This server has not been able to read its emergency accounts since it started, so it does not know this code yet. It keeps trying: send it again shortly." });
+          return;
+        }
+        emergencyRefused(from);
+        res.status(401).json({ message: "This code opens no emergency account" });
+        return;
+      }
+      await regenerateSession(req);
+      req.session.emergency = { id: account.id, holder: account.holder, until: Date.now() + EMERGENCY_TIMING.sessionMs };
+      emergencyUsed(account, from, parsed.data.drill === true);
+      res.json({ emergency: { holder: account.holder } });
     }),
   );
 
@@ -3743,6 +3902,12 @@ export function registerRoutes(app: Express): void {
   app.get(
     "/api/auth/check",
     asyncHandler(async (req, res) => {
+      // From memory: this page is the one left when the store does not answer.
+      const emergency = emergencySession(req);
+      if (emergency) {
+        res.json({ authenticated: true, emergency: { holder: emergency.holder } });
+        return;
+      }
       const ended = endedByCap(req.session?.userId ? req.sessionID : undefined);
       if (ended !== null) {
         res.json({ authenticated: false, signedOut: ended.signedOut });
@@ -3753,6 +3918,12 @@ export function registerRoutes(app: Express): void {
         const user = stored && stored.isActive ? asTheSessionHoldsIt(req, stored) : undefined;
         if (user) {
           res.json({ authenticated: true, user: publicUser(user) });
+          return;
+        }
+        // Opened through the provider, and too old or no longer vouched for: its stops are still there, and the page that has them.
+        const why = whyStopsOnly(req);
+        if (stored?.isActive && req.session.passwordStamp === passwordStamp(stored.password) && why !== null) {
+          res.json({ authenticated: true, user: publicUser(stored), stopsOnly: why });
           return;
         }
       }
@@ -3846,6 +4017,39 @@ export function registerRoutes(app: Express): void {
       res.status(refused ? 403 : 503).json({ error: state.detail, code: SIGN_IN_REQUIRED, backend: state });
     }),
   );
+
+  // ==== LINKING ONE'S OWN PROVIDER SIGN-IN (server/oidc.ts) ====
+  // An account that was here before is linked by its holder, signed in to it and giving its password: never by an email
+  // address or a username that happens to match, which would hand an account to whoever is given that address next.
+  app.get("/api/auth/oidc/mine", asyncHandler(async (req, res) => {
+    const mine = (await storage.getProviderIdentities()).find((one) => one.userId === req.currentUser?.id);
+    res.json({ label: providerLabel(), linked: mine ? { name: mine.name, linkedAt: mine.linkedAt } : null });
+  }));
+
+  app.post("/api/auth/oidc/link", asyncHandler(async (req, res) => {
+    const parsed = backendSignInSchema.safeParse(req.body);
+    if (!parsed.success) return void res.status(400).json({ message: "password is required" });
+    const user = req.currentUser;
+    if (!user || !req.session?.userId || req.session.userId !== user.id) {
+      return void res.status(403).json({ message: "A sign-in is linked from a signed-in session, not with an API key" });
+    }
+    const endTurn = await turnAtPassword(req, res, changePasswordKey(req, user.username), "this account's current password");
+    if (endTurn === null) return;
+    let ended: HowItEnded = "not_checked";
+    try {
+      ended = (await verifyPassword(parsed.data.password, user.password)).ok ? "right" : "wrong";
+    } finally {
+      endTurn(ended);
+    }
+    if (ended !== "right") return void res.status(400).json({ message: "Nothing was linked: the password is incorrect." });
+    try {
+      const { attempt, url } = await beginSignIn(user.id);
+      res.cookie(ATTEMPT_COOKIE, attempt, { ...attemptCookie, maxAge: OIDC_TIMING.attemptMs });
+      res.json({ url });
+    } catch (cause) {
+      res.status(503).json({ message: `Nothing was linked: the identity provider could not be asked (${codeOf(cause)}). Try again shortly.` });
+    }
+  }));
 
   // ==== CHANGING ONE'S OWN PASSWORD ====
   // The one write an account that must change its password may make. The
@@ -6430,6 +6634,110 @@ export function registerRoutes(app: Express): void {
     res.json(publicApiKey(revoked));
   }));
 
+  // ==== WHO THE PROVIDER KNOWS (server/oidc.ts) ====
+  // An administrator gives somebody the provider knows an account here, by name, or lets go of them.
+  app.get("/api/provider-identities", requireAdmin, asyncHandler(async (_req, res) => {
+    const names = new Map((await storage.getAllUsers()).map((one) => [one.id, one.username]));
+    const people = await storage.getProviderIdentities();
+    res.json({
+      label: providerLabel(),
+      // An account deleted since is nobody's: they wait again.
+      people: people.map((one) => ({ ...one, username: one.userId === null ? null : names.get(one.userId) ?? null })),
+    });
+  }));
+
+  app.post("/api/provider-identities/:id/accept", requireAdmin, asyncHandler(async (req, res) => {
+    const { username, role } = acceptProviderIdentitySchema.parse(req.body);
+    const person = (await storage.getProviderIdentities()).find((one) => one.id === req.params.id);
+    if (!person) return notFound(res, "Person");
+    if (person.userId !== null && await storage.getUser(person.userId)) {
+      return void res.status(409).json({ message: "They have an account here already" });
+    }
+    if (await storage.getUserByUsername(username)) {
+      return void res.status(409).json({ message: "Username already exists. Its holder links their own sign-in to it, from their account menu." });
+    }
+    // Its password is one nobody has seen: they sign in through the provider.
+    const user = await storage.createUser({
+      username, role, email: null, isActive: true, mustChangePassword: false, password: randomBytes(32).toString("base64url"),
+    });
+    if (person.userId !== null) await storage.deleteProviderIdentity(person.id);
+    const linked = await storage.linkProviderIdentity(person, user.id, req.currentUser?.username ?? "an administrator");
+    if (!linked) {
+      await storage.deleteUser(user.id);
+      return void res.status(409).json({ message: "Somebody else has just given them an account" });
+    }
+    noteAccount(user);
+    await storage.createActivityLog({
+      action: "provider_accepted", entityType: "user", entityId: user.id,
+      details: { username, role, issuer: person.issuer, subject: person.subject }, ...actor(req),
+    });
+    res.status(201).json({ user: publicUser(user) });
+  }));
+
+  // Letting go of somebody takes access away: never refused by an engaged kill switch, and their open sessions end, stops included.
+  app.delete("/api/provider-identities/:id", requireAdmin, asyncHandler(async (req, res) => {
+    const gone = await storage.deleteProviderIdentity(req.params.id);
+    if (!gone) return notFound(res, "Person");
+    if (gone.userId !== null) endOtherSessions(req.sessionStore, gone.userId, req.sessionID);
+    await storage.createActivityLog({
+      action: gone.userId === null ? "provider_dismissed" : "provider_unlinked", entityType: "user", entityId: gone.userId,
+      details: { issuer: gone.issuer, subject: gone.subject }, ...actor(req),
+    });
+    res.json({ success: true });
+  }));
+
+  // ==== EMERGENCY ACCOUNTS (server/emergency.ts) ====
+  /** An emergency account as it is shown to an administrator: never its hash. */
+  const publicEmergencyAccount = ({ codeHash: _codeHash, ...rest }: EmergencyAccount): PublicEmergencyAccount => rest;
+
+  // Every signed-in screen says a use nobody has acknowledged. From memory. The address is an administrator's to see.
+  app.get("/api/emergency-notices", (req, res) => {
+    const admin = req.currentUser?.role === "admin";
+    res.json(emergencyNotices().map((one) => (admin ? one : { ...one, from: null })));
+  });
+
+  app.get("/api/emergency-accounts", requireAdmin, asyncHandler(async (_req, res) => {
+    res.json((await storage.getAllEmergencyAccounts()).map(publicEmergencyAccount));
+  }));
+
+  app.post("/api/emergency-accounts", requireAdmin, asyncHandler(async (req, res) => {
+    if (!req.session.userId) {
+      return void res.status(403).json({ message: "An emergency account is made from a signed-in session, not with an API key" });
+    }
+    const { holder } = createEmergencyAccountSchema.parse(req.body);
+    const code = generateEmergencyCode();
+    const account = await storage.createEmergencyAccount({ holder, codeHash: hashEmergencyCode(code), createdBy: req.session.userId });
+    noteEmergencyAccount(account);
+    // Whose it is, never the code: it is on the wire this once, and stored nowhere.
+    await storage.createActivityLog({
+      action: "created", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    res.status(201).json({ account: publicEmergencyAccount(account), code });
+  }));
+
+  app.post("/api/emergency-accounts/:id/acknowledge", requireAdmin, asyncHandler(async (req, res) => {
+    const account = await storage.acknowledgeEmergencyUse(req.params.id, req.currentUser?.username ?? null);
+    if (!account) return notFound(res, "Emergency account");
+    noteEmergencyAccount(account);
+    await storage.createActivityLog({
+      action: "acknowledged", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    res.json(publicEmergencyAccount(account));
+  }));
+
+  // Taking access away is never refused, the last account's included: how many are left is said.
+  app.delete("/api/emergency-accounts/:id", requireAdmin, asyncHandler(async (req, res) => {
+    forgetEmergencyAccount(req.params.id);
+    const account = await storage.revokeEmergencyAccount(req.params.id);
+    if (!account) return notFound(res, "Emergency account");
+    noteEmergencyAccount(account);
+    await storage.createActivityLog({
+      action: "revoked", entityType: "emergency_account", entityId: account.id, details: { holder: account.holder }, ...actor(req),
+    });
+    const left = (await storage.getAllEmergencyAccounts()).filter((one) => one.revokedAt == null).length;
+    res.json({ account: publicEmergencyAccount(account), left });
+  }));
+
   // ==== AI CONTROL ====
   app.get("/api/ai-control", asyncHandler(async (_req, res) => {
     const settings = (await storage.getAIControlSettings()) ?? (await storage.updateAIControlSettings({}));
@@ -7470,7 +7778,9 @@ export function registerRoutes(app: Express): void {
 
   app.get("/api/assurance/deployments", asyncHandler(async (_req, res) => {
     try {
-      sendList(res, await assurance.listDeployments());
+      const read = await assurance.listDeployments();
+      noteDeployments(read.rows);
+      sendList(res, read);
     } catch (cause) {
       if (assuranceUnavailable(res, cause)) return;
       throw cause;
@@ -7893,6 +8203,23 @@ export function registerRoutes(app: Express): void {
   owedPauses.resume();
 
   // From memory: how each stands now, for every page of the console. It waits on nothing.
+  // SAFETY: what a stop is pressed from, answered from this server's memory whatever its store or Athena-Backend do
+  // (server/stop-list.ts). Every session that holds its stops reads it, an emergency one among them.
+  app.get("/api/stop-list", (req, res) => {
+    const tests = storage.peekAllTests();
+    const started = (at: Date | null | undefined) => (at instanceof Date && !Number.isNaN(at.getTime()) ? at.toISOString() : null);
+    const list: StopList = {
+      scans: tests === null ? null : runningScansOf(tests).map(({ test, runId }) => {
+        const target = (test.findings as { target?: unknown } | null)?.target;
+        return { testId: test.id, runId, target: typeof target === "string" ? target : null, status: test.status, startedAt: started(test.startedAt) };
+      }),
+      retests: watcher.running().map((one) => ({ runId: one.engineRunId, startedAt: started(one.startedAt) })),
+      deployments: (sessionUser(req) ?? req.apiKeyHolder ?? req.currentUser)?.role === "admin" ? knownDeployments() : null,
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.json(list);
+  });
+
   app.get("/api/assurance/owed-pauses", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ readAt: new Date().toISOString(), pauses: owedPauses.list() });
@@ -8017,8 +8344,17 @@ export function registerRoutes(app: Express): void {
   // (server/economics.ts).
   registerEconomicsRoutes(app);
   // The assurance records: what runs measured, and the lists fixed before they are answered
-  // (server/assurance-records.ts). Reads as the person, under the read deadline above.
+  // (server/assurance-records.ts). Reads as the person, under the read deadline above; its two
+  // writes are an administrator's, here and there.
   app.get("/api/assurance/deployments/:uuid/measured-runs", measuredRunsHandler);
+  app.get("/api/assurance/deployments/:uuid/fixed-lists", fixedListsHandler);
+  app.get("/api/assurance/deployments/:uuid/fixed-lists/:list/answers", listAnswersHandler);
+  app.post("/api/assurance/deployments/:uuid/acceptance-criteria", requireAdmin, writeCriteriaHandler);
+  app.post("/api/assurance/deployments/:uuid/fixed-lists/:list/agreement", requireAdmin, agreeCriteriaHandler);
+  app.get("/api/assurance/deployments/:uuid/outcome-measures", outcomeMeasuresHandler);
+  // The gateway's blocking: how it stands, and off, which is a stop (server/gateway.ts).
+  app.get("/api/assurance/gateway", gatewayHandler);
+  app.post("/api/assurance/gateway/watch", requireAdmin, gatewayWatchHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //
@@ -8497,6 +8833,13 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // Which records could be evidence for a part of a published rule (server/rule-map.ts), for
+  // administrators: a draft no lawyer has read says so on every answer, and an installation
+  // with no map says that. An export is written to the activity log before it is handed over.
+  app.get("/api/assurance/rule-map", requireAdmin, ruleMapHandler(assuranceUnavailable));
+  app.get("/api/assurance/rule-map/export", requireAdmin, ruleMapExportHandler(assuranceUnavailable, (req, details) =>
+    storage.createActivityLog({ action: "exported", entityType: "rule_map", entityId: String(details.digest), details, ...actor(req) })));
 
   // The recorded chains that cite one observed effect, by the effect's own id
   // (server/citing-chains.ts): a GET, as the person, under the read deadline; a backend

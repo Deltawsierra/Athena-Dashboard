@@ -748,6 +748,43 @@ function createSchema(handle: DatabaseType): void {
       revoked_at INTEGER
     );
 
+    CREATE TABLE IF NOT EXISTS provider_identities (
+      id TEXT PRIMARY KEY,
+      issuer TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      user_id TEXT UNIQUE,
+      name TEXT,
+      email TEXT,
+      first_seen_at INTEGER NOT NULL,
+      last_seen_at INTEGER NOT NULL,
+      times_seen INTEGER NOT NULL,
+      linked_by TEXT,
+      linked_at INTEGER,
+      UNIQUE (issuer, subject)
+    );
+
+    CREATE TABLE IF NOT EXISTS known_deployments (
+      uuid TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      seen_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS emergency_accounts (
+      id TEXT PRIMARY KEY,
+      holder TEXT NOT NULL,
+      code_hash TEXT NOT NULL UNIQUE,
+      created_by TEXT,
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER,
+      last_used_from TEXT,
+      last_use_was_drill INTEGER,
+      last_drill_at INTEGER,
+      acknowledged_at INTEGER,
+      acknowledged_by TEXT,
+      revoked_at INTEGER
+    );
+
     -- One row, written only by the checkpointer thread: the write it makes to
     -- start the write-ahead log over off the event loop (startCheckpointer).
     -- Nothing reads it.

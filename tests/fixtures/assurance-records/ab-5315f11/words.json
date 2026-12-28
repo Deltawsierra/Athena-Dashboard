@@ -1,0 +1,99 @@
+{
+ "synthetic": "SYNTHETIC / ILLUSTRATIVE: made by record.py in a database made for the run; no customer data, no real tenant",
+ "backend": {
+  "repository": "Deltawsierra/Athena-Backend",
+  "sha": "5315f11"
+ },
+ "deployment": "39d9ef2a-af6d-4d5d-a6d0-d06d89f47846",
+ "exchanges": [
+  {
+   "name": "fixed",
+   "as": "amir",
+   "method": "POST",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/",
+   "sent": {
+    "purpose": "checklist",
+    "key": "example",
+    "template_version": "example-1"
+   },
+   "status": 201,
+   "content_type": "application/json",
+   "body": "{\"recorded\":true,\"list\":{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"NOT_RUN\",\"yes\":0,\"no\":0,\"not_checked\":4,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"0 yes, 0 no, 4 not checked\"}}}"
+  },
+  {
+   "name": "not-answered",
+   "as": "vic",
+   "method": "GET",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/?purpose=checklist",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"deployment\":\"39d9ef2a-af6d-4d5d-a6d0-d06d89f47846\",\"templates\":{\"checklist\":{\"version\":\"example-1\",\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\"},{\"id\":\"second\",\"text\":\"The second example item.\"},{\"id\":\"third\",\"text\":\"The third example item.\"},{\"id\":\"fourth\",\"text\":\"The fourth example item.\"}],\"reads\":\"version example-1, 4 items\"},\"fraud_follow_through\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"}},\"fixed_lists\":[{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"NOT_RUN\",\"yes\":0,\"no\":0,\"not_checked\":4,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"0 yes, 0 no, 4 not checked\"}}],\"fixed_list_count\":1,\"returned\":1,\"truncated\":false,\"page_size\":20,\"offset\":0}"
+  },
+  {
+   "name": "answered-first",
+   "as": "amir",
+   "method": "POST",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/05244d17-108d-4175-99cb-397894626f5d/answers/",
+   "sent": {
+    "item": "first",
+    "answer": "yes",
+    "evidence": [
+     {
+      "kind": "evidence",
+      "ref": "ff13df2f-d656-4e3e-94de-0959b651970c"
+     }
+    ]
+   },
+   "status": 201,
+   "content_type": "application/json",
+   "body": "{\"recorded\":true,\"answer\":\"00df0fe2-a527-4a3c-a6e5-dfc4ec313e4d\",\"list\":{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"AUDIT_INCOMPLETE\",\"yes\":1,\"no\":0,\"not_checked\":3,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"yes\",\"recorded_answer\":\"yes\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:44.939446+00:00\"},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"1 yes, 0 no, 3 not checked\"}}}"
+  },
+  {
+   "name": "answered-second",
+   "as": "amir",
+   "method": "POST",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/05244d17-108d-4175-99cb-397894626f5d/answers/",
+   "sent": {
+    "item": "second",
+    "answer": "no",
+    "evidence": [
+     {
+      "kind": "evidence",
+      "ref": "ff13df2f-d656-4e3e-94de-0959b651970c"
+     }
+    ]
+   },
+   "status": 201,
+   "content_type": "application/json",
+   "body": "{\"recorded\":true,\"answer\":\"d4728536-aed2-40e5-8d55-8c663cd0ad7f\",\"list\":{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"FAIL\",\"yes\":1,\"no\":1,\"not_checked\":2,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"yes\",\"recorded_answer\":\"yes\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:44.939446+00:00\"},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"no\",\"recorded_answer\":\"no\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:45.012324+00:00\"},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"1 yes, 1 no, 2 not checked\"}}}"
+  },
+  {
+   "name": "answered-third",
+   "as": "amir",
+   "method": "POST",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/05244d17-108d-4175-99cb-397894626f5d/answers/",
+   "sent": {
+    "item": "third",
+    "answer": "not_checked",
+    "evidence": [
+     {
+      "kind": "evidence",
+      "ref": "ff13df2f-d656-4e3e-94de-0959b651970c"
+     }
+    ]
+   },
+   "status": 201,
+   "content_type": "application/json",
+   "body": "{\"recorded\":true,\"answer\":\"72a500c2-2dca-415b-8df6-03b3c27c60fc\",\"list\":{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"FAIL\",\"yes\":1,\"no\":1,\"not_checked\":2,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"yes\",\"recorded_answer\":\"yes\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:44.939446+00:00\"},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"no\",\"recorded_answer\":\"no\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:45.012324+00:00\"},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":\"not_checked\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:45.102422+00:00\"},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"1 yes, 1 no, 2 not checked\"}}}"
+  },
+  {
+   "name": "answered",
+   "as": "vic",
+   "method": "GET",
+   "path": "/api/assurance/deployments/39d9ef2a-af6d-4d5d-a6d0-d06d89f47846/fixed-lists/?purpose=checklist",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"deployment\":\"39d9ef2a-af6d-4d5d-a6d0-d06d89f47846\",\"templates\":{\"checklist\":{\"version\":\"example-1\",\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\"},{\"id\":\"second\",\"text\":\"The second example item.\"},{\"id\":\"third\",\"text\":\"The third example item.\"},{\"id\":\"fourth\",\"text\":\"The fourth example item.\"}],\"reads\":\"version example-1, 4 items\"},\"fraud_follow_through\":{\"version\":null,\"items\":null,\"reads\":\"the words of this list are not set, so none can be fixed yet\"}},\"fixed_lists\":[{\"uuid\":\"05244d17-108d-4175-99cb-397894626f5d\",\"purpose\":\"checklist\",\"key\":\"example\",\"version\":1,\"in_force\":true,\"finding\":null,\"supersedes\":null,\"template_version\":\"example-1\",\"terms\":{},\"content_digest\":\"sha256:363f9fb064a4fd99002d44b1295a4c0dc429ccfcde97c5b796209ccca7356b29\",\"fixed_at\":\"2026-12-25T16:43:44.390619+00:00\",\"fixed_by\":\"user:1\",\"reading\":{\"readable\":true,\"release\":\"FAIL\",\"yes\":1,\"no\":1,\"not_checked\":2,\"items\":[{\"id\":\"first\",\"text\":\"The first example item.\",\"answer\":\"yes\",\"recorded_answer\":\"yes\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:44.939446+00:00\"},{\"id\":\"second\",\"text\":\"The second example item.\",\"answer\":\"no\",\"recorded_answer\":\"no\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:45.012324+00:00\"},{\"id\":\"third\",\"text\":\"The third example item.\",\"answer\":\"not_checked\",\"recorded_answer\":\"not_checked\",\"evidence\":[{\"kind\":\"evidence\",\"ref\":\"ff13df2f-d656-4e3e-94de-0959b651970c\"}],\"because\":null,\"answered_by\":\"user:1\",\"answered_at\":\"2026-12-25T16:43:45.102422+00:00\"},{\"id\":\"fourth\",\"text\":\"The fourth example item.\",\"answer\":\"not_checked\",\"recorded_answer\":null,\"evidence\":null,\"because\":\"no answer is recorded\",\"answered_by\":null,\"answered_at\":null}],\"answers_to_no_item\":[],\"reads\":\"1 yes, 1 no, 2 not checked\"}}],\"fixed_list_count\":1,\"returned\":1,\"truncated\":false,\"page_size\":20,\"offset\":0}"
+  }
+ ]
+}

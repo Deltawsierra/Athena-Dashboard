@@ -31,8 +31,8 @@ import { TEST_ADMIN_PASSWORD } from "./test-admin";
 const TOKEN = "c".repeat(64);
 /** Every page a signed-in administrator can open (client/src/App.tsx), and one that is none. */
 const PAGES = [
-  "/dashboard", "/athena", "/clients", "/tests", "/documents", "/pentest", "/findings", "/assurance", "/authority", "/engagements",
-  "/economics", "/compliance", "/classify-cve", "/ai-health", "/audit-logs", "/ai-chat", "/classifiers", "/evidence", "/settings",
+  "/dashboard", "/stops", "/link-sign-in", "/athena", "/clients", "/tests", "/documents", "/pentest", "/findings", "/assurance", "/authority", "/engagements",
+  "/economics", "/compliance", "/classify-cve", "/ai-health", "/audit-logs", "/rule-map", "/ai-chat", "/classifiers", "/evidence", "/settings",
   "/admin", "/ai-control", "/deletion", "/failsafe", "/no-such-page",
 ];
 
