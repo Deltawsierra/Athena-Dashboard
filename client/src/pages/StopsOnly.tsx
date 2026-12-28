@@ -4,7 +4,7 @@
  * stops need nothing of the provider, so they are here while it is away.
  */
 import GlassCard from "@/components/GlassCard";
-import KillSwitchPress from "@/components/KillSwitchPress";
+import ProductStops from "@/components/ProductStops";
 import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export default function StopsOnly({ why, username, admin, onLogout }: {
             <Button variant="outline" onClick={onLogout}>Sign out</Button>
           </div>
         </GlassCard>
-        {admin && <KillSwitchPress about="It works now, before you sign in again." />}
+        <ProductStops admin={admin} about="It works now, before you sign in again." />
         <StopList admin={admin} stopsOnly />
         {admin && (
           <GlassCard>

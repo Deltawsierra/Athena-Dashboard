@@ -1,12 +1,13 @@
 /**
- * Every way this console has to stop something, on one page: the kill switch, each
+ * Every way this console has to stop something, on one page: all three products by one
+ * press and each by its own (components/ProductStops.tsx), the kill switch among them, each
  * scan and retest that may be running, each deployment's Pause, and the way to the
  * failsafe console. Nothing on it waits for a page's reads (components/StopList.tsx).
  */
 import { Link } from "wouter";
 
 import GlassCard from "@/components/GlassCard";
-import KillSwitchPress from "@/components/KillSwitchPress";
+import ProductStops from "@/components/ProductStops";
 import StopList from "@/components/StopList";
 
 export default function Stops({ admin }: { admin: boolean }) {
@@ -18,7 +19,7 @@ export default function Stops({ admin }: { admin: boolean }) {
           Everything this console can stop, in one place. It is drawn from this server&apos;s memory, so it is here when other pages cannot be read.
         </p>
       </div>
-      {admin && <KillSwitchPress about="One press sends a stop to every running scan and retest. It is released on the AI Control page." />}
+      <ProductStops admin={admin} about="It is released on the AI Control page." />
       <StopList admin={admin} />
       <GlassCard>
         <h2 className="text-lg font-semibold">The engine itself</h2>

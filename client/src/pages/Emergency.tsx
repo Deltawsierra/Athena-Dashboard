@@ -4,7 +4,7 @@
  * nothing on it waits on anything that may be down.
  */
 import GlassCard from "@/components/GlassCard";
-import KillSwitchPress from "@/components/KillSwitchPress";
+import ProductStops from "@/components/ProductStops";
 import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export default function Emergency({ holder, onLogout }: { holder: string; onLogo
             <Button variant="outline" onClick={onLogout} data-testid="button-emergency-logout">Sign out</Button>
           </div>
         </GlassCard>
-        <KillSwitchPress about="One press sends a stop to every running scan and retest. Only an administrator signed in as themselves can release it." />
+        <ProductStops admin about="Only an administrator signed in as themselves can release it." />
         <StopList admin stopsOnly />
         <GlassCard>
           <h2 className="mb-2 text-lg font-semibold">Failsafe console</h2>

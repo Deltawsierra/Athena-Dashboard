@@ -56,6 +56,7 @@ import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecove
 import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
+import { isProductStopRow, pressEveryOther, productStops, registerProductStops } from "./product-stops";
 import { registerReplicaRoutes } from "./replicas";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
@@ -2229,8 +2230,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
-  // A replica's Stop, and all of them (server/replicas.ts).
-  if (method === "POST" && /^\/api\/replicas\/(stop-all|[^/]+\/stop)$/i.test(fullPath)) return { kind: "stop" };
+  // A replica's Stop, and all of them; a customer's at Achilles, and every one's (server/replicas.ts, server/product-stops.ts).
+  if (method === "POST" && /^\/api\/(replicas\/(stop-all|[^/]+\/stop)|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(fullPath)) return { kind: "stop" };
   // So does letting go of somebody the identity provider knows.
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
@@ -3980,6 +3981,13 @@ export function registerRoutes(app: Express): void {
   app.post("/api/tests/:testId/retest", trackStart("retest"));
 
   app.use("/api", requireAuth);
+
+  // One press for all three on the server's own page (server/stop-page.ts): the other two products' stops leave now, before
+  // the kill switch's own handler asks who may engage it, and that handler goes on without waiting for either.
+  app.patch("/api/ai-control", (req, res, next) => {
+    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(actor(req));
+    next();
+  });
 
   // Every request from here on is served as its signed-in person: whatever it
   // sends Athena-Backend that is not a stop goes with their own sign-in (T6,
@@ -8674,7 +8682,13 @@ export function registerRoutes(app: Express): void {
 
   /** The pauses the backend could not save yet, each sent again until an answer says it is in force. */
   const owedPauses = new OwedPauses({
-    store: storage,
+    store: {
+      saveOwedPause: (row) => storage.saveOwedPause(row),
+      noteOwedPause: (uuid, note) => storage.noteOwedPause(uuid, note),
+      endOwedPause: (uuid, state, at, late) => storage.endOwedPause(uuid, state, at, late),
+      // The stops owed to the other products have a keeper of their own (server/product-stops.ts).
+      getOwedPauses: async () => (await storage.getOwedPauses()).filter((row) => !isProductStopRow(row.deploymentUuid)),
+    },
     send: (deploymentUuid) => assurance.recomputeDecision(deploymentUuid, true),
     ended: (view, who) => {
       // A lift is logged by its own request.
@@ -8699,6 +8713,7 @@ export function registerRoutes(app: Express): void {
       }),
       retests: watcher.running().map((one) => ({ runId: one.engineRunId, startedAt: started(one.startedAt) })),
       deployments: (sessionUser(req) ?? req.apiKeyHolder ?? req.currentUser)?.role === "admin" ? knownDeployments() : null,
+      products: productStops(),
     };
     res.setHeader("Cache-Control", "no-store");
     res.json(list);
@@ -8958,6 +8973,7 @@ export function registerRoutes(app: Express): void {
   registerBackendHealthRoutes(app);
 
   // ==== REPLICAS (sealed copies of sample programs; its two stops go first: server/replicas.ts) ====
+  registerProductStops(app);
   registerReplicaRoutes(app);
 
   // ==== REMEDIATION WORKFLOW (Phase 2.3; admin-only writes) ====

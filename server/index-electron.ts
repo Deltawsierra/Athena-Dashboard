@@ -14,6 +14,7 @@ import { loadActionGate } from "./action-gate";
 import { loadServiceToken } from "./failsafe-service-token";
 import * as settings from "./settings";
 import { primeNow as primeEngineHost } from "./engine";
+import { primeStopHosts } from "./stop-wire";
 
 (async () => {
   const app = createApp({ deferErrorHandler: true });
@@ -43,7 +44,7 @@ import { primeNow as primeEngineHost } from "./engine";
   // cache and awaited so the very first Stop reads a cached address rather than
   // running a live threadpool getaddrinfo behind a sign-in flood.
   await settings.load();
-  await Promise.allSettled([primeEngineHost(), primeFailsafeHost()]);
+  await Promise.allSettled([primeEngineHost(), primeFailsafeHost(), primeStopHosts()]);
 
   const port = parseInt(process.env.PORT || "5000", 10);
   const host = process.env.HOST || "127.0.0.1";

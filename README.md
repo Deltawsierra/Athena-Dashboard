@@ -79,7 +79,8 @@ something has to be stopped?".
 
 - **It sends stops and nothing else.** The kill switch; a scan's Stop; drafting or
   signing a failsafe pause, stand-down or terminate; withdrawing a resume or a
-  release; a deployment paused; the gateway's blocking turned off. It cannot lift a stop, start anything, read a
+  release; a deployment paused; the gateway's blocking turned off; the stops of Achilles and
+  Minotaur. It cannot lift a stop, start anything, read a
   finding, make a key or change an account. A failsafe command still needs its
   operators' own signatures.
 - **It is checked from memory.** This server reads the emergency accounts as it
@@ -157,6 +158,42 @@ of an emergency code, and on the page that asks for a new password.
 For the Pauses, the console keeps the id, name and environment of each deployment
 somebody has read here in the last 90 days, and says when that was. It keeps
 nothing else of one. A deployment nobody has read here is paused by its id.
+
+### Stops of all three products
+
+At the top of the Stops page, of the page of an emergency code and of a session that holds only its
+stops, one button stops Athena, Achilles and Minotaur. Below it each has a part of its own: what it
+stops, its button, and what came of the last press. It is a safety net beside the stops in each
+product's own console.
+
+- **Athena:** the kill switch. It takes an administrator; anybody else stops each scan by itself, and
+  the common button then sends the other two.
+- **Achilles:** every customer set here, or one of them, each with that customer's own key
+  (`POST /api/achilles/stop-all`, `/api/achilles/customers/<customer>/stop`). Two customers with one
+  key, or one variable, are both shown as not set up: one of the two would stop the wrong customer.
+- **Minotaur:** everything that is running on a replica (`POST /api/replicas/stop-all`).
+
+The three leave at the same moment, none waits for another, and each outcome is said by itself. The
+stops of the other two go as this console's own do: from memory, on a connection of their own, by an
+address held, past an engaged kill switch, by whoever may stop a scan, an emergency code among them.
+After 3 seconds without an answer the page says so, and the stop is sent again until the product
+answers, also after a restart of this console. Once taken it is not sent again. Nothing here lifts one.
+A product that is not set up says so and is not counted as stopped.
+
+`/stop`, the page without a script, has the same four buttons.
+
+**To act on when you update:** the building key no longer stands in for a missing stop key. Where
+`ATHENA_REPLICA_STOP_KEY` is not set, no replica can be stopped from here, and the log says so at the
+start. Set it, to a key that can only stop where the service gives one. The stop needs it and the
+address, and no other key.
+
+Code: `server/product-stops.ts`, `server/achilles-stops.ts`, `server/stop-wire.ts`,
+`client/src/components/ProductStops.tsx`. Tests:
+`tests/one-press-stops-all-three-while-everything-else-hangs.test.ts`,
+`tests/a-silent-product-holds-no-other-and-its-stop-is-sent-again-after-a-restart.test.ts`,
+`tests/one-customer-s-stop-never-goes-with-another-s-key.test.ts`,
+`tests/the-stop-of-all-replicas-needs-the-address-and-the-stop-key-alone.test.ts` and
+`tests/the-page-says-what-came-of-each-product-s-stop-by-itself.test.tsx`.
 
 Earlier releases seeded two accounts with fixed passwords, published in this
 repository. An install that still has either is found when the server starts,
@@ -289,9 +326,12 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
 | `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled and the records of stop exercises. Unset, the two screens say no gate is set and nothing is asked. |
 | `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads those two. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
-| `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service, for the Replicas pages. Unset, or without the reading key, the pages say in one sentence that no service is set. |
-| `ATHENA_REPLICA_KEEPER_KEY` | unset | Optional: a `replica-keeper` key of the same service and tenant, for deleting saved tests. Without it nobody deletes one here; putting one aside goes without it. |
-| `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_STOP_KEY`, `ATHENA_REPLICA_REFEREE_KEY` | unset | One key of that service for each role: `replica-reader`, `replica-builder`, `replica-stopper` and `replica-referee`, all of one tenant. Without a key to stop with, a stop goes with the key that builds. Read once at start, never logged and never sent to a browser. |
+| `ATHENA_ACHILLES_STOP_URL` | unset | Where the Achilles engine takes its stops, for "stop this customer". Unset, the Stops page says that Achilles is not set up here. See [Stops of all three products](#stops-of-all-three-products). |
+| `ATHENA_ACHILLES_STOP_CUSTOMERS` | unset | The customers that can be stopped from here, by name, with commas between. |
+| `ATHENA_ACHILLES_STOP_KEY_<CUSTOMER>` | unset | That customer's key of the engine's role `stop`, and no other key: capitals, and `_` for every character that is no letter or digit (`Harbor Bank` is `..._HARBOR_BANK`). |
+| `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service (Minotaur), for the stop of all replicas and, until they move out, for the Replicas pages. |
+| `ATHENA_REPLICA_STOP_KEY` | unset | A key of that service that can stop. **No other key stands in for it**: see below. |
+| `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_REFEREE_KEY`, `ATHENA_REPLICA_KEEPER_KEY` | unset | For the Replicas pages alone: keys of the roles `replica-reader`, `replica-builder`, `replica-referee` and `replica-keeper` of one tenant. Each opens more than a stop and goes away with those pages; a server that starts with one says so. Without the reading key the pages say that no service is set. |
 | `VITE_MYTHOS_SAMPLE_MODE` | unset (off)                    | Build time. `1` turns on sample mode for prospect demos; see below. Never set it for a customer build. |
 
 Database location, in order: `ATHENA_DB_PATH`, then `ATHENA_USER_DATA/athena.db`,
@@ -1580,11 +1620,12 @@ first, by the question form with its scramble second), `/replicas/<id>` is one r
 
 - **The stops go first.** `POST /api/replicas/<id>/stop` and `/api/replicas/stop-all` are authorised
   from memory, pass an engaged kill switch and leave on a connection of their own, so they wait for
-  no read, no build and no store. None is cut: past 15 s the page says that the stop was sent and
-  not answered. The kill switch refuses new builds; it does not stop one that runs.
+  no read, no build and no store. None is cut: the page is told when no answer came, after 15 s for
+  one replica and after 3 s for all, whose stop is then sent again. The kill switch refuses new
+  builds; it does not stop one that runs.
 - **Who.** Everybody signed in reads. An administrator of this console, or an analyst or
-  administrator in Athena-Backend, builds and stops. A stop is refused only to a person this console
-  already knows as a viewer there. An administrator of this console alone opens an answer key.
+  administrator in Athena-Backend, builds. The stop of one replica is refused only to a person this
+  console already knows as a viewer there, and the stop of all of them to nobody signed in. An administrator of this console alone opens an answer key.
 - **The answer key** comes by one route, with a reason, and the service marks the copy used first.
   Every other answer about a replica is cut to the fields of its open side here.
 - **In words.** `POST /api/replicas/prompt/read` gives each answer with the words it came from, and
@@ -1883,7 +1924,7 @@ too, because a server that restarted has signed everybody out. A console that ha
 after five seconds says where that page is, and when the console's own page cannot be read the
 server answers with that one.
 
-`/stop` only ever engages the switch: nothing of its form is read for a press. Who sent a form is
+`/stop` only ever stops: the switch, and the two other products. Nothing of its form is read for a press. Who sent a form is
 asked as for every write (below). No page may frame it and no cache keeps it.
 
 Wherever the switch is pressed, what the engine answered to each stop is said in the same words

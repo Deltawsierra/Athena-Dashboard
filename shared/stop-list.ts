@@ -1,3 +1,5 @@
+import type { ProductStops } from "./product-stops";
+
 /**
  * What a stop is pressed from, as this server holds it in memory
  * (GET /api/stop-list, server/stop-list.ts): what may be running, and which
@@ -32,4 +34,6 @@ export interface StopList {
   retests: StopListRetest[];
   /** An administrator's to see and to pause; null for anybody else. */
   deployments: StopListDeployment[] | null;
+  /** The stops of the two other products, and how each stands. */
+  products: ProductStops;
 }

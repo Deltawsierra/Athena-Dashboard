@@ -5,7 +5,7 @@
  *
  * What it relays, each to the service's route of the same name:
  *
- *   POST /api/replicas/stop-all, /api/replicas/<id>/stop        the stops
+ *   POST /api/replicas/<id>/stop                                the stop of one copy
  *   GET  /api/replicas, /<id>, /jobs/<id>, /questions, /samples, /map
  *   POST /api/replicas, /form/check, /form/scramble, /<id>/repairs, /<id>/hit
  *   POST /api/replicas/prompt/read, /prompt/plan, /prompt/build, /outside
@@ -21,15 +21,20 @@
  *
  * THE STOPS go first. Each is authorised from this process's memory (server/auth.ts
  * isStopRequest), passes an engaged kill switch, and leaves at once on a connection of its
- * own (`agent: false`), by the address held for the service (server/dns-cache.ts), so it
+ * own, by the address held for the service (server/stop-wire.ts), so it
  * queues behind no read, no build and no name lookup. How many go is not limited. No
  * deadline cuts one: past STOP_ANSWER_MS the page is told that the stop was sent and not
  * answered, and the request is left to go on. Its line in the activity log is written
- * after the answer and never waited on. With no key of its own a stop goes with the key
- * that builds, which the service takes for a stop too.
+ * after the answer and never waited on. The stop of ALL of them (`stopAllReplicas`) is one of
+ * the stops of the other products: its route, who may press it and how it is sent again stand in
+ * server/product-stops.ts.
+ *
+ * A stop goes with the address and the STOP key, and with nothing else: it needs no other key to
+ * be set, and no other key stands in for it. The other four open more than a stop, and go away with
+ * these pages; a server that starts with one of them says so.
  *
  * WHO. Everybody who is signed in reads. An administrator of this console, or a person who
- * is an analyst or an administrator in Athena-Backend, builds. The same people stop: only a
+ * is an analyst or an administrator in Athena-Backend, builds. The same people stop one copy: only a
  * person this process already knows to be a viewer there is asked about once more, for at
  * most ACCOUNT_REFRESH_MS, before a stop of theirs is refused. Anybody else's goes. An
  * administrator of this console alone opens an answer key.
@@ -66,15 +71,14 @@ import http from "node:http";
 import https from "node:https";
 import type { Express, Request, Response } from "express";
 
-import { bodyOfMessage } from "./answer-body";
 import { ACCOUNT_REFRESH_MS, actor, asyncHandler, requireAdmin, sessionUser } from "./auth";
 import { whoAmI } from "./backend-scans";
 import * as dnsCache from "./dns-cache";
 import { boundedRelayRead, currentReadSignal } from "./read-deadline";
 import { registerSavedTestRoutes, withOpenResult } from "./saved-tests";
+import { HEADER_SAFE, below, keepHostNamed, plainAddress, sendOnce, type Answered } from "./stop-wire";
 import { storage } from "./storage-unified";
 import { REPLICAS_NOT_CONFIGURED, REPLICA_ID, type ReplicasAbout } from "@shared/replicas";
-import { withoutTrailingSlashes } from "@shared/trim";
 
 export const REPLICA_URL_ENV = "ATHENA_REPLICA_URL";
 /** The service holds each key to a role; the header it reads one from is KEY_HEADER. */
@@ -95,8 +99,6 @@ const WRITE_DEADLINE_MS = 20_000;
 /** How long the answer to a stop is waited for. The stop itself is never cut. */
 export const replicaTimeouts = { stopAnswerMs: 15_000 };
 
-const HEADER_SAFE = /^[\x21-\x7e]+$/;
-
 interface Service { base: URL; keys: Partial<Record<Side, string>> }
 let loaded = false;
 let service: Service | null = null;
@@ -105,18 +107,15 @@ let service: Service | null = null;
 export function loadReplicaService(): void {
   loaded = true;
   service = null;
+  const wide = Object.entries(REPLICA_KEY_ENVS).filter(([side, name]) => side !== "stop" && (process.env[name] ?? "").trim() !== "").map(([, name]) => name);
+  if (wide.length > 0) {
+    console.warn(`[replicas] Still set: ${wide.join(", ")}. Each opens more than a stop, so none has a lasting place in this console: they go away with the ` +
+      `replica pages. The stop needs ${REPLICA_URL_ENV} and ${REPLICA_KEY_ENVS.stop} alone.`);
+  }
   const address = (process.env[REPLICA_URL_ENV] ?? "").trim();
   if (address === "") return;
-  const unused = (why: string) => console.warn(`[replicas] ${why}, so no replica is shown.`);
-  let base: URL;
-  try {
-    base = new URL(address);
-  } catch {
-    return unused(`${REPLICA_URL_ENV} is not an address`);
-  }
-  if ((base.protocol !== "http:" && base.protocol !== "https:") || base.username !== "" || base.password !== "") {
-    return unused(`${REPLICA_URL_ENV} is not a plain http or https address`);
-  }
+  const base = plainAddress(REPLICA_URL_ENV, address);
+  if (typeof base === "string") return console.warn(`[replicas] ${base}, so no replica is shown and none can be stopped from here.`);
   const keys: Service["keys"] = {};
   for (const [side, name] of Object.entries(REPLICA_KEY_ENVS) as Array<[Side, string]>) {
     const key = (process.env[name] ?? "").trim();
@@ -124,17 +123,24 @@ export function loadReplicaService(): void {
     if (HEADER_SAFE.test(key)) keys[side] = key;
     else console.warn(`[replicas] ${name} holds a character an HTTP header cannot carry, so it is not used.`);
   }
-  if (keys.read === undefined) return unused(`${REPLICA_URL_ENV} is set and ${REPLICA_KEY_ENVS.read} is not usable`);
-  // The service takes the building key for a stop too: a stop never lacks a key where a build has one.
-  keys.stop ??= keys.build;
+  const { stop, ...more } = keys;
+  if (stop === undefined) console.warn(`[replicas] ${REPLICA_KEY_ENVS.stop} is not usable, so NO REPLICA CAN BE STOPPED FROM HERE. No other key stands in for it.`);
+  else if (Object.values(more).includes(stop)) console.warn(`[replicas] ${REPLICA_KEY_ENVS.stop} holds the same key as another role's variable: give it a key that can only stop.`);
   service = { base, keys };
-  // Looked up now, off the stop's path (server/dns-cache.ts).
-  void dnsCache.prime(base.hostname.replace(/^\[|\]$/g, ""));
+  // Looked up now, off the stop's path.
+  keepHostNamed(base);
 }
 
-function theService(): Service | null {
+/** The service as far as a stop needs it: an address, and whatever keys there are. */
+function anyService(): Service | null {
   if (!loaded) loadReplicaService();
   return service;
+}
+
+/** The service as the pages need it: with the key that reads. */
+function theService(): Service | null {
+  const held = anyService();
+  return held?.keys.read === undefined ? null : held;
 }
 
 /** An answer this relay gives in its own words. */
@@ -154,7 +160,7 @@ const agents = {
 
 interface Asked { method: "GET" | "POST" | "DELETE"; path: string; body?: unknown; signal?: AbortSignal }
 
-interface Answer { status: number; text: string; headers: http.IncomingHttpHeaders }
+type Answer = Omit<Answered, "cut">;
 
 /** One request with the key of `side`, and the document it was answered with. */
 async function ask(from: Service, side: Side, asked: Asked): Promise<{ status: number; document: unknown }> {
@@ -168,36 +174,27 @@ function parsed(from: Service, { status, text }: Answer): { status: number; docu
   }
 }
 
-/** One request with the key of `side`, and the whole of its answer as it came. A stop's goes on a connection of its own. */
-function askText(from: Service, side: Side, { method, path, body, signal }: Asked): Promise<Answer> {
+/** One request with the key of `side`, as it is sent. A stop's goes on a connection of its own. */
+function sendWith(from: Service, side: Side, key: string, { method, path, body, signal }: Asked): Promise<Answered> {
+  const url = below(from.base, path);
+  return sendOnce(url, {
+    method,
+    headers: { Accept: "application/json", [KEY_HEADER]: key, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    agent: side === "stop" ? false : agents[url.protocol as "http:" | "https:"],
+    signal,
+    longest: LONGEST_ANSWER,
+  });
+}
+
+/** One request with the key of `side`, and the whole of its answer as it came. */
+function askText(from: Service, side: Side, asked: Asked): Promise<Answer> {
   const key = from.keys[side];
   if (key === undefined) {
     return Promise.reject(new NotRelayed(503, "no_key", `This console has no key for this: ${REPLICA_KEY_ENVS[side]} is not set. Nothing was sent.`));
   }
-  const url = new URL(`${withoutTrailingSlashes(from.base.pathname)}${path}`, from.base.origin);
-  const secure = url.protocol === "https:";
-  const sent = body === undefined ? undefined : JSON.stringify(body);
-  const once = (lookup: typeof dnsCache.lookup, connectWithinMs?: number) =>
-    new Promise<Answer & { cut: boolean }>((resolve, reject) => {
-      const request = (secure ? https : http).request(url, {
-        method,
-        headers: {
-          Accept: "application/json",
-          [KEY_HEADER]: key,
-          ...(sent === undefined ? { "Content-Length": 0 } : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(sent) }),
-        },
-        agent: side === "stop" ? false : agents[url.protocol as "http:" | "https:"],
-        lookup,
-        signal,
-      }, (response) => {
-        bodyOfMessage(response, () => { request.destroy(); }, LONGEST_ANSWER)
-          .then((got) => resolve({ status: response.statusCode ?? 0, text: got.text, headers: response.headers, cut: got.cut === true }), reject);
-      });
-      const nothingSent = dnsCache.watchConnection(request, secure, connectWithinMs);
-      request.on("error", (cause) => reject(nothingSent() && signal?.aborted !== true ? new dnsCache.NeverConnected(cause) : cause));
-      request.end(sent);
-    });
-  return dnsCache.byHeldAddress(url, once).then(
+  const { signal } = asked;
+  return sendWith(from, side, key, asked).then(
     ({ cut, ...answer }) => {
       if (cut) throw new NotRelayed(502, "answer_too_large", "The replica service's answer is longer than this console reads: none of it is shown.");
       return answer;
@@ -328,9 +325,9 @@ const dayIn = (req: Request): string => {
 type Plan = (req: Request, from: Service) => Promise<unknown>;
 
 /** A route's handler: the service set, then `plan`'s document, or why not. */
-const answered = (plan: Plan, status = 200) => asyncHandler(async (req, res) => {
+const answered = (plan: Plan, status = 200, held = theService) => asyncHandler(async (req, res) => {
   try {
-    const from = theService();
+    const from = held();
     if (from === null) throw new NotRelayed(503, "not_configured", REPLICAS_NOT_CONFIGURED);
     const document = await plan(req, from);
     if (!res.headersSent && !res.destroyed) res.status(status).json(document);
@@ -414,7 +411,32 @@ const stop = (path: (req: Request) => string, action: string) => answered(async 
   } finally {
     clearTimeout(timer);
   }
-});
+}, 200, anyService);
+
+/** Why the stop of all replicas cannot be sent from here; null when it can. */
+export function whyNoReplicaStop(): string | null {
+  const from = anyService();
+  if (from === null) return `${REPLICA_URL_ENV} is not set, or is no address`;
+  return from.keys.stop === undefined ? `${REPLICA_KEY_ENVS.stop} is not set, or cannot be used` : null;
+}
+
+/**
+ * Send the stop of all replicas, once: the service's status, and how many jobs it stopped where it says so. A key that can
+ * only stop is told the count alone; to another the jobs are named. Rejects with the cause when no whole answer came.
+ */
+export async function stopAllReplicas(signal?: AbortSignal): Promise<{ status: number; count: number | null }> {
+  const from = anyService();
+  if (from?.keys.stop === undefined) throw new Error("no address and key to stop with are set here");
+  const { status, text } = await sendWith(from, "stop", from.keys.stop, { method: "POST", path: "/replicas/stop-all", signal });
+  let said: Record<string, unknown> | null = null;
+  try {
+    said = objectOf(JSON.parse(text));
+  } catch {
+    // Its status is said without it.
+  }
+  const counted = typeof said?.count === "number" && Number.isInteger(said.count) && said.count >= 0 ? said.count : null;
+  return { status, count: counted ?? (Array.isArray(said?.jobs) ? said.jobs.length : null) };
+}
 
 /** What this console's own activity log says of the newest `action` on `id`: the service knows this console's key alone. */
 async function lastNoted(id: unknown, action: string, detail: string): Promise<string | null> {
@@ -444,10 +466,9 @@ const reasonIn = (req: Request): string => {
 
 /** Every route of the replicas, in one place (server/routes.ts mounts it behind the `/api` guards). */
 export function registerReplicaRoutes(app: Express): void {
-  loadReplicaService();
+  if (!loaded) loadReplicaService();
 
-  // The stops, before everything else.
-  app.post("/api/replicas/stop-all", stop(() => "/replicas/stop-all", "replicas_all_stopped"));
+  // The stop, before everything else. That of all of them is mounted before this (server/product-stops.ts).
   app.post("/api/replicas/:id/stop", stop((req) => `/replicas/${nameOf(req)}/stop`, "replica_stopped"));
 
   app.use("/api/replicas", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });

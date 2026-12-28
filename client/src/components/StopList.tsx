@@ -1,7 +1,8 @@
 /**
  * Everything there is to stop, each with its Stop: the scans and retests that may be
  * running, and the deployments there are to pause (GET /api/stop-list, answered from
- * the server's memory: server/stop-list.ts).
+ * the server's memory: server/stop-list.ts). The same answer says how the stops of the two
+ * other products stand, and is handed on to where they are shown (components/ProductStops.tsx).
  *
  * SAFETY: it needs no sign-in to Athena-Backend and no read of the store, so it is
  * drawn when the pages those feed are not. A read that fails takes nothing away: what
@@ -18,9 +19,12 @@ import { timeOf } from "@/components/OwedPauses";
 import { PauseById } from "@/components/PausesApart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { noteProductStops } from "@/lib/productStops";
 import { apiFetch } from "@/lib/queryClient";
 import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
-import type { StopList as List } from "@shared/stop-list";
+import type { StopList as Whole } from "@shared/stop-list";
+
+type List = Omit<Whole, "products">;
 
 /** Tests shorten this. */
 export const STOP_LIST_TIMING = { everyMs: 5_000 };
@@ -82,7 +86,9 @@ export default function StopList({ admin, stopsOnly = false }: {
       let why: string | null = null;
       try {
         const answer = await fetch("/api/stop-list", { credentials: "include" });
-        const now = answer.ok ? listFrom(await answer.json()) : null;
+        const body: unknown = answer.ok ? await answer.json() : null;
+        noteProductStops(body);
+        const now = listFrom(body);
         if (gone) return;
         if (now !== null) {
           setList(now);
