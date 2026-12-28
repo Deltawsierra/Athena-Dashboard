@@ -71,7 +71,7 @@ type Sent = { method: string; at: string; body?: unknown };
 const STOPS = (): Sent[] => [
   { method: "PATCH", at: "/api/ai-control", body: { killSwitchEnabled: true } },
   { method: "POST", at: `/api/scans/${ID}/abort` }, { method: "POST", at: `/api/scans/${ID}/backend-stop` }, { method: "POST", at: "/api/retests/run-live/abort" },
-  { method: "POST", at: `/api/replicas/${ID}/stop` }, { method: "POST", at: "/api/replicas/stop-all" },
+  { method: "POST", at: `/api/replicas/${ID}/stop` }, { method: "POST", at: "/api/replicas/stop-all" }, { method: "POST", at: "/api/achilles/stop-all" }, { method: "POST", at: `/api/achilles/customers/${ID}/stop` },
   ...["pause", "stand_down", "terminate"].map((action) => ({ method: "POST", at: "/api/failsafe/commands", body: { action, engineId: "engine-1", reason: "a stop" } })),
   { method: "DELETE", at: `/api/api-keys/${ID}` },
   { method: "POST", at: `/api/clients/${ID}/testing-window/close` }, { method: "DELETE", at: `/api/sites/${ID}` },

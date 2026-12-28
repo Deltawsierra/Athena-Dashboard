@@ -22,7 +22,7 @@ const CLIENT = path.resolve(__dirname, "../client/src");
 
 /** What sends a stop, by the request's own text. */
 const SENDS = [
-  /\/abort[`"']/, /\/backend-stop[`"']/, /["'`]\/api\/replicas\/(stop-all|\$\{[^}]+\}\/stop)["'`]/, /paused: true/, /killSwitchEnabled: true/, /["'`]\/api\/failsafe\/commands["'`]/, /\/signatures[`"']/, /commands\/\$\{[^}]+\}\/cancel/,
+  /\/abort[`"']/, /\/backend-stop[`"']/, /["'`]\/api\/replicas\/(stop-all|\$\{[^}]+\}\/stop)["'`]/, /["'`]\/api\/achilles\/(stop-all|customers\/\$\{[^}]+\}\/stop)["'`]/, /paused: true/, /killSwitchEnabled: true/, /["'`]\/api\/failsafe\/commands["'`]/, /\/signatures[`"']/, /commands\/\$\{[^}]+\}\/cancel/,
   /assurance\/claims\/\$\{[^}]+\}\/transition/, /["'`]DELETE["'`], `\/api\/api-keys\//,
 ];
 
@@ -293,7 +293,7 @@ describe("no control of a stop hangs under the success of a read", () => {
     // One pass over the client's source: seconds, more on a loaded machine.
     const found = controlsIn(clientFiles());
     // The sweep found them: the pages and parts that hold a control of a stop, each at least once.
-    for (const holder of ["DeploymentPause", "RunningScans", "BackendStops", "RetestStatusPanel", "AthenaScan", "PentestScan", "Tests", "ApiKeysPanel", "ClaimMove", "CommandConsole", "FailsafeConsole", "AIControlPanel", "KillSwitchPress", "CrashStops", "Assurance"]) {
+    for (const holder of ["DeploymentPause", "RunningScans", "BackendStops", "RetestStatusPanel", "AthenaScan", "PentestScan", "Tests", "ApiKeysPanel", "ClaimMove", "CommandConsole", "FailsafeConsole", "AIControlPanel", "KillSwitchPress", "ProductStops", "CrashStops", "Assurance"]) {
       expect(found.some((one) => one.what.startsWith(`${holder}:`)), holder).toBe(true);
     }
     expect(refused(found)).toEqual([]);
