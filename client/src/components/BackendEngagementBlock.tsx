@@ -23,6 +23,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useChangesClients } from "@/hooks/use-changes-clients";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/lib/loaded";
@@ -65,6 +66,7 @@ export function windowLine(start: string | null | undefined, end: string | null 
 
 function EngagementRow({ client }: { client: EngagedClient }) {
   const { toast } = useToast();
+  const mayChangeClients = useChangesClients();
   const [asked, setAsked] = useState(false);
   const engagementId = client.backendEngagementId ?? null;
   // Read from Athena-Backend only once asked; a failed read is said, never drawn as "no engagement".
@@ -103,7 +105,7 @@ function EngagementRow({ client }: { client: EngagedClient }) {
               {READ_ENGAGEMENT}
             </Button>
           )}
-          <AlertDialog>
+          {mayChangeClients && <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button type="button" variant="secondary" size="sm" data-testid={`button-renew-window-${client.id}`}>
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
@@ -122,7 +124,7 @@ function EngagementRow({ client }: { client: EngagedClient }) {
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
-          </AlertDialog>
+          </AlertDialog>}
         </div>
       </div>
       {asked && (

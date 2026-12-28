@@ -14,7 +14,7 @@ import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
-  requireAuth, requireAdmin, requireAdminUnlessStop, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
+  requireAuth, requireAdmin, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp, PROVIDER_SESSION_MS, whyStopsOnly,
   asTheSessionHoldsIt, isStopFromTheRequest,
@@ -4168,7 +4168,7 @@ export function registerRoutes(app: Express): void {
     res.json(client);
   }));
 
-  app.post("/api/clients", asyncHandler(async (req, res) => {
+  app.post("/api/clients", requireClientChanger, asyncHandler(async (req, res) => {
     const data = createClientSchema.parse(req.body);
     const client = await storage.createClient(data);
     await storage.createActivityLog({
@@ -4178,7 +4178,7 @@ export function registerRoutes(app: Express): void {
     res.status(201).json(client);
   }));
 
-  app.patch("/api/clients/:id", asyncHandler(async (req, res) => {
+  app.patch("/api/clients/:id", requireClientChanger, asyncHandler(async (req, res) => {
     const data = updateClientSchema.parse(req.body);
     // Here alone it would differ from what Athena-Backend authorises, and an end moved forward would stop nothing.
     if ((data.testingWindowStart !== undefined || data.testingWindowEnd !== undefined) &&
@@ -4226,7 +4226,7 @@ export function registerRoutes(app: Express): void {
    * authority there -- and then on the client's record. A person's act, pressed
    * and confirmed on the Clients page; never done on its own (decision 2).
    */
-  app.post("/api/clients/:id/testing-window/renew", asyncHandler(async (req, res) => {
+  app.post("/api/clients/:id/testing-window/renew", requireClientChanger, asyncHandler(async (req, res) => {
     const data = renewTestingWindowSchema.parse(req.body ?? {});
     const client = await storage.getClient(req.params.id);
     if (!client) return notFound(res, "Client");
@@ -4337,7 +4337,7 @@ export function registerRoutes(app: Express): void {
    * authority, so it is refused while the kill switch is engaged and when the backend cannot be
    * asked. It starts nothing and takes nothing away.
    */
-  app.post("/api/clients/:id/backend-engagement", asyncHandler(async (req, res) => {
+  app.post("/api/clients/:id/backend-engagement", requireClientChanger, asyncHandler(async (req, res) => {
     z.object({}).strict().parse(req.body ?? {});
     const client = await storage.getClient(req.params.id);
     if (!client) return notFound(res, "Client");
@@ -4368,7 +4368,7 @@ export function registerRoutes(app: Express): void {
    * an ordinary write. The backend asks the open scans the new window does not hold to stop; what it
    * says of them is passed on.
    */
-  app.post("/api/clients/:id/testing-window", asyncHandler(async (req, res) => {
+  app.post("/api/clients/:id/testing-window", requireClientChanger, asyncHandler(async (req, res) => {
     const { start, end } = setTestingWindowSchema.parse(req.body);
     const problem = windowProblem(start, end);
     if (problem !== null) return void res.status(400).json({ message: problem });
@@ -4602,7 +4602,7 @@ export function registerRoutes(app: Express): void {
    * ENDED: a stop it accepted is not an end, and until there is one the row is that run's Stop, and what
    * the run finds would be filed for a client that is gone. Pressed again then, the delete goes through.
    */
-  app.delete("/api/clients/:id", asyncHandler(async (req, res) => {
+  app.delete("/api/clients/:id", requireClientChanger, asyncHandler(async (req, res) => {
     const client = await storage.getClient(req.params.id);
     if (!client) return notFound(res, "Client");
     const tests = await storage.getTestsByClient(client.id);
@@ -4722,7 +4722,7 @@ export function registerRoutes(app: Express): void {
    * engaged and when the backend cannot be asked, and then nothing is recorded. A client with no
    * engagement gets one with its first scan, or on its own page; until then a site authorises nothing.
    */
-  app.post("/api/sites", asyncHandler(async (req, res) => {
+  app.post("/api/sites", requireClientChanger, asyncHandler(async (req, res) => {
     const data = createSiteSchema.parse(req.body);
     if (await parentMissing(res, (data as { clientId?: string }).clientId, (data as { siteId?: string | null }).siteId)) return;
     const client = await storage.getClient(data.clientId);
@@ -4751,7 +4751,7 @@ export function registerRoutes(app: Express): void {
     res.status(201).json(site);
   }));
 
-  app.patch("/api/sites/:id", asyncHandler(async (req, res) => {
+  app.patch("/api/sites/:id", requireClientChanger, asyncHandler(async (req, res) => {
     const data = updateSiteSchema.parse(req.body);
     // Another host, or another client, would leave the old host authorised at Athena-Backend with no site here that says so.
     if (data.url !== undefined || data.clientId !== undefined) {
