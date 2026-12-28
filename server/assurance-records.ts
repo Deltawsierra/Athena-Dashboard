@@ -18,6 +18,12 @@
  *   GET /api/assurance/deployments/<d>/outcome-measures[?from=&to=]
  *       -> GET .../deployments/<d>/outcome-measures/   time to find, time to answer and wrong
  *          alarms, each with its count, and "not known" where nothing was measured
+ *   GET /api/assurance/deployments/<d>/watched
+ *       -> GET .../deployments/<d>/watched/   until when each kind of record about it arrived
+ *   GET /api/assurance/deployments/<d>/outside-reports[?offset=]
+ *   GET /api/assurance/deployments/<d>/outside-reports/<report>[?standing=&claim=&offset=]
+ *       -> the same paths there: what tools the customer already uses reported, and one
+ *          report's lines, each with what our own tests have to say of it
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relayWhole`): 200 and the whole of its JSON, or none of
@@ -212,4 +218,23 @@ export const outcomeMeasuresHandler = asyncHandler((req, res) =>
     }
     const query = asked.size === 0 ? "" : `?${asked}`;
     return { path: `/api/assurance/deployments/${deployment(req)}/outcome-measures/${query}` };
+  }));
+
+/** Until when each kind of record about a deployment arrived (athena-backend assurance/watched.py). It takes no filter. */
+export const watchedHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "until when each kind of record arrived", () => ({ path: `/api/assurance/deployments/${deployment(req)}/watched/` })));
+
+/** What tools the customer already uses reported about a deployment (athena-backend assurance/records/outside_reports.py). */
+export const outsideReportsHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "what other tools reported", () => {
+    const query = filtersOf(req, {});
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${query}` };
+  }));
+
+/** One report's lines, a page at a time. */
+export const outsideReportHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "the lines of another tool's report", () => {
+    if (!UUID.test(req.params.report)) throw new Refused("a report is one uuid, lowercase");
+    const query = filtersOf(req, { standing: RECORD_NAME, claim: RECORD_NAME });
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${req.params.report}/${query}` };
   }));

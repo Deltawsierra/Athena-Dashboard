@@ -38,7 +38,7 @@ import {
   copyTableHandler, copyTablesHandler, deviceReportsHandler, devicesHandler, failureCardsHandler, fixPromisesHandler, peopleCountsHandler,
   promiseLooksHandler, supplierSheetsHandler, writeCardHandler, writeCountHandler, writeLookHandler,
 } from "./deployment-records";
-import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, writeCriteriaHandler } from "./assurance-records";
+import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, outsideReportHandler, outsideReportsHandler, watchedHandler, writeCriteriaHandler } from "./assurance-records";
 import { gatewayHandler, gatewayWatchHandler } from "./gateway";
 import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
 import type { StopList } from "@shared/stop-list";
@@ -8497,6 +8497,9 @@ export function registerRoutes(app: Express): void {
   // The gateway's blocking: how it stands, and off, which is a stop (server/gateway.ts).
   app.get("/api/assurance/gateway", gatewayHandler);
   app.post("/api/assurance/gateway/watch", requireAdmin, gatewayWatchHandler);
+  app.get("/api/assurance/deployments/:uuid/watched", watchedHandler);
+  app.get("/api/assurance/deployments/:uuid/outside-reports", outsideReportsHandler);
+  app.get("/api/assurance/deployments/:uuid/outside-reports/:report", outsideReportHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

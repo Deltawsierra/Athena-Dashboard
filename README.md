@@ -1719,6 +1719,30 @@ A retest goes to the engine under the engagement's own number, the same text a s
 puts there, so a stop of that engagement at the engine reaches both. Records made before this
 keep the client's id they were made with; it is only ever shown, never matched on.
 
+### Until when each kind of record arrived
+
+`/authority/watched` draws what Athena-Backend says of each kind of record it takes in about a
+deployment (`GET /api/assurance/deployments/<uuid>/watched`): gate decisions, actions carried
+out, sign-ins, rights given, scans, assistant tests and retests, each with when the last one
+arrived and which instant it is about. For an administrator or an analyst the engines come first:
+a stop sent through Athena-Backend reaches an engine only when it asks for its commands.
+
+It judges nothing. A quiet week and a collector that died look the same, so an old instant is
+shown and is not called late, and "never arrived" and "cannot be told" have their own words.
+Nobody can write down yet which kinds have to arrive; the page says that too. It is on no stop's
+path. Tests: `tests/what-still-arrives-is-shown-with-its-last-instant-and-never-judged.test.tsx`.
+
+### What other tools reported
+
+`/authority/outside` draws the reports of tools you already use, as Athena-Backend keeps them
+(`GET /api/assurance/deployments/<uuid>/outside-reports`): SARIF, garak, PyRIT and Nmap reports,
+and OpenTelemetry and Langfuse traces. Each report says how many of its lines our own tests
+confirmed, did not find, and never examined; `.../outside-reports/<report>` is its lines, with
+`?standing=` and `?claim=`. A line is what that tool said: none is a finding of ours or a proven
+effect, and "not examined" is never a pass. Every text in them was written by another program and is
+drawn as text. The page is on no stop's path. Reports are recorded at Athena-Backend itself; this
+console only reads them. Tests: `tests/what-other-tools-reported-is-read-beside-our-own-tests-and-proves-nothing.test.tsx`.
+
 ## No failed read takes a stop away
 
 A Stop, a pause, a stand-down, a terminate, a revoke and the kill switch are offered whenever

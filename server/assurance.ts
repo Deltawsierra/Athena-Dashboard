@@ -33,8 +33,9 @@ import type { PauseAnswer, PauseOwed } from "./owed-pauses";
 export { NOT_A_LIST, type UnreadableRows };
 import { runIdFrom } from "@shared/engine-record";
 import type { RetestCheckView } from "@shared/backend-record";
+import { FOLLOW_THROUGH_ANSWERS } from "@shared/recovery-record";
 import type {
-  CoverageGap, CoverageInterval, CoverageSource, FindingRecoveryRecord, RecoveryCondition, RecoveryCoverage,
+  CoverageGap, CoverageInterval, CoverageSource, FindingRecoveryRecord, FollowThrough, FollowThroughList, RecoveryCondition, RecoveryCoverage,
   RecoveryIncident, RecoveryRecords, RecoveryStep, ResidualUncertainty,
 } from "@shared/recovery-record";
 import type {
@@ -7469,6 +7470,24 @@ function recoveryStep(raw: unknown): RecoveryStep {
   };
 }
 
+/** What must follow an incident, as served; null for an answer that is not one: never read as nothing left to do. */
+function followThrough(raw: unknown): FollowThrough | null {
+  const told = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (typeof told.declared !== "boolean" || !Array.isArray(told.lists) || told.declared !== told.lists.length > 0) return null;
+  const lists: FollowThroughList[] = [];
+  for (const one of told.lists as unknown[]) {
+    if (one === null || typeof one !== "object" || Array.isArray(one)) return null;
+    const list = one as Record<string, unknown>;
+    const answers = Object.fromEntries(FOLLOW_THROUGH_ANSWERS.map((answer) => [answer, numOrNull(list[answer])])) as FollowThroughList["answers"];
+    const lines = Array.isArray(list.unanswered) ? (list.unanswered as unknown[]).map((line) => (line !== null && typeof line === "object" ? (line as Record<string, unknown>) : {})) : null;
+    lists.push({
+      key: strOrNull(list.key), version: numOrNull(list.version), answers,
+      unanswered: lines === null ? null : lines.map((line) => ({ id: strOrNull(line.id), text: strOrNull(line.text) })),
+    });
+  }
+  return { declared: told.declared, lists };
+}
+
 function recoveryIncident(raw: unknown): RecoveryIncident {
   const incident = recoveryObject(raw, "incidents");
   const current = incident.current === undefined || incident.current === null ? null : recoveryObject(incident.current, "current step");
@@ -7482,6 +7501,7 @@ function recoveryIncident(raw: unknown): RecoveryIncident {
     current: current === null ? null : { version: numOrNull(current.version), state: strOrNull(current.state), release: strOrNull(current.release) },
     steps,
     ...(scope === null ? {} : { scope }),
+    ...(incident.follow_through === undefined ? {} : { followThrough: followThrough(incident.follow_through) }),
   };
 }
 

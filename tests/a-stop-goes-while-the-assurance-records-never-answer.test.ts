@@ -28,6 +28,8 @@ const LIST = "0b0b0b0b-0000-4000-8000-00000000000b";
 /** Everything any page of these records can have under way at once, and more: the reads of all of them. */
 const HELD: Array<[method: string, path: string, body?: unknown]> = [
   ["GET", `${OF}/measured-runs`], ["GET", `${OF}/outcome-measures`],
+  // What still arrives, and what other tools reported: the list of reports and the lines of one.
+  ["GET", `${OF}/watched`], ["GET", `${OF}/outside-reports`], ["GET", `${OF}/outside-reports/${LIST}`],
   // The criteria's page: its lists, the one version read against the runs, and the one write there can be in the whole console.
   ["GET", `${OF}/fixed-lists?purpose=acceptance_criteria`], ["GET", `${OF}/fixed-lists/${LIST}/answers`],
   ["POST", `${OF}/fixed-lists/${LIST}/agreement`, { criteria: `sha256:${"0".repeat(64)}` }],
@@ -72,7 +74,7 @@ async function inFrontOf(plane: ControlPlaneStandIn) {
     /** Ends what is still held of one case, so that the next one counts only its own. */
     letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); front.taken = 0; } };
   const server = http.createServer((req, res) => {
-    if (/\/(measured-runs|fixed-lists|outcome-measures|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
+    if (/\/(measured-runs|fixed-lists|outcome-measures|watched|outside-reports|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
       req.resume();
       held.add(res);
       front.taken += 1;
@@ -204,12 +206,12 @@ describe("the assurance records share nothing with a stop", () => {
   it("no file a stop goes through imports them, and they hold no timer, no poll and no retry", () => {
     for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated|economics-answers/);
     for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
-    const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/recordWrite.tsx",
+    const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/Watched.tsx", "components/authority/OutsideReports.tsx", "components/authority/recordWrite.tsx",
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/records")).map((file) => `components/records/${file}`),
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/economics/exposure")).map((file) => `components/economics/exposure/${file}`)];
     for (const file of screens) for (const one of ["refetchInterval", "setInterval", "setTimeout", "useEffect"]) expect(code(`client/src/${file}`).includes(one), `${file} ${one}`).toBe(false);
     for (const file of ["pages/Failsafe.tsx", "pages/AIControlPanel.tsx", "pages/Tests.tsx", "pages/AthenaScan.tsx", "pages/PentestScan.tsx", "components/RunningScans.tsx", "components/AppShell.tsx"]) {
-      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|authority\/(?:MeasuredRuns|Outcomes)|components\/records/);
+      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|outside-reports|authority\/(?:MeasuredRuns|Outcomes|Watched|OutsideReports)|components\/records/);
     }
   });
 });
