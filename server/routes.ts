@@ -34,6 +34,10 @@ import * as failsafe from "./failsafe";
 import { TRAIL_CURSOR, TRAIL_MORE, TRAIL_NEXT, TRAIL_TOTAL } from "@shared/trail-page";
 import * as assurance from "./assurance";
 import { OwedPauses, type OwedPauseView } from "./owed-pauses";
+import {
+  copyTableHandler, copyTablesHandler, deviceReportsHandler, devicesHandler, failureCardsHandler, fixPromisesHandler, peopleCountsHandler,
+  promiseLooksHandler, supplierSheetsHandler, writeCardHandler, writeCountHandler, writeLookHandler,
+} from "./deployment-records";
 import { agreeCriteriaHandler, fixedListsHandler, listAnswersHandler, measuredRunsHandler, outcomeMeasuresHandler, writeCriteriaHandler } from "./assurance-records";
 import { gatewayHandler, gatewayWatchHandler } from "./gateway";
 import { knownDeployments, learnKnownDeployments, noteDeployments } from "./stop-list";
@@ -8355,6 +8359,19 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/acceptance-criteria", requireAdmin, writeCriteriaHandler);
   app.post("/api/assurance/deployments/:uuid/fixed-lists/:list/agreement", requireAdmin, agreeCriteriaHandler);
   app.get("/api/assurance/deployments/:uuid/outcome-measures", outcomeMeasuresHandler);
+  // The records people act on (server/deployment-records.ts): read as the person, and three writes that are an administrator's, here and there.
+  app.get("/api/assurance/deployments/:uuid/supplier-sheets", supplierSheetsHandler);
+  app.get("/api/assurance/deployments/:uuid/fix-promises", fixPromisesHandler);
+  app.get("/api/assurance/deployments/:uuid/fix-promises/:promise/looks", promiseLooksHandler);
+  app.get("/api/assurance/deployments/:uuid/people-counts", peopleCountsHandler);
+  app.get("/api/assurance/deployments/:uuid/copy-tables", copyTablesHandler);
+  app.get("/api/assurance/deployments/:uuid/copy-tables/:table", copyTableHandler);
+  app.get("/api/assurance/deployments/:uuid/failure-cards", failureCardsHandler);
+  app.get("/api/assurance/deployments/:uuid/devices", devicesHandler);
+  app.get("/api/assurance/deployments/:uuid/devices/:key/reports", deviceReportsHandler);
+  app.post("/api/assurance/deployments/:uuid/fix-promises/:promise/looks", requireAdmin, writeLookHandler);
+  app.post("/api/assurance/deployments/:uuid/failure-cards", requireAdmin, writeCardHandler);
+  app.post("/api/assurance/deployments/:uuid/people-counts", requireAdmin, writeCountHandler);
   // The gateway's blocking: how it stands, and off, which is a stop (server/gateway.ts).
   app.get("/api/assurance/gateway", gatewayHandler);
   app.post("/api/assurance/gateway/watch", requireAdmin, gatewayWatchHandler);

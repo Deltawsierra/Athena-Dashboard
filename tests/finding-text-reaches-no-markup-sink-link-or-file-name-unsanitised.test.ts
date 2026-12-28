@@ -116,6 +116,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/replicas/ReplicaList.tsx", text: "href={`/replicas/${encodeURIComponent(row.id)}`}", why: "this app's own page of one replica" },
   { file: "client/src/components/replicas/WhatWasTested.tsx", text: "href={linkOf(pair)}", why: "this app's own form with two answers filled in, each encoded (linkOf)" },
   { file: "client/src/pages/Replicas.tsx", text: "href={name === \"\" ? \"/replicas\" : `/replicas/${name}`}", why: "the tabs of the page, a constant list" },
+  { file: "client/src/pages/Assurance.tsx", text: "href={`/authority/records?deployment=${encodeURIComponent(d.uuid)}`}", why: "this app's own page of a deployment's records; the deployment rides only as an encoded query value" },
+  { file: "client/src/components/records/RecordsScreen.tsx", text: "href={recordHref(deployment, one.key)}", why: "the tabs of the same page: a constant list, the deployment encoded (recordHref)" },
+  { file: "client/src/components/records/Today.tsx", text: "href={recordHref(deployment, record)}", why: "the same page, one record of it (recordHref)" },
+  { file: "client/src/components/records/Today.tsx", text: "href={recordHref(deployment, \"suppliers\")}", why: "the same page, one record of it (recordHref)" },
+  { file: "client/src/components/records/Today.tsx", text: "href={recordHref(deployment, \"people\")}", why: "the same page, one record of it (recordHref)" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {

@@ -15,18 +15,17 @@
  * write is out in the whole console at a time, and no dialog covers the page.
  */
 import { createContext, useContext, useState } from "react";
-import { useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import type { WriteCriteriaBody } from "@shared/acceptance-criteria";
 import type { PublicUser } from "@shared/schema";
 import { known, recordPage, type RecordPage } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
-import { apiRequest, ApiError } from "@/lib/queryClient";
-import { saidOfWrite, type Said } from "@/lib/recordWrites";
 import { isAdmin } from "@/utils/auth";
 import { CriteriaForm } from "./CriteriaForm";
 import { HistoryPageFrame, HistoryPages, OnDemand, answeredFor, type PageSlot } from "./history";
 import { Absent, Chip, Digest, Fact, NotInHand, Section, When, served, unreadableIn, type Tone } from "./parts";
+import { WhatBecame, useRecordWrite } from "./recordWrite";
 
 const NOTE = "text-[12px] leading-relaxed text-muted-foreground";
 const WARN = "text-[12px] leading-relaxed text-amber-400";
@@ -35,9 +34,6 @@ const BUTTON = "rounded-md border border-border px-2 py-1 text-[12px] font-mediu
 const READS: Record<string, { chip: string; tone: Tone }> = {
   met: { chip: "met", tone: "info" }, "not met": { chip: "not met", tone: "critical" }, "not known": { chip: "not known", tone: "caution" },
 };
-/** Every write of a record in flight, in the whole console: one at a time. */
-const RECORD_WRITE = ["assurance-record-write"] as const;
-
 const REFUSED: Record<string, string> = {
   criteria_refused: "one of the criteria is not one it takes",
   items_required: "it names no criterion",
@@ -55,41 +51,6 @@ const REFUSED: Record<string, string> = {
 };
 
 const listsAt = (deployment: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/fixed-lists`;
-
-function readAgain(client: QueryClient, deployment: string): void {
-  const fed = (query: { queryKey: readonly unknown[] }) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith(listsAt(deployment));
-  void client.cancelQueries({ predicate: fed });
-  void client.invalidateQueries({ predicate: fed });
-}
-
-/** One write, and what became of it. */
-function useRecordWrite<T>(deployment: string, what: string, recorded: string, onRecorded: () => void, send: (body: T) => [url: string, body: unknown]) {
-  const client = useQueryClient();
-  const [said, setSaid] = useState<Said | null>(null);
-  const inFlight = useIsMutating({ mutationKey: RECORD_WRITE });
-  const write = useMutation({
-    mutationKey: RECORD_WRITE,
-    mutationFn: async (body: T) => {
-      const [url, sent] = send(body);
-      const response = await apiRequest("POST", url, sent);
-      // Only this console's 201 says it was recorded; any other answer leaves it unknown.
-      if (response.status !== 201) throw new ApiError(`answered ${response.status}`, response.status, null);
-    },
-    onMutate: () => setSaid(null),
-    onSuccess: () => { readAgain(client, deployment); onRecorded(); setSaid({ tone: "recorded", code: null, text: recorded }); },
-    onError: (error: unknown) => {
-      const now = saidOfWrite(error, what, REFUSED);
-      if (now.tone === "unknown") readAgain(client, deployment);
-      setSaid(now);
-    },
-  });
-  return { said, pending: write.isPending, busy: inFlight > 0, send: (body: T) => { if (inFlight === 0) write.mutate(body); } };
-}
-
-function WhatBecame({ said, testId }: { said: Said | null; testId: string }) {
-  if (said === null) return null;
-  return <p role="status" className={said.tone === "recorded" ? "text-[12px] text-foreground" : WARN} data-testid={testId} data-said={said.tone} data-code={said.code ?? ""}>{said.text}</p>;
-}
 
 /** Which version is read against the runs, and which form is open: one of each. */
 const Open = createContext<{ reading: string | null; setReading: (uuid: string | null) => void; form: string | null; setForm: (key: string | null) => void }>(null!);
@@ -142,8 +103,11 @@ function Reading({ deployment, uuid }: { deployment: string; uuid: string }) {
 /** Another administrator's agreement to one version, word for word: asked twice, since it cannot be taken back. */
 function Agree({ deployment, uuid, digest, name }: { deployment: string; uuid: string; digest: string; name: string }) {
   const [asked, setAsked] = useState(false);
-  const { said, pending, busy, send } = useRecordWrite<void>(deployment, "your agreement", "Athena-Backend recorded your agreement. The criteria are being read again from it.", () => setAsked(false),
-    () => [`${listsAt(deployment)}/${encodeURIComponent(uuid)}/agreement`, { criteria: digest }]);
+  const { said, pending, busy, send } = useRecordWrite<void>({
+    what: "your agreement", recorded: "Athena-Backend recorded your agreement. The criteria are being read again from it.",
+    feeds: listsAt(deployment), refused: REFUSED, onRecorded: () => setAsked(false),
+    send: () => [`${listsAt(deployment)}/${encodeURIComponent(uuid)}/agreement`, { criteria: digest }],
+  });
   return (
     <div className="space-y-1" data-testid="criteria-agree">
       {!asked ? <button type="button" className={BUTTON} onClick={() => setAsked(true)} data-testid="button-agree">Agree to these criteria</button> : (
@@ -210,9 +174,11 @@ function Version({ deployment, row, admin }: { deployment: string; row: Doc; adm
 function Write({ deployment, label, open, onToggle, from }: {
   deployment: string; label: string; open: boolean; onToggle: (open: boolean) => void; from: { key: string; digest: string; items: unknown[] } | null;
 }) {
-  const { said, pending, busy, send } = useRecordWrite<WriteCriteriaBody>(deployment, "these criteria",
-    "Athena-Backend recorded the criteria. They judge no run until another administrator agrees to them.", () => onToggle(false),
-    (body) => [`/api/assurance/deployments/${encodeURIComponent(deployment)}/acceptance-criteria`, body]);
+  const { said, pending, busy, send } = useRecordWrite<WriteCriteriaBody>({
+    what: "these criteria", recorded: "Athena-Backend recorded the criteria. They judge no run until another administrator agrees to them.",
+    feeds: listsAt(deployment), refused: REFUSED, onRecorded: () => onToggle(false),
+    send: (body) => [`/api/assurance/deployments/${encodeURIComponent(deployment)}/acceptance-criteria`, body],
+  });
   return (
     <div className="space-y-1">
       <OnDemand label={label} testId={from === null ? "criteria-write-new" : "criteria-write-next"} open={open || pending} onToggle={(now) => { if (!pending) onToggle(now); }}>

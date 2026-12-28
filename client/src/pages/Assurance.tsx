@@ -59,7 +59,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
 import PageHero from "@/components/mythos/PageHero";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
@@ -8837,6 +8837,9 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                         {depOpenUnknowns.length} open{" "}
                         {depOpenUnknowns.length === 1 ? "gap" : "gaps"}
                       </span>
+                      <Link href={`/authority/records?deployment=${encodeURIComponent(d.uuid)}`} className="text-[12px] font-medium text-primary hover:underline" data-testid="link-records">
+                        Records to act on
+                      </Link>
                       {/* Recompute mutates the decision → admin-only. Disabled
                           while the deployment is paused by the operator failsafe,
                           so a routine recompute never lifts a pause. */}
