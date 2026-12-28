@@ -860,6 +860,25 @@ async function errorBody(response: EngineAnswer): Promise<{ whole: string; shown
   return { whole, shown: quoted(whole) };
 }
 
+/** How long one of the engine's own lists may take to begin its answer, and then to end it: together less than the read deadline of a page's read (server/read-deadline.ts). */
+export const OWN_LIST_MS = 8_000;
+export interface OwnListAnswer { status: number; answer: Record<string, unknown> | null }
+
+/**
+ * One of the engine's own lists (server/engine-lists.ts), or with `write` one record handed to it, sent
+ * once. The answer's status and its JSON object; null for a body that is not one. A body that is for the
+ * engine is never sent on to another address. Never for a stop, which waits for none of these.
+ */
+export async function ownList(path: string, what: string, write?: object): Promise<OwnListAnswer> {
+  const response = await call(path, write === undefined ? undefined : { method: "POST", body: JSON.stringify(write), bodyStays: "this record" }, OWN_LIST_MS);
+  const raw = await bodyWithin(response, OWN_LIST_MS);
+  if (raw === null) throw new EngineTimedOut(`the engine began its answer of ${what} and did not end it in time`);
+  if (raw.cut) throw new EngineAnswerTooLarge(what);
+  let read: unknown = null;
+  try { read = JSON.parse(raw.text); } catch { /* not JSON: said as null */ }
+  return { status: response.status, answer: read !== null && typeof read === "object" && !Array.isArray(read) ? (read as Record<string, unknown>) : null };
+}
+
 /**
  * The cheapest thing on the engine that requires an operator key.
  *

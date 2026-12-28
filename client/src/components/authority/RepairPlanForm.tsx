@@ -15,11 +15,11 @@ import { WhatBecame } from "./recordWrite";
 const MOST = 30, LONG = 1000, LINE = 500;
 const ACCOUNT = /^user:[1-9][0-9]{0,17}$/;
 
-type Row = Record<string, string>;
-interface Column { name: string; label: string; most: number }
+export type Row = Record<string, string>;
+export interface Column { name: string; label: string; most: number }
 
 /** A list of the plan: one line of fields for each, with a way to add one and to leave one out. */
-function Rows({ legend, note, one, columns, rows, set, disabled, testId }: {
+export function Rows({ legend, note, one, columns, rows, set, disabled, testId }: {
   legend: string; note?: string; one: string; columns: Column[]; rows: Row[]; set: (rows: Row[]) => void; disabled: boolean; testId: string;
 }) {
   return (
@@ -54,13 +54,13 @@ const BEFORE: Column[] = [{ name: "text", label: "What must be so", most: LONG }
 const ACCESS: Column[] = [{ name: "what", label: "The access", most: LONG }, { name: "held_by", label: "Who holds it", most: LONG }];
 const TASKS: Column[] = [{ name: "text", label: "A task that must still be done", most: LINE }];
 
-const blank = (columns: Column[]): Row => Object.fromEntries(columns.map(({ name }) => [name, ""]));
+export const blank = (columns: Column[]): Row => Object.fromEntries(columns.map(({ name }) => [name, ""]));
 const empty = (row: Row) => Object.values(row).every((value) => value.trim() === "");
-const full = (row: Row) => Object.values(row).every((value) => value.trim() !== "");
-const trimmed = (rows: Row[]) => rows.filter((row) => !empty(row)).map((row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value.trim()])));
+export const full = (row: Row) => Object.values(row).every((value) => value.trim() !== "");
+export const trimmed = (rows: Row[]) => rows.filter((row) => !empty(row)).map((row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value.trim()])));
 
 /** The account a person typed: "user:12", or its number alone. Null for anything else. */
-function accountOf(typed: string): string | null {
+export function accountOf(typed: string): string | null {
   const said = typed.trim(), named = /^[1-9][0-9]*$/.test(said) ? `user:${said}` : said;
   return ACCOUNT.test(named) ? named : null;
 }

@@ -712,22 +712,25 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
 };
 
 /**
- * Rejects with 401 when anonymous and 403 when the account neither administers nor operates: the
- * guard of what adds or changes a client. The role is the account's as it is now. Never put on a
- * stop: what takes authority away stays open to every signed-in account.
+ * Rejects with 401 when anonymous and 403, in `message`, when the account neither administers nor
+ * operates. The role is the account's as it is now. Never put on a stop: what takes authority away
+ * stays open to every signed-in account.
  */
-export const requireClientChanger: RequestHandler = (req, res, next) => {
+export const requireAdminOrOperator = (message: string, reason: string): RequestHandler => (req, res, next) => {
   loadSessionUser(req)
     .then((user) => {
       if (!user) return refuseNotSignedIn(req, res);
       if (!changesClients(user.role)) {
-        res.status(403).json({ message: CLIENT_CHANGES_REFUSED, reason: "role_changes_no_clients" });
+        res.status(403).json({ message, reason });
         return;
       }
       next();
     })
     .catch(next);
 };
+
+/** The guard of what adds or changes a client. */
+export const requireClientChanger: RequestHandler = requireAdminOrOperator(CLIENT_CHANGES_REFUSED, "role_changes_no_clients");
 
 /** The admin guard from the account, read now (loadSessionUser): every request that is not a stop. */
 const adminFromAccount: RequestHandler = (req, res, next) => {

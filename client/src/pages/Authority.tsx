@@ -37,6 +37,9 @@
  *   /authority/repairs     Plans of repairs: whether each repair may be called done and what is
  *                          missing, its plan, the second person's yes, and the two tests;
  *                          ?finding=<uuid> is one finding's plan.
+ *   /authority/back        Back to service: whether service may be called back after an incident and
+ *                          what is missing, its eight gates, and the order of the work;
+ *                          ?finding=<uuid> is one incident's. Under it, the retests that are owed.
  *   /authority/looked      What was looked at: each running copy, and which of its network, host,
  *                          identity and application were looked at, or not and why.
  *   /authority/exercises   Stop exercises: the records the engine behind the action gate keeps of
@@ -58,7 +61,8 @@
  * incident's next scope revision on the recovery screen
  * (components/authority/DeclareScope.tsx), and acceptance criteria and the agreement to them
  * (components/authority/Criteria.tsx); and the plan of a repair and what is said of it, which
- * Athena-Backend takes from whom it lets (components/authority/RepairPlans.tsx). No Stop waits on any of them;
+ * Athena-Backend takes from whom it lets (components/authority/RepairPlans.tsx), as it does a word on the way back to
+ * service and who does a retest (components/authority/BackToService.tsx, RetestsOwed.tsx). No Stop waits on any of them;
  * the live poll and every other Stop are elsewhere and untouched.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -83,6 +87,7 @@ import ReapprovalsScreen from "@/components/authority/Reapprovals";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
+import BackToServiceScreen from "@/components/authority/BackToService";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import StopExercisesScreen from "@/components/authority/StopExercises";
 import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, reapprovalsSample, repairPlansSample, stageCoverageSample, stopExercisesSample, watchedSample } from "@/sample";
@@ -98,6 +103,7 @@ export const SCREENS = [
   { key: "contracts", label: "Tool contracts" },
   { key: "release", label: "Release gate" },
   { key: "recovery", label: "Recovery records" },
+  { key: "back", label: "Back to service" },
   { key: "reach", label: "Reach map" },
   { key: "runs", label: "Measured runs" },
   { key: "criteria", label: "Acceptance criteria" },
@@ -231,6 +237,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <OutsideReportsScreen key={deployment} deployment={deployment} />;
     case "repairs":
       return <RepairPlansScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
+    case "back":
+      return <BackToServiceScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
     case "looked":
       return <StageCoverageScreen key={deployment} deployment={deployment} />;
     case "watched":
@@ -324,8 +332,8 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
   const search = new URLSearchParams(useSearch());
   const asked = search.get("deployment") ?? "";
   const deployment = DEPLOYMENT_ID.test(asked) ? asked : "";
-  // One incident of the recovery screen, or one finding's plan (?finding=), held to the same id rule as the deployment.
-  const askedFinding = screen === "recovery" || screen === "repairs" ? search.get("finding") ?? "" : "";
+  // One incident of the recovery screen, its way back, or one finding's plan (?finding=), held to the same id rule as the deployment.
+  const askedFinding = screen === "recovery" || screen === "repairs" || screen === "back" ? search.get("finding") ?? "" : "";
   const finding = DEPLOYMENT_ID.test(askedFinding) ? askedFinding : "";
   const [, navigate] = useLocation();
 
@@ -340,6 +348,8 @@ function BackendScreens({ screen }: { screen: ScreenKey }) {
       icon={<Waypoints className="h-8 w-8" />}
       description={screen === "records"
         ? "Promised fixes, what is in each copy, what devices are set to, who mends a failure, how many people are affected, and what suppliers have: first what needs somebody today, then each record in full."
+        : screen === "back"
+          ? "Whether service may be called back after an incident, and what is missing: eight gates, each with who said so and what it rests on, and beside them whether remote control can be trusted."
         : screen === "repairs"
           ? "What a repair changes, who does it, who said yes, and the two tests it is held to: the attack again, and ordinary work. At the top: whether it may be called done, and what is missing."
           : screen === "looked"

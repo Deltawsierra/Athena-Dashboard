@@ -136,6 +136,11 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/authority/RepairPlans.tsx", text: "href={repairHref(deployment, text(one.uuid)!)}", why: "the same page of another finding, both ids encoded (repairHref)" },
   { file: "client/src/components/authority/RepairPlans.tsx", text: "href={repairHref(deployment)}", why: "every plan of the deployment, its id encoded (repairHref)" },
   { file: "client/src/components/authority/RepairPlans.tsx", text: "href={recordsAt(doing.deployment, `repair-plans/${encodeURIComponent(uuid)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text alone (server/economics.ts relayText)" },
+  { file: "client/src/components/authority/BackToService.tsx", text: "href={recordsAt(doing.deployment, `${LIST}/${encodeURIComponent(finding)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text alone (server/economics.ts relayText)" },
+  { file: "client/src/components/authority/BackToService.tsx", text: "href={backHref(deployment, text(incident.finding)!)}", why: "the page of one incident's way back, both ids encoded (lib/recovery.ts)" },
+  { file: "client/src/components/authority/BackToService.tsx", text: "href={backHref(deployment)}", why: "every way back of the deployment, its id encoded (backHref)" },
+  { file: "client/src/components/authority/RecoveryRecords.tsx", text: "href={backHref(deployment, incident.finding)}", why: "the way back of the incident on the card, both ids encoded (backHref)" },
+  { file: "client/src/pages/Kept.tsx", text: 'href={one.key === "" ? "/kept" : `/kept/${one.key}`}', why: "the page's own screens, each a constant of this file" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {
