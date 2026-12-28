@@ -42,6 +42,9 @@
  * when the server ends first (held-in-memory.ts). An end that could not be written is
  * tried again too, or a restart would send a pause that was lifted; but that late, it
  * ends nothing that was sent since (`late`): a pause pressed after a lift stands.
+ *
+ * The stops of the two other products that got no answer are kept by a second one of these, on rows
+ * of their own (server/product-stops.ts): there `paused` reads as taken, and nothing lifts one.
  */
 
 import { heldInMemory } from "./held-in-memory";
@@ -114,6 +117,8 @@ export interface OwedPauseStore {
 
 interface Hooks {
   store: OwedPauseStore;
+  /** What is owed by this key, in the words of the log; a deployment's pause without it. */
+  what?(key: string): string;
   /** Send the pause: as a stop, with the stop's own credential. */
   send(deploymentUuid: string): Promise<PauseAnswer>;
   /** It ended, by an answer: called once for a press, whichever console saw it end. Never awaited. */
@@ -148,6 +153,10 @@ export class OwedPauses {
 
   constructor(private readonly hooks: Hooks) {}
 
+  private what(key: string): string {
+    return this.hooks.what?.(key) ?? `the pause of deployment ${key}`;
+  }
+
   /** A press the backend answered as owed: sent again from here on. A press while one is owed joins it. */
   owe(deploymentUuid: string, pressedAt: Date, who: Presser, answer: PauseOwed): OwedPauseView {
     const already = this.kept.get(deploymentUuid);
@@ -179,7 +188,7 @@ export class OwedPauses {
    * fails is tried again until it succeeds, and holds up no start-up and no press.
    */
   resume(): void {
-    void this.untilItLands("the pauses still owed could not be read, so none kept from before is being sent", async () => {
+    void this.untilItLands("what is still owed could not be read, so nothing kept from before is being sent", async () => {
       const rows = await this.hooks.store.getOwedPauses();
       for (const row of rows) {
         // One pressed here since this console started is being sent, and has joined its row (save).
@@ -193,7 +202,7 @@ export class OwedPauses {
           },
         };
         this.kept.set(row.deploymentUuid, one);
-        console.log(`[pause] the pause of deployment ${row.deploymentUuid}, pressed at ${one.view.firstPressedAt}, is still owed: it goes on being sent`);
+        console.log(`[pause] ${this.what(row.deploymentUuid)}, pressed at ${one.view.firstPressedAt}, is still owed: it goes on being sent`);
         void this.keep(one);
       }
     });
@@ -211,6 +220,12 @@ export class OwedPauses {
     one.view.presses += 1;
     this.sent(one, pressedAt);
     this.said(one, answer);
+  }
+
+  /** An answer to a press that was counted when it was owed: it came later than it was waited for. */
+  cameIn(deploymentUuid: string, answer: PauseAnswer): void {
+    const one = this.kept.get(deploymentUuid);
+    if (one !== undefined) this.said(one, answer);
   }
 
   /** The backend took a lift: what was owed is not sent again, and what was said to be in force is not said any more. */
@@ -262,8 +277,8 @@ export class OwedPauses {
   private save(one: Kept): void {
     const { view } = one;
     if (!one.onRecord) {
-      heldInMemory(`pause ${view.deploymentUuid}`, () => `the pause of deployment ${view.deploymentUuid}, pressed at ${view.firstPressedAt} and ` +
-        "still owed: no server sends it from now on; pause it again on the server that starts next");
+      heldInMemory(`pause ${view.deploymentUuid}`, () => `${this.what(view.deploymentUuid)}, pressed at ${view.firstPressedAt} and ` +
+        "still owed: no server sends it from now on; press it again on the server that starts next");
     }
     this.write(view.deploymentUuid, async () => {
       if (view.state !== "owed") return;
@@ -309,7 +324,7 @@ export class OwedPauses {
   /** Write to the store in the background, after every earlier write of this deployment's row, and until it lands. */
   private write(deploymentUuid: string, what: () => Promise<void>): void {
     const mine = (this.writing.get(deploymentUuid) ?? Promise.resolve())
-      .then(() => this.untilItLands(`the pause of deployment ${deploymentUuid} could not be kept on the record (it is sent all the same)`, what))
+      .then(() => this.untilItLands(`${this.what(deploymentUuid)} could not be kept on the record (it is sent all the same)`, what))
       .finally(() => { if (this.writing.get(deploymentUuid) === mine) this.writing.delete(deploymentUuid); });
     this.writing.set(deploymentUuid, mine);
   }
@@ -357,7 +372,7 @@ export class OwedPauses {
     one.view.notStored = null;
     // What a server that ends now takes along is no longer the pause, but its end: the row says it is owed.
     heldInMemory(`pause ${one.view.deploymentUuid}`, one.onRecord && !late
-      ? () => `the end of the owed pause of deployment ${one.view.deploymentUuid} (${state}): the server that starts next sends that pause again`
+      ? () => `the end (${state}) of what was owed, ${this.what(one.view.deploymentUuid)}: the server that starts next sends it again`
       : null);
     const ended = () => this.hooks.ended({ ...one.view, state, endedAt: at.toISOString() }, one.who);
     if (late) {

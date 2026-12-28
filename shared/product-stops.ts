@@ -1,0 +1,100 @@
+/**
+ * What this console says of the stops it sends to the two other products, Achilles and Minotaur
+ * (server/product-stops.ts): one shape and one set of sentences, for the console's pages
+ * (client/src/components/ProductStops.tsx) and for the page the server writes by itself
+ * (server/stop-page.ts).
+ *
+ * Each product's outcome is said by itself, and there is no word here for all of them. A stop is
+ * said to be in force only when the product's own answer said so. What is not set up here is said as
+ * that, and never as stopped. An answer that could not be read is not one.
+ */
+
+/** What came of the last press. */
+export type PressState =
+  /** Sent just now. */
+  | "sent"
+  /** Its answer says that it was taken. */
+  | "taken"
+  /** No answer said so yet: it is sent again until one does. */
+  | "sending_again"
+  /** The product refused it and stopped nothing. It is not sent again by itself. */
+  | "refused";
+
+export interface StopPressed {
+  state: PressState;
+  pressedAt: string;
+  /** Since when it is in force, in the product's own words; or when its answer came, where it names no time. */
+  since: string | null;
+  /** How many jobs were stopped, where the product counts them and said it. */
+  count: number | null;
+  /** How often it was sent. */
+  timesSent: number;
+  /** Why it was refused, or what the last try came to. */
+  why: string | null;
+  /** What else a person has to know of a stop that was taken. */
+  notes: string[];
+  /** When an earlier press was taken, while this one is not. */
+  takenBefore: string | null;
+  /** It could not be kept on the record: a restart of this console forgets it. */
+  inMemoryOnly: boolean;
+}
+
+export interface StopTarget {
+  /** A customer's name, as the operator set it; null for a product that is stopped whole. */
+  customer: string | null;
+  /** Why no stop can be sent from here; null when one can. */
+  notSetUp: string | null;
+  /** Null: not pressed since this server started. */
+  last: StopPressed | null;
+}
+
+export interface ProductStops {
+  /** When this was said, in milliseconds: an earlier one never replaces a later one. */
+  asOf: number;
+  minotaur: StopTarget;
+  /** `notSetUp`: why no customer can be stopped from here at all. */
+  achilles: { notSetUp: string | null; customers: StopTarget[] };
+}
+
+/** What each product's stop does, in one sentence. */
+export const WHAT_IT_STOPS = {
+  athena: "Stops every running scan and retest, and lets nothing new start until an administrator lifts it.",
+  achilles: "For a customer it stops, no action goes out and every scan ends, until two operators lift it with their signatures.",
+  minotaur: "Stops everything that is running on a replica. It holds back nothing that is started afterward.",
+} as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const isTarget = (value: unknown): value is StopTarget =>
+  isRecord(value) && (value.customer === null || typeof value.customer === "string") && (value.notSetUp === null || typeof value.notSetUp === "string") &&
+  (value.last === null || (isRecord(value.last) && typeof value.last.state === "string" && Array.isArray(value.last.notes)));
+
+/** What a server's answer says of the stops; null when it says nothing that can be read. */
+export function productStopsIn(body: unknown): ProductStops | null {
+  const said = isRecord(body) ? body.products : null;
+  if (!isRecord(said) || typeof said.asOf !== "number" || !isTarget(said.minotaur) || !isRecord(said.achilles)) return null;
+  return Array.isArray(said.achilles.customers) && said.achilles.customers.every(isTarget) ? (said as unknown as ProductStops) : null;
+}
+
+/** What came of the last press on `target`, in words. `time` writes a time for whoever reads it. */
+export function saidOfStop({ customer, notSetUp, last }: StopTarget, time: (iso: string) => string): string {
+  if (notSetUp !== null) return `Not set up here: ${notSetUp}. Nothing was sent and nothing was stopped.`;
+  if (last === null) return "Not pressed since this console started.";
+  const before = last.takenBefore === null ? "" : ` An earlier press was taken at ${time(last.takenBefore)}.`;
+  switch (last.state) {
+    case "sent": return `Sent at ${time(last.pressedAt)}, no answer yet.${before}`;
+    case "refused": return `Nothing was stopped by this press: ${last.why ?? "it was refused"}.${before}`;
+    case "sending_again": {
+      const times = last.timesSent === 1 ? "Sent once" : `Sent ${last.timesSent} times`;
+      return `Sent, no answer that it was taken, sending again. ${times} since ${time(last.pressedAt)}.${last.why === null ? "" : ` Last: ${last.why}.`}${before}` +
+        (last.inMemoryOnly ? " It is in this server's memory only, so a restart forgets it." : "");
+    }
+    case "taken": {
+      const since = last.since === null ? "a time not given" : time(last.since);
+      const what = customer !== null ? `In force since ${since}.`
+        : `Taken at ${since}: ${last.count === null ? "how many jobs it stopped was not said" : last.count === 0 ? "nothing was running"
+          : `${last.count} ${last.count === 1 ? "job" : "jobs"} stopped`}.`;
+      return [what, ...last.notes].join(" ");
+    }
+    default: return "What came of the last press could not be read. Press again.";
+  }
+}

@@ -11,6 +11,7 @@ import { loadActionGate } from "./action-gate";
 import { loadServiceToken } from "./failsafe-service-token";
 import * as settings from "./settings";
 import { primeNow as primeEngineHost } from "./engine";
+import { primeStopHosts } from "./stop-wire";
 
 (async () => {
   const app = createApp({ deferErrorHandler: true });
@@ -50,7 +51,7 @@ import { primeNow as primeEngineHost } from "./engine";
   // rejects, and a slow resolver is bounded by the wait below not blocking any
   // Stop -- there are no requests yet.
   await settings.load();
-  await Promise.allSettled([primeEngineHost(), primeFailsafeHost()]);
+  await Promise.allSettled([primeEngineHost(), primeFailsafeHost(), primeStopHosts()]);
 
   // Bind to loopback by default. Set HOST=0.0.0.0 deliberately to expose the
   // server on the network; there is no reason to do so for a desktop install.
