@@ -239,23 +239,26 @@ describe("a scan starts through the backend", () => {
     expect((await start({ clientId, target: "https://two.example/", consent: true })).status).toBe(201);
     expect(hybrid.seen.filter((one) => one.path.startsWith("/api/pentest/engagements/") && one.method !== "GET")).toEqual([]);
 
-    // A site added since widens the scope by PATCH, as the person.
-    await admin.post("/api/sites").send({ clientId, name: "three", url: "https://three.example" });
+    // A site added since widens the scope by PATCH, as the person, before it is recorded.
     hybrid.seen.length = 0;
-    const widened = await start({ clientId, target: "https://three.example/", consent: true });
-    expect(widened.status, JSON.stringify(widened.body)).toBe(201);
-    expect(widened.body.backend.engagementWidenedBy).toEqual(["three.example"]);
+    expect((await admin.post("/api/sites").send({ clientId, name: "three", url: "https://three.example" })).status).toBe(201);
     const patch = hybrid.seen.find((one) => one.method === "PATCH")!;
     expect(patch.json).toEqual({ scope_hosts: ["one.example", "two.example", "three.example"] });
     expect(patch.account).toBe("admin");
     expect(patch.stop, "a widening is not a stop").toBe(false);
 
-    // A site removed since narrows nothing: narrowing is a person's act.
-    await admin.delete(`/api/sites/${sites[1]}`);
+    // One the scope does not name is named by the start.
+    hybrid.engagements.get(client.backendEngagementId)!.scope_hosts = ["one.example", "two.example"];
+    const widened = await start({ clientId, target: "https://three.example/", consent: true });
+    expect(widened.status, JSON.stringify(widened.body)).toBe(201);
+    expect(widened.body.backend.engagementWidenedBy).toEqual(["three.example"]);
+
+    // A site deleted is authorised no more, and no start gives that back.
+    expect((await admin.delete(`/api/sites/${sites[1]}`)).status).toBe(200);
     hybrid.seen.length = 0;
     expect((await start({ clientId, target: "https://one.example/", consent: true })).status).toBe(201);
     expect(hybrid.seen.filter((one) => one.method === "PATCH")).toEqual([]);
-    expect(hybrid.engagements.get(client.backendEngagementId)!.scope_hosts).toEqual(["one.example", "two.example", "three.example"]);
+    expect(hybrid.engagements.get(client.backendEngagementId)!.scope_hosts).toEqual(["one.example", "three.example"]);
   });
 
   it("marks a deleted client's engagement completed as a stop, and never sends a DELETE", async () => {

@@ -65,6 +65,7 @@ const RECORD_ROUTES = new Map<string, string>([
   [`/api/clients/${SAMPLE}/backend-engagement`, "Client not found"],
   // What a client's delete would take (the Deletion page, read when a client is picked).
   [`/api/clients/${SAMPLE}/holdings`, "Client not found"],
+  [`/api/clients/${SAMPLE}/sites-and-runs`, "Client not found"],
   // The client's findings in the Athena-Backend record (the Risks page's backend section).
   [`/api/record/clients/${SAMPLE}/findings`, "Client not found"],
 ]);

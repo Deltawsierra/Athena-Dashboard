@@ -47,6 +47,7 @@ import type { SignedOut } from "@shared/signed-out";
 import Emergency from "@/pages/Emergency";
 import LinkSignIn from "@/pages/LinkSignIn";
 import Stops from "@/pages/Stops";
+import ClientPage from "@/pages/ClientPage";
 import StopsOnly, { type WhyStopsOnly } from "@/pages/StopsOnly";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
@@ -72,6 +73,8 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/dashboard" component={Overview} />
       <Route path="/athena" component={AthenaScan} />
       <Route path="/clients" component={Deployments} />
+      {/* One client: its sites, its testing window, and taking either away. "new" adds one. */}
+      <Route path="/clients/:client">{({ client }) => <ClientPage id={client} />}</Route>
       <Route path="/tests" component={Tests} />
       <Route path="/link-sign-in">{() => <LinkSignIn />}</Route>
       {/* Every way to stop something, drawn from the server's memory. */}

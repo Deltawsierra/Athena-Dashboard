@@ -505,6 +505,17 @@ function isWithdrawal(req: Request): boolean {
   return req.method === "POST" && /^\/api\/failsafe\/commands\/[^/]+\/cancel$/i.test(path);
 }
 
+/**
+ * Taking away what a client's engagement authorises: its testing window closed, hosts taken out of
+ * its scope, a site deleted (routes.ts). Athena-Backend judges the first two as stops, and stops the
+ * open scans the engagement authorises no more. Sent by whoever may change or delete a client: an
+ * emergency session may not, and the routes refuse it.
+ */
+function takesAuthorityAway(method: string, path: string): boolean {
+  return (method === "POST" && /^\/api\/clients\/[^/]+\/(testing-window\/close|backend-engagement\/withdraw-hosts)$/i.test(path))
+    || (method === "DELETE" && /^\/api\/sites\/[^/]+$/i.test(path));
+}
+
 /** A claim transition that takes a claim down: a stop (server/assurance.ts CLAIM_TAKE_DOWN). */
 const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
 
@@ -523,6 +534,8 @@ const CLAIM_TAKE_DOWN = new Set(["revoked", "contradicted"]);
  *     state, its commands, one command, and the console's status (a read of
  *     the state with the service token, which the console reads before it
  *     lists the commands a second operator signs);
+ *   - closing a client's testing window, taking hosts out of its engagement, and
+ *     deleting a site, which does that (takesAuthorityAway);
  *   - what a stop is pressed from: the stop list, and the pauses still owed,
  *     each answered from this server's memory.
  *
@@ -542,6 +555,7 @@ export function isStopFromTheRequest(req: Request): boolean {
   if (req.method === "GET" && /^\/api\/(stop-list|assurance\/owed-pauses)$/i.test(path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/recompute$/i.test(path)) return body.paused === true;
   if (req.method === "POST" && /^\/api\/assurance\/gateway\/watch$/i.test(path)) return true;
+  if (takesAuthorityAway(req.method, path)) return true;
   if (req.method === "POST" && /^\/api\/assurance\/claims\/[^/]+\/transition$/i.test(path)) {
     return typeof body.toStatus === "string" && CLAIM_TAKE_DOWN.has(body.toStatus.trim());
   }

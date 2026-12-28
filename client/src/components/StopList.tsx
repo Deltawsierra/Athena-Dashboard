@@ -34,7 +34,7 @@ function listFrom(body: unknown): List | null {
 }
 
 /** One Stop and what became of it. Pressed again, it is sent again. */
-function StopOne({ path, what, testId }: { path: string; what: string; testId: string }) {
+export function StopOne({ path, what, testId }: { path: string; what: string; testId: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const [presses, setPresses] = useState(0);
   const press = () => {

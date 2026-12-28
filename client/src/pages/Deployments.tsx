@@ -28,13 +28,12 @@ import {
   PauseCircle,
   Gauge,
   ChevronRight,
-  MoreHorizontal,
   Plus,
   Search,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import PageHero from "@/components/mythos/PageHero";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
@@ -362,7 +361,12 @@ export default function Deployments() {
         <GlassCard hover={false} className="overflow-hidden" bodyClassName="p-0">
           <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
             <p className="athena-label">AI Deployments</p>
-            <span className="text-[11px] text-muted-foreground">{viewRows.length}{filtersActive ? ` of ${clients.length}` : ""} system{viewRows.length === 1 ? "" : "s"}</span>
+            <span className="flex flex-wrap items-center justify-end gap-3 text-[11px] text-muted-foreground">
+              {viewRows.length}{filtersActive ? ` of ${clients.length}` : ""} system{viewRows.length === 1 ? "" : "s"}
+              <Link href="/clients/new" className="flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline" data-testid="link-add-client">
+                <Plus className="h-3.5 w-3.5" /> Add a client
+              </Link>
+            </span>
           </div>
           {empty ? (
             <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">No systems on record yet. Add a client and run a scan to populate this list.</p>
@@ -384,7 +388,7 @@ export default function Deployments() {
                   ) : viewRows.map((d) => (
                     <tr key={d.id} className="border-t border-border/40 hover:bg-surface-1/40">
                       <td className="px-4 py-4">
-                        <span className="block text-[13px] font-medium text-foreground">{d.system}</span>
+                        <Link href={`/clients/${encodeURIComponent(d.id)}`} className="block text-[13px] font-medium text-primary underline-offset-2 hover:underline" data-testid={`link-client-${d.id}`}>{d.system}</Link>
                         <span className="block text-[11px] text-muted-foreground">{d.company}</span>
                       </td>
                       <td className="px-4 py-4 text-[12px] capitalize text-foreground">{d.status}</td>
@@ -417,7 +421,7 @@ export default function Deployments() {
                         )}
                       </td>
                       <td className="px-4 py-4 text-[12px] text-muted-foreground">{d.lastScan}</td>
-                      <td className="px-4 py-4 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></td>
+                      <td className="px-4 py-4 text-[12px]"><Link href={`/clients/${encodeURIComponent(d.id)}`} className="font-medium text-primary underline-offset-2 hover:underline">Sites and window</Link></td>
                     </tr>
                   ))}
                 </tbody>

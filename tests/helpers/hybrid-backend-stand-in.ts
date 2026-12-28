@@ -357,6 +357,8 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
   const refresh = new Map<string, string>();
   const blacklisted = new Set<string>();
   const engagements = new Map<number, HybridEngagement>();
+  /** Whether a change of an engagement answers what it ends. Set `on` to false for an Athena-Backend from before that. */
+  const saysWhatItEnds = { on: true };
   const scans = new Map<string, HybridScan>();
   /** The assurance record's deployments and findings, served when opts.assurance is set. */
   const deployments = new Map<string, HybridDeployment>();
@@ -372,6 +374,10 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
   const controls = {
     /** Launches held unanswered until releaseLaunches(): the dashboard's bound, not this, ends the wait. */
     holdLaunches: false,
+    /** An engagement's read is never answered. */
+    holdEngagementReads: false,
+    /** A change of an engagement answers 500. */
+    refuseEngagementChanges: false,
     /** The next launch is answered with this, before anything is sent to the engine. */
     failNextLaunch: null as { status: number; body: unknown } | null,
     /** A preflight refusal every launch gets (409 {error, assurance}). */
@@ -426,6 +432,16 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
   const scansVisibleTo = (account: string) =>
     Array.from(scans.values()).filter((one) => isAdmin(account) || one.user === account);
 
+  /** What a change of authority says of the open scans it ends (athena-backend pentest/withdrawn.py); an older backend says nothing. */
+  const withdrawnAnswer = (one: HybridEngagement) => {
+    if (!saysWhatItEnds.on) return {};
+    const ended = Array.from(scans.values()).filter((scan) => scan.engagement === one.id && scan.status === "pending"
+      && (one.status !== "running" || !covers(one.scope_hosts, new URL(scan.target_url).hostname) || Date.parse(one.testing_window_end ?? "") < Date.now()));
+    return {
+      scans: ended.map((scan) => ({ scan_id: scan.uuid, state: "owed", detail: "Asked, and not confirmed by the engine yet." })),
+      scans_detail: `The engagement is saved. ${ended.length} of its scans asked to stop and not confirmed by the engine yet, 0 stopped.`,
+    };
+  };
   const engagementOf = (one: HybridEngagement) => ({ ...one, scope_hosts: [...one.scope_hosts] });
   const stopReadingOf = (scan: HybridScan) =>
     scan.stop_requested_at === null
@@ -667,7 +683,7 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
         const bearer = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : undefined;
         const body = parse(raw);
         const stopRoute = /^\/api\/pentest\/scans\/[^/]+\/stop\/$/.test(path) && method === "POST";
-        const stop = stopRoute || judgeStop(method, path, raw, () => undefined);
+        const stop = stopRoute || judgeStop(method, path, raw, () => undefined, (id) => engagements.get(id)?.scope_hosts);
         const entry: HybridSeen = {
           n: seen.length + 1, method, path, query: url.search, body: raw, json: body, account: null, by: null, stop,
           bearer, serviceToken: presented, idempotencyKey: header("idempotency-key") ?? null, status: 0, replayed: false,
@@ -992,6 +1008,8 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
         const engagementPath = /^\/api\/pentest\/engagements\/(\d+)\/$/.exec(path);
         if (engagementPath) {
           if (!adminOrAnalyst) return forbidden();
+          if (method === "GET" && controls.holdEngagementReads) return;
+          if (method === "PATCH" && controls.refuseEngagementChanges) return answer(500, { detail: "Server Error" });
           const found = engagementsVisibleTo(who).find((one) => one.id === Number(engagementPath[1]));
           if (!found) return answer(404, { detail: "Engagement not found." });
           if (method === "GET") return answer(200, engagementOf(found));
@@ -1004,7 +1022,7 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
               if (body[field] !== undefined) (found as unknown as Record<string, unknown>)[field] = body[field];
             }
             found.updated_at = new Date().toISOString();
-            return answer(200, engagementOf(found));
+            return answer(200, { ...engagementOf(found), ...withdrawnAnswer(found) });
           }
           if (method === "DELETE") {
             engagements.delete(found.id);
@@ -1226,6 +1244,7 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
       return made;
     },
     /** An engagement made directly, as the Django admin would make one: visible to its creator and to admins. */
+    saysWhatItEnds,
     addEngagement(input: Partial<HybridEngagement> & { name: string; scope_hosts: string[] }): HybridEngagement {
       nextEngagement += 1;
       const now = new Date().toISOString();

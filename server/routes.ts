@@ -84,6 +84,10 @@ import { deploymentSummary } from "./summary";
 import * as lifecycle from "./findings";
 import type { ClientRemoval, RetestFiling } from "./storage";
 import type { ClientHoldingsAnswer, ClientRemoved } from "@shared/client-removal";
+import {
+  DAY_MS, hostOf, hostsOf, runsLosing, sameEntry, windowProblem,
+  type AuthorityTaken, type ClientRun, type ClientSitesAndRuns, type EndedScans, type RunAfter, type RunAfterState,
+} from "@shared/client-authority";
 import type {
   AIControlSetting, BackendMirrorReading, BackendRecordSnapshot, CollectWatch, Finding, RetestWatch, Test, InsertTest,
 } from "@shared/schema";
@@ -106,24 +110,6 @@ import {
  * request body at all. Taking `data.executedBy ?? session` let the client win,
  * and in an audit product "who ran this test" is evidence.
  */
-/**
- * The host a recorded site names, or null if it does not name one.
- *
- * Sites are stored as URLs typed by a person, so this has to survive a bare
- * hostname as well as a URL. It does not invent a scheme for anything with a
- * colon in it: "engine.internal:8099" parses as a scheme, which is the same
- * trap the settings screen's URL validation fell into.
- */
-function hostOf(url: string): string | null {
-  const raw = (url ?? "").trim();
-  if (!raw) return null;
-  try {
-    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname || null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * When a test becomes completed, it completed now -- unless the caller says
  * when it did.
@@ -158,6 +144,20 @@ function completionStamp(
 const createClientSchema = insertClientSchema.omit({ isSample: true, backendEngagementId: true });
 /** A testing window's renewal (POST /api/clients/:id/testing-window/renew): how many days from now; 90 unless said. */
 const renewTestingWindowSchema = z.object({ days: z.number().int().min(1).max(365).optional() }).strict();
+/** A testing window's two dates, as a person sets them (POST /api/clients/:id/testing-window); windowProblem has the rest. */
+const instantSchema = z.string().datetime({ offset: true }).transform((at) => new Date(at));
+const setTestingWindowSchema = z.object({ start: instantSchema, end: instantSchema }).strict();
+/** What takes authority away names the engagement the page read, for when this dashboard's own record cannot be read in time. */
+const knownEngagementSchema = z.number().int().positive().nullish();
+const closeTestingWindowSchema = z.object({ backendEngagementId: knownEngagementSchema }).strict();
+const withdrawHostsSchema = z.object({
+  hosts: z.array(z.string().min(1).max(253)).min(1).max(200),
+  /** The sites here that name them: their rows go once Athena-Backend has taken it. */
+  siteIds: z.array(z.string().min(1).max(100)).max(200).optional(),
+  /** The engagement's scope as the page read it: what lets the withdrawal go as a stop, with no read before it. */
+  scope: z.array(z.string().max(253)).max(1000).nullish(),
+  backendEngagementId: knownEngagementSchema,
+}).strict();
 const createSiteSchema = insertSiteSchema.omit({ isSample: true });
 
 // What a scan needs before the engine is asked anything: a target, and the
@@ -340,6 +340,13 @@ async function ensureEngagement(
   const widened = await backendScans.patchEngagement(existing, { scopeHosts: [...existing.scopeHosts, ...missing] });
   return { engagement: widened, created: false, widenedBy: missing };
 }
+
+/**
+ * The hosts taken out of each client since this server started, until one is added again. A scan's start
+ * names the client's sites in its engagement: one whose row could not be deleted, or not yet, must not be
+ * authorised again by that.
+ */
+const takenOut = new Map<string, Set<string>>();
 
 /** The backend's refusal of a launch outside the engagement's window: the person renews it in the client's settings. */
 const OUTSIDE_WINDOW = /outside its authorised testing window/;
@@ -916,7 +923,7 @@ function answerGone(res: Response): Promise<void> {
 async function writeStopRecord(
   who: Who,
   run: { runId: string; target: string | null; testId: string | null },
-  via: "kill_switch" | "delete" | "start_not_recorded" | "stop" | "retest_stop" | "record_not_known",
+  via: "kill_switch" | "delete" | "start_not_recorded" | "authority_taken" | "stop" | "retest_stop" | "record_not_known",
   outcome: StopOutcome,
   note?: string,
   /** Where an answer this dashboard did not read named the run (engine.RunNamedBy), for a stop sent because of one. */
@@ -965,7 +972,7 @@ async function writeStopRecord(
 async function sendStop(
   req: Request,
   run: { runId: string; target: string | null; testId: string | null },
-  via: "kill_switch" | "delete" | "start_not_recorded",
+  via: "kill_switch" | "delete" | "start_not_recorded" | "authority_taken",
   note?: string,
   namedBy?: engine.RunNamedBy,
   /**
@@ -1001,7 +1008,7 @@ async function sendStop(
  * mirrored: the backend's own stop may reach the run. Never throws.
  */
 async function mirrorStopToBackend(
-  who: Who, test: { id: string; findings: unknown }, outcome: StopOutcome, via: "stop" | "kill_switch" | "delete",
+  who: Who, test: { id: string; findings: unknown }, outcome: StopOutcome, via: "stop" | "kill_switch" | "delete" | "authority_taken",
 ): Promise<void> {
   const backendScanId = backendScanIdOf(test.findings);
   if (backendScanId === null || outcome.alreadyFinished === true) return;
@@ -1021,6 +1028,7 @@ const STOPPED_BY = {
   stop: "the scan's own Stop on the Athena dashboard",
   kill_switch: "the Athena dashboard's kill switch",
   delete: "the scan's deletion on the Athena dashboard, which stops its run first",
+  authority_taken: "a site taken out or a testing window closed on the Athena dashboard, which stops its runs",
 } as const;
 
 /**
@@ -1055,7 +1063,7 @@ function askWhereOnlyTheBackendCan(
  * answer does not.
  */
 async function askBackendToStop(
-  who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "backend_stop",
+  who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "authority_taken" | "backend_stop",
   mayRecord?: Promise<unknown>,
 ): Promise<BackendMirrorReading> {
   const mirror = await backendScans.mirrorStop(backendScanId, reason);
@@ -1107,7 +1115,7 @@ async function recordBackendStop(
  * by them; never throws.
  */
 function mirrorStopsToBackend(
-  who: Who, stops: ScanStop[], via: "kill_switch" | "delete", asked: ReadonlySet<string>, rows: Array<{ id: string; findings: unknown }> = [],
+  who: Who, stops: ScanStop[], via: "kill_switch" | "delete" | "authority_taken", asked: ReadonlySet<string>, rows: Array<{ id: string; findings: unknown }> = [],
 ): void {
   for (const stop of stops) {
     if (asked.has(stop.testId)) continue;
@@ -1361,7 +1369,7 @@ function unreadRunView(handle: UnreadRunHandle) {
 }
 
 /** Stop a test's engine run, reported against the test. */
-async function stopScan(req: Request, test: { id: string; findings: unknown }, runId: string, via: "kill_switch" | "delete"): Promise<ScanStop> {
+async function stopScan(req: Request, test: { id: string; findings: unknown }, runId: string, via: "kill_switch" | "delete" | "authority_taken"): Promise<ScanStop> {
   const recorded = test.findings as Record<string, unknown>;
   const target = typeof recorded.target === "string" ? recorded.target : null;
   return {
@@ -4171,6 +4179,11 @@ export function registerRoutes(app: Express): void {
 
   app.patch("/api/clients/:id", asyncHandler(async (req, res) => {
     const data = updateClientSchema.parse(req.body);
+    // Here alone it would differ from what Athena-Backend authorises, and an end moved forward would stop nothing.
+    if ((data.testingWindowStart !== undefined || data.testingWindowEnd !== undefined) &&
+      ((await storage.getClient(req.params.id))?.backendEngagementId ?? null) !== null) {
+      return void res.status(409).json({ message: "This client has an engagement at Athena-Backend: set or close its testing window on the client's page, which asks there first.", reason: "window_at_the_backend" });
+    }
     const client = await storage.updateClient(req.params.id, data);
     if (!client) return notFound(res, "Client");
     if (hasChanges(data)) {
@@ -4194,7 +4207,7 @@ export function registerRoutes(app: Express): void {
       backendEngagementId: client.backendEngagementId,
       testingWindowStart: client.testingWindowStart,
       testingWindowEnd: client.testingWindowEnd,
-      hosts: Array.from(new Set(sites.map((site) => hostOf(site.url)).filter((host): host is string => host !== null))),
+      hosts: hostsOf(sites),
     };
     if (client.backendEngagementId === null) return void res.json({ ...recorded, engagement: null });
     try {
@@ -4206,7 +4219,7 @@ export function registerRoutes(app: Express): void {
   }));
 
   /**
-   * Renew the client's testing window: from now, for `days` (90 unless said),
+   * Renew the client's testing window: to `days` from now (90 unless said), and from now unless it is open already,
    * on the client's backend engagement first -- re-dated as the person, so the
    * backend's own refusal stands and the window here is never ahead of the
    * authority there -- and then on the client's record. A person's act, pressed
@@ -4216,13 +4229,18 @@ export function registerRoutes(app: Express): void {
     const data = renewTestingWindowSchema.parse(req.body ?? {});
     const client = await storage.getClient(req.params.id);
     if (!client) return notFound(res, "Client");
-    const days = data.days ?? DEFAULT_TESTING_WINDOW_MS / (24 * 60 * 60_000);
-    const start = new Date();
-    const end = new Date(start.getTime() + days * 24 * 60 * 60_000);
+    const days = data.days ?? DEFAULT_TESTING_WINDOW_MS / DAY_MS;
+    const now = new Date();
+    let start = now;
+    const end = new Date(now.getTime() + days * DAY_MS);
     let engagement: backendScans.BackendEngagement | null = null;
     if (client.backendEngagementId !== null) {
       try {
         const current = await backendScans.getEngagement(client.backendEngagementId);
+        // A window that is open keeps its start. Moved to now, it would begin in the future of a backend whose clock is a
+        // moment behind this one, and the backend stops the open scans of a window that has not begun.
+        const from = new Date(current.testingWindowStart ?? NaN);
+        if (from <= now && now <= new Date(current.testingWindowEnd ?? NaN)) start = from;
         engagement = await backendScans.patchEngagement(current, { testingWindowStart: start, testingWindowEnd: end });
       } catch (cause) {
         if (refuseForBackend(res, cause, "renewing the testing window", false)) return;
@@ -4257,6 +4275,307 @@ export function registerRoutes(app: Express): void {
     return new Set([...Array.from(retestsInFlight), ...Array.from(retestsReserved), ...unanswered]
       .filter((key) => testIds.has(key.slice(0, key.lastIndexOf(":"))))).size;
   };
+
+  /** A client's scans and retests that may be running, from this server's memory; `runs` null when its recorded scans were never read. */
+  const runsOfClient = (clientId: string): { runs: ClientRun[] | null; starting: number } => {
+    const tests = storage.peekAllTests()?.filter((one) => one.clientId === clientId) ?? null;
+    if (tests === null) return { runs: null, starting: 0 };
+    const targetOf = (test: Test | undefined) => {
+      const target = (test?.findings as { target?: unknown } | null | undefined)?.target;
+      return typeof target === "string" ? target : null;
+    };
+    const at = (value: Date | null | undefined) => (value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : null);
+    const ids = new Set(tests.map((one) => one.id));
+    const begun = new Map(watcher.running().map((one) => [one.engineRunId, one.startedAt]));
+    return {
+      runs: [
+        ...tests.filter((one) => unfinishedStopIdOf(one) !== null || unfinishedWithoutRunId(one)).map((one): ClientRun => ({
+          kind: "scan", testId: one.id, runId: unfinishedStopIdOf(one), target: targetOf(one), startedAt: at(one.startedAt),
+        })),
+        ...retestsHere(clientId, ids).map((one): ClientRun => ({
+          kind: "retest", testId: one.testId, runId: one.runId, target: targetOf(tests.find((test) => test.id === one.testId)), startedAt: at(begun.get(one.runId)),
+        })),
+      ],
+      starting: retestsStarting(ids),
+    };
+  };
+
+  /** One client as its page lists it: its sites with the host each names, its window, and what may be running. Nothing is asked of anybody. */
+  app.get("/api/clients/:id/sites-and-runs", asyncHandler(async (req, res) => {
+    const client = await storage.getClient(req.params.id);
+    if (!client) return notFound(res, "Client");
+    const sites = await storage.getSitesByClient(client.id);
+    const answer: ClientSitesAndRuns = {
+      client: {
+        id: client.id, name: client.name, company: client.company, email: client.email, phone: client.phone, notes: client.notes,
+        backendEngagementId: client.backendEngagementId,
+        testingWindowStart: client.testingWindowStart?.toISOString() ?? null, testingWindowEnd: client.testingWindowEnd?.toISOString() ?? null,
+      },
+      sites: sites.map((one) => ({ id: one.id, name: one.name, url: one.url, environment: one.environment, host: hostOf(one.url) })),
+      ...runsOfClient(client.id),
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.json(answer);
+  }));
+
+  /** Whether the person's account at Athena-Backend may give authority from here, as a scan's start asks it (decision 3); answers the request when not. */
+  async function mayGiveAuthority(res: Response): Promise<boolean> {
+    const { role, username } = await backendScans.whoAmI();
+    if (role === "admin") return true;
+    res.status(403).json({
+      error: `Your Athena-Backend account${username ? ` (${username})` : ""} has the role ${role ?? "none this dashboard reads"}. Only an admin's ` +
+        "account adds to what an engagement authorizes from this dashboard, as only an admin's starts a scan. Nothing was sent.",
+      reason: "backend_role_not_admin",
+    });
+    return false;
+  }
+
+  /**
+   * Make the client's engagement at Athena-Backend now, or name in it the sites it does not name:
+   * what the first scan, and every one after it, does by itself (ensureEngagement). It gives
+   * authority, so it is refused while the kill switch is engaged and when the backend cannot be
+   * asked. It starts nothing and takes nothing away.
+   */
+  app.post("/api/clients/:id/backend-engagement", asyncHandler(async (req, res) => {
+    z.object({}).strict().parse(req.body ?? {});
+    const client = await storage.getClient(req.params.id);
+    if (!client) return notFound(res, "Client");
+    const hosts = hostsOf(await storage.getSitesByClient(client.id));
+    if (hosts.length === 0) {
+      return void res.status(409).json({ error: "This client has no site whose host can be read. Add one first: an engagement authorizes hosts.", reason: "no_sites" });
+    }
+    try {
+      if (!await mayGiveAuthority(res)) return;
+      const { engagement, created, widenedBy } = await ensureEngagement(client, hosts);
+      takenOut.delete(client.id);
+      if (created || widenedBy.length > 0) {
+        await storage.createActivityLog({
+          action: created ? "backend_engagement_created" : "backend_engagement_widened", entityType: "client", entityId: client.id,
+          details: { backendEngagementId: engagement.id, hosts: created ? hosts : widenedBy }, ...actor(req),
+        });
+      }
+      res.status(created ? 201 : 200).json({ engagement, created, widenedBy });
+    } catch (cause) {
+      if (refuseForBackend(res, cause, "The client's engagement", false)) return;
+      throw cause;
+    }
+  }));
+
+  /**
+   * Set the client's testing window to two dates: on its engagement first, as the person, and then
+   * here, so the window here is never ahead of the authority there. It may give authority, so it is
+   * an ordinary write. The backend asks the open scans the new window does not hold to stop; what it
+   * says of them is passed on.
+   */
+  app.post("/api/clients/:id/testing-window", asyncHandler(async (req, res) => {
+    const { start, end } = setTestingWindowSchema.parse(req.body);
+    const problem = windowProblem(start, end);
+    if (problem !== null) return void res.status(400).json({ message: problem });
+    const client = await storage.getClient(req.params.id);
+    if (!client) return notFound(res, "Client");
+    let changed: backendScans.ChangedEngagement = { engagement: null, ended: null };
+    if (client.backendEngagementId !== null) {
+      try {
+        changed = await backendScans.dateEngagement(client.backendEngagementId, start, end);
+      } catch (cause) {
+        if (refuseForBackend(res, cause, "Setting the testing window", false)) return;
+        throw cause;
+      }
+    }
+    const updated = await storage.updateClient(client.id, { testingWindowStart: start, testingWindowEnd: end });
+    if (!updated) return notFound(res, "Client");
+    await storage.createActivityLog({
+      action: "testing_window_set", entityType: "client", entityId: client.id,
+      details: {
+        testingWindowStart: start.toISOString(), testingWindowEnd: end.toISOString(), backendEngagementId: client.backendEngagementId,
+        ...(changed.ended?.scans ? { scansAskedToStop: changed.ended.scans.map((one) => one.scanId) } : {}),
+      },
+      ...actor(req),
+    });
+    res.json({ client: updated, ...changed });
+  }));
+
+  // ---- Taking authority away ----
+  //
+  // SAFETY: closing a window, taking hosts out and deleting a site are stops. Each is authorised from the
+  // session in memory (auth.ts takesAuthorityAway) and passes an engaged kill switch. What is read first --
+  // which engagement it is, and its scope as it stands -- has STORE_FOR_A_STOP_MS, all of it together: past
+  // that, what the page read is used. Every run that loses its authority is sent its own Stop from here at
+  // the same moment the withdrawal goes, neither waiting for the other: Athena-Backend stops the scans it
+  // knows, and knows no retest. What is written here comes after both, and is not waited for longer than that.
+
+  const STORE_FOR_A_STOP_MS = 250;
+  /** How long the answer waits for what the engine says of the Stops. They have been sent; a run it has not answered for reads "not known". */
+  const ENGINE_SAYS_WITHIN_MS = 5_000;
+  const inTime = <T,>(work: Promise<T>, ms = STORE_FOR_A_STOP_MS): Promise<{ value: T } | null> => new Promise((done) => {
+    const timer = setTimeout(() => done(null), ms);
+    work.then((value) => done({ value }), () => done(null)).finally(() => clearTimeout(timer));
+  });
+
+  /** Send each of these runs its Stop, now. What comes of each, once the engine has answered or its time is over. */
+  function stopThese(req: Request, res: Response, runs: ClientRun[]): Promise<Array<{ run: ClientRun; stop: ScanStop | null }>> {
+    const rows = runs.flatMap((run) => (run.kind === "scan" ? [storage.peekTest(run.testId)] : [])).filter((one): one is Test => one !== undefined);
+    const askedThere = new Set<string>();
+    const watched = new Set(watcher.running().map((one) => one.engineRunId));
+    const sent = runs.map((run): { run: ClientRun; answer: Promise<ScanStop | null> } => {
+      const row = rows.find((one) => one.id === run.testId);
+      return {
+        run,
+        answer: run.runId === null ? Promise.resolve(null)
+          : run.kind === "retest" ? stopRetestBeforeDeleting(req, watcher, { runId: run.runId, testId: run.testId, watched: watched.has(run.runId) })
+            : row ? stopScan(req, row, run.runId, "authority_taken") : Promise.resolve(null),
+      };
+    });
+    askWhereOnlyTheBackendCan(actor(req), rows, askedThere, "authority_taken");
+    const all = Promise.all(sent.map(({ run, answer }) => inTime(answer, ENGINE_SAYS_WITHIN_MS).then((said) => ({ run, stop: said?.value ?? null }))));
+    void all.then((done) => afterAnswer(res, () => mirrorStopsToBackend(
+      actor(req), done.flatMap((one) => (one.run.kind === "scan" && one.stop ? [one.stop] : [])), "authority_taken", askedThere, rows,
+    )));
+    return all;
+  }
+
+  /** What is known of one run: from the engine's answer to its Stop, and from what Athena-Backend said of the scan. */
+  function runAfter(run: ClientRun, stop: ScanStop | null, there: string | null): RunAfter {
+    const as = (state: RunAfterState, detail: string): RunAfter => ({ ...run, state, detail });
+    if (stop?.alreadyFinished) return as("stopped", "The engine says that it is not running.");
+    if (stop?.unknownRun && !stop.namedOnly) return as("stopped", "The engine knows no such run: it has ended, or never ran.");
+    if (there === "stopped") return as("stopped", "Athena-Backend says that the engine confirmed its Stop.");
+    if (stop?.stopped && !stop.answerUnread) return as("asked", "The engine took its Stop. That it has ended is not confirmed yet.");
+    if (stop?.stopped || stop?.notInForce) return as("asked", stop.detail || "Its Stop was sent. The engine's answer was not read.");
+    if (there === "owed") return as("asked", "Athena-Backend sends its Stop again by itself until the engine confirms it.");
+    if (run.runId === null) return as("not_known", "The engine gave this run no id, so no Stop can name it. The kill switch, or the Failsafe console, reaches it.");
+    return as("not_known", stop ? `Its Stop did not take: ${stop.detail}` : "The engine has not answered its Stop.");
+  }
+
+  /** The runs and Athena-Backend's own words about them, put together as the page shows them. */
+  async function saidOfRuns(runs: ClientRun[] | null, stops: ReturnType<typeof stopThese>, ended: EndedScans | null) {
+    const there = new Map((ended?.scans ?? []).map((one) => [one.scanId, one]));
+    const named = new Set<string>();
+    const after = (await stops).map(({ run, stop }) => {
+      const id = run.kind === "scan" ? backendScanIdOf(storage.peekTest(run.testId)?.findings) : null;
+      if (id !== null) named.add(id);
+      return runAfter(run, stop, id === null ? null : there.get(id)?.state ?? null);
+    });
+    return {
+      runs: runs === null ? null : after,
+      elsewhere: Array.from(there.values()).filter((one) => !named.has(one.scanId)),
+      backendSaid: ended?.detail ?? null,
+      backendNamed: ended !== null && ended.scans !== null && ended.unreadable === 0,
+    };
+  }
+
+  /**
+   * Who may take authority away: whoever may change or delete the client, from the session in memory. An emergency
+   * session sends stops, and holds no account that may. Asked before anything of the request is read.
+   */
+  const byAnAccount: RequestHandler = (req, res, next) => (emergencySession(req) ? refuseNotSignedIn(req, res) : next());
+
+  /** The engagement an act takes authority from; null once the request has been answered. */
+  async function engagementToNarrow(req: Request, res: Response, clientId: string, asRead: number | null | undefined, until: number): Promise<{ id: number | null } | null> {
+    const found = await inTime(storage.getClient(clientId), until - Date.now());
+    if (found !== null && !found.value) {
+      notFound(res, "Client");
+      return null;
+    }
+    if (found !== null) return { id: found.value!.backendEngagementId };
+    if (asRead !== undefined) return { id: asRead };
+    res.status(503).json({ error: `This dashboard's record of the client could not be read in time, and the request named no engagement. ${NOTHING_SENT}`, reason: "store_unread" });
+    return null;
+  }
+  const NOTHING_SENT = "Nothing was sent and nothing was stopped: press it again, or stop each run on the Stops page.";
+  const NOT_TAKEN = "Athena-Backend did not confirm it, so the testing may still be authorized there. Press it again.";
+
+  /**
+   * Delete these sites of the client: only its own, and only ones whose host was just taken out (or, with
+   * none taken, the one site asked for). Any other would leave a host authorised with no site that says so.
+   * Whether none of them is on record any more.
+   */
+  async function dropSites(clientId: string, ids: string[], hosts: string[]): Promise<boolean> {
+    const own = await storage.getSitesByClient(clientId);
+    const others = await Promise.all(ids.filter((id) => !own.some((one) => one.id === id)).map((id) => storage.getSite(id)));
+    const mine = own.filter((one) => ids.includes(one.id));
+    const go = mine.filter((one) => {
+      const host = hostOf(one.url);
+      return hosts.length === 0 || (host !== null && hosts.some((taken) => sameEntry(taken, host)));
+    });
+    await Promise.all(go.map((one) => storage.deleteSite(one.id)));
+    return go.length === mine.length && others.every((one) => one === undefined);
+  }
+
+  /** Take hosts out of a client's engagement, stop what ran on them, and drop the sites that name them; then answer. */
+  async function takeHostsOut(
+    req: Request, res: Response, of: { clientId: string; engagementId: number | null; hosts: string[]; siteIds: string[]; scope: string[] | null },
+    until: number, reading?: Promise<backendScans.BackendEngagement>,
+  ): Promise<void> {
+    const { clientId, engagementId, hosts } = of;
+    // As it stands now, if that is known in time; else as the page read it.
+    const read = engagementId === null || hosts.length === 0 ? null
+      : await inTime(reading ?? backendScans.getEngagement(engagementId), until - Date.now());
+    const fresh = read?.value.id === engagementId ? read : null;
+    const scope = fresh?.value.scopeHosts ?? of.scope;
+    const held = takenOut.get(clientId) ?? new Set<string>();
+    takenOut.set(clientId, held);
+    for (const host of hosts) held.add(host);
+    const { runs } = runsOfClient(clientId);
+    const stops = stopThese(req, res, runs === null ? [] : runsLosing(runs, hosts, scope));
+    const out = engagementId === null || hosts.length === 0 ? null : await backendScans.withdrawHosts(engagementId, hosts, scope);
+    const taken = out === null ? null : out.taken;
+    // The row stays while the authority may stand: it is what this is pressed on again.
+    const gone = taken === false ? null : await inTime(dropSites(clientId, of.siteIds, hosts));
+    if (taken === false) for (const host of hosts) held.delete(host);
+    const answer: AuthorityTaken = {
+      taken, detail: out?.detail ?? "", hosts, scopeLeft: out?.scopeLeft ?? null,
+      ...(await saidOfRuns(runs, stops, out?.ended ?? null)), recordedHere: gone?.value === true,
+    };
+    if (taken === false) res.status(502).json({ ...answer, error: `${hosts.join(", ")} was not taken out. ${NOT_TAKEN} (${out!.detail})`, reason: "not_withdrawn" });
+    else res.json({ success: true, ...answer });
+    const about = of.siteIds.length > 0 ? of.siteIds.map((id) => ({ entityType: "site", entityId: id })) : [{ entityType: "client", entityId: clientId }];
+    await Promise.all(about.map((one) => storage.createActivityLog({
+      action: taken === false ? "backend_engagement_not_narrowed" : of.siteIds.length > 0 ? "deleted" : "backend_engagement_narrowed", ...one,
+      details: {
+        clientId, hosts, backendEngagementId: engagementId, via: out?.via ?? null, runsSentAStop: answer.runs?.map((run) => run.runId) ?? null,
+        ...(out?.detail ? { detail: out.detail } : {}), ...(gone?.value !== true && taken !== false ? { stillRecordedHere: true } : {}),
+      },
+      ...actor(req),
+    }))).catch((cause: unknown) => console.error(logLine(`[clients] taking hosts out of client ${clientId} could not be logged: ${causeOf(cause)}`)));
+  }
+
+  app.post("/api/clients/:id/testing-window/close", byAnAccount, asyncHandler(async (req, res) => {
+    const data = closeTestingWindowSchema.parse(req.body ?? {});
+    const named = await engagementToNarrow(req, res, req.params.id, data.backendEngagementId, Date.now() + STORE_FOR_A_STOP_MS);
+    if (named === null) return;
+    const { runs } = runsOfClient(req.params.id);
+    const stops = stopThese(req, res, runs ?? []);
+    const closed = named.id === null ? null : await backendScans.closeWindow(named.id);
+    const taken = closed === null ? null : closed.taken;
+    const recorded = taken === false ? null : await inTime(storage.updateClient(req.params.id, { testingWindowEnd: closed?.end ?? new Date() }));
+    const answer: AuthorityTaken = {
+      taken, detail: closed?.detail ?? "", hosts: [], scopeLeft: closed?.engagement?.scopeHosts ?? null,
+      ...(await saidOfRuns(runs, stops, closed?.ended ?? null)), recordedHere: recorded !== null && recorded.value !== undefined,
+    };
+    if (taken === false) res.status(502).json({ ...answer, error: `The testing window was not closed. ${NOT_TAKEN} (${closed!.detail})`, reason: "not_withdrawn" });
+    else res.json({ success: true, ...answer });
+    await storage.createActivityLog({
+      action: taken === false ? "testing_window_not_closed" : "testing_window_closed", entityType: "client", entityId: req.params.id,
+      details: {
+        backendEngagementId: named.id, via: closed?.via ?? null, runsSentAStop: answer.runs?.map((run) => run.runId) ?? null,
+        ...(closed?.detail ? { detail: closed.detail } : {}),
+      },
+      ...actor(req),
+    }).catch((cause: unknown) => console.error(logLine(`[clients] closing the testing window of client ${req.params.id} could not be logged: ${causeOf(cause)}`)));
+  }));
+
+  app.post("/api/clients/:id/backend-engagement/withdraw-hosts", byAnAccount, asyncHandler(async (req, res) => {
+    const data = withdrawHostsSchema.parse(req.body);
+    const until = Date.now() + STORE_FOR_A_STOP_MS;
+    const reading = data.backendEngagementId ? backendScans.getEngagement(data.backendEngagementId) : undefined;
+    reading?.catch(() => undefined);
+    const named = await engagementToNarrow(req, res, req.params.id, data.backendEngagementId, until);
+    if (named === null) return;
+    await takeHostsOut(req, res, {
+      clientId: req.params.id, engagementId: named.id, hosts: data.hosts, siteIds: data.siteIds ?? [], scope: data.scope ?? null,
+    }, until, reading);
+  }));
 
   /** What deleting a client takes and what stays, counted, for the page to say before anybody presses it. */
   app.get("/api/clients/:id/holdings", asyncHandler(async (req, res) => {
@@ -4396,9 +4715,33 @@ export function registerRoutes(app: Express): void {
     res.json(clientId ? await storage.getSitesByClient(clientId) : await storage.getAllSites());
   }));
 
+  /**
+   * Record a site. Where its client has an engagement at Athena-Backend, the site's host is named in
+   * that engagement first, as the person: it gives authority, so it is refused while the kill switch is
+   * engaged and when the backend cannot be asked, and then nothing is recorded. A client with no
+   * engagement gets one with its first scan, or on its own page; until then a site authorises nothing.
+   */
   app.post("/api/sites", asyncHandler(async (req, res) => {
     const data = createSiteSchema.parse(req.body);
     if (await parentMissing(res, (data as { clientId?: string }).clientId, (data as { siteId?: string | null }).siteId)) return;
+    const client = await storage.getClient(data.clientId);
+    const host = hostOf(data.url);
+    if (client && client.backendEngagementId !== null && host !== null) {
+      try {
+        if (!await mayGiveAuthority(res)) return;
+        const { engagement, widenedBy } = await ensureEngagement(client, [host]);
+        if (widenedBy.length > 0) {
+          await storage.createActivityLog({
+            action: "backend_engagement_widened", entityType: "client", entityId: client.id,
+            details: { backendEngagementId: engagement.id, hosts: widenedBy }, ...actor(req),
+          });
+        }
+      } catch (cause) {
+        if (refuseForBackend(res, cause, "Adding the site", false)) return;
+        throw cause;
+      }
+    }
+    if (host !== null) takenOut.get(data.clientId)?.delete(host);
     const site = await storage.createSite(data);
     await storage.createActivityLog({
       action: "created", entityType: "site", entityId: site.id,
@@ -4409,6 +4752,17 @@ export function registerRoutes(app: Express): void {
 
   app.patch("/api/sites/:id", asyncHandler(async (req, res) => {
     const data = updateSiteSchema.parse(req.body);
+    // Another host, or another client, would leave the old host authorised at Athena-Backend with no site here that says so.
+    if (data.url !== undefined || data.clientId !== undefined) {
+      const before = await storage.getSite(req.params.id);
+      const moved = before !== undefined && ((data.clientId !== undefined && data.clientId !== before.clientId)
+        || (data.url !== undefined && hostOf(data.url) !== hostOf(before.url)));
+      if (moved && ((await storage.getClient(before.clientId))?.backendEngagementId ?? null) !== null) {
+        return void res.status(409).json({
+          message: "This site's host is authorized at Athena-Backend. Take the site out, which ends that, and add the new one.", reason: "host_authorised",
+        });
+      }
+    }
     const site = await storage.updateSite(req.params.id, data);
     if (!site) return notFound(res, "Site");
     if (hasChanges(data)) {
@@ -4417,11 +4771,27 @@ export function registerRoutes(app: Express): void {
     res.json(site);
   }));
 
-  app.delete("/api/sites/:id", asyncHandler(async (req, res) => {
-    const success = await storage.deleteSite(req.params.id);
-    if (!success) return notFound(res, "Site");
-    await storage.createActivityLog({ action: "deleted", entityType: "site", entityId: req.params.id, details: null, ...actor(req) });
-    res.json({ success: true });
+  /**
+   * Delete a site: a stop. Its host is taken out of the client's engagement at Athena-Backend first
+   * (takeHostsOut), and the row goes once that was taken. A host that another site of the client names
+   * stays authorised, and only the row goes. It told Athena-Backend nothing before, and a host nobody
+   * had on record here any more went on being authorised there.
+   */
+  app.delete("/api/sites/:id", byAnAccount, asyncHandler(async (req, res) => {
+    const until = Date.now() + STORE_FOR_A_STOP_MS;
+    const found = await inTime(storage.getSite(req.params.id), until - Date.now());
+    if (found === null) {
+      return void res.status(503).json({ error: `This dashboard's record of the site could not be read in time. ${NOTHING_SENT}`, reason: "store_unread" });
+    }
+    const site = found.value;
+    if (!site) return notFound(res, "Site");
+    const [named, others] = await Promise.all([engagementToNarrow(req, res, site.clientId, undefined, until), inTime(storage.getSitesByClient(site.clientId), until - Date.now())]);
+    if (named === null) return;
+    const host = hostOf(site.url);
+    const shared = (others?.value ?? []).some((one) => one.id !== site.id && hostOf(one.url) === host);
+    await takeHostsOut(req, res, {
+      clientId: site.clientId, engagementId: named.id, hosts: host === null || shared ? [] : [host], siteIds: [site.id], scope: null,
+    }, until);
   }));
 
   // ==== TESTS ====
@@ -4796,9 +5166,8 @@ export function registerRoutes(app: Express): void {
     }
     // The client's backend engagement: created as the person on the first
     // launch, widened when a site was added since, never narrowed here (decision 2).
-    const clientHosts = (await storage.getSitesByClient(client.id))
-      .map((one) => hostOf(one.url))
-      .filter((host): host is string => host !== null);
+    // Never by a host that is being taken out, whose site may still be on record.
+    const clientHosts = hostsOf(await storage.getSitesByClient(client.id)).filter((host) => !takenOut.get(client.id)?.has(host));
     let ensured: Awaited<ReturnType<typeof ensureEngagement>>;
     try {
       ensured = await ensureEngagement(client, clientHosts);

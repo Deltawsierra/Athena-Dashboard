@@ -52,6 +52,7 @@ import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { coverageOf } from "@shared/scan-coverage";
 import { readEach, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { RetestCheckView } from "@shared/backend-record";
+import { sameEntry, type EndedScans } from "@shared/client-authority";
 
 /** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
 export const launchTimeouts = { launchMs: 25_000 };
@@ -327,6 +328,116 @@ export async function withdrawEngagement(id: number, status: "completed" | "paus
     { method: "PATCH", body: JSON.stringify({ status }) },
     `withdrawing engagement #${id}`,
   );
+}
+
+/** What Athena-Backend's answer to a changed engagement says of the open scans it no longer authorises; null when it says nothing of them. */
+function readEnded(object: Record<string, unknown> | null): EndedScans | null {
+  const detail = textOf(object?.scans_detail);
+  if (object === null || detail === null) return null;
+  if (!Array.isArray(object.scans)) return { scans: null, unreadable: 0, detail };
+  const unreadable: UnreadableRows = {};
+  const scans = readEach(object.scans, unreadable, "scans", (one) => {
+    const scanId = textOf(one.scan_id);
+    return scanId === null ? null : { scanId, state: textOf(one.state), detail: textOf(one.detail) ?? "" };
+  });
+  return { scans, unreadable: Number(unreadable.scans ?? 0), detail };
+}
+
+/** An engagement as a write left it (null when the answer could not be read as one), and what was said of its open scans. */
+export interface ChangedEngagement {
+  engagement: BackendEngagement | null;
+  ended: EndedScans | null;
+}
+
+/**
+ * Set an engagement's testing window, as the person: both dates. An open scan the new window no
+ * longer holds is asked to stop by the backend, which names it (athena-backend pentest/withdrawn.py).
+ */
+export async function dateEngagement(id: number, start: Date, end: Date): Promise<ChangedEngagement> {
+  const response = await call(`/api/pentest/engagements/${encodeURIComponent(String(id))}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ testing_window_start: start.toISOString(), testing_window_end: end.toISOString() }),
+  });
+  if (!response.ok) throw await refused(response, `setting the testing window of engagement #${id}`);
+  const { object } = await jsonObject(response);
+  return { engagement: readEngagement(object), ended: readEnded(object) };
+}
+
+/** What came of taking authority away: whether the backend took it, on which credential, and what it said. */
+export interface Withdrawal extends ChangedEngagement {
+  taken: boolean;
+  via: MirrorOutcome["via"];
+  /** Why not, in the backend's or the network's words; when it went on a second try, what the first came to. */
+  detail: string;
+}
+
+/** What a withdrawal changes; null when the person's own read shows there is nothing left to take away. */
+type Fields = Record<string, unknown> | null;
+
+/**
+ * Take some of an engagement's authority away. It goes as every stop does: with the failsafe
+ * service token, waiting on no sign-in and on no read, and only if that is not taken once more as
+ * the person. The backend saves it, and asks the open scans it no longer authorises to stop.
+ * Never throws: what came of it is the answer.
+ */
+async function takeAway(id: number, atOnce: Fields, asThePerson: () => Promise<Fields>, what: string): Promise<Withdrawal> {
+  const nothing = { engagement: null, ended: null };
+  const send = async (fields: Record<string, unknown>, stop: boolean): Promise<ChangedEngagement> => {
+    const response = await call(`/api/pentest/engagements/${encodeURIComponent(String(id))}/`, {
+      method: "PATCH", body: JSON.stringify(fields), ...(stop ? { stop: true } : {}),
+    });
+    if (!response.ok) throw new Error(`Athena-Backend answered ${response.status}: ${await body(response)}`);
+    const { object } = await jsonObject(response);
+    return { engagement: readEngagement(object), ended: readEnded(object) };
+  };
+  let first = "";
+  if (atOnce !== null) {
+    try {
+      // SAFETY: `stop: true` presents the service token and waits on no person's sign-in.
+      return { taken: true, via: "stop credential", detail: "", ...await send(atOnce, true) };
+    } catch (cause) {
+      first = `${what}, sent with the stop credential: ${causeOf(cause)}`;
+    }
+  }
+  try {
+    const fields = await asThePerson();
+    if (fields === null) return { taken: true, via: null, detail: "the engagement's scope names none of them", ...nothing };
+    return { taken: true, via: "person", detail: first, ...await send(fields, false) };
+  } catch (cause) {
+    return { taken: false, via: null, detail: `${first === "" ? "" : `${first}; `}${what}, sent as the person: ${causeOf(cause)}`, ...nothing };
+  }
+}
+
+/** How long before now a closed window ended, so a small difference between two clocks does not leave it open there. */
+const CLOSED_BEFORE_MS = 60_000;
+
+/** Close an engagement's testing window: it ended a minute ago. */
+export function closeWindow(id: number): Promise<Withdrawal & { end: Date }> {
+  const end = new Date(Date.now() - CLOSED_BEFORE_MS);
+  const fields = { testing_window_end: end.toISOString() };
+  return takeAway(id, fields, async () => fields, `closing the testing window of engagement #${id}`)
+    .then((outcome) => ({ ...outcome, end }));
+}
+
+/**
+ * Take `hosts` out of an engagement's scope. `scopeAsRead` is the scope the page showed: with it
+ * the withdrawal goes at once, and the backend takes it on the stop credential only where it makes
+ * the scope it holds smaller and names nothing new. Otherwise the scope is read now, as the person.
+ */
+export async function withdrawHosts(
+  id: number, hosts: readonly string[], scopeAsRead: readonly string[] | null,
+): Promise<Withdrawal & { scopeLeft: string[] | null }> {
+  let sent: string[] | null = null;
+  const left = (scope: readonly string[]) => scope.filter((entry) => !hosts.some((host) => sameEntry(host, entry)));
+  const without = (scope: readonly string[]): Fields => {
+    sent = left(scope);
+    return sent.length === scope.length ? null : { scope_hosts: sent };
+  };
+  const outcome = await takeAway(
+    id, scopeAsRead === null ? null : without(scopeAsRead), async () => without((await getEngagement(id)).scopeHosts),
+    `taking ${hosts.join(", ")} out of engagement #${id}`,
+  );
+  return { ...outcome, scopeLeft: outcome.engagement?.scopeHosts ?? (outcome.taken ? sent : null) };
 }
 
 // ==== Launch ====

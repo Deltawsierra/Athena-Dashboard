@@ -580,9 +580,11 @@ its headers exactly as before.
 - **The engagement** (decision 2). One per client, created as the person the
   first time a scan starts for the client: `running`, scoped to every host of
   the client's sites, with the client's testing window -- 90 days from then
-  when none was set, recorded on the client. A site added since widens the
-  scope by PATCH; the scope is never narrowed, and the window is never
-  re-dated on its own. Renewing the window is a person's act on the Clients
+  when none was set, recorded on the client. Adding a site
+  (`POST /api/sites`) names its host there first, as the person: refused, and
+  not recorded, while the kill switch is engaged or when the backend cannot be
+  asked. A start names any host the scope lacks. The window is never re-dated
+  on its own. Renewing the window is a person's act on the Clients
   page ("Renew / extend", behind a confirm step:
   `POST /api/clients/:id/testing-window/renew`), which re-dates the backend
   engagement as the person first, then records the window here; the
@@ -590,6 +592,13 @@ its headers exactly as before.
   asked (`GET /api/clients/:id/backend-engagement`). A deleted client's
   engagement is marked `completed` -- a stop by the backend's judgement, sent
   as every stop is -- and never deleted.
+- **Taking authority away** is a stop: deleting a site (`DELETE /api/sites/:id`),
+  taking hosts out (`POST /api/clients/:id/backend-engagement/withdraw-hosts`)
+  and closing the window (`POST /api/clients/:id/testing-window/close`), all on
+  the client's page (`/clients/:id`). Each passes an engaged kill switch, goes
+  with the service token on what the page read when the store does not answer
+  within 250 ms, and sends every run that loses its authority its own Stop from
+  here, retests among them. A site stays on record until the backend has taken it.
 - **The record.** When the live poll first sees the run finished, a collect
   watch (`server/collect-watch.ts`: a row in `collect_watches`, resumed after a
   restart, bounded in interval and total, on the pattern of the retest watch)

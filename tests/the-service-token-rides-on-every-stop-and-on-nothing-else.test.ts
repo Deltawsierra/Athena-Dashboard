@@ -124,8 +124,8 @@ function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp 
   }
   const scans = fs.readFileSync(path.join(ROOT, "server/backend-scans.ts"), "utf8");
   for (const match of scans.matchAll(/[`"](\/api\/pentest\/[^`"\s]*)[`"]/g)) {
-    // The list reads alone: a path with an id in it addresses one record, and /api/pentest/scan/ starts one.
-    if (!match[1].includes("${") && match[1] !== "/api/pentest/scan/") found.add(match[1]);
+    // The list reads, and one engagement: any other path with an id in it addresses one record, and /api/pentest/scan/ starts one.
+    if ((!match[1].includes("${") || match[1].startsWith("/api/pentest/engagements/")) && match[1] !== "/api/pentest/scan/") found.add(match[1]);
   }
   return [...found].map((literal) => {
     const parts = literal.replace(/\$\{query\}$/, "").split(/\$\{[^}]*\}/);
@@ -139,6 +139,7 @@ function what(one: Seen, actionOf: (uuid: string) => string | undefined): string
   const body = (() => { try { return JSON.parse(one.body || "{}") as Record<string, unknown>; } catch { return {}; } })();
   const command = /^\/api\/failsafe\/commands\/([^/]+)\/(signatures\/|cancel\/)?$/.exec(one.path);
   if (one.path === "/api/audit/gateway/watch/") return "the gateway's blocking off";
+  if (one.method === "PATCH" && /^\/api\/pentest\/engagements\//.test(one.path)) return `engagement changed: ${Object.keys(body).sort().join(", ")}`;
   if (/\/recompute\/$/.test(one.path)) return `deployment recompute ${one.body || "{}"}`;
   if (/^\/api\/assurance\/claims\/[^/]+\/transition\/$/.test(one.path)) return `claim ${String(body.to_status)}`;
   if (one.path === "/api/failsafe/state/") return "stop lane: failsafe state";
@@ -154,6 +155,8 @@ function what(one: Seen, actionOf: (uuid: string) => string | undefined): string
 const STOPS_RELAYED = [
   "deployment recompute {\"paused\":true}",
   "the gateway's blocking off",
+  "engagement changed: scope_hosts",
+  "engagement changed: testing_window_end",
   "claim revoked",
   "claim contradicted",
   "stop lane: failsafe state",
@@ -171,6 +174,7 @@ const STOPS_RELAYED = [
 
 /** The same routes' requests that are NOT stops: each must be seen, and none may carry the token. */
 const NOT_STOPS_ON_STOP_ROUTES = [
+  "engagement changed: testing_window_end, testing_window_start",
   "deployment recompute {\"paused\":false}",
   "deployment recompute {}",
   "claim verified",
@@ -201,9 +205,17 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     uuid: deployment, list: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
     outcome: "0123456789abcdef0123456789abcdef", promise: deployment, table: deployment, key: "cooling-1", scenario: deployment, line: deployment, entry: deployment, forecast: deployment, statement: deployment,
   };
+  // A client with an engagement: what takes its authority away is a stop, and what gives it some is not.
+  const { storage } = await import("../server/storage-unified");
+  const engaged = (await storage.createClient({ name: "Shop", company: "Harbor Goods", email: "it@harbor.example" })).id;
+  await storage.updateClient(engaged, { backendEngagementId: 41 });
+  const narrowing = { hosts: ["shop.example"], scope: ["shop.example"], backendEngagementId: 41 };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
   const forms: Record<string, Array<{ params?: Record<string, string>; query?: string; body?: unknown }>> = {
     "POST /api/failsafe/commands": ACTIONS.map((action) => ({ body: { action, engineId: "engine-1", reason: "the route walk" } })),
+    "POST /api/clients/:id/testing-window/close": [{ params: { id: engaged }, body: { backendEngagementId: 41 } }],
+    "POST /api/clients/:id/backend-engagement/withdraw-hosts": [{ params: { id: engaged }, body: narrowing }],
+    "POST /api/clients/:id/testing-window": [{ params: { id: engaged }, body: { start: new Date().toISOString(), end: new Date(Date.now() + 86_400_000).toISOString() } }],
     "GET /api/failsafe/commands/:uuid": ACTIONS.map((action) => ({ params: { uuid: commandOf[action] } })),
     "POST /api/failsafe/commands/:uuid/signatures": ACTIONS.map((action) => ({ params: { uuid: commandOf[action] }, body: { keyId: "k1", sig: "abcd" } })),
     "POST /api/failsafe/commands/:uuid/cancel": ACTIONS.map((action) => ({ params: { uuid: commandOf[action] }, body: {} })),
