@@ -19,6 +19,10 @@ export const REPLICA_ENV = {
 };
 /** What the service answered to one text, one wish and one form (tests/fixtures/replica-prompt.json). */
 export const PROMPT = JSON.parse(readFileSync(join(import.meta.dirname, "..", "fixtures", "replica-prompt.json"), "utf8")) as Record<"read" | "wish" | "plan", any>;
+/** What the service answered about a company, two days, papers and yardsticks (tests/fixtures/replica-around.json). */
+export const AROUND = JSON.parse(readFileSync(join(import.meta.dirname, "..", "fixtures", "replica-around.json"), "utf8")) as Record<string, any>;
+export const COMPANY = AROUND.company.id as string;
+export const DAY = "00112233445566778899aabbccddeeff";
 /** A word that stands in the answer key alone. */
 export const PLANTED = "a-planted-place-for-the-referee-alone";
 export const BUILT = "0123456789abcdef0123456789abcdef";
@@ -51,6 +55,11 @@ export interface ReplicaStandIn {
   version: number;
   /** An older service: it has none of the prompt box's routes. */
   older: boolean;
+  /** Whether the copy is a blind one. A day on it ends when `dayOver` is set. */
+  blind: boolean;
+  dayOver: boolean;
+  /** Whose key the console holds: the house's, or a tenant's, who is given no yardstick. */
+  house: boolean;
   /** How many requests are held now. */
   holding: () => number;
   close: () => Promise<void>;
@@ -58,6 +67,11 @@ export interface ReplicaStandIn {
 
 export async function replicaStandIn(): Promise<ReplicaStandIn> {
   const held = new Set<http.ServerResponse>();
+  let walks = 0;
+  const pack = "# Proof pack, in the words of the stand-in\n";
+  // As the service gives them, and with what it never gives to everybody.
+  const theDay = () => ({ ...(standIn.blind ? AROUND.day_blind : AROUND.day_open).day, day: DAY, replica: BUILT, ...(standIn.blind ? { counts: AROUND.day_open.day.counts, record: PLANTED } : {}) });
+  const theCompany = () => ({ ...AROUND.company, walks, open: { ...AROUND.company.open, way: PLANTED }, way: PLANTED });
   let state = "running";
   let reads = 0;
   const job = () => ({
@@ -68,7 +82,7 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
   });
   const open = () => ({
     ...job(), built_on: state === "sealed" ? "2026-01-02" : null, key_opened: false, likeness: state === "sealed" ? LIKENESS : null,
-    accounts: state === "sealed" ? [{ login: "ada", phrase: "brass lantern on the hill" }] : [], tasks: [], papers: null, repairs: [], tapes: [], last_sheet: null,
+    accounts: state === "sealed" ? [{ login: "ada", phrase: "brass lantern on the hill" }] : [], tasks: [], papers: null, repairs: [], tapes: [], last_sheet: null, ...(standIn.older ? {} : { days: standIn.dayOver ? [theDay()] : [] }),
   });
   const planOf = (form: unknown, seed: number) =>
     ({ ...PROMPT.plan, form, seed, digest: `sha256:${createHash("sha256").update(JSON.stringify([form, seed, standIn.version])).digest("hex")}` });
@@ -77,6 +91,19 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
     if (method === "POST" && path === "/replicas/stop-all") return [[KEYS.stop, KEYS.build], 200, { count: 1, jobs: [{ ...job(), state: "stopping" }] }];
     if (method === "POST" && path === `/replicas/${BUILT}/stop`) return [[KEYS.stop, KEYS.build], 200, { id: BUILT, jobs: [{ ...job(), state: "stopping" }] }];
     if (method === "POST" && path === `/replicas/${BUILT}/key`) return [[KEYS.referee], 200, { replica: BUILT, key: { name: PLANTED, file: "app.py" }, record: { places: [], seed: 7, proof: null } }];
+    if (standIn.older && /companies|days|papers|yardsticks/.test(path)) return [reader, 404, { error: /[/](companies|yardsticks)([?]|$)/.test(path) ? "no replica or job of that id" : "not found" }];
+    if (path === "/replicas/yardsticks") return [reader, 200, standIn.house ? AROUND.yardsticks : { ...AROUND.yardsticks, results: null, why: "the numbers are for the house alone until the owner says otherwise" }];
+    if (method === "POST" && path === "/replicas/companies") return [[KEYS.build], 202, { ...AROUND.company, open: undefined, state: "running", result: null, waits_behind: null }];
+    if (path.startsWith("/replicas/companies?")) return [reader, 200, { count: 1, there_are: 1, companies: [{ ...theCompany(), company: AROUND.company.open.company }] }];
+    if (path === `/replicas/companies/${COMPANY}`) return [reader, 200, theCompany()];
+    if (method === "POST" && path === `/replicas/companies/${COMPANY}/walk`) { walks += 1; return [[KEYS.build], 202, { ...AROUND.walk, state: "running", result: null }]; }
+    if (method === "POST" && path === `/replicas/companies/${COMPANY}/key`) return [[KEYS.referee], 200, AROUND.company_key];
+    if (path === `/replicas/jobs/${AROUND.walk.id}`) return [reader, 200, { ...AROUND.walk, result: { ...AROUND.walk.result, ended_by: PLANTED } }];
+    if (method === "POST" && path === `/replicas/${BUILT}/days`) return [[KEYS.build], 202, { ...AROUND.day_runs.job, id: DAY, replica: BUILT, result: null }];
+    if (path === `/replicas/${BUILT}/days/${DAY}`) return [reader, 200, { id: DAY, job: { ...AROUND.day_runs.job, id: DAY, replica: BUILT, ...(standIn.dayOver ? { state: "done", step: null, how_far: null } : {}) }, day: standIn.dayOver ? theDay() : null }];
+    if (path.startsWith(`/replicas/${BUILT}/days/${DAY}/log?`)) return [reader, 200, AROUND.log];
+    if (method === "POST" && path === `/replicas/${DAY}/stop`) return [[KEYS.stop, KEYS.build], 200, { id: DAY, jobs: [{ ...AROUND.day_runs.job, id: DAY, state: "stopping" }] }];
+    if (path === `/replicas/${BUILT}/papers`) return [reader, 200, { ...AROUND.papers, replica: BUILT }];
     if (standIn.older && (method === "DELETE" || path.startsWith("/replicas/prompt/"))) return [reader, method === "DELETE" ? 405 : 404, { error: "not found" }];
     if (method === "POST" && path === "/replicas/prompt/read") return [[KEYS.build], 200, { reading: body.before ? PROMPT.wish : PROMPT.read, ai: body.ai ? { seat: "empty", why: "nobody sits at the seat for the AI" } : null }];
     if (method === "POST" && path === "/replicas/prompt/plan") return [[KEYS.build], 200, { plan: planOf(body.form, body.seed ?? 5), changed: [] }];
@@ -120,6 +147,11 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
         res.on("close", () => held.delete(res));
         return;
       }
+      if (path === `/replicas/${BUILT}/papers/proof-pack.md` && !standIn.older) {
+        res.writeHead(200, { "Content-Type": "text/markdown", "X-Content-Digest": `sha256:${createHash("sha256").update(pack).digest("hex")}` });
+        res.end(standIn.version === 1 ? pack : `${pack}changed on its way`);
+        return;
+      }
       const [keys, status, document] = answer(req.method ?? "", path, body ?? {});
       res.writeHead(keys.includes(key ?? "") ? status : 403, { "Content-Type": "application/json" });
       res.end(JSON.stringify(keys.includes(key ?? "") ? document : { error: "'console' is a 'replica-reader'; this requires 'another role'" }));
@@ -127,7 +159,7 @@ export async function replicaStandIn(): Promise<ReplicaStandIn> {
   });
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const standIn: ReplicaStandIn = {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen: [], hold: false, version: 1, older: false, holding: () => held.size,
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen: [], hold: false, version: 1, older: false, blind: false, dayOver: false, house: false, holding: () => held.size,
     close: async () => { server.closeAllConnections(); await new Promise<void>((done) => server.close(() => done())); },
   };
   return standIn;

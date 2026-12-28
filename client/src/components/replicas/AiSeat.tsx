@@ -10,7 +10,7 @@ import { errorMessage } from "@/lib/loaded";
 import { ApiError } from "@/lib/queryClient";
 import { seatFor, sendToSeat, type AskedJob, type Reading, type Seat, type Talk, type WouldSend } from "@/lib/replicaPrompt";
 import { OPEN_STATES } from "@shared/replicas";
-import { Panel, StopReplica, Word } from "./parts";
+import { Panel, StepNow, StopReplica, Word } from "./parts";
 import { refusalWords } from "./SayWhatToBuild";
 import { useLatest } from "./useLatest";
 
@@ -40,6 +40,7 @@ function Reads({ id, onReading }: { id: string; onReading: (reading: Reading) =>
     <Panel title="The model reads the words" testId="ai-reads">
       <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-foreground">
         {job.data && <Word>{job.data.state}</Word>}
+        <StepNow step={job.data?.step} />
         {over ? `Nothing was taken from it${job.data?.why ? `: ${job.data.why}` : ""}. The answers of the rules stand.` : job.isError ? `Where it stands could not be read: ${errorMessage(job.error)}` : "The answers of the rules stand until it is done."}
       </div>
       {!over && <div className="mt-3"><StopReplica id={id} name="the model's reading" /></div>}

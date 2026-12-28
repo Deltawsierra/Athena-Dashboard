@@ -102,7 +102,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -183,7 +183,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
   const commandOf = Object.fromEntries(ACTIONS.map((action) => [action, p.command(action)]));
   const param: Record<string, string> = {
     uuid: deployment, list: deployment, id: "999999", testId: "999999", runId: "run-999999", clientId: "999999", pack: "pack-1", connector: "jira",
-    outcome: "0123456789abcdef0123456789abcdef", promise: deployment, table: deployment, key: "cooling-1",
+    outcome: "0123456789abcdef0123456789abcdef", promise: deployment, table: deployment, key: "cooling-1", scenario: deployment, line: deployment, entry: deployment, forecast: deployment, statement: deployment,
   };
   // What each route is sent: one request per entry. A route not named here is sent once, with {}.
   const forms: Record<string, Array<{ params?: Record<string, string>; query?: string; body?: unknown }>> = {
@@ -207,6 +207,12 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
       subject: { kind: "finding", ref: deployment }, engineering_owner: "user:1", customer_owner: "user:2", failure_class: "undetermined",
       trigger: null, effect: null, noticed_by: null, tested_by: [], supersedes: null,
     } }],
+    "POST /api/assurance/deployments/:uuid/economics/tolerance": [{ body: { chance: "0.05", amount: "1", currency: "USD", measure: "before_insurance", why: "x", from: "2026-01-01" } }],
+    "POST /api/assurance/deployments/:uuid/economics/losses": [{ body: { kind: "legal", what: "x", happened_on: "2026-01-01", state: "final", near_miss: true } }],
+    "POST /api/assurance/deployments/:uuid/economics/forecasts": [{ body: { scenario: deployment, period: { from: "2030-01-01", length: "year" } } }],
+    "POST /api/assurance/deployments/:uuid/economics/forecasts/:forecast/complete": [{ body: { why: "x" } }],
+    "POST /api/assurance/economics/reading/sources/:key/licence-reviews": [{ body: { state: "reviewed_forbidden", words: "x", extract_limit: 0, reason: "x" } }],
+    "POST /api/assurance/economics/reading/sources/:key/switch": [{ body: { on: false, reason: "x" } }],
     "PATCH /api/assurance/unknowns/:uuid": [{ body: { status: "investigating" } }],
     "POST /api/assurance/findings/:uuid/remediation/transition": [{ body: { toState: "triaged" } }],
     "POST /api/assurance/findings/:uuid/remediation/assign": [{ body: { assignee: "alice" } }],

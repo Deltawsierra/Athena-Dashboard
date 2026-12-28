@@ -4,6 +4,7 @@
  * The service decides what a form may hold and which answers go together; nothing here does.
  */
 import { apiRequest } from "@/lib/queryClient";
+import type { Day } from "@/lib/replicasAround";
 
 export type Answer = string | number | boolean | string[] | number[];
 export type Answers = Record<string, Answer>;
@@ -72,6 +73,10 @@ export interface Replica extends JobRow {
   accounts: Array<{ login: string; phrase: string }>;
   papers: Papers | null;
   repairs: RepairProof[];
+  /** The newest days that ran on it; absent from an older service, which runs none. */
+  days?: Day[];
+  /** The day last asked for through this console, by its own records. */
+  last_day?: string | null;
   last_sheet: { looked_at?: string; copy?: string; why?: string; kept?: Array<{ what: string; seen: string }> } | null;
 }
 export interface Hit {

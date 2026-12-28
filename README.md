@@ -1576,14 +1576,26 @@ first, by the question form with its scramble second), `/replicas/<id>` is one r
   run it again and hold the results against each other. A run is a job that the two stops end. The
   words, form and weakness of a test go to who may build alone; what a blind test holds back is not
   shown, and the digest of the referee's papers does not leave this server.
+- **A company.** `/replicas/companies` builds three connected systems of one invented company and
+  draws who may talk to whom. Everybody reads that the referee's walk through one was done; the way,
+  each proof and the smallest change that ends it come by `POST /api/replicas/companies/<id>/key`,
+  to an administrator, with a reason. The page holds them in memory alone.
+- **A day on a copy** runs the same attacks with and without people at work and with and without a
+  defender. A company, a walk and a day end by the two stops above. A blind copy's counts are taken
+  out here even if the service sent them.
+- **Papers** are passed on byte for byte, and only with the digest the service gives with them.
+- **Yardsticks**, where the service gives results, go to an administrator; nobody else sees that
+  there are any.
 - **An older service** without these routes is named as one (501); the form goes on working.
 - **The form** is kept in the browser, by account. A number brings a target back when the same
   starting form is at hand: the form it was drawn from is kept beside it in that browser.
 
 Tests: `tests/a-replica-s-stop-goes-while-everything-else-hangs-and-its-key-is-an-administrator-s.test.ts`,
 `tests/a-replica-is-built-from-the-form-to-its-finished-page.test.tsx`,
-`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx` and
-`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`; of the saved tests
+`tests/a-replica-is-built-from-a-person-s-words-by-the-yes-to-the-plan-on-the-screen.test.tsx`,
+`tests/a-person-s-words-and-the-plan-of-them-go-to-who-may-build-alone.test.ts`,
+`tests/a-company-s-way-and-a-blind-day-s-counts-are-the-referee-s.test.ts`,
+`tests/a-day-on-a-replica-can-be-stopped-while-the-service-hangs-and-the-way-is-shown-to-the-referee-alone.test.tsx`,
 `tests/a-saved-test-says-first-that-its-copy-changed-and-never-guesses-an-outcome.test.tsx` and
 `tests/a-saved-test-s-words-go-to-who-may-build-and-a-keeper-s-key-alone-deletes-it.test.ts`.
 

@@ -14,8 +14,10 @@ import type { Hit, Job, JobRow, Likeness, Papers, RepairProof, Replica } from "@
 import { programName } from "@/lib/replicaPrompt";
 import { dayWords, momentWords, spanWords } from "@/lib/timeWords";
 import { OPEN_STATES } from "@shared/replicas";
+import DayOnReplica from "./DayOnReplica";
+import PapersToSave from "./PapersToSave";
 import { blindWords, byWords } from "./ReplicaList";
-import { Copied, Panel, StopReplica, TD, TH, WhatAResultMeans, Word, replicasChanged } from "./parts";
+import { Copied, Panel, StepNow, StopReplica, TD, TH, WhatAResultMeans, Word, replicasChanged } from "./parts";
 import { SaveThisReplica } from "./saved/SaveTest";
 import { TakeAway, WhatStays } from "./TakeAway";
 
@@ -24,7 +26,7 @@ const AREA = "w-full rounded-md border border-input bg-background p-3 text-sm fo
 const MOST_SENT = 100 * 1024;
 const tooLong = (text: string) => new Blob([JSON.stringify(text)]).size > MOST_SENT - 1024;
 
-/** What a build does, in its order. The service does not say at which of them it is. */
+/** What a build does, in its order. Where the service says what it does now, that stands above them. */
 const STEPS = [
   "The sample is taken in, and what it is made of is written down.",
   "The form is compared with what was found.",
@@ -49,8 +51,9 @@ function Progress({ row }: { row: JobRow }) {
         {row.state === "waiting" ? `It waits for its turn${typeof ahead === "number" ? `: ${ahead === 1 ? "1 job comes" : `${ahead} jobs come`} before it` : ""}.`
           : row.state === "stopping" ? "It was told to stop, and is ending." : "It is being built."}
       </p>
+      <StepNow step={job.data?.step ?? row.step} className="mt-2 block text-base font-medium" />
       {since !== null && since >= 0 && <p className="mt-1 text-sm text-muted-foreground">Running for {spanWords(Math.max(1_000, since))}.</p>}
-      <p className="mt-5 text-sm text-muted-foreground">What a build does, in this order. The service does not say which step it is at.</p>
+      <p className="mt-5 text-sm text-muted-foreground">What a build does, in this order.{!(job.data?.step ?? row.step) && row.state === "running" && " The service does not say which step it is at."}</p>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-foreground marker:text-muted-foreground">
         {STEPS.map((one) => <li key={one}>{one}</li>)}
       </ol>
@@ -58,7 +61,7 @@ function Progress({ row }: { row: JobRow }) {
   );
 }
 
-const DIMENSIONS: Array<[string, string]> = [
+export const DIMENSIONS: Array<[string, string]> = [
   ["infrastructure", "Where it runs"], ["visual", "Look"], ["authority", "Rights and accounts"],
   ["failure_behaviour", "When something fails"], ["physical_process", "Physical process"],
 ];
@@ -200,7 +203,7 @@ function Repairs({ replica, mayBuild }: { replica: Replica; mayBuild: boolean })
         {waits && <p>{waits.state}: {waits.why}.</p>}
         {asked !== null && now === undefined && <p className="text-muted-foreground">{job.isError ? `How it stands could not be read: ${errorMessage(job.error)}` : "Reading how it stands…"}</p>}
         {now && !over && (
-          <div className="flex flex-wrap items-center gap-3"><Word>{now.state}</Word><span>The change is being tried on a fresh copy.</span><StopReplica id={now.id} name="this repair" /></div>
+          <div className="flex flex-wrap items-center gap-3"><Word>{now.state}</Word><span>The change is being tried on a fresh copy.</span><StepNow step={now.step} /><StopReplica id={now.id} name="this repair" /></div>
         )}
         {now && over && (now.result ? <Proof proof={now.result} /> : <p><Word>{now.state}</Word> <span className="ml-1">{now.why ?? "Nothing more was said."}</span></p>)}
       </div>
@@ -367,11 +370,13 @@ export default function ReplicaPage({ id, mayBuild, mayOpenKeys }: { id: string;
           <WhatAResultMeans sentences={likeness.transfer} />
           {replica.last_sheet && <WhatStays sheet={replica.last_sheet} />}
           {mayBuild && !going && <SaveThisReplica key={`save ${replica.id}`} replica={replica} />}
+          {!going && <DayOnReplica key={`day ${replica.id}`} replica={replica} mayBuild={mayBuild} />}
           <LikenessTable likeness={likeness} />
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <div className="space-y-6">
               <Accounts accounts={replica.accounts} />
               {replica.papers && <PapersPanel papers={replica.papers} />}
+              {!going && <PapersToSave key={`papers ${replica.id}`} id={replica.id} />}
               {mayOpenKeys && <AnswerKey key={replica.id} replica={replica} />}
             </div>
             <div className="space-y-6">

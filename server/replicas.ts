@@ -10,8 +10,11 @@
  *   POST /api/replicas, /form/check, /form/scramble, /<id>/repairs, /<id>/hit
  *   POST /api/replicas/prompt/read, /prompt/plan, /prompt/build, /outside
  *   DELETE /api/replicas/<id>                                   take a copy away
- *   POST /api/replicas/<id>/key                                 the answer key
  *   /api/replicas/saved and what is under it                    the saved tests (server/saved-tests.ts)
+ *   GET, POST /api/replicas/companies, GET /companies/<id>, POST /companies/<id>/walk
+ *   POST /api/replicas/<id>/days, GET /<id>/days/<day>, /<id>/days/<day>/log
+ *   GET  /api/replicas/<id>/papers, /<id>/papers/<name>, /yardsticks
+ *   POST /api/replicas/<id>/key, /companies/<id>/key            the answer keys
  *
  * and GET /api/replicas/about, answered here: whether a service is set, and what
  * the person who asks may do.
@@ -35,6 +38,16 @@
  * replica or a job are cut to the fields of the open side before they leave this server, so
  * nothing of the referee's side would pass even if the service sent it.
  *
+ * A COMPANY, a walk through it and a day on a copy are jobs of the service: the two stops above end
+ * them, by the id of the job, of the company or of the copy, and there is no other stop for them.
+ * Of a walk everybody but the referee is given that it was done. Of a day on a copy that is not
+ * said to be open, no count leaves this server.
+ *
+ * PAPERS are passed on byte for byte, as a file to save, and only when they have the digest that the
+ * service gives with them. The names are a fixed list. The recorded YARDSTICKS go to an
+ * administrator of this console, when the service gives them to its key; to anybody else the
+ * answer says nothing but that there are none.
+ *
  * THE PROMPT BOX. A person's words, the plan made of them and the weakness it names go to who may
  * build alone, and so does what a model made of the words (a job of the kind ASKED). The words
  * are sent on as they came, are not logged, and go to a model only when the request names what was
@@ -48,6 +61,7 @@
  *
  * WHAT IT DOES NOT DO: it stores no answer, retries nothing and follows no redirect.
  */
+import { createHash } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import type { Express, Request, Response } from "express";
@@ -127,6 +141,8 @@ function theService(): Service | null {
 class NotRelayed extends Error {
   constructor(readonly status: number, readonly code: string, message: string) { super(message); }
 }
+const olderService = () => new NotRelayed(501, "older_service",
+  "The replica service of this console is an older version that does not offer this. Nothing was built or changed.");
 
 const withoutKeys = (text: string, { keys }: Service): string =>
   Object.values(keys).reduce((kept, key) => kept.split(key).join("[a key of this console]"), text);
@@ -138,8 +154,22 @@ const agents = {
 
 interface Asked { method: "GET" | "POST" | "DELETE"; path: string; body?: unknown; signal?: AbortSignal }
 
-/** One request with the key of `side`, and the whole of its answer. A stop's goes on a connection of its own. */
-function ask(from: Service, side: Side, { method, path, body, signal }: Asked): Promise<{ status: number; document: unknown }> {
+interface Answer { status: number; text: string; headers: http.IncomingHttpHeaders }
+
+/** One request with the key of `side`, and the document it was answered with. */
+async function ask(from: Service, side: Side, asked: Asked): Promise<{ status: number; document: unknown }> {
+  return parsed(from, await askText(from, side, asked));
+}
+function parsed(from: Service, { status, text }: Answer): { status: number; document: unknown } {
+  try {
+    return { status, document: JSON.parse(withoutKeys(text, from)) as unknown };
+  } catch {
+    throw new NotRelayed(502, "answer_unreadable", `The replica service answered ${status} with something that could not be read.`);
+  }
+}
+
+/** One request with the key of `side`, and the whole of its answer as it came. A stop's goes on a connection of its own. */
+function askText(from: Service, side: Side, { method, path, body, signal }: Asked): Promise<Answer> {
   const key = from.keys[side];
   if (key === undefined) {
     return Promise.reject(new NotRelayed(503, "no_key", `This console has no key for this: ${REPLICA_KEY_ENVS[side]} is not set. Nothing was sent.`));
@@ -148,7 +178,7 @@ function ask(from: Service, side: Side, { method, path, body, signal }: Asked): 
   const secure = url.protocol === "https:";
   const sent = body === undefined ? undefined : JSON.stringify(body);
   const once = (lookup: typeof dnsCache.lookup, connectWithinMs?: number) =>
-    new Promise<{ status: number; text: string; cut: boolean }>((resolve, reject) => {
+    new Promise<Answer & { cut: boolean }>((resolve, reject) => {
       const request = (secure ? https : http).request(url, {
         method,
         headers: {
@@ -161,20 +191,16 @@ function ask(from: Service, side: Side, { method, path, body, signal }: Asked): 
         signal,
       }, (response) => {
         bodyOfMessage(response, () => { request.destroy(); }, LONGEST_ANSWER)
-          .then((got) => resolve({ status: response.statusCode ?? 0, text: got.text, cut: got.cut === true }), reject);
+          .then((got) => resolve({ status: response.statusCode ?? 0, text: got.text, headers: response.headers, cut: got.cut === true }), reject);
       });
       const nothingSent = dnsCache.watchConnection(request, secure, connectWithinMs);
       request.on("error", (cause) => reject(nothingSent() && signal?.aborted !== true ? new dnsCache.NeverConnected(cause) : cause));
       request.end(sent);
     });
   return dnsCache.byHeldAddress(url, once).then(
-    ({ status, text, cut }) => {
+    ({ cut, ...answer }) => {
       if (cut) throw new NotRelayed(502, "answer_too_large", "The replica service's answer is longer than this console reads: none of it is shown.");
-      try {
-        return { status, document: JSON.parse(withoutKeys(text, from)) as unknown };
-      } catch {
-        throw new NotRelayed(502, "answer_unreadable", `The replica service answered ${status} with something that could not be read.`);
-      }
+      return answer;
     },
     (cause: unknown) => {
       if (signal?.aborted === true) throw new NotRelayed(504, "service_late", "The replica service did not answer in time.");
@@ -209,7 +235,7 @@ const ROW = ["id", "kind", "replica", "sample", "blind", "state", "why", "by", "
 const JOB = [...ROW, "waits_behind", "result"] as const;
 /** The service's word for a job that is a model's reading of a person's words, and no build. */
 const ASKED = "asked";
-const OPEN = [...ROW, "key_opened", "likeness", "accounts", "tasks", "papers", "repairs", "tapes", "last_sheet"] as const;
+const OPEN = [...ROW, "key_opened", "likeness", "accounts", "tasks", "papers", "repairs", "tapes", "last_sheet", "days"] as const;
 
 /** `document` cut to `fields`: whatever else it holds stays here. */
 function cutTo(document: unknown, fields: readonly string[]): Record<string, unknown> {
@@ -217,6 +243,25 @@ function cutTo(document: unknown, fields: readonly string[]): Record<string, unk
   return Object.fromEntries(fields.filter((name) => name in held).map((name) => [name, held[name]]));
 }
 const rowsOfThe = (value: unknown, fields: readonly string[]) => (Array.isArray(value) ? value.map((one) => cutTo(one, fields)) : []);
+
+/** What everybody may read of a company, of its open side, of a day and of a line of its log. */
+const COMPANY = [...ROW, "walks", "key_opened"] as const;
+const COMPANY_OPEN = ["company", "blind", "what", "asked", "systems", "talks", "beyond", "accounts", "likeness", "key", "standing", "transfer"] as const;
+const DAY = ["day", "replica", "software", "seconds", "people", "defender", "blind", "logs", "why_no_counts", "assumed", "standing", "transfer"] as const;
+const LOG_LINE = ["at", "source", "account", "method", "path", "status", "size", "sign_in", "origin", "held"] as const;
+
+/** One day as everybody may read it: its counts only where the service says that the copy is not blind. */
+const dayOf = (value: unknown): Record<string, unknown> | null => {
+  const held = objectOf(value);
+  return held && { ...cutTo(held, DAY), counts: held.blind === false && Array.isArray(held.counts) ? held.counts : null };
+};
+/** A job as everybody may read it. Of a walk its result says that it was done, and no more. */
+const jobOf = (value: unknown): Record<string, unknown> => {
+  const job = cutTo(value, JOB);
+  if (job.kind === "walk") return { ...job, result: objectOf(job.result) && cutTo(job.result, ["walked", "says"]) };
+  if (job.kind === "day") return { ...job, result: dayOf(job.result) };
+  return job.kind === "company" ? { ...job, result: null } : job;
+};
 
 // ---- who may ----
 
@@ -275,6 +320,11 @@ const nameOf = (req: Request): string => {
   return req.params.id;
 };
 
+const dayIn = (req: Request): string => {
+  if (!REPLICA_ID.test(req.params.day)) throw new NotRelayed(404, "no_such_day", "There is no day of that name.");
+  return req.params.day;
+};
+
 type Plan = (req: Request, from: Service) => Promise<unknown>;
 
 /** A route's handler: the service set, then `plan`'s document, or why not. */
@@ -292,6 +342,15 @@ const answered = (plan: Plan, status = 200) => asyncHandler(async (req, res) => 
 const read = async (from: Service, path: string, side: Side = "read") =>
   documentOf(await ask(from, side, { method: "GET", path, signal: currentReadSignal() }));
 
+/** The service's words for an id it has not: every other 404 is an address that it does not know. */
+const NO_SUCH = "no replica or job of that id";
+/** A read of a route that came later. `fixed`: the address names no copy, so an older service takes its last word for one. */
+const readLater = async (from: Service, path: string, fixed = false) => {
+  const answer = await ask(from, "read", { method: "GET", path, signal: currentReadSignal() });
+  if (answer.status === 405 || (answer.status === 404 && (fixed || objectOf(answer.document)?.error !== NO_SUCH))) throw olderService();
+  return documentOf(answer);
+};
+
 /** A write that is no stop: by somebody who may build, within its deadline. */
 interface Write {
   then?: (document: Record<string, unknown>, req: Request) => unknown;
@@ -307,9 +366,7 @@ const write = (path: (req: Request) => string, { then = (d) => d, status = 200, 
     if (why !== null) throw new NotRelayed(403, "may_not_build", `${why} Nothing was sent.`);
     const body = method === "DELETE" ? undefined : objectOf(req.body) ?? {};
     const answer = await ask(from, "build", { method, path: where, body, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) });
-    if (older.includes(answer.status)) {
-      throw new NotRelayed(501, "older_service", "The replica service of this console is an older version that does not offer this. Nothing was built or changed.");
-    }
+    if (older.includes(answer.status) && objectOf(answer.document)?.error !== NO_SUCH) throw olderService();
     return then(documentOf(answer), req);
   }, status);
 /** A route that came later answers 404 on an older service, or 405 where its address is known for a read. */
@@ -319,7 +376,24 @@ const LATER = [404, 405] as const;
 const askedFor = async (job: Record<string, unknown>, req: Request) => {
   // The weakness is not written down here: of a blind copy nobody but the referee reads it.
   await noted(req, "replica_asked_for", typeof job.id === "string" ? job.id : null, { sample: job.sample, blind: job.blind, by: req.currentUser?.username });
-  return cutTo(job, JOB);
+  return jobOf(job);
+};
+/** The day or the walk that was asked for on what `:id` names, its job written down so that the page finds it again. */
+const begunOn = (action: string) => async (job: Record<string, unknown>, req: Request) => {
+  await noted(req, action, nameOf(req), { job: job.id });
+  return jobOf(job);
+};
+
+/** The files the service makes of a copy. */
+const PAPERS: Record<string, string> = {
+  "papers.txt": "text/plain", "papers.json": "application/json", "proof-pack.md": "text/markdown", "proof-pack.json": "application/json", "ended.json": "application/json",
+};
+/** `?for=`: for whom the proof pack is narrowed. */
+const narrowed = (req: Request): string => {
+  const reader = req.query.for;
+  if (reader === undefined) return "";
+  if (typeof reader !== "string" || !/^[a-z-]{1,40}$/.test(reader)) throw new NotRelayed(400, "no_such_reader", "There is no proof pack for that reader.");
+  return `?for=${reader}`;
 };
 
 /** A stop: sent at once, its answer waited for at most `stopAnswerMs`, and never cut. */
@@ -336,26 +410,36 @@ const stop = (path: (req: Request) => string, action: string) => answered(async 
   try {
     const said = documentOf(await Promise.race([sent, late]));
     void noted(req, action, req.params.id ?? null, { count: Array.isArray(said.jobs) ? said.jobs.length : null });
-    return { ...cutTo(said, ["id", "count"]), jobs: rowsOfThe(said.jobs, JOB) };
+    return { ...cutTo(said, ["id", "count"]), jobs: Array.isArray(said.jobs) ? said.jobs.map(jobOf) : [] };
   } finally {
     clearTimeout(timer);
   }
 });
 
-/** Who pressed Build here, by the activity log: the service knows this console's key alone. */
-async function pressedBy(id: unknown): Promise<string | null> {
+/** What this console's own activity log says of the newest `action` on `id`: the service knows this console's key alone. */
+async function lastNoted(id: unknown, action: string, detail: string): Promise<string | null> {
   if (typeof id !== "string") return null;
   const lines = await storage.getActivityLogsByEntity("replica", id).catch(() => []);
-  const by = objectOf(lines.find((line) => line.action === "replica_asked_for")?.details)?.by;
-  return typeof by === "string" ? by : null;
+  const said = objectOf(lines.find((line) => line.action === action)?.details)?.[detail];
+  return typeof said === "string" ? said : null;
 }
-/** The row with who pressed for it, or null when this server's own records do not say within ACCOUNT_REFRESH_MS. */
-const withPerson = async (row: Record<string, unknown>) => {
+/** The row with one thing out of the activity log, or null there when it does not say within ACCOUNT_REFRESH_MS. */
+const withNoted = async (row: Record<string, unknown>, name: string, id: unknown, action: string, detail: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), ACCOUNT_REFRESH_MS); });
-  const by = await Promise.race([pressedBy(row.replica), late]);
+  const said = await Promise.race([lastNoted(id, action, detail), late]);
   clearTimeout(timer);
-  return { ...row, pressed_by: by };
+  return { ...row, [name]: said };
+};
+/** The row with who pressed Build. */
+const withPerson = (row: Record<string, unknown>) => withNoted(row, "pressed_by", row.replica, "replica_asked_for", "by");
+/** Why the referee's side is opened, as the service takes it. */
+const reasonIn = (req: Request): string => {
+  const why = objectOf(req.body)?.why;
+  if (typeof why !== "string" || why.trim() === "" || why.length > 500) {
+    throw new NotRelayed(400, "reason_needed", "Say in 1 to 500 characters why the answer key is opened. Nothing was opened.");
+  }
+  return why.trim();
 };
 
 /** Every route of the replicas, in one place (server/routes.ts mounts it behind the `/api` guards). */
@@ -391,7 +475,7 @@ export function registerReplicaRoutes(app: Express): void {
     read(from, "/replicas/samples", from.keys.build !== undefined && (await whyNotBuild(req)) === null ? "build" : "read")));
   app.get("/api/replicas/map", answered((_req, from) => read(from, "/replicas/map")));
   app.get("/api/replicas/jobs/:id", answered(async (req, from) => {
-    const job = withOpenResult(cutTo(await read(from, `/replicas/jobs/${nameOf(req)}`), JOB));
+    const job = withOpenResult(jobOf(await read(from, `/replicas/jobs/${nameOf(req)}`)));
     // What a model read in a person's words can name a weakness: for who may build alone, as the words are.
     return job.kind === ASKED && (await whyNotBuild(req)) !== null ? { ...job, result: null } : job;
   }));
@@ -399,7 +483,80 @@ export function registerReplicaRoutes(app: Express): void {
     const said = await read(from, "/replicas?limit=100");
     return { count: said.count, there_are: said.there_are, replicas: await Promise.all(rowsOfThe(said.replicas, ROW).map(withPerson)) };
   }));
-  app.get("/api/replicas/:id", answered(async (req, from) => withPerson(cutTo(await read(from, `/replicas/${nameOf(req)}`), OPEN))));
+
+  // A company of three connected systems: what is open of it, and a walk through it.
+  app.get("/api/replicas/companies", answered(async (_req, from) => {
+    const said = await readLater(from, "/replicas/companies?limit=50", true);
+    return { count: said.count, there_are: said.there_are, companies: rowsOfThe(said.companies, [...ROW, "company"]) };
+  }));
+  app.get("/api/replicas/companies/:id", answered(async (req, from) => {
+    const said = await readLater(from, `/replicas/companies/${nameOf(req)}`);
+    const row = { ...cutTo(said, COMPANY), open: objectOf(said.open) && cutTo(said.open, COMPANY_OPEN) };
+    return withNoted(row, "last_walk", nameOf(req), "replica_walk_asked_for", "job");
+  }));
+  app.post("/api/replicas/companies", write(() => "/replicas/companies", { older: LATER, then: askedFor, status: 202 }));
+  app.post("/api/replicas/companies/:id/walk", write((req) => `/replicas/companies/${nameOf(req)}/walk`, { older: LATER, then: begunOn("replica_walk_asked_for"), status: 202 }));
+
+  // The recorded yardsticks are for the house's own eyes: for an administrator of this console
+  // alone. For who is given none, nothing but that, and the service is not asked.
+  app.get("/api/replicas/yardsticks", answered(async (req, from) => {
+    if (req.currentUser?.role !== "admin") return { results: null };
+    const said = await readLater(from, "/replicas/yardsticks", true);
+    return Array.isArray(said.results) ? cutTo(said, ["tests", "results", "not_read"]) : { results: null };
+  }));
+
+  app.get("/api/replicas/:id", answered(async (req, from) => {
+    const said = cutTo(await read(from, `/replicas/${nameOf(req)}`), OPEN);
+    if (Array.isArray(said.days)) said.days = said.days.map(dayOf);
+    return withNoted(await withPerson(said), "last_day", nameOf(req), "replica_day_asked_for", "job");
+  }));
+
+  // A day on a copy.
+  app.post("/api/replicas/:id/days", write((req) => `/replicas/${nameOf(req)}/days`, { older: LATER, then: begunOn("replica_day_asked_for"), status: 202 }));
+  app.get("/api/replicas/:id/days/:day", answered(async (req, from) => {
+    const said = await readLater(from, `/replicas/${nameOf(req)}/days/${dayIn(req)}`);
+    return { id: said.id, job: objectOf(said.job) && cutTo(said.job, ROW), day: dayOf(said.day) };
+  }));
+  app.get("/api/replicas/:id/days/:day/log", answered(async (req, from) => {
+    const { run, after = "0" } = req.query;
+    if (typeof run !== "string" || !/^(nobody|people|defender|both)$/.test(run) || typeof after !== "string" || !/^[0-9]{1,9}$/.test(after)) {
+      throw new NotRelayed(400, "no_such_page", "There is no such page of the log.");
+    }
+    const said = await readLater(from, `/replicas/${nameOf(req)}/days/${dayIn(req)}/log?run=${run}&after=${after}&limit=50`);
+    return { ...cutTo(said, ["run", "after", "next"]), lines: rowsOfThe(said.lines, LOG_LINE) };
+  }));
+
+  // The papers, each as the bytes the service made.
+  app.get("/api/replicas/:id/papers", answered(async (req, from) => {
+    const said = await readLater(from, `/replicas/${nameOf(req)}/papers${narrowed(req)}`);
+    return { ...cutTo(said, ["replica", "readers", "read_first"]), papers: rowsOfThe(said.papers, ["name", "bytes", "digest"]).filter((one) => Object.hasOwn(PAPERS, String(one.name))) };
+  }));
+  app.get("/api/replicas/:id/papers/:paper", asyncHandler(async (req, res) => {
+    try {
+      const from = theService();
+      if (from === null) throw new NotRelayed(503, "not_configured", REPLICAS_NOT_CONFIGURED);
+      const id = nameOf(req);
+      const paper = req.params.paper;
+      if (!Object.hasOwn(PAPERS, paper)) throw new NotRelayed(404, "no_such_paper", "There is no paper of that name.");
+      const answer = await askText(from, "read", { method: "GET", path: `/replicas/${id}/papers/${paper}${narrowed(req)}`, signal: currentReadSignal() });
+      if (answer.status !== 200) {
+        documentOf(parsed(from, answer));
+        throw new NotRelayed(502, "service_failed", `The replica service answered ${answer.status}.`);
+      }
+      const digest = `sha256:${createHash("sha256").update(answer.text).digest("hex")}`;
+      if (digest !== answer.headers["x-content-digest"] || withoutKeys(answer.text, from) !== answer.text) {
+        throw new NotRelayed(502, "paper_changed", "The paper did not arrive as the replica service made it, so it is not passed on.");
+      }
+      if (res.headersSent || res.destroyed) return;
+      res.setHeader("Content-Type", `${PAPERS[paper]}; charset=utf-8`);
+      res.setHeader("Content-Disposition", `attachment; filename="replica-${id.slice(0, 8)}-${paper}"`);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Content-Digest", digest);
+      res.send(answer.text);
+    } catch (cause) {
+      refuse(res, cause);
+    }
+  }));
 
   app.post("/api/replicas/form/check", write(() => "/replicas/form/check"));
   app.post("/api/replicas/form/scramble", write(() => "/replicas/form/scramble"));
@@ -427,18 +584,22 @@ export function registerReplicaRoutes(app: Express): void {
       return cutTo(said, ["replica", "deleted", "last_sheet"]);
     },
   }));
-  app.post("/api/replicas/:id/repairs", write((req) => `/replicas/${nameOf(req)}/repairs`, { then: (job) => cutTo(job, JOB) }));
+  app.post("/api/replicas/:id/repairs", write((req) => `/replicas/${nameOf(req)}/repairs`, { then: jobOf }));
   app.post("/api/replicas/:id/hit", write((req) => `/replicas/${nameOf(req)}/hit`));
 
-  // The referee's side, and the only route to it.
+  // The referee's side, and the only two routes to it.
   app.post("/api/replicas/:id/key", requireAdmin, answered(async (req, from) => {
     const name = nameOf(req);
-    const why = objectOf(req.body)?.why;
-    if (typeof why !== "string" || why.trim() === "" || why.length > 500) {
-      throw new NotRelayed(400, "reason_needed", "Say in 1 to 500 characters why the answer key is opened. Nothing was opened.");
-    }
-    const opened = documentOf(await ask(from, "referee", { method: "POST", path: `/replicas/${name}/key`, body: { why: why.trim() }, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) }));
-    await noted(req, "replica_key_opened", name, { why: why.trim() });
+    const why = reasonIn(req);
+    const opened = documentOf(await ask(from, "referee", { method: "POST", path: `/replicas/${name}/key`, body: { why }, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) }));
+    await noted(req, "replica_key_opened", name, { why });
+    return opened;
+  }));
+  app.post("/api/replicas/companies/:id/key", requireAdmin, answered(async (req, from) => {
+    const name = nameOf(req);
+    const why = reasonIn(req);
+    const opened = documentOf(await ask(from, "referee", { method: "POST", path: `/replicas/companies/${name}/key`, body: { why }, signal: AbortSignal.timeout(WRITE_DEADLINE_MS) }));
+    await noted(req, "replica_company_key_opened", name, { why });
     return opened;
   }));
 }

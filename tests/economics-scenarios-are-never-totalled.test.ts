@@ -58,12 +58,22 @@ describe("no economics route totals scenarios", () => {
     }
   });
 
-  it("nor does any other route of this server: none outside the five reads names a total, a portfolio or economics", () => {
+  /** What people state about losses and what stands beside a figure (server/economics-stated.ts): each of one deployment, or of the reading desk. */
+  const D = "/api/assurance/deployments/:uuid/economics", DESK = "/api/assurance/economics/reading";
+  const STATED = [
+    ...["exploited-holes", "forecasts", "losses", "provider-outages", "tolerance"].map((one) => `${D}/${one}`),
+    ...["exploited-holes", "frequency-evidence", "occurrence"].map((one) => `${D}/scenarios/:scenario/${one}`),
+    ...["forecasts", "forecasts/:forecast/complete", "forecasts/complete/:statement/confirm", "losses", "losses/:entry/confirm", "tolerance", "tolerance/:line/confirm"].map((one) => `${D}/${one}`),
+    ...["rounds", "sources", "sources/:key/licence-reviews", "sources/:key/switch"].map((one) => `${DESK}/${one}`),
+  ];
+
+  it("nor does any other route of this server: none outside the five reads and what people state names a total, a portfolio or economics", () => {
     const stack = (app as unknown as { _router: { stack: Array<{ route?: { path: string; methods: Record<string, boolean> } }> } })._router.stack;
     const paths = stack.filter((layer) => layer.route).map((layer) => String(layer.route!.path));
     expect(paths.length).toBeGreaterThan(100);
     const named = paths.filter((path) => /total|portfolio|aggregat|econom|financ|exposure/i.test(path));
-    expect(named.sort()).toEqual(READS);
+    expect(named.sort()).toEqual([...READS, ...STATED].sort());
+    expect(named.filter((path) => /total|portfolio|aggregat/i.test(path))).toEqual([]);
   });
 
   it("a total or a portfolio is no route here", async () => {

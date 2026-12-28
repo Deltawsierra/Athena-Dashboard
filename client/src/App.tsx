@@ -84,6 +84,7 @@ function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/authority/:screen?" component={Authority} />
       <Route path="/engagements" component={Engagements} />
       <Route path="/economics" component={Economics} />
+      <Route path="/replicas/companies/:company" component={Replicas} />
       <Route path="/replicas/:screen?" component={Replicas} />
       <Route path="/replicas/:screen/:part" component={Replicas} />
       <Route path="/compliance" component={Compliance} />

@@ -15,7 +15,7 @@ import { ApiError } from "@/lib/queryClient";
 import type { FormDocument, Job, QuestionForm } from "@/lib/replicas";
 import { formOf, leftOver, openIn, planOf, readAgain, readWords, sayYes, talkOf, touched, unsettled, type Plan, type Talk } from "@/lib/replicaPrompt";
 import AiSeat from "./AiSeat";
-import { Panel, replicasChanged } from "./parts";
+import { Panel, isOlder, replicasChanged } from "./parts";
 import PlanView from "./PlanView";
 import { rememberBuild, type Build } from "./saved/model";
 import { SaveTest } from "./saved/SaveTest";
@@ -32,7 +32,6 @@ const MOST = 4000;
 
 /** A refusal of the service without its first word, which the sentence around it says already. */
 export const refusalWords = (cause: unknown): string => errorMessage(cause).replace(/^refused: /, "");
-const isOlder = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 501;
 
 export interface Planned { plan?: Plan; refusal?: unknown; open: number | null; round: number }
 

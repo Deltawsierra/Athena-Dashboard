@@ -37,10 +37,11 @@
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { REFUSAL_CODE } from "@shared/scope-declaration";
 import { AGREED_HERE, CRITERIA_MOST, RECORD_DIGEST, RECORD_NAME, criteriaProblem, sentCriterion, type Criterion } from "@shared/acceptance-criteria";
 import { refusalCode } from "./assurance";
 import { actor, asyncHandler } from "./auth";
-import { ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable, call } from "./control-plane";
+import { ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable, body as quoted, call } from "./control-plane";
 import { Refused, relayWhole } from "./economics";
 import { storage } from "./storage-unified";
 
@@ -107,8 +108,24 @@ const criteriaBody = z.object({
 }).strict();
 const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).strict();
 
+/** What a write leaves in this console's own log, and whether the backend's refusal is passed on in its own words. */
+export interface Done { action: string; details: Record<string, unknown>; entity?: { type: string; id: string }; quote?: boolean }
+
+/** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
+const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity"]);
+
+/** A refusal's code and its own words (athena-backend's `detail`), as text: the code is not said twice. */
+async function refusalWords(upstream: globalThis.Response): Promise<{ code: string | null; said: string | null }> {
+  let read: { code?: unknown; detail?: unknown };
+  try { read = (JSON.parse(await quoted(upstream)) ?? {}) as typeof read; } catch { return { code: null, said: null }; }
+  const code = typeof read.code === "string" && REFUSAL_CODE.test(read.code) ? read.code : null;
+  const detail = typeof read.detail === "string" ? read.detail : "";
+  const said = code !== null && detail.startsWith(`${code}: `) ? detail.slice(code.length + 2) : detail;
+  return { code, said: said === "" ? null : said };
+}
+
 /** Sent once; what Athena-Backend made of it is answered, and a record of it kept here where it was taken. */
-export async function write(req: Request, res: Response, path: string, body: object, done: { action: string; details: Record<string, unknown> }): Promise<void> {
+export async function write(req: Request, res: Response, path: string, body: object, done: Done): Promise<void> {
   let upstream: globalThis.Response;
   try {
     upstream = await call(path, { method: "POST", body: JSON.stringify(body) });
@@ -121,11 +138,19 @@ export async function write(req: Request, res: Response, path: string, body: obj
   }
   const { status } = upstream;
   if (status === 201) {
-    void upstream.body?.cancel().catch(() => undefined);
+    // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
+    const number = done.quote ? (/"uuid":\s*"([0-9a-f-]{36})"/.exec(await quoted(upstream))?.[1] ?? null) : undefined;
+    if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
-    storage.createActivityLog({ action: done.action, entityType: "assurance_deployment", entityId: req.params.uuid, details: done.details, ...actor(req) })
+    storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
-    return void res.status(201).json({ recorded: true });
+    return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }) });
+  }
+  if (done.quote && (status === 400 || status === 403 || status === 404 || status === 409 || status === 503)) {
+    const { code, said } = await refusalWords(upstream);
+    // A 503 says nothing was recorded only by a code this console knows for it.
+    if (status === 503 && (code === null || !NOTHING_RECORDED.has(code))) return notKnown(res, status);
+    return void res.status(status).json({ error: `Athena-Backend refused it (${code ?? `it answered ${status} and named no code`})`, code, backendStatus: status, said });
   }
   if (status === 400 || status === 403 || status === 404 || status === 409) {
     const code = await refusalCode(upstream);
