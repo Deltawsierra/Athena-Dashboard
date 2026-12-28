@@ -66,13 +66,16 @@ async function until<T>(test: () => T | undefined | false, what: string): Promis
 /** Athena-Backend: it takes a request for a record and never answers it, or stops after its first bytes; the control plane's stand-in answers the rest. */
 async function inFrontOf(plane: ControlPlaneStandIn) {
   const held = new Set<http.ServerResponse>();
-  const front = { url: "", stall: false, holding: () => held.size, close: async () => undefined as void,
+  const front = { url: "", stall: false, holding: () => held.size,
+    /** How many it has taken in this case: a write whose answer began is let go within milliseconds, and was there. */
+    taken: 0, close: async () => undefined as void,
     /** Ends what is still held of one case, so that the next one counts only its own. */
-    letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); } };
+    letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); front.taken = 0; } };
   const server = http.createServer((req, res) => {
     if (/\/(measured-runs|fixed-lists|outcome-measures|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
       req.resume();
       held.add(res);
+      front.taken += 1;
       res.on("close", () => held.delete(res));
       if (front.stall) { res.writeHead(200, { "Content-Type": "application/json" }); res.write('{"measured_runs": ['); }
       return;
@@ -160,7 +163,7 @@ describe("while the backend takes every request a page of the records can make a
       pool = new http.Agent({ keepAlive: true, maxSockets: 6 });
       let settled = 0;
       for (const [method, at, body] of holds) void call(method, at, body).then(() => { settled += 1; });
-      await until(() => front.holding() === holds.length, "the backend holding them all");
+      await until(() => front.taken === holds.length, "the backend taking them all");
 
       engine.calls.length = 0;
       let pressed = Date.now();
