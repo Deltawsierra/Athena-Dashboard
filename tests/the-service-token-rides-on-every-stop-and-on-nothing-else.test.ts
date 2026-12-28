@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -239,6 +239,15 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/together": [{ body: { links: [{ figures: ["a", "b"], how: "clearly", because: "x" }] } }],
     "GET /api/assurance/deployments/:uuid/economics/reports/:name": [{ params: { name: "board" } }],
     "GET /api/assurance/deployments/:uuid/economics/reports/:name/page": [{ params: { name: "board" } }],
+    "GET /api/assurance/deployments/:uuid/outside-reports/:report": [{ params: { report: deployment } }],
+    "POST /api/assurance/deployments/:uuid/economics/money-places": [{ body: { place: `sha256:${"a".repeat(64)}`, record_digest: `sha256:${"a".repeat(64)}`, choice: "dropped", reason: "x" } }],
+    "POST /api/assurance/deployments/:uuid/economics/guided": [{ body: { pack: "a/v1", template: "x", currency: "USD", title: "x" } }],
+    "GET /api/assurance/deployments/:uuid/economics/guided/:guide": [{ params: { guide: deployment } }],
+    "POST /api/assurance/deployments/:uuid/economics/guided/:guide/answers": [{ params: { guide: deployment }, body: { question: "frequency", not_known: "leave_open" } }],
+    "POST /api/assurance/deployments/:uuid/economics/guided/:guide/confirm": [{ params: { guide: deployment }, body: { digest: `sha256:${"a".repeat(64)}`, part: deployment, finding: deployment } }],
+    "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/simulate": [{ body: { seed: 7, policy: "quick_10k" } }],
+    "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/outside-values/worth": [{ body: { figure: "x", seed: 7, policy: "standard_100k" } }],
+    "POST /api/assurance/economics/range-practice": [{ body: Object.fromEntries("abcdefghij".split("").map((id) => [id, { low: "1", high: "2" }])) }],
     "POST /api/assurance/economics/incidents/reports/:report/accept": [{ params: { report: deployment }, body: { why: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/licence-reviews": [{ body: { state: "reviewed_forbidden", words: "x", extract_limit: 0, reason: "x" } }],
     "POST /api/assurance/economics/reading/sources/:key/switch": [{ body: { on: false, reason: "x" } }],

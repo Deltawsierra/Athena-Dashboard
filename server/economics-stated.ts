@@ -174,7 +174,7 @@ const bestBody = z.object({
 const acceptBody = z.object({ why: words }).strict();
 
 /** One write: its form is checked here, its sense by Athena-Backend, which decides. */
-export function stated<T extends object>(what: string, form: z.ZodType<T>, named: Record<string, RegExp>, path: (at: Record<string, string>) => string, action: string, more: Pick<Done, "same" | "withinMs"> = {}) {
+export function stated<T extends object>(what: string, form: z.ZodType<T>, named: Record<string, RegExp>, path: (at: Record<string, string>) => string, action: string, more: Pick<Done, "same" | "withinMs" | "numbered"> = {}) {
   return asyncHandler(async (req: Request, res: Response) => {
     const read = form.safeParse(req.body ?? {});
     if (Object.entries(named).some(([part, one]) => !one.test(req.params[part] ?? "")) || !read.success) return malformed(res, `this is not ${what} as this console sends one`);

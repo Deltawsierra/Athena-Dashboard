@@ -19,6 +19,7 @@ import Company from "./Company";
 import Concerns from "./Concerns";
 import Cover from "./Cover";
 import Desk from "./Desk";
+import First from "./First";
 import Glance from "./Glance";
 import HowOften from "./HowOften";
 import Insurance from "./Insurance";
@@ -29,13 +30,16 @@ import Others from "./Others";
 import Outside from "./Outside";
 import OneProvider from "./OneProvider";
 import Paths from "./Paths";
+import Places from "./Places";
+import Practice from "./Practice";
 import Repairs from "./Repairs";
 import Reports from "./Reports";
+import Starting from "./Starting";
 import Together from "./Together";
 import Waiting from "./Waiting";
-import { TEXT, useRead } from "./parts";
+import { PageLink, TEXT, useRead } from "./parts";
 
-const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside, repairs: Repairs, waiting: Waiting, cover: Cover, provider: OneProvider, ahead: Ahead, others: Others, changed: Changed, company: Company, path: Paths, together: Together, learning: Learning, measure: Measure, reports: Reports, concerns: Concerns };
+const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside, repairs: Repairs, waiting: Waiting, cover: Cover, provider: OneProvider, ahead: Ahead, others: Others, changed: Changed, company: Company, path: Paths, together: Together, learning: Learning, measure: Measure, reports: Reports, concerns: Concerns, places: Places, first: First, practice: Practice, starting: Starting };
 
 export function ExposureTabs({ view, at }: { view: View; at: At }) {
   const admin = useAdmin(), [, setLocation] = useLocation();
@@ -71,7 +75,8 @@ export default function ExposureScreen({ view, deployment, scenario, simulation 
   const listed = useRead(["/api/economics/scenarios", { deployment }], "the scenarios of this deployment", { enabled: deployment !== "" && asks });
   const pages = listed.doc?.pages, long = typeof pages === "number" && pages > 1;
   const newest = useRead(["/api/economics/scenarios", { deployment, page: long ? String(pages) : undefined }], "the newest scenarios of this deployment", { enabled: deployment !== "" && asks && long });
-  const entries = [...list(newest.doc?.scenarios).reverse(), ...list(listed.doc?.scenarios).reverse()].map(obj).filter((one): one is Doc => one !== null && text(one.uuid) !== null);
+  // With one page the second read has the first one's key, and so its answer: it is not a second list.
+  const entries = [...(long ? list(newest.doc?.scenarios) : []).reverse(), ...list(listed.doc?.scenarios).reverse()].map(obj).filter((one): one is Doc => one !== null && text(one.uuid) !== null);
   // A page that asks for none is given none, though its own read of the list fills the same cache: it would begin anew.
   const old = new Set(entries.map((one) => one.supersedes)), run = entries.filter((one) => obj(one.latest_exposure_run)?.status === "completed");
   const chosen = scenario ?? (!asks || (long && !newest.over) ? null : text((run.find((one) => !old.has(one.uuid)) ?? run[0] ?? entries[0])?.uuid));
@@ -82,7 +87,7 @@ export default function ExposureScreen({ view, deployment, scenario, simulation 
       <GlassCard hover={false} glow={false}>
         <div className="grid gap-3 md:grid-cols-2">
           <DeploymentChoice deployment={deployment} />
-          {deployment !== "" && asks && (entries.length === 0 || (long && !newest.over) ? <div className="self-end">{listed.instead ?? newest.instead ?? <p className={TEXT} data-testid="no-scenarios">No scenario is recorded for this deployment, so what a loss would cost is not known.</p>}</div> : (
+          {deployment !== "" && asks && (entries.length === 0 || (long && !newest.over) ? <div className="self-end">{listed.instead ?? newest.instead ?? <p className={TEXT} data-testid="no-scenarios">No scenario is recorded for this deployment, so what a loss would cost is not known.</p>}{listed.over && listed.doc !== null && entries.length === 0 && <p className="mt-1"><PageLink view="places" at={at}>Begin with where money moves</PageLink></p>}</div> : (
             <label className="block text-sm"><span className="text-muted-foreground">Scenario</span>
               <select className={cn(FIELD, "mt-1 text-sm")} value={chosen ?? ""} data-testid="exposure-scenario"
                 onChange={(event) => setLocation(viewHref(view, { deployment, scenario: event.target.value, simulation: runOf(entries.find((one) => one.uuid === event.target.value)) }))}>
@@ -95,7 +100,7 @@ export default function ExposureScreen({ view, deployment, scenario, simulation 
         </div>
       </GlassCard>
       <ExposureTabs view={view} at={at} />
-      {Page === null ? <Desk /> : deployment === "" && view !== "others" ? null : chosen !== null || !asks || view === "checks" || (view === "reports" && listed.over) ? <Page key={`${view} ${deployment} ${chosen}`} at={at} /> : null}
+      {Page === null ? <Desk /> : deployment === "" && view !== "others" && view !== "practice" ? null : chosen !== null || !asks || view === "checks" || ((view === "reports" || view === "starting") && listed.over) ? <Page key={`${view} ${deployment} ${chosen}`} at={at} /> : null}
     </div>
   );
 }

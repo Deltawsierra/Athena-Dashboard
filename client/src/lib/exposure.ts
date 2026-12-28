@@ -9,9 +9,12 @@
  */
 import { list, obj, servedAmount, text, type Doc } from "@/lib/economics";
 
-const COST = "What it could cost", WHY = "How it happens", DO = "What to do about it", OUTSIDE = "What others report";
+const BEGIN = "Begin without an expert", COST = "What it could cost", WHY = "How it happens", DO = "What to do about it", OUTSIDE = "What others report";
 /** `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
 export const VIEWS = [
+  { key: "places", label: "Where does money move?", group: BEGIN, scenario: false },
+  { key: "first", label: "A few short questions", group: BEGIN, scenario: false },
+  { key: "practice", label: "Practise honest ranges", group: BEGIN, scenario: false },
   { key: "glance", label: "At a glance", group: COST, scenario: true },
   { key: "changed", label: "What changed", group: COST, scenario: true },
   { key: "company", label: "The whole company", group: COST, scenario: false },
@@ -32,10 +35,11 @@ export const VIEWS = [
   { key: "reports", label: "Reports to print", group: DO, scenario: true },
   { key: "concerns", label: "What the news means for you", group: OUTSIDE, scenario: false },
   { key: "outside", label: "News from outside", group: OUTSIDE, scenario: true },
+  { key: "starting", label: "Starting values and prices", group: OUTSIDE, scenario: true },
   { key: "others", label: "Losses of others", group: OUTSIDE, scenario: false },
   { key: "desk", label: "Reading desk", group: OUTSIDE, scenario: false },
 ] as const;
-export const GROUPS = [COST, WHY, DO, OUTSIDE] as const;
+export const GROUPS = [BEGIN, COST, WHY, DO, OUTSIDE] as const;
 export type View = (typeof VIEWS)[number]["key"];
 export const asksForScenario = (view: View): boolean => VIEWS.find((one) => one.key === view)?.scenario ?? true;
 

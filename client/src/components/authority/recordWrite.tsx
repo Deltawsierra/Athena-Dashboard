@@ -23,7 +23,8 @@ export interface RecordWrite<T> {
   refused: Record<string, string>;
   /** Refusals that say what is on this page is not what is recorded now: the reads are made again. */
   changed?: readonly string[];
-  onRecorded: () => void;
+  /** Told the number of what was recorded, where one came back. */
+  onRecorded: (number: string | null) => void;
   send: (body: T) => [url: string, body: unknown];
 }
 
@@ -48,7 +49,7 @@ export function useRecordWrite<T>({ what, recorded, feeds, refused, changed = []
       return typeof answer?.number === "string" ? answer.number : null;
     },
     onMutate: () => setSaid(null),
-    onSuccess: (number) => { readAgain(client, feeds); onRecorded(); setSaid({ tone: "recorded", code: null, text: typeof recorded === "string" ? recorded : recorded(number) }); },
+    onSuccess: (number) => { readAgain(client, feeds); onRecorded(number); setSaid({ tone: "recorded", code: null, text: typeof recorded === "string" ? recorded : recorded(number) }); },
     onError: (error: unknown) => {
       const now = saidOfWrite(error, what, refused);
       if (now.tone === "unknown" || (now.code !== null && changed.includes(now.code))) readAgain(client, feeds);

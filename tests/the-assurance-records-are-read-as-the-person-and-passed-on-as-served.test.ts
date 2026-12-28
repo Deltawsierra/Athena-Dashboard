@@ -81,6 +81,29 @@ describe("what a deployment's runs measured", () => {
     expect(none.body.error).toContain("no such route at this backend version");
   });
 
+  it("until when each kind arrived is asked for the same way, with no filter, and a backend without the route says so", async () => {
+    // This stand-in was recorded from a backend that has no such route yet.
+    const at = `/api/assurance/deployments/${RUNS.deployment}/watched`;
+    const seen = () => backend.seen.filter((one) => one.path.includes("/watched"));
+    const none = await admin.get(`${at}?tenant=all`);
+    expect([none.status, none.body.code]).toEqual([404, "not_served"]);
+    expect(seen().map((one) => `${one.method} ${one.path}${one.query}`)).toEqual([`GET ${at}/`]);
+    expect(seen()[0].bearer).toMatch(/^access-/);
+    expect((await admin.get("/api/assurance/deployments/not-a-uuid/watched")).status).toBe(400);
+    expect((await request(app).get(at)).status).toBe(401);
+    expect(seen()).toHaveLength(1);
+  });
+
+  it("other tools' reports and one report's lines are asked for with their own filters alone, and nothing else is passed on", async () => {
+    const at = `/api/assurance/deployments/${RUNS.deployment}/outside-reports`, one = `${at}/${RUNS.deployment}`;
+    const seen = () => backend.seen.filter((each) => each.path.includes("/outside-reports")).map((each) => `${each.method} ${each.path}${each.query}`);
+    for (const query of ["?offset=20&standing=confirmed", ""]) expect((await admin.get(`${at}${query}`)).body.code).toBe("not_served");
+    expect((await admin.get(`${one}?standing=not_examined&claim=found&offset=50&deployment=x`)).body.code).toBe("not_served");
+    expect(seen()).toEqual([`GET ${at}/?offset=20`, `GET ${at}/`, `GET ${one}/?standing=not_examined&claim=found&offset=50`]);
+    for (const wrong of [`${at}?offset=-1`, `${one}?standing=a&standing=b`, `${one}?claim=Not%20One`, `${at}/not-a-uuid`, `${at}/..%2F..%2Fusers`]) expect((await admin.get(wrong)).status, wrong).toBe(400);
+    expect(seen()).toHaveLength(3);
+  });
+
   it("needs a sign-in to this console", async () => {
     expect((await request(app).get(RUNS_AT)).status).toBe(401);
     expect(asked()).toEqual([]);

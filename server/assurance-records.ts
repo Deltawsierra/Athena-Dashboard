@@ -18,6 +18,12 @@
  *   GET /api/assurance/deployments/<d>/outcome-measures[?from=&to=]
  *       -> GET .../deployments/<d>/outcome-measures/   time to find, time to answer and wrong
  *          alarms, each with its count, and "not known" where nothing was measured
+ *   GET /api/assurance/deployments/<d>/watched
+ *       -> GET .../deployments/<d>/watched/   until when each kind of record about it arrived
+ *   GET /api/assurance/deployments/<d>/outside-reports[?offset=]
+ *   GET /api/assurance/deployments/<d>/outside-reports/<report>[?standing=&claim=&offset=]
+ *       -> the same paths there: what tools the customer already uses reported, and one
+ *          report's lines, each with what our own tests have to say of it
  *
  * READ AS SERVED. An answer goes to the browser as the backend's bytes, by the economics
  * views' relay (server/economics.ts `relayWhole`): 200 and the whole of its JSON, or none of
@@ -47,6 +53,8 @@ import { storage } from "./storage-unified";
 
 /** A deployment's id as the backend's route takes one: a uuid, lowercase. */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The name of a question, a figure or a ready scenario, as the economics of the backend give one. */
+export const NAME_OF_A_FIGURE = /^[a-z0-9][a-z0-9_.-]{0,99}$/;
 /** What a fixed list is for (athena-backend fixed_lists.py PURPOSES), as far as this console reads one. */
 const PURPOSE = /^(?:acceptance_criteria|checklist|fraud_follow_through)$/;
 /** The largest offset the backend takes here (api.py MAX_OFFSET). */
@@ -112,8 +120,10 @@ const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).st
  * What a write leaves in this console's own log, and whether the backend's refusal is passed on in
  * its own words. `same`: the backend answers 200 where the very same is on record already.
  * `withinMs`: how long its answer may take to begin, where it works something out before it records.
+ * `numbered`: the field that holds its number, where that is not `uuid`. `action` null: what is the
+ * person's own and nobody else's, of which this console keeps no line.
  */
-export interface Done { action: string; details: Record<string, unknown>; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
+export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
 
 /** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
 const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
@@ -143,10 +153,10 @@ export async function write(req: Request, res: Response, path: string, body: obj
   const { status } = upstream;
   if (status === 201 || (status === 200 && done.same === true)) {
     // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
-    const number = done.quote ? (/"uuid":\s*"([0-9a-f-]{36})"/.exec(await quoted(upstream))?.[1] ?? null) : undefined;
+    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
     if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
-    if (status === 201) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
+    if (status === 201 && done.action !== null) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }) });
   }
@@ -212,4 +222,23 @@ export const outcomeMeasuresHandler = asyncHandler((req, res) =>
     }
     const query = asked.size === 0 ? "" : `?${asked}`;
     return { path: `/api/assurance/deployments/${deployment(req)}/outcome-measures/${query}` };
+  }));
+
+/** Until when each kind of record about a deployment arrived (athena-backend assurance/watched.py). It takes no filter. */
+export const watchedHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "until when each kind of record arrived", () => ({ path: `/api/assurance/deployments/${deployment(req)}/watched/` })));
+
+/** What tools the customer already uses reported about a deployment (athena-backend assurance/records/outside_reports.py). */
+export const outsideReportsHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "what other tools reported", () => {
+    const query = filtersOf(req, {});
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${query}` };
+  }));
+
+/** One report's lines, a page at a time. */
+export const outsideReportHandler = asyncHandler((req, res) =>
+  relayWhole(req, res, "the lines of another tool's report", () => {
+    if (!UUID.test(req.params.report)) throw new Refused("a report is one uuid, lowercase");
+    const query = filtersOf(req, { standing: RECORD_NAME, claim: RECORD_NAME });
+    return { path: `/api/assurance/deployments/${deployment(req)}/outside-reports/${req.params.report}/${query}` };
   }));

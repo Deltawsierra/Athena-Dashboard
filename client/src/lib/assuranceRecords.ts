@@ -45,3 +45,6 @@ export function recordPage(answer: unknown, list: string, counted: string): Reco
 
 /** A word of the backend's that is one of `known`, or null: a word every plain object answers to is not. */
 export const known = <T,>(words: Record<string, T>, word: string | null): T | null => (word !== null && Object.hasOwn(words, word) ? words[word] : null);
+
+/** One of the backend's own phrases, as a sentence: its first letter and its full stop, and no other change. */
+export const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? "" : "."}`;

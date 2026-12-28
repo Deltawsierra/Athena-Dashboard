@@ -118,6 +118,23 @@ export interface RecoveryCurrent {
 }
 
 /** One incident -- a finding with a recovery record -- and every step, oldest first as served. */
+/** One list fixed for what must follow an incident, as its answers read now (athena-backend assurance/records/lists.py follow_through). */
+export interface FollowThroughList {
+  key: string | null;
+  version: number | null;
+  /** Its lines by their answer; null for a count that was not served, and for each of a list that cannot be read. Never 0 for one that is not known. */
+  answers: Record<FollowThroughAnswer, number | null>;
+  /** The lines nobody has answered: the backend refuses the incident's acceptance while there is one. null: the list cannot be read, which refuses it too. */
+  unanswered: Array<{ id: string | null; text: string | null }> | null;
+}
+export const FOLLOW_THROUGH_ANSWERS = ["yes", "no", "not_checked", "not_applicable"] as const;
+export type FollowThroughAnswer = (typeof FOLLOW_THROUGH_ANSWERS)[number];
+export interface FollowThrough {
+  /** Whether any list was fixed for the incident. None is not "done". */
+  declared: boolean;
+  lists: FollowThroughList[];
+}
+
 export interface RecoveryIncident {
   finding: string | null;
   title: string | null;
@@ -130,6 +147,8 @@ export interface RecoveryIncident {
    * later one removed. Absent: the backend served none of it (not reported).
    */
   scope?: IncidentScope;
+  /** What must follow the incident. Absent: the backend served none of it. null: what it served could not be read. */
+  followThrough?: FollowThrough | null;
 }
 
 /** One page of a deployment's incidents (athena-backend `deployment_records`, 50 a page). */
