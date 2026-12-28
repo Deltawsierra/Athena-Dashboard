@@ -26,6 +26,7 @@ import {
   ClipboardList,
   Landmark,
   ListChecks,
+  OctagonX,
   FolderOpen,
   Brain,
   Bug,
@@ -45,6 +46,7 @@ import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
+import { useProviderLabel } from "@/lib/providerSignIn";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { cn } from "@/lib/utils";
@@ -92,6 +94,7 @@ const PRIMARY: NavItem[] = [
 
 /** Everything else the app can do, kept reachable without crowding the pitch. */
 const TOOLS: NavItem[] = [
+  { path: "/stops", label: "Stops", icon: OctagonX },
   { path: "/assurance", label: "Assurance", icon: ShieldQuestion },
   { path: "/engagements", label: "Engagements", icon: ClipboardList },
   { path: "/authority", label: "Authority", icon: Waypoints },
@@ -167,6 +170,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
 
 export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
   const [location] = useLocation();
+  const provider = useProviderLabel();
   const isActive = (p: string) => location === p || location.startsWith(p + "/");
   const visible = (items: NavItem[]) => items.filter((i) => !i.admin || isAdmin);
   const initials =
@@ -306,6 +310,11 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                 {isAdmin && (
                   <Link href="/settings">
                     <DropdownMenuItem>Settings</DropdownMenuItem>
+                  </Link>
+                )}
+                {provider !== null && (
+                  <Link href="/link-sign-in">
+                    <DropdownMenuItem>Sign-in through {provider}</DropdownMenuItem>
                   </Link>
                 )}
                 <DropdownMenuItem onClick={onLogout} data-testid="button-logout">

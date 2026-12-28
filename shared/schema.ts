@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, customType } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, customType, unique } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "./password-rules";
@@ -651,6 +651,39 @@ export const apiKeys = sqliteTable("api_keys", {
 });
 
 /**
+ * The people an identity provider has said signed in (server/oidc.ts), each by its
+ * issuer and subject, which is the only identity there is: `name` and `email` are for
+ * an administrator to know them by. `userId` is the account here they act as, and is
+ * null until an administrator, or the account's own holder, has said so: until then
+ * they hold nothing. One person is one account, and one account one person.
+ */
+export const providerIdentities = sqliteTable("provider_identities", {
+  id: id(),
+  issuer: text("issuer").notNull(),
+  subject: text("subject").notNull(),
+  userId: text("user_id").unique(),
+  name: text("name"),
+  email: text("email"),
+  firstSeenAt: timestamp("first_seen_at").notNull(),
+  lastSeenAt: timestamp("last_seen_at").notNull(),
+  timesSeen: integer("times_seen").notNull(),
+  linkedBy: text("linked_by"),
+  linkedAt: timestamp("linked_at"),
+}, (table) => [unique("uq_provider_identity").on(table.issuer, table.subject)]);
+
+/**
+ * The deployments somebody has read from Athena-Backend, kept so that one can be
+ * paused by its name when they cannot be read (server/stop-list.ts). Nothing else of
+ * a deployment is kept here: the backend is where it is recorded.
+ */
+export const knownDeployments = sqliteTable("known_deployments", {
+  uuid: text("uuid").primaryKey(),
+  name: text("name").notNull(),
+  environment: text("environment").notNull(),
+  seenAt: timestamp("seen_at").notNull(),
+});
+
+/**
  * The emergency accounts (server/emergency.ts): a named person's code that sends
  * stops and nothing else, for a day nobody can sign in the ordinary way. A table of
  * their own, never users: nothing that reads a user finds one. `codeHash` is the
@@ -826,6 +859,12 @@ export const createApiKeySchema = z.object({
   name: z.string().trim().min(1).max(120),
 });
 
+/** What an administrator says of somebody the provider knows: the account they get here. */
+export const acceptProviderIdentitySchema = z.object({
+  username: z.string().trim().min(1).max(64),
+  role: z.enum(USER_ROLES),
+}).strict();
+
 /** What an administrator says of a new emergency account: whose it is. The code is the server's to make. */
 export const createEmergencyAccountSchema = z.object({
   holder: z.string().trim().min(1).max(120),
@@ -888,6 +927,10 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 /** An API key as it is safe to return: never its hash. */
 export type PublicApiKey = Omit<ApiKey, "keyHash">;
 export type CreateApiKey = z.infer<typeof createApiKeySchema>;
+export type KnownDeployment = typeof knownDeployments.$inferSelect;
+export type ProviderIdentity = typeof providerIdentities.$inferSelect;
+/** Somebody as the provider named them. */
+export type ProviderSeen = Pick<ProviderIdentity, "issuer" | "subject" | "name" | "email">;
 export type EmergencyAccount = typeof emergencyAccounts.$inferSelect;
 /** An emergency account as it is shown to an administrator: never its hash. */
 export type PublicEmergencyAccount = Omit<EmergencyAccount, "codeHash">;

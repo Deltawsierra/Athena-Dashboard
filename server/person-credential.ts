@@ -24,6 +24,9 @@
  *     backend, when it is not the one they use here, or the backend could not
  *     be reached when they signed in.
  *
+ *   - Or, for somebody who signed in through their identity provider and has no
+ *     password here to send, by the provider's own statement (signInPersonByStatement).
+ *
  * Where it is kept: in this server's memory, keyed by the session's id -- the
  * session store is this server's memory too (app.ts) -- never in the session
  * cookie, never in an answer, never in a URL, and never in the browser. The
@@ -274,6 +277,38 @@ function signInRefusal(answer: { status: number; body: Record<string, unknown> |
  * state; never rejects. Nothing is done when no backend is configured.
  */
 export function signInPerson(sessionId: string, username: string, password: string): Promise<PersonState & { refused: boolean }> {
+  return signIn(sessionId, username, { path: "/api/token/", payload: { username, password }, what: "your password", refusal: signInRefusal });
+}
+
+/** The backend's route that takes an identity provider's statement in place of a password (athena-backend safety/provider_sign_in.py). */
+export const PROVIDER_SIGN_IN_PATH = "/api/accounts/provider-sign-in/";
+
+/** Why the backend did not take the identity provider's statement, in words for the person. */
+function statementRefusal(answer: { status: number; body: Record<string, unknown> | null }): string {
+  const code = answer.body?.code;
+  if (code === "no_account") {
+    return "Athena-Backend has no account linked to you at your identity provider: its administrator links one. Until then sign in to it with a password, if you have one there";
+  }
+  if (answer.status === 404) return "Athena-Backend takes no sign-in from an identity provider yet: sign in to it with your password there";
+  if (code === "provider_unreachable") return "Athena-Backend could not check your sign-in with your identity provider: sign out of this console and in again shortly";
+  return `Athena-Backend did not take your identity provider's sign-in (${answer.status}${quoted(answer) ? `: ${quoted(answer)}` : ""}): sign out of this console and in again`;
+}
+
+/**
+ * Sign session `sessionId`'s person in to the backend by the statement the identity
+ * provider made of them (server/oidc.ts): sent once, held by this request alone, never
+ * kept. The backend checks it with the provider's own keys and takes this console's word
+ * for nothing. As signInPerson is otherwise: in the background, and it never rejects.
+ */
+export function signInPersonByStatement(sessionId: string, username: string, statement: string): Promise<PersonState & { refused: boolean }> {
+  return signIn(sessionId, username, {
+    path: PROVIDER_SIGN_IN_PATH, payload: { id_token: statement }, what: "your identity provider's sign-in", refusal: statementRefusal,
+  });
+}
+
+function signIn(sessionId: string, username: string, by: {
+  path: string; payload: unknown; what: string; refusal: (answer: { status: number; body: Record<string, unknown> | null }) => string;
+}): Promise<PersonState & { refused: boolean }> {
   const base = baseUrl();
   if (!base) return Promise.resolve({ ...personState(sessionId), refused: false });
   prune();
@@ -285,7 +320,7 @@ export function signInPerson(sessionId: string, username: string, password: stri
     if (previous.pending === null) revokeInBackground(previous.refresh);
   }
   const attached = () => held.get(sessionId) === one;
-  one.pending = post(base, "/api/token/", { username, password }, "your password").then(
+  one.pending = post(base, by.path, by.payload, by.what).then(
     (answer) => {
       const tokens = answer.status === 200 ? tokensOf(answer, null) : null;
       if (!attached()) {
@@ -294,13 +329,15 @@ export function signInPerson(sessionId: string, username: string, password: stri
         return;
       }
       if (tokens === null) {
-        one.missing = answer.status === 200 ? "Athena-Backend's sign-in answered with no access token" : signInRefusal(answer);
+        one.missing = answer.status === 200 ? "Athena-Backend's sign-in answered with no access token" : by.refusal(answer);
         one.refused = answer.status >= 400 && answer.status < 500;
         return;
       }
       one.access = tokens.access;
       one.refresh = tokens.refresh;
       one.until = tokens.refresh ? expiryOf(tokens.refresh) : null;
+      // By a statement, the backend says which account of its own that was.
+      if (typeof answer.body?.username === "string" && answer.body.username !== "") one.username = answer.body.username;
     },
     (cause: unknown) => {
       if (attached()) one.missing = `${cause instanceof Error ? cause.message : String(cause)}: you are not signed in to it`;

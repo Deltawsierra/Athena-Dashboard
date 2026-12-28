@@ -247,6 +247,31 @@ describe("SQLite storage", () => {
     expect(await storage.findActiveApiKeyByHash(hashApiKey(secret))).toBeUndefined();
   });
 
+  it("keeps who a provider knows: one row for one person, one account for one person, and no more waiting than it says", async () => {
+    const { MOST_PEOPLE_WAITING } = await import("../server/storage");
+    const ann = { issuer: "https://idp.example", subject: "ann", name: "Ann", email: null };
+    const seen = await storage.noteProviderSeen(ann);
+    expect(await storage.noteProviderSeen({ ...ann, name: "Ann B" })).toMatchObject({ id: seen!.id, name: "Ann B", timesSeen: 2, userId: null });
+    expect(await storage.linkProviderIdentity(ann, "user-1", "admin")).toMatchObject({ id: seen!.id, userId: "user-1", linkedBy: "admin", linkedAt: expect.any(Date) });
+    // The same person as another account, and another person as the same account.
+    expect(await storage.linkProviderIdentity(ann, "user-2", "admin")).toBeUndefined();
+    expect(await storage.linkProviderIdentity({ ...ann, subject: "ben" }, "user-1", "admin")).toBeUndefined();
+    // The same subject at another issuer is somebody else.
+    expect((await storage.noteProviderSeen({ ...ann, issuer: "https://other.example" }))!.userId).toBeNull();
+    for (let i = 0; i < MOST_PEOPLE_WAITING; i += 1) await storage.noteProviderSeen({ ...ann, subject: `s-${i}` });
+    expect(await storage.noteProviderSeen({ ...ann, subject: "one-too-many" })).toBeUndefined();
+    expect(await storage.noteProviderSeen(ann)).toMatchObject({ userId: "user-1" });
+    expect(await storage.deleteProviderIdentity(seen!.id)).toMatchObject({ userId: "user-1" });
+    expect((await storage.getProviderIdentities()).some((one) => one.id === seen!.id)).toBe(false);
+  });
+
+  it("keeps the deployments there are to pause, each once, as last read", async () => {
+    const at = new Date();
+    await storage.saveKnownDeployments([{ uuid: "d-1", name: "Order desk", environment: "production", seenAt: at }, { uuid: "d-2", name: "Two", environment: "test", seenAt: at }]);
+    await storage.saveKnownDeployments([{ uuid: "d-1", name: "Order desk 2", environment: "production", seenAt: at }]);
+    expect((await storage.getKnownDeployments()).map((one) => one.name).sort()).toEqual(["Order desk 2", "Two"]);
+  });
+
   it("keeps an emergency account: its use until it is acknowledged, its last drill, and its withdrawal", async () => {
     const made = await storage.createEmergencyAccount({ holder: "The night lead", codeHash: "a-hash", createdBy: "admin-id" });
     expect(made).toMatchObject({ holder: "The night lead", lastUsedAt: null, lastDrillAt: null, revokedAt: null });

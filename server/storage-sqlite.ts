@@ -8,7 +8,7 @@ import { DEFAULT_ACTIVE_SYSTEMS } from "@shared/ai-systems";
 import { ratingOf } from "@shared/latest-scans";
 import { flagFromColumn } from "@shared/kill-switch-flag";
 import {
-  DuplicateBackendScan, DuplicateRetestCheck, joinedOwedPause, type ClientOnRecord, type ClientRemoval, type ClientSeen, type CollectWatchEnd, type IStorage, type OwedPauseNote, type RetestFiling, type RetestWatchEnd,
+  DuplicateBackendScan, DuplicateRetestCheck, joinedOwedPause, MOST_PEOPLE_WAITING, type ClientOnRecord, type ClientRemoval, type ClientSeen, type CollectWatchEnd, type IStorage, type OwedPauseNote, type RetestFiling, type RetestWatchEnd,
 } from "./storage";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { backendScanIdOf, isEngineRecord } from "@shared/engine-record";
@@ -32,7 +32,7 @@ import type {
   ConnectionSetting, UpdateConnectionSettings,
   SampleDataCounts,
   ApiKey,
-  EmergencyAccount, EmergencyUse,
+  EmergencyAccount, EmergencyUse, KnownDeployment, ProviderIdentity, ProviderSeen,
 } from "@shared/schema";
 
 /** The settings table holds one row, and this is its id. */
@@ -987,6 +987,65 @@ export class SqliteStorage implements StoreCalls {
       db.update(schema.apiKeys).set({ revokedAt: new Date() }).where(eq(schema.apiKeys.id, id)).run();
     }
     return readBack(() => this.getApiKey(id));
+  }
+
+  // Who an identity provider knows
+  async getProviderIdentities(): Promise<ProviderIdentity[]> {
+    return db.select().from(schema.providerIdentities).orderBy(desc(schema.providerIdentities.lastSeenAt)).all();
+  }
+  private providerIdentity(seen: ProviderSeen): ProviderIdentity | undefined {
+    return db.select().from(schema.providerIdentities)
+      .where(and(eq(schema.providerIdentities.issuer, seen.issuer), eq(schema.providerIdentities.subject, seen.subject))).get();
+  }
+  async noteProviderSeen({ issuer, subject, name, email }: ProviderSeen): Promise<ProviderIdentity | undefined> {
+    const now = new Date();
+    // One IMMEDIATE transaction: two sign-ins of one person at once are one row.
+    return sqlite.transaction((): ProviderIdentity | undefined => {
+      const kept = this.providerIdentity({ issuer, subject, name, email });
+      if (kept) {
+        db.update(schema.providerIdentities).set({ name, email, lastSeenAt: now, timesSeen: kept.timesSeen + 1 })
+          .where(eq(schema.providerIdentities.id, kept.id)).run();
+      } else {
+        const waiting = db.select({ n: sql<number>`count(*)` }).from(schema.providerIdentities).where(isNull(schema.providerIdentities.userId)).get();
+        if ((waiting?.n ?? 0) >= MOST_PEOPLE_WAITING) return undefined;
+        db.insert(schema.providerIdentities).values({
+          id: crypto.randomUUID(), issuer, subject, userId: null, name, email, firstSeenAt: now, lastSeenAt: now, timesSeen: 1, linkedBy: null, linkedAt: null,
+        }).run();
+      }
+      return this.providerIdentity({ issuer, subject, name, email });
+    }).immediate();
+  }
+  async linkProviderIdentity({ issuer, subject, name, email }: ProviderSeen, userId: string, linkedBy: string): Promise<ProviderIdentity | undefined> {
+    const now = new Date();
+    return sqlite.transaction((): ProviderIdentity | undefined => {
+      const kept = this.providerIdentity({ issuer, subject, name, email });
+      const theirs = db.select().from(schema.providerIdentities).where(eq(schema.providerIdentities.userId, userId)).get();
+      if ((kept && kept.userId !== null && kept.userId !== userId) || (theirs && theirs.id !== kept?.id)) return undefined;
+      if (kept) {
+        db.update(schema.providerIdentities).set({ name, email, userId, linkedBy, linkedAt: now }).where(eq(schema.providerIdentities.id, kept.id)).run();
+      } else {
+        db.insert(schema.providerIdentities).values({
+          id: crypto.randomUUID(), issuer, subject, userId, name, email, firstSeenAt: now, lastSeenAt: now, timesSeen: 1, linkedBy, linkedAt: now,
+        }).run();
+      }
+      return this.providerIdentity({ issuer, subject, name, email });
+    }).immediate();
+  }
+  async deleteProviderIdentity(id: string): Promise<ProviderIdentity | undefined> {
+    return db.delete(schema.providerIdentities).where(eq(schema.providerIdentities.id, id)).returning().get();
+  }
+
+  // The deployments there are to pause
+  async getKnownDeployments(): Promise<KnownDeployment[]> {
+    return db.select().from(schema.knownDeployments).all();
+  }
+  async saveKnownDeployments(rows: KnownDeployment[]): Promise<void> {
+    // One transaction: a first read of a large estate is one write, not hundreds.
+    sqlite.transaction(() => {
+      for (const row of rows) {
+        db.insert(schema.knownDeployments).values(row).onConflictDoUpdate({ target: schema.knownDeployments.uuid, set: row }).run();
+      }
+    }).immediate();
   }
 
   // Emergency accounts

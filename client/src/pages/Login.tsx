@@ -6,6 +6,7 @@ import GlassCard from "@/components/GlassCard";
 import StoreNotice from "@/components/StoreNotice";
 import athenaLogo from "@assets/generated_images/athena-mark.png";
 import EmergencySignIn from "@/components/EmergencySignIn";
+import { PROVIDER_START, signInSaid, useProviderLabel } from "@/lib/providerSignIn";
 import { login, type SlowedSignIn } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 import type { SignedOut } from "@shared/signed-out";
@@ -22,7 +23,8 @@ interface LoginProps {
 export default function Login({ onAuthenticated, onEmergency, signedOut = null }: LoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => signInSaid(window.location.search) ?? "");
+  const provider = useProviderLabel();
   const [loading, setLoading] = useState(false);
   // A sign-in the server slowed, which this page sends again when its turn comes; and the one on its way, to give it up.
   const [slowed, setSlowed] = useState<SlowedSignIn | null>(null);
@@ -162,6 +164,11 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
             {slowed !== null ? "Waiting to sign in..." : loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
+        {provider !== null && (
+          <Button asChild variant="outline" className="mt-3 w-full" data-testid="button-provider-signin">
+            <a href={PROVIDER_START}>Sign in through {provider}</a>
+          </Button>
+        )}
         {onEmergency && <EmergencySignIn onEmergency={onEmergency} />}
       </GlassCard>
     </div>
