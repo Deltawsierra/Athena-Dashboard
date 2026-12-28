@@ -163,6 +163,15 @@ function loopLag(label = "") {
   }, 5);
   return {
     max: () => max,
+    /**
+     * Do this test's own work on the loop, and leave it out. Letting the lock go writes to the
+     * disk on this thread: 60 ms of it on a Windows runner, with no CPU used, read as the app's.
+     */
+    without: (own: () => void) => {
+      max = Math.max(max, performance.now() - last - 5);
+      own();
+      last = performance.now();
+    },
     stop: () => {
       clearInterval(timer);
       for (const one of gaps.splice(0)) console.log(one);
@@ -206,7 +215,7 @@ describe("a burst of writes started in one turn of the loop, under a held lock",
         const retestAfter = retestReached!.at - retestPressed;
         where("writes waiting on the lock");
         await sleep(Math.max(0, 1_000 - (Date.now() - pressed)));
-        release(); released = true;
+        lag.without(release); released = true;
         where("lock released, writes draining");
         const settled = await Promise.all(pending);
         where("all settled");
