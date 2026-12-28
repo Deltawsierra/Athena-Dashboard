@@ -200,7 +200,7 @@ export function OnDemand({
         type="button"
         data-testid={`${testId}-toggle`}
         aria-expanded={open}
-        className="text-[12px] font-medium text-primary hover:underline"
+        className="text-left text-[12px] font-medium text-primary hover:underline"
         onClick={toggle}
       >
         {open ? `Hide ${label}` : `Show ${label}`}

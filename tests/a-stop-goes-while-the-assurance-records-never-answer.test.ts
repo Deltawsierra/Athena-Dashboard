@@ -42,6 +42,11 @@ const ASKED: typeof HELD = [
   ["GET", `${OF}/outside-reports`], ["GET", `${OF}/outside-reports/${LIST}`], ["GET", `${OF}/watched`],
   ["GET", `${OF}/economics/guided/${LIST}`], ["POST", `${OF}/economics/scenarios/${LIST}/simulate`, { seed: 7, policy: "quick_10k" }],
 ];
+/** The plan of a repair (with every run handed in, which can be open beside it), what was looked at, the page to print and a yes. */
+const PLANNED: typeof HELD = [
+  ["GET", `${OF}/repair-plans`], ["GET", `${OF}/repair-tries`], ["GET", `${OF}/stage-coverage`], ["GET", `${OF}/repair-plans/${LIST}/text`],
+  ["POST", `${OF}/repair-plans/${LIST}/acts`, { act: "approve", plan: `sha256:${"a".repeat(64)}`, said: null }],
+];
 
 interface Engine { port: number; calls: Array<{ line: string; at: number }>; kill: () => void }
 async function spawnEngine(): Promise<Engine> {
@@ -77,7 +82,7 @@ async function inFrontOf(plane: ControlPlaneStandIn) {
     /** Ends what is still held of one case, so that the next one counts only its own. */
     letGo: async () => { for (const res of held) res.destroy(); await until(() => held.size === 0, "the backend holding none"); front.taken = 0; } };
   const server = http.createServer((req, res) => {
-    if (/\/(measured-runs|fixed-lists|outcome-measures|watched|outside-reports|simulate|guided\/[0-9a-f-]+|fix-promises|copy-tables|devices)\//.test(req.url ?? "")) {
+    if (/\/(measured-runs|fixed-lists|outcome-measures|watched|outside-reports|simulate|guided\/[0-9a-f-]+|fix-promises|copy-tables|devices|repair-plans|repair-tries|stage-coverage)\//.test(req.url ?? "")) {
       req.resume();
       held.add(res);
       front.taken += 1;
@@ -160,7 +165,7 @@ async function runningScan(runId: string): Promise<string> {
 }
 
 describe("while the backend takes every request a page of the records can make and answers none", () => {
-  for (const [records, stall, holds] of [["measured", false, HELD], ["measured", true, HELD], ["acted-on", false, ACTED_ON], ["asked", false, ASKED]] as const) {
+  for (const [records, stall, holds] of [["measured", false, HELD], ["measured", true, HELD], ["acted-on", false, ACTED_ON], ["asked", false, ASKED], ["planned", false, PLANNED]] as const) {
     it(`a scan's Stop, a pause and the kill switch each go within ${STOP_BOUND_MS} ms (the ${records} records, ${stall ? "stalled mid-answer" : "never answered"})`, async () => {
       front.stall = stall;
       const runId = `records-${records}-${stall ? "stall" : "hang"}`;
@@ -207,14 +212,15 @@ describe("the assurance records share nothing with a stop", () => {
   const code = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
   it("no file a stop goes through imports them, and they hold no timer, no poll and no retry", () => {
-    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated|economics-answers|economics-first/);
-    for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
+    for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated|economics-answers|economics-first|\.\/repairs"/);
+    for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/repairs.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
     const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/Watched.tsx", "components/authority/OutsideReports.tsx", "components/authority/recordWrite.tsx",
+      "components/authority/RepairPlans.tsx", "components/authority/RepairPlanForm.tsx", "components/authority/StageCoverage.tsx", "components/authority/StopExercises.tsx", "components/authority/ComesFrom.tsx",
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/records")).map((file) => `components/records/${file}`),
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/economics/exposure")).map((file) => `components/economics/exposure/${file}`)];
     for (const file of screens) for (const one of ["refetchInterval", "setInterval", "setTimeout", "useEffect"]) expect(code(`client/src/${file}`).includes(one), `${file} ${one}`).toBe(false);
     for (const file of ["pages/Failsafe.tsx", "pages/AIControlPanel.tsx", "pages/Tests.tsx", "pages/AthenaScan.tsx", "pages/PentestScan.tsx", "components/RunningScans.tsx", "components/AppShell.tsx"]) {
-      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|outside-reports|authority\/(?:MeasuredRuns|Outcomes|Watched|OutsideReports)|components\/records/);
+      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|outside-reports|repair-plans|repair-tries|stage-coverage|stop-exercises|authority\/(?:MeasuredRuns|Outcomes|Watched|OutsideReports|RepairPlans|StageCoverage|StopExercises)|components\/records/);
     }
   });
 });

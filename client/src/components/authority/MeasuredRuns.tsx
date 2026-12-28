@@ -20,6 +20,7 @@ import { at, list, obj, text, type Doc } from "@/lib/economics";
 import { METRIC_SET, NOT_MEASURED, NOT_RECORDED, known, recordPage, whole, type RecordPage } from "@/lib/assuranceRecords";
 import { Absent, Chip, Digest, Fact, Section, When, served, unreadableIn, type Tone } from "./parts";
 import { HistoryPageFrame, HistoryPages, OnDemand, type PageSlot } from "./history";
+import { ComesFrom, PlacesMeant } from "./ComesFrom";
 
 /** What a run rests on, as a chip, and beside each of its figures. */
 const BASIS: Record<string, { chip: string; tone: Tone; beside: string }> = {
@@ -277,6 +278,7 @@ function RunCard({ run, first }: { run: Doc; first: boolean }) {
       <p className={run.readable === true ? NOTE : WARN} data-testid="run-rests-on">
         {rests === null ? "What this run rests on was not said." : sentence(rests)}
       </p>
+      <ComesFrom served={run.comes_from} />
       <div className="grid gap-x-4 md:grid-cols-2">
         <Fact label="Window"><When iso={text(run.window_start)} /> to <When iso={text(run.window_end)} /></Fact>
         <Fact label="Recorded"><When iso={text(run.recorded_at)} /> by <Value value={run.recorded_by} /></Fact>
@@ -322,7 +324,12 @@ export function RunsView({ page, first }: { page: RecordPage; first: boolean }) 
       </p>
     );
   }
-  return <ul className="space-y-3">{page.rows.map((run, index) => <RunCard key={text(run.uuid) ?? index} run={run} first={first && index === 0} />)}</ul>;
+  return (
+    <>
+      {first && <PlacesMeant rows={page.rows.map((run) => run.comes_from)} />}
+      <ul className="space-y-3">{page.rows.map((run, index) => <RunCard key={text(run.uuid) ?? index} run={run} first={first && index === 0} />)}</ul>
+    </>
+  );
 }
 
 const RUNS = "measured_runs";

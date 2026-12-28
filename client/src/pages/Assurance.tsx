@@ -32,6 +32,7 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Copy,
   Cpu,
@@ -89,6 +90,8 @@ import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
 import RepairStanding from "@/components/RepairStanding";
+import { ComesFrom, PlacesMeant } from "@/components/authority/ComesFrom";
+import { repairHref } from "@/lib/repairPlan";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
 import { HoldingStandingMark, PlanWithdrawnNotCounted, SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
@@ -2004,6 +2007,17 @@ function FindingRow({
           <History className="h-3 w-3" />
           {showRemediation ? "Hide history" : "History"}
         </button>
+        {/* The plan its repair is held to, on a page of its own (components/authority/RepairPlans.tsx). */}
+        {f.deploymentUuid && (
+          <Link
+            href={repairHref(f.deploymentUuid, f.uuid)}
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
+            data-testid="link-repair-plan"
+          >
+            <ClipboardCheck className="h-3 w-3" />
+            Plan of the repair
+          </Link>
+        )}
         {remediation?.admin && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {nextStates.length > 0 && (
@@ -6178,6 +6192,9 @@ interface Claim {
   // How the claim stands now (athena-backend #248; lib/claimStanding.ts): absent from an
   // older backend, null when served null. Either reads "standing not served", never current.
   standing?: ClaimStanding | null;
+  // Where its evidence comes from, in one word with why (components/authority/ComesFrom.tsx):
+  // absent from an older backend, null when served in a shape the server could not read.
+  comesFrom?: { word: string; because: string | null } | null;
 }
 
 /** A claim's standing, drawn on its row with why (lib/claimStanding.ts). */
@@ -6639,6 +6656,8 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
           No assurance claims derived yet. {admin ? "Recompute to derive them from the current state." : "An admin recompute derives them from the current state."}
         </p>
       ) : (
+        <>
+        <PlacesMeant rows={data.map((c) => c.comesFrom)} />
         <ul className="space-y-2">
           {data.map((c) => {
             const isOpen = expanded.has(c.uuid);
@@ -6693,6 +6712,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{c.statement}</p>
                 <ClaimStandingLine standing={c.standing} />
+                <ComesFrom served={c.comesFrom} />
                 {c.contradictingSummary && (
                   <p className="mt-1 text-[11px] text-sev-high">{c.contradictingSummary}</p>
                 )}
@@ -6719,6 +6739,7 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
             );
           })}
         </ul>
+        </>
       )}
     </section>
   );

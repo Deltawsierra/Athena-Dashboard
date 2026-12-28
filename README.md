@@ -287,8 +287,8 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops and by that read. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
-| `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled. Unset, the Re-approvals screen says no gate is set and nothing is asked. |
-| `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads that one list. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
+| `ATHENA_ACTION_GATE_URL`  | unset                          | Base URL of the action gate (Achilles), for the list of approvals a stop cancelled and the records of stop exercises. Unset, the two screens say no gate is set and nothing is asked. |
+| `ATHENA_ACTION_GATE_REVIEW_KEY` | unset                    | A key of the gate's `reviewer` role, which reads those two. Give it no other key: one with no role reaches the gate's decide and dispatch too. Read once at start, never logged and never sent to a browser. |
 | `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service, for the Replicas pages. Unset, or without the reading key, the pages say in one sentence that no service is set. |
 | `ATHENA_REPLICA_KEEPER_KEY` | unset | Optional: a `replica-keeper` key of the same service and tenant, for deleting saved tests. Without it nobody deletes one here; putting one aside goes without it. |
 | `ATHENA_REPLICA_READ_KEY`, `ATHENA_REPLICA_BUILD_KEY`, `ATHENA_REPLICA_STOP_KEY`, `ATHENA_REPLICA_REFEREE_KEY` | unset | One key of that service for each role: `replica-reader`, `replica-builder`, `replica-stopper` and `replica-referee`, all of one tenant. Without a key to stop with, a stop goes with the key that builds. Read once at start, never logged and never sent to a browser. |
@@ -1754,6 +1754,41 @@ confirmed, did not find, and never examined; `.../outside-reports/<report>` is i
 effect, and "not examined" is never a pass. Every text in them was written by another program and is
 drawn as text. The page is on no stop's path. Reports are recorded at Athena-Backend itself; this
 console only reads them. Tests: `tests/what-other-tools-reported-is-read-beside-our-own-tests-and-proves-nothing.test.tsx`.
+
+### The plan of a repair
+
+`/authority/repairs?deployment=<uuid>&finding=<uuid>`, reached from the finding, draws the plan its
+repair is held to, as Athena-Backend keeps it (`.../deployments/<uuid>/repair-plans`). One sentence
+comes first: whether the repair may be called done, and if not, what is missing. It is
+Athena-Backend's word; an answer that says yes and does not hold together reads not known. Under it:
+the two tests (the attack again, and ordinary work), what changes, who does it and who answers for
+the business, what must be so before, the second person's yes, the access to be taken back, and the
+way back. A test nobody ran reads "not tried", as large as the other words. Without `finding`, the
+page lists every version.
+
+A plan, its next version, a yes, "it is so" and "taken back" are each sent once, as the person.
+Athena-Backend decides who may, and its refusal is shown in its words. The page closes no finding, runs
+no test and takes no access back. Each version opens as plain text, to print
+(`.../repair-plans/<plan>/text`).
+
+### What was looked at
+
+`/authority/looked` draws each running copy with its network, host, identity and application
+(`.../deployments/<uuid>/stage-coverage`): "looked at", with how many checks answered what, or "not
+looked at", with why. Looked at is not a result. Beside each claim and each measured run stands
+where its evidence comes from, in Athena-Backend's one word, with what the word means.
+
+### Stop exercises
+
+`/authority/exercises` lists the records of stop exercises that the engine behind the action gate
+keeps (`GET /stop-exercises` there), for an administrator and read only, with the same address, key,
+connection and limits as the re-approvals. An incomplete record says so first, and a place nobody
+looked at reads that, never zero. This console checks no signature on a record.
+
+None of these pages is on a stop's path, and none polls. An older service without a route is said to
+be that. Tests: `tests/a-repair-is-called-done-only-as-athena-backend-says-it-and-a-test-nobody-ran-reads-not-tried.test.tsx`,
+`tests/a-repair-s-plan-goes-to-athena-backend-as-the-person-and-stop-exercises-are-only-read.test.ts` and
+`tests/a-stop-exercise-says-first-what-its-record-lacks-and-a-place-nobody-looked-at-is-never-zero.test.tsx`.
 
 ## No failed read takes a stop away
 

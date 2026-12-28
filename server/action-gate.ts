@@ -1,8 +1,10 @@
 /**
- * The one read this console makes of the action gate (Achilles): the approvals a stop
- * cancelled, for their approvers to sign again.
+ * What this console reads of the action gate (Achilles): the approvals a stop cancelled, for
+ * their approvers to sign again, and the records of the stop exercises it keeps.
  *
  *   GET <gate>/action-gate/reapprovals   (achilles/reapprovals.py)
+ *   GET <gate>/stop-exercises            (achilles/stop_exercise.py)
+ *   GET <gate>/stop-exercises/<id>
  *
  * Straight from the gate, not through Athena-Backend: the backend never calls the gate,
  * and its views would hold a thread a pause may need while a slow gate answered. Here a
@@ -10,15 +12,16 @@
  *
  * NEVER ON A STOP'S PATH. No file a stop goes through imports this one, and nothing a
  * stop waits for is shared with it: it has a connection of its own and never more than
- * one, it is cut at DEADLINE_MS in all, and a press made while a read is open is given
- * that read's answer. The gate's name is looked up through server/dns-cache.ts `prime`,
+ * one, it is cut at DEADLINE_MS in all, and a press made while the same read is open is
+ * given that read's answer. The gate's name is looked up through server/dns-cache.ts `prime`,
  * which runs one lookup of a name at a time, so a resolver that hangs holds one thread
  * of the pool however often the list is asked for. Nothing here polls, retries, queues,
  * stores or writes.
  *
  * THE KEY. ATHENA_ACTION_GATE_REVIEW_KEY is a key of the gate's `reviewer` role, which
- * reaches this one list. A key with no role reaches the gate's decide and dispatch too:
- * the console is not to be given one. Read once at start with the gate's address, it is
+ * reaches these, what else an approver reads, and a stop exercise's own writes: this console
+ * sends none of those. A key with no role reaches the gate's decide and dispatch too: the
+ * console is not to be given one. Read once at start with the gate's address, it is
  * never logged, never put in an answer and never sent to a browser; a redirect is not
  * followed, so it is presented to the configured gate and nowhere else.
  */
@@ -34,6 +37,7 @@ import { rowsOf, withUnreadable, type UnreadableRows } from "@shared/unreadable-
 import {
   GATE_NOT_CONFIGURED, GATE_NOT_SERVED, GATE_LATE, GATE_NO_ANSWER, GATE_REFUSED_KEY, GATE_TOO_LONG, GATE_UNREADABLE, type Reapproval, type Reapprovals,
 } from "@shared/reapprovals";
+import { EXERCISE_ID, GATE_NO_SUCH_EXERCISE } from "@shared/stop-exercises";
 
 export const GATE_URL_ENV = "ATHENA_ACTION_GATE_URL";
 export const GATE_KEY_ENV = "ATHENA_ACTION_GATE_REVIEW_KEY";
@@ -46,7 +50,7 @@ export const LONGEST_ANSWER = 1_048_576;
 /** What an HTTP header value can carry: printable ASCII. */
 const HEADER_SAFE = /^[\x21-\x7e]+$/;
 
-interface Gate { list: URL; key: string }
+interface Gate { at: (path: string) => URL; key: string }
 let loaded = false;
 let gate: Gate | null = null;
 
@@ -57,7 +61,7 @@ export function loadActionGate(): void {
   const address = (process.env[GATE_URL_ENV] ?? "").trim();
   const key = (process.env[GATE_KEY_ENV] ?? "").trim();
   if (address === "" && key === "") return;
-  const unused = (why: string) => console.warn(`[action gate] ${why}, so the list of approvals a stop cancelled is not read.`);
+  const unused = (why: string) => console.warn(`[action gate] ${why}, so neither the approvals a stop cancelled nor its exercises are read.`);
   if (address === "") return unused(`${GATE_KEY_ENV} is set and ${GATE_URL_ENV} is not`);
   if (key === "") return unused(`${GATE_URL_ENV} is set and ${GATE_KEY_ENV} is not`);
   if (!HEADER_SAFE.test(key)) return unused(`${GATE_KEY_ENV} holds a character an HTTP header cannot carry`);
@@ -70,7 +74,7 @@ export function loadActionGate(): void {
   if ((base.protocol !== "http:" && base.protocol !== "https:") || base.username !== "" || base.password !== "") {
     return unused(`${GATE_URL_ENV} is not a plain http or https address`);
   }
-  gate = { list: new URL(`${withoutTrailingSlashes(base.pathname)}/action-gate/reapprovals`, base.origin), key };
+  gate = { at: (path) => new URL(`${withoutTrailingSlashes(base.pathname)}${path}`, base.origin), key };
 }
 
 /** Why the list is not in hand: this console's code for it, the status it answers, and its words. */
@@ -87,7 +91,7 @@ const agents = {
 let naming: Promise<void> | null = null;
 
 /** The gate's answer, whole, within the deadline and the bound: its status and its body. */
-async function answerOf({ list, key }: Gate): Promise<{ status: number; body: string }> {
+async function answerOf(list: URL, key: string): Promise<{ status: number; body: string }> {
   const noAnswer = (why: string) => new GateListNotRead(GATE_NO_ANSWER, 504, why);
   const cut = AbortSignal.timeout(DEADLINE_MS);
   const late = new Promise<never>((_, reject) => {
@@ -185,46 +189,81 @@ export function reapprovalsOf(raw: unknown, readAt: string): Reapprovals {
   };
 }
 
-async function readList(from: Gate): Promise<Reapprovals> {
-  const { status, body } = await answerOf(from);
+/** The gate's JSON at `path`. `absent`: what a 404 says of it. */
+async function readJson(from: Gate, path: string, absent: () => GateListNotRead): Promise<unknown> {
+  const { status, body } = await answerOf(from.at(path), from.key);
   if (status === 401 || status === 403) throw new GateListNotRead(GATE_REFUSED_KEY, 502, "The gate refused this console's key.");
-  if (status === 404) throw new GateListNotRead(GATE_NOT_SERVED, 502, "This gate does not serve the list.");
+  if (status === 404) throw absent();
   if (status !== 200) throw new GateListNotRead(GATE_UNREADABLE, 502, `The gate answered ${status}, which is not its list.`);
-  let raw: unknown;
   try {
     // A gate that sends the key back, in whatever field, does not have it passed on.
-    raw = JSON.parse(body.split(from.key).join("[this console's key]"));
+    return JSON.parse(body.split(from.key).join("[this console's key]"));
   } catch {
     throw new GateListNotRead(GATE_UNREADABLE, 502, "The gate's answer could not be read as its list.");
   }
-  return reapprovalsOf(raw, new Date().toISOString());
 }
 
-/** The read under way, given to every press made while it is. */
-let open: Promise<Reapprovals> | null = null;
+/** The reads under way, each given to every press for the same one made while it is. */
+const open = new Map<string, Promise<unknown>>();
+
+function shared<T>(path: string, read: (from: Gate) => Promise<T>): Promise<T> {
+  if (!loaded) loadActionGate();
+  const from = gate;
+  if (from === null) return Promise.reject(new GateListNotRead(GATE_NOT_CONFIGURED, 503, "No action gate is set for this console, so this list cannot be read."));
+  const under = open.get(path);
+  if (under !== undefined) return under as Promise<T>;
+  const reading: Promise<T> = read(from).finally(() => { if (open.get(path) === reading) open.delete(path); });
+  open.set(path, reading);
+  return reading;
+}
+
+const notServed = () => new GateListNotRead(GATE_NOT_SERVED, 502, "This gate does not serve the list.");
 
 export function reapprovals(): Promise<Reapprovals> {
-  if (!loaded) loadActionGate();
-  if (gate === null) return Promise.reject(new GateListNotRead(GATE_NOT_CONFIGURED, 503, "No action gate is set for this console, so this list cannot be read."));
-  open ??= readList(gate).finally(() => { open = null; });
-  return open;
+  const path = "/action-gate/reapprovals";
+  return shared(path, async (from) => reapprovalsOf(await readJson(from, path, notServed), new Date().toISOString()));
 }
 
-/** GET /api/action-gate/reapprovals, for an administrator (server/routes.ts requireAdmin). */
-export const reapprovalsHandler = asyncHandler(async (_req: Request, res: Response) => {
+/** The records of the stop exercises, as the gate lists them, and when they were read. */
+export interface GateRead { answer: Record<string, unknown>; readAt: string }
+async function objectAt(from: Gate, path: string, holds: string, absent: () => GateListNotRead): Promise<GateRead> {
+  const answer = object(await readJson(from, path, absent));
+  if (answer === null || answer[holds] === undefined || answer[holds] === null) throw new GateListNotRead(GATE_UNREADABLE, 502, "The gate's answer could not be read as its list.");
+  return { answer, readAt: new Date().toISOString() };
+}
+export function stopExercises(): Promise<GateRead> {
+  const path = "/stop-exercises";
+  return shared(path, (from) => objectAt(from, path, "exercises", notServed));
+}
+/** One record, whole, by an id in the gate's form. */
+export function stopExercise(id: string): Promise<GateRead> {
+  const path = `/stop-exercises/${id}`;
+  return shared(path, (from) => objectAt(from, path, "exercise", () => new GateListNotRead(GATE_NO_SUCH_EXERCISE, 404, "The gate has no such exercise.")));
+}
+
+async function answerWith(res: Response, read: () => Promise<unknown>): Promise<void> {
   try {
-    res.json(await reapprovals());
+    res.json(await read());
   } catch (cause) {
     if (!(cause instanceof GateListNotRead)) throw cause;
     // The reason is this file's own words, never the gate's body: it may hold what was sent to it.
     res.status(cause.status).json({ error: cause.message, code: cause.code });
   }
+}
+
+/** GET /api/action-gate/reapprovals, for an administrator (server/routes.ts requireAdmin). */
+export const reapprovalsHandler = asyncHandler((_req: Request, res: Response) => answerWith(res, reapprovals));
+/** GET /api/action-gate/stop-exercises and one of them, for an administrator too. */
+export const stopExercisesHandler = asyncHandler((_req: Request, res: Response) => answerWith(res, stopExercises));
+export const stopExerciseHandler = asyncHandler(async (req: Request, res: Response) => {
+  if (!EXERCISE_ID.test(req.params.exercise)) return void res.status(400).json({ error: "An exercise is named by its id: 32 of 0-9 and a-f.", code: "refused_here" });
+  await answerWith(res, () => stopExercise(req.params.exercise));
 });
 
 /** Test seam: read the environment again. */
 export function _resetForTests(): void {
   loaded = false;
   gate = null;
-  open = null;
+  open.clear();
   naming = null;
 }

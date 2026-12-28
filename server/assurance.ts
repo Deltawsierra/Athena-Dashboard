@@ -4264,6 +4264,12 @@ export interface AssuranceClaim {
    * that hands it no standings) or a shape this server cannot read. Never "current".
    */
   standing?: ClaimStanding | null;
+  /**
+   * Where the evidence behind the claim comes from, in one word, with why (athena-backend
+   * assurance/claim_place.py). Carried only where the backend served the field; null when it
+   * served a shape this server cannot read.
+   */
+  comesFrom?: { word: string; because: string | null } | null;
 }
 
 /** One attributed step in a claim's lifecycle (backend ClaimEventSerializer). */
@@ -4350,7 +4356,15 @@ function claim(raw: Record<string, unknown>): AssuranceClaim {
     createdAt: strOrNull(raw.created_at),
     updatedAt: strOrNull(raw.updated_at),
     ...(Object.hasOwn(raw, "standing") ? { standing: claimStanding(raw.standing) } : {}),
+    ...(Object.hasOwn(raw, "comes_from") ? { comesFrom: claimPlace(raw.comes_from) } : {}),
   };
+}
+
+/** Where a claim's evidence comes from, as served; null for a shape that has no word. */
+function claimPlace(raw: unknown): AssuranceClaim["comesFrom"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { word, because } = raw as Record<string, unknown>;
+  return typeof word === "string" && word !== "" ? { word, because: strOrNull(because) } : null;
 }
 
 /** A claim's standing as served, every word as it is; null when not served as an object. */
