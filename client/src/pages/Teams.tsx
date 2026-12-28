@@ -51,6 +51,7 @@ const TABS = ["Team Members", "Groups", "Access & Permissions"];
 
 const ROLE_META: Record<string, { label: string; icon: typeof ShieldHalf; blurb: string; authority: string }> = {
   admin: { label: "Administrators", icon: ShieldHalf, blurb: "Full platform access and final approval authority.", authority: "Approve (Critical)" },
+  operator: { label: "Operators", icon: UserCog, blurb: "Everything a member does, and add or change clients, their sites and testing windows.", authority: "Recommend" },
   user: { label: "Members", icon: Users, blurb: "Run scans, review findings, and manage evidence.", authority: "Recommend" },
 };
 function roleMeta(role: string) {
@@ -176,6 +177,7 @@ function AddMemberForm({
         />
         <select className={memberInput} value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="user">Member</option>
+          <option value="operator">Operator</option>
           <option value="admin">Administrator</option>
         </select>
       </div>
@@ -434,7 +436,7 @@ export default function Teams() {
   const admins = users.filter((u) => u.role === "admin").length;
 
   // group by role, in a stable order
-  const order = ["admin", "user"];
+  const order = ["admin", "operator", "user"];
   const roles = Array.from(new Set(users.map((u) => u.role))).sort(
     (a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
   );

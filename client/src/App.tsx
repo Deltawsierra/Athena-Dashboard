@@ -49,6 +49,7 @@ import LinkSignIn from "@/pages/LinkSignIn";
 import Stops from "@/pages/Stops";
 import ClientPage from "@/pages/ClientPage";
 import StopsOnly, { type WhyStopsOnly } from "@/pages/StopsOnly";
+import { AccountRole } from "@/hooks/use-changes-clients";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
 import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
@@ -304,7 +305,7 @@ function App() {
       <AppShell onLogout={handleLogout} isAdmin={isAdmin(user)} username={user.username}>
         <RecordAdoptionOnSignIn />
         <RouteTransition>
-          <AppRoutes admin={isAdmin(user)} />
+          <AccountRole.Provider value={user.role}><AppRoutes admin={isAdmin(user)} /></AccountRole.Provider>
         </RouteTransition>
       </AppShell>
     );

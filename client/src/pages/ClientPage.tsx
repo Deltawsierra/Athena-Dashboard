@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useChangesClients } from "@/hooks/use-changes-clients";
 import { errorMessage } from "@/lib/loaded";
 import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import { dayWords, momentWords } from "@/lib/timeWords";
@@ -137,7 +138,10 @@ function outcomeOf(answer: AuthorityTaken | null, failure: unknown, what: string
   };
 }
 
+const ReadsOnly = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[13px] text-muted-foreground" data-testid="text-role-changes-no-clients">{children}</p>;
+
 function Page({ id }: { id: string }) {
+  const mayChange = useChangesClients();
   const here = useQuery<ClientSitesAndRuns>({ queryKey: [`/api/clients/${id}/sites-and-runs`], staleTime: 0, gcTime: 0 });
   const there = useQuery<EngagementRead>({ queryKey: [`/api/clients/${id}/backend-engagement`], staleTime: 0, gcTime: 0 });
   const [outcome, setOutcome] = useState<(Outcome & { n: number }) | null>(null);
@@ -338,14 +342,17 @@ function Page({ id }: { id: string }) {
           <div className="mt-4 text-[13px]" data-testid="recorded-not-authorized">
             <p>{unnamed.map((one) => one.host).join(", ")} {unnamed.length === 1 ? "is" : "are"} recorded here and not authorized at Athena-Backend. The next scan of this client adds {unnamed.length === 1 ? "it" : "them"} by itself, or do it now, if you have the customer&apos;s written permission.{" "}
               {engagementId === null && (client.testingWindowEnd === null ? "With no testing window set, that opens one of 90 days from today." : `The testing window recorded here goes with it: ${windowWords(client.testingWindowStart, client.testingWindowEnd)}`)}</p>
-            <Button type="button" size="sm" className="mt-2" disabled={authorize.isPending} onClick={() => authorize.mutate()} data-testid="button-authorize-sites">
-              {authorize.isPending ? "Asking Athena-Backend…" : engagementId === null ? "Make the engagement at Athena-Backend" : "Add to the scope at Athena-Backend"}
-            </Button>
+            {mayChange && (
+              <Button type="button" size="sm" className="mt-2" disabled={authorize.isPending} onClick={() => authorize.mutate()} data-testid="button-authorize-sites">
+                {authorize.isPending ? "Asking Athena-Backend…" : engagementId === null ? "Make the engagement at Athena-Backend" : "Add to the scope at Athena-Backend"}
+              </Button>
+            )}
             <Refused error={authorize.error} testId="text-authorize-refused" />
           </div>
         )}
 
-        <form
+        {!mayChange && <ReadsOnly>Administrators and operators add sites. You can take one out.</ReadsOnly>}
+        {mayChange && <form
           className="mt-5 border-t border-border/50 pt-4"
           onSubmit={(event: FormEvent) => { event.preventDefault(); if (typedHost !== null && !addSite.isPending) addSite.mutate(site); }}
           data-testid="form-add-site"
@@ -371,7 +378,7 @@ function Page({ id }: { id: string }) {
           </p>
           <Button type="submit" size="sm" className="mt-3" disabled={typedHost === null || addSite.isPending} data-testid="button-add-site">{addSite.isPending ? "Adding…" : "Add the site"}</Button>
           <Refused error={addSite.error} testId="text-add-site-refused" />
-        </form>
+        </form>}
       </GlassCard>
 
       <GlassCard hover={false}>
@@ -386,7 +393,8 @@ function Page({ id }: { id: string }) {
           onSubmit={(event: FormEvent) => { event.preventDefault(); if (problem === null && form.start !== "" && form.end !== "" && !setWindow.isPending) setWindow.mutate({ start: from.toISOString(), end: to.toISOString() }); }}
           data-testid="form-window"
         >
-          <div className="grid gap-3 sm:grid-cols-2 md:max-w-lg">
+          {!mayChange && <ReadsOnly>Administrators and operators set the window. You can close it.</ReadsOnly>}
+          <div className={mayChange ? "grid gap-3 sm:grid-cols-2 md:max-w-lg" : "hidden"}>
             <Field label="First day"><Input type="date" className="dark:[color-scheme:dark]" required value={form.start} onChange={(e) => setDates({ ...form, start: e.target.value })} data-testid="input-window-start" /></Field>
             <Field label="Last day"><Input type="date" className="dark:[color-scheme:dark]" required value={form.end} onChange={(e) => setDates({ ...form, end: e.target.value })} data-testid="input-window-end" /></Field>
           </div>
@@ -398,7 +406,7 @@ function Page({ id }: { id: string }) {
             </div>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" disabled={setWindow.isPending || problem !== null || form.start === "" || form.end === ""} data-testid="button-set-window">{setWindow.isPending ? "Asking Athena-Backend…" : "Set the window"}</Button>
+            <Button type="submit" size="sm" className={mayChange ? undefined : "hidden"} disabled={!mayChange || setWindow.isPending || problem !== null || form.start === "" || form.end === ""} data-testid="button-set-window">{setWindow.isPending ? "Asking Athena-Backend…" : "Set the window"}</Button>
             <Question
               open="Close the window now" title="Close the testing window now?" act="Close it now" testId="button-close-window"
               onAct={() => takeAway(`/api/clients/${id}/testing-window/close`, {}, "Closing the testing window", "The testing window is closed")}
@@ -433,6 +441,7 @@ function Page({ id }: { id: string }) {
 
 /** Add a client: who it is and whom to ask. It gives no authority. */
 function NewClient() {
+  const mayChange = useChangesClients();
   const [, navigate] = useLocation();
   const [form, setForm] = useState({ name: "", company: "", email: "", phone: "" });
   const add = useMutation({
@@ -447,7 +456,8 @@ function NewClient() {
     <GlassCard hover={false}>
       <h1 className="text-2xl font-bold">Add a client</h1>
       <p className="mt-1 text-sm text-muted-foreground">This records who the client is. It authorizes no test: sites and the testing window come next, on the client&apos;s own page.</p>
-      <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!add.isPending) add.mutate(); }} data-testid="form-add-client">
+      {!mayChange && <ReadsOnly>Administrators and operators add clients. Ask one of them.</ReadsOnly>}
+      {mayChange && <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!add.isPending) add.mutate(); }} data-testid="form-add-client">
         <Field label="Name of the system or project"><Input required maxLength={200} {...text("name")} /></Field>
         <Field label="Company"><Input required maxLength={200} autoComplete="organization" {...text("company")} /></Field>
         <Field label="Contact's email"><Input required type="email" maxLength={254} {...text("email")} /></Field>
@@ -456,7 +466,7 @@ function NewClient() {
           <Button type="submit" disabled={add.isPending} data-testid="button-add-client">{add.isPending ? "Adding…" : "Add the client"}</Button>
           <Refused error={add.error} testId="text-add-client-refused" />
         </div>
-      </form>
+      </form>}
     </GlassCard>
   );
 }

@@ -9,6 +9,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
+import { AccountRole } from "@/hooks/use-changes-clients";
 import ClientPage from "@/pages/ClientPage";
 import { queryClient } from "@/lib/queryClient";
 
@@ -23,7 +24,7 @@ const PAY = run("scan", "r1", "https://pay.example/"), AGAIN = run("retest", "r2
 const [START, END] = [new Date(Date.now() - 86_400_000).toISOString(), new Date(Date.now() + 86_400_000).toISOString()];
 const site = (id: string, host: string) => ({ id, name: host, url: `https://${host}`, environment: "production", host });
 
-function page(scope: string[] | null, answer: { status?: number; body: unknown }) {
+function page(scope: string[] | null, answer: { status?: number; body: unknown }, role: string | null = null) {
   const sent: Array<[string, unknown]> = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const line = `${init?.method ?? "GET"} ${url}`;
@@ -41,7 +42,7 @@ function page(scope: string[] | null, answer: { status?: number; body: unknown }
     }
     return say(answer.body, answer.status);
   }));
-  render(<QueryClientProvider client={queryClient}><ClientPage id="c1" /></QueryClientProvider>);
+  render(<QueryClientProvider client={queryClient}><AccountRole.Provider value={role}><ClientPage id="c1" /></AccountRole.Provider></QueryClientProvider>);
   return sent;
 }
 const ask = async (id: string) => {
@@ -91,4 +92,13 @@ it("goes when the scope could not be read, and a refusal is said with what becam
   expect((await screen.findByTestId("run-after-r1")).textContent).toContain("Stopped");
   expect(screen.getByTestId("authority-outcome").textContent).toMatch(/not done.*was not taken out/);
   expect(sent.find(([line]) => line.startsWith("POST"))![1]).toMatchObject({ scope: null, siteIds: ["s2"] });
+});
+
+it("a member reads who adds sites and sets the window, and still takes a site out and closes the window", async () => {
+  page(["shop.example", "pay.example"], { body: TAKEN }, "user");
+  await screen.findByText(/pay\.example is in the scope/);
+  expect(screen.queryByTestId("form-add-site")).toBeNull();
+  expect(screen.getAllByTestId("text-role-changes-no-clients")).toHaveLength(2);
+  expect(screen.getByTestId("button-close-window").hasAttribute("disabled")).toBe(false);
+  expect(screen.getAllByRole("button", { name: "Take out" }).length).toBeGreaterThan(0);
 });
