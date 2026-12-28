@@ -47,6 +47,8 @@ describe("replicas", () => {
     service.hold = true;
     let answered = 0;
     const others = [
+      // A company, a walk through it, a day on a copy and its papers hang too.
+      send("POST", "/api/replicas/companies", {}), send("POST", `/api/replicas/companies/${BUILT}/walk`), send("POST", `/api/replicas/${BUILT}/days`, {}), send("GET", `/api/replicas/${BUILT}/papers`),
       // The prompt box and a copy to be taken away hang first of all.
       send("POST", "/api/replicas/prompt/read", { text: "a shop", ai: "read" }), send("POST", "/api/replicas/prompt/plan", { form: {} }), send("POST", "/api/replicas/prompt/build", { form: {}, seed: 1, yes: "x" }),
       send("POST", "/api/replicas/outside", { permission: {} }), send("DELETE", `/api/replicas/${BUILT}`),
