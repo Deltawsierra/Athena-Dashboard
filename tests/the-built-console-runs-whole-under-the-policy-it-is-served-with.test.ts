@@ -175,6 +175,7 @@ describe.skipIf(executable === null)("the built console, in a browser", () => {
     const directives = new Map(policy.split(";").map((one) => { const [name, ...sources] = one.trim().split(/\s+/); return [name, sources.join(" ")]; }));
     expect(directives.get("default-src")).toBe("'none'");
     expect(directives.get("script-src"), "no script but the console's own files").toBe("'self'");
+    expect(directives.get("font-src"), "no face but the console's own files").toBe("'self'");
     for (const name of ["base-uri", "form-action", "frame-ancestors"]) expect(directives.get(name), name).toBe("'none'");
     expect(policy).not.toMatch(/unsafe|https?:|\*/);
 
@@ -259,6 +260,26 @@ describe.skipIf(executable === null)("the built console, in a browser", () => {
     await signedIn(base);
     await everyStop(base);
     expect(await refused()).toEqual([]);
+  }, 300_000);
+
+  it("the stop in the corner leads to the stops and they go, with every picture, face and later file lost", async () => {
+    await signedIn(base);
+    await page.send("Network.setBlockedURLs", { urls: ["*.avif", "*.webp", "*.svg", "*.png", "*.woff2", "*.woff", "*Palette*", "*Chart*", "*chartText*"] });
+    try {
+      await open(`${base}/dashboard`);
+      const [right, top, width, height, on] = await page.evaluate<[number, number, number, number, boolean]>(`(() => {
+        const one = document.querySelector('[data-testid="link-top-stops"]'), at = one.getBoundingClientRect();
+        const over = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+        return [document.documentElement.clientWidth - at.right, at.top, at.width, at.height, one.contains(over)];
+      })()`);
+      expect([Math.round(right), Math.round(top), width, height, on]).toEqual([24, 12, 104, 40, true]);
+      await pressed("link-top-stops");
+      await shown("button-stop-every-scan");
+      const run = (await storage.createTest({ clientId, testType: "penetration_test", status: "running", findings: { runId: "run-corner", target: "https://k.example/", results: [] } })).id;
+      expect(run).toBeTruthy();
+      await pressed("button-stop-every-scan");
+      await expect.poll(() => engine.stops, { timeout: 30_000 }).toContain("run-corner");
+    } finally { await page.send("Network.setBlockedURLs", { urls: [] }); }
   }, 300_000);
 
   it("and each goes all the same with everything refused that the policy could refuse", async () => {

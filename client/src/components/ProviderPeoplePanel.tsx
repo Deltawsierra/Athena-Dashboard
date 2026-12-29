@@ -65,7 +65,7 @@ export default function ProviderPeoplePanel() {
   return (
     <div className="p-4" data-testid="provider-people">
       <div className="mb-3 flex items-center gap-2">
-        <IdCard className="h-4 w-4 text-gold" />
+        <IdCard className="h-4 w-4 text-primary" />
         <p className="text-[13px] font-semibold text-foreground">People from {read.data?.label ?? "the identity provider"}</p>
       </div>
       <p className="mb-3 text-[12px] text-muted-foreground">

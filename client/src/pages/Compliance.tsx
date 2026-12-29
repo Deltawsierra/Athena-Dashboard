@@ -23,11 +23,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Layers, FileCheck2, AlertTriangle, CircleSlash, Box, Search, ChevronDown } from "lucide-react";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
-import { Divider, Corners } from "@/components/mythos/Ornament";
 import { cn } from "@/lib/utils";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import Rate from "@/components/Rate";
@@ -47,7 +46,7 @@ const STATE_META: Record<ControlState, { label: string; cls: string; dot: string
   tested: { label: "Tested", cls: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10", dot: "bg-emerald-400" },
   failing: { label: "Finding mapped", cls: "text-sev-high border-sev-high/30 bg-sev-high/10", dot: "bg-sev-high" },
   not_run: { label: "Not Run", cls: "text-sky-400 border-sky-500/30 bg-sky-500/10", dot: "bg-sky-400" },
-  not_covered: { label: "Not Covered", cls: "text-muted-foreground/80 border-border/50", dot: "bg-muted-foreground/40" },
+  not_covered: { label: "Not Covered", cls: "text-muted-foreground border-border/50", dot: "bg-muted-foreground/40" },
 };
 function StatePill({ s }: { s: ControlState }) {
   const m = STATE_META[s];
@@ -163,13 +162,10 @@ export default function Compliance() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Compliance"
-        subtitle="Turn AI risk management into audit readiness. Map controls, collect evidence, and demonstrate trust."
-        background="owl-seal"
-        verbs={["Trust", "Govern", "Demonstrate", "Advance"]}
+        description="Turn AI risk management into audit readiness. Map controls, collect evidence, and demonstrate trust."
       />
-      <Divider variant="key" className="mt-5" />
       {/* Seeded demo clients and tests feed the mapping like any other; this says how many. */}
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
 
@@ -218,7 +214,7 @@ export default function Compliance() {
               </div>
               <label className="hidden items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground md:flex">
                 <Search className="h-3.5 w-3.5" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search requirements…" className="w-36 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search requirements…" className="w-36 bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none" />
               </label>
             </div>
             {!ready ? (
@@ -229,7 +225,7 @@ export default function Compliance() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                       {["#", "Requirement", "Level", "State", "Findings"].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}
                     </tr>
                   </thead>
@@ -257,7 +253,6 @@ export default function Compliance() {
         <div className="space-y-5">
           {/* Not `ruling`: gold is for judgements, and this is a measurement. */}
           <GlassCard hover={false} className="relative overflow-hidden" data-testid="asvs-coverage">
-            <Corners />
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Test Coverage</p>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface-1/50 px-2 py-0.5 text-[10px] text-muted-foreground">ASVS {version}</span>

@@ -158,10 +158,12 @@ describe("every page query key is a request its route accepts", () => {
     expect(forms).toContain("useQuery");
     expect(forms).toContain("useQueries");
     // The Observed effects section's later pages, the reach map's recorded changes of each edge the
-    // recorded path used, and the stop trail's later pages: one useQueries entry each, read by its key's address.
+    // recorded path used, the start page's rings, and the stop trail's later pages: one useQueries entry each, read by its key's address.
     const listed = urls.filter((one) => one.form === "useQueries");
     expect(listed.map((one) => one.url).sort()).toEqual([
       `/api/assurance/deployments/${SAMPLE}/chain-outcomes?before=${SAMPLE}`,
+      // The start page's rings, where when somebody was heard is not kept: each deployment's last change.
+      `/api/assurance/deployments/${SAMPLE}/decision-history`,
       `/api/assurance/deployments/${SAMPLE}/edge-history/changes?kind=${SAMPLE}&source=${SAMPLE}&target=${SAMPLE}`,
       `/api/failsafe/audit?cursor=${SAMPLE}`,
     ]);

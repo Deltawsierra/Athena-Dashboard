@@ -1,30 +1,16 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import GlassCard from "@/components/GlassCard";
 import { Home } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-
-      <GlassCard className="max-w-md text-center relative z-10">
-        <div className="mb-8">
-          <h1 className="text-8xl font-bold bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent mb-4">
-            404
-          </h1>
-          <p className="text-2xl font-semibold mb-2">Page Not Found</p>
-          <p className="text-muted-foreground">
-            The page you're looking for doesn't exist or has been moved.
-          </p>
-        </div>
-
-        <Link href="/">
-          <Button className="gap-2" data-testid="link-home">
-            <Home className="w-4 h-4" />
-            Back to Dashboard
-          </Button>
-        </Link>
-      </GlassCard>
+    <div className="mx-auto max-w-[1240px] px-4 py-10 md:px-8">
+      <p className="font-mono text-sm text-muted-foreground">404</p>
+      <h1 className="page-title mt-1">Page Not Found</h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">
+        The page you're looking for doesn't exist or has been moved.
+      </p>
+      <Button asChild className="mt-5"><Link href="/" data-testid="link-home"><Home className="h-4 w-4" />Go to the overview</Link></Button>
     </div>
   );
 }

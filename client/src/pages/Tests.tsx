@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
 import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square } from "lucide-react";
-import { motion } from "framer-motion";
 import { format } from "date-fns";
+import { Link } from "wouter";
 import GlassCard from "@/components/GlassCard";
-import AnimatedContainer from "@/components/AnimatedContainer";
+import EmptyPage, { NEW_SHOOT } from "@/components/look/EmptyPage";
+import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -384,30 +385,16 @@ export default function Tests() {
   }
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
+    <div>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2">
-              <motion.h1
-                className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, delay: 0.3 }}
-              >
-                <Shield className="w-10 h-10 text-primary" />
-                Security <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Tests</span>
-              </motion.h1>
-              <div className="athena-meander max-w-xs" aria-hidden="true" />
-              <motion.p
-                className="text-muted-foreground"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.8, duration: 1 }}
-              >
-                Comprehensive test tracking with detailed results and vulnerability analysis
-              </motion.p>
-            </div>
+            <PageHeader
+            className="min-w-0 flex-1"
+            title="Security Tests"
+            icon={<Shield />}
+            description="Comprehensive test tracking with detailed results and vulnerability analysis"
+          />
 
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
               <DialogTrigger asChild>
@@ -586,13 +573,13 @@ export default function Tests() {
               </DialogContent>
             </Dialog>
           </div>
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.05}>
+        <div>
           <SampleDataNotice counts={["tests", "findings"]} />
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.1}>
+        <div>
           <GlassCard>
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
@@ -651,9 +638,9 @@ export default function Tests() {
               </label>
             </div>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.2}>
+        <div>
           <div className="grid gap-6">
             {/* A failed read of the list again takes no row away: a running scan's Stop is on its row. */}
             {testsFailed && tests.length > 0 && (
@@ -669,11 +656,8 @@ export default function Tests() {
                 const recordPillFor = recordSourcePill(test);
 
                 return (
-                  <motion.div
+                  <div
                     key={test.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.05, duration: 0.3 }}
                   >
                     <GlassCard className="hover-elevate">
                       <div className="space-y-4">
@@ -902,7 +886,7 @@ export default function Tests() {
                         )}
                       </div>
                     </GlassCard>
-                  </motion.div>
+                  </div>
                 );
               })
             ) : testsFailed && tests.length === 0 ? (
@@ -915,21 +899,20 @@ export default function Tests() {
                   </p>
                 </div>
               </GlassCard>
-            ) : (
+            ) : searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all" ? (
               <GlassCard>
-                <div className="text-center py-12">
-                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Tests Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all"
-                      ? "Try adjusting your filters"
-                      : "Create your first security test to get started"}
-                  </p>
-                </div>
+                <h3 className="text-base font-semibold">No Tests Found</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
               </GlassCard>
+            ) : (
+              <EmptyPage title="No test on record yet" myth={NEW_SHOOT}
+                action={<Button asChild><Link href="/athena">Scan an AI system</Link></Button>}
+                steps={[["Choose a system", "of a client on record"], ["Run a scan", "it can be stopped at any time"], ["Read what it found", "and test each repair again"]]}>
+                Every scan stands here with what it found, the ones started here and the ones written down by hand.
+              </EmptyPage>
             )}
           </div>
-        </AnimatedContainer>
+        </div>
 
         {/* Edit Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

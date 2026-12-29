@@ -25,7 +25,7 @@ export default function MovedOut({ to }: { to: keyof typeof PRODUCTS }) {
   const consoles$ = loaded(useQuery<OtherConsoles>({ queryKey: ["/api/other-consoles"] }));
   const address = consoles$.state === "ready" ? plainHttps(consoles$.data[to]) : null;
   return (
-    <div className="space-y-6 p-6" data-testid={`moved-to-${to}`}>
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-testid={`moved-to-${to}`}>
       <PageHeader title={`This is in ${its} now`} description={`${pages} are there. That console has a sign-in of its own.`} />
       <GlassCard hover={false} className="max-w-2xl">
         {address !== null ? (

@@ -213,7 +213,7 @@ function ItemWords({ item }: { item: ScopeItemRef & { name?: string | null; deta
       <span className="text-muted-foreground">{kindInWords(item.kind)}</span>
       {item.name ? <> <span className="break-all text-foreground">{item.name}</span></> : null}
       {item.detail ? <span className="break-all text-muted-foreground"> ({item.detail})</span> : null}{" "}
-      <code className="break-all font-mono text-[11px] text-foreground/90">{item.ref ?? "no reference served"}</code>
+      <code className="break-all font-mono text-[11px] text-foreground">{item.ref ?? "no reference served"}</code>
     </span>
   );
 }
@@ -456,7 +456,7 @@ function DeclareForm({ finding, deployment, pending, another, onDeclare }: {
                   <span className="break-all text-muted-foreground">{one.classificationLabel ?? one.classification ?? "classification not served"}</span>{" "}
                   {one.summary ? <span className="break-all text-foreground">{one.summary}</span> : null}
                   {one.source ? <span className="break-all text-muted-foreground"> ({one.source})</span> : null}{" "}
-                  <code className="break-all font-mono text-[11px] text-foreground/90">{one.uuid}</code>
+                  <code className="break-all font-mono text-[11px] text-foreground">{one.uuid}</code>
                 </span>
               </label>
             </li>

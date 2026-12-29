@@ -4,241 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LIGHT MODE */
-:root {
-  --button-outline: rgba(0,0,0, .10);
-  --badge-outline: rgba(0,0,0, .05);
-
-  /* Automatic computation of border around primary / danger buttons */
-  --opaque-button-border-intensity: -8; /* In terms of percentages */
-
-  /* Backgrounds applied on top of other backgrounds when hovered/active */
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
-
-  --background: 210 40% 98%;
-
-  --foreground: 222 47% 11%;
-
-  --border: 240 6% 88%;
-
-  --card: 0 0% 100%;
-
-  --card-foreground: 222 47% 11%;
-
-  --card-border: 214 32% 91%;
-
-  --sidebar: 240 5% 92%;
-
-  --sidebar-foreground: 240 8% 12%;
-
-  --sidebar-border: 240 6% 84%;
-
-  --sidebar-primary: 217 91% 35%;
-
-  --sidebar-primary-foreground: 217 91% 98%;
-
-  --sidebar-accent: 240 6% 88%;
-
-  --sidebar-accent-foreground: 240 8% 15%;
-
-  --sidebar-ring: 217 91% 35%;
-
-  --popover: 240 6% 90%;
-
-  --popover-foreground: 240 8% 12%;
-
-  --popover-border: 240 6% 82%;
-
-  --primary: 199 89% 48%;
-
-  --primary-foreground: 0 0% 100%;
-  
-  --gold: 38 72% 32%;
-  
-  --gold-foreground: 45 93% 10%;
-  
-  --purple: 268 55% 45%;
-  
-  --purple-foreground: 0 0% 100%;
-  
-  --cyan: 38 72% 34%;
-  
-  --cyan-foreground: 0 0% 100%;
-  
-  --magenta: 268 55% 45%;
-  
-  --magenta-foreground: 0 0% 100%;
-
-  --secondary: 240 6% 86%;
-
-  --secondary-foreground: 240 8% 15%;
-
-  --muted: 240 8% 89%;
-
-  --muted-foreground: 240 6% 35%;
-
-  --accent: 240 10% 87%;
-
-  --accent-foreground: 240 8% 18%;
-
-  --destructive: 0 84% 32%;
-
-  --destructive-foreground: 0 84% 98%;
-
-  --input: 240 8% 70%;
-  --ring: 217 91% 35%;
-  --chart-1: 217 91% 35%;
-  --chart-2: 191 87% 38%;
-  --chart-3: 271 70% 42%;
-  --chart-4: 43 96% 38%;
-  --chart-5: 339 82% 40%;
-
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: Georgia, Cambria, "Times New Roman", serif;
-  --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
-  --radius: .5rem; /* 8px */
-  --shadow-2xs: 0px 1px 2px 0px hsl(217 91% 35% / 0.04);
-  --shadow-xs: 0px 1px 3px 0px hsl(217 91% 35% / 0.06);
-  --shadow-sm: 0px 2px 4px -1px hsl(217 91% 35% / 0.08), 0px 1px 2px -1px hsl(217 91% 35% / 0.04);
-  --shadow: 0px 4px 6px -1px hsl(217 91% 35% / 0.08), 0px 2px 4px -2px hsl(217 91% 35% / 0.04);
-  --shadow-md: 0px 6px 8px -2px hsl(217 91% 35% / 0.10), 0px 2px 4px -2px hsl(217 91% 35% / 0.05);
-  --shadow-lg: 0px 10px 15px -3px hsl(217 91% 35% / 0.10), 0px 4px 6px -4px hsl(217 91% 35% / 0.05);
-  --shadow-xl: 0px 20px 25px -5px hsl(217 91% 35% / 0.12), 0px 8px 10px -6px hsl(217 91% 35% / 0.05);
-  --shadow-2xl: 0px 25px 50px -12px hsl(217 91% 35% / 0.15);
-  --tracking-normal: 0em;
-  --spacing: 0.25rem;
-
-  /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
-
-  /* Fallback for older browsers */
-  --sidebar-primary-border: hsl(var(--sidebar-primary));
-  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --sidebar-accent-border: hsl(var(--sidebar-accent));
-  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --primary-border: hsl(var(--primary));
-  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --secondary-border: hsl(var(--secondary));
-  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --muted-border: hsl(var(--muted));
-  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --accent-border: hsl(var(--accent));
-  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Fallback for older browsers */
-  --destructive-border: hsl(var(--destructive));
-  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-}
-
-.dark {
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
-
-  --opaque-button-border-intensity: 9;  /* In terms of percentages */
-
-  /* Backgrounds applied on top of other backgrounds when hovered/active */
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
-
-  --background: 222 47% 11%;
-
-  --foreground: 210 40% 98%;
-
-  --border: 240 6% 18%;
-
-  --card: 215 28% 17%;
-
-  --card-foreground: 210 40% 98%;
-
-  --card-border: 217 33% 25%;
-
-  --sidebar: 240 5% 12%;
-
-  --sidebar-foreground: 240 5% 92%;
-
-  --sidebar-border: 240 6% 20%;
-
-  --sidebar-primary: 217 91% 55%;
-
-  --sidebar-primary-foreground: 217 91% 98%;
-
-  --sidebar-accent: 240 8% 18%;
-
-  --sidebar-accent-foreground: 240 5% 90%;
-
-  --sidebar-ring: 217 91% 55%;
-
-  --popover: 240 6% 14%;
-
-  --popover-foreground: 240 5% 92%;
-
-  --popover-border: 240 6% 22%;
-
-  --primary: 189 94% 43%;
-
-  --primary-foreground: 222 47% 11%;
-  
-  --gold: 44 85% 62%;
-  
-  --gold-foreground: 45 93% 10%;
-  
-  --purple: 268 55% 62%;
-  
-  --purple-foreground: 222 47% 11%;
-  
-  --cyan: 44 80% 56%;
-  
-  --cyan-foreground: 222 47% 11%;
-  
-  --magenta: 268 55% 62%;
-  
-  --magenta-foreground: 222 47% 11%;
-
-  --secondary: 240 6% 20%;
-
-  --secondary-foreground: 240 5% 90%;
-
-  --muted: 240 8% 16%;
-
-  --muted-foreground: 240 5% 65%;
-
-  --accent: 240 10% 18%;
-
-  --accent-foreground: 240 5% 88%;
-
-  --destructive: 0 84% 32%;
-
-  --destructive-foreground: 0 84% 98%;
-
-  /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 240 8% 30%;
-  --ring: 217 91% 45%;
-  --chart-1: 217 91% 55%;
-  --chart-2: 191 87% 58%;
-  --chart-3: 271 70% 62%;
-  --chart-4: 43 96% 58%;
-  --chart-5: 339 82% 60%;
-
-  --shadow-2xs: 0px 1px 2px 0px hsl(217 91% 15% / 0.20);
-  --shadow-xs: 0px 1px 3px 0px hsl(217 91% 15% / 0.24);
-  --shadow-sm: 0px 2px 4px -1px hsl(217 91% 15% / 0.28), 0px 1px 2px -1px hsl(217 91% 15% / 0.16);
-  --shadow: 0px 4px 6px -1px hsl(217 91% 15% / 0.28), 0px 2px 4px -2px hsl(217 91% 15% / 0.16);
-  --shadow-md: 0px 6px 8px -2px hsl(217 91% 15% / 0.32), 0px 2px 4px -2px hsl(217 91% 15% / 0.20);
-  --shadow-lg: 0px 10px 15px -3px hsl(217 91% 15% / 0.32), 0px 4px 6px -4px hsl(217 91% 15% / 0.20);
-  --shadow-xl: 0px 20px 25px -5px hsl(217 91% 15% / 0.36), 0px 8px 10px -6px hsl(217 91% 15% / 0.20);
-  --shadow-2xl: 0px 25px 50px -12px hsl(217 91% 15% / 0.40);
-
-}
+/* The palette of both themes is styles/athena.css; the frame and the shared parts are styles/house.css. */
 
 @layer base {
   * {
@@ -247,21 +13,7 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
-  }
-  
-  @keyframes pulse-glow {
-    0%, 100% {
-      opacity: 0.3;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.5;
-      transform: scale(1.05);
-    }
-  }
-  
-  .animate-pulse-glow {
-    animation: pulse-glow 4s ease-in-out infinite;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -376,48 +128,6 @@
     inset: -1px;
   }
 }
-/* Performance optimizations */
-.gpu-accelerate {
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  perspective: 1000px;
-}
-
-/* Lenis Smooth Scroll */
-html.lenis, html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-.lenis.lenis-smooth iframe {
-  pointer-events: none;
-}
-
-/* Cursor styles - hide default cursor everywhere */
-html,
-html * {
-  cursor: none !important;
-}
-
-/* Re-enable cursor on mobile */
-@media (max-width: 768px) {
-  html,
-  html * {
-    cursor: auto !important;
-  }
-}
-
 /* Route transition: a short, subtle entrance replayed on each navigation
    (components/RouteTransition.tsx keys the wrapper on the path). Defined only
    when motion is welcome, so reduced-motion users get the new screen at full
@@ -441,11 +151,8 @@ html * {
   }
 }
 
-/* Honour prefers-reduced-motion across the app. Framer Motion is handled in JS
-   via <MotionConfig reducedMotion="user"> (App.tsx) and the decorative layers
-   (custom cursor, ambient field, Lenis smooth scroll) stand down on their own;
-   this neutralises the remaining CSS-driven motion and restores the native
-   cursor the custom one usually replaces, so the pointer is never lost. */
+/* Somebody who has asked their system for less motion gets none, from any library. Framer Motion is told
+   so by <MotionConfig reducedMotion="user"> (App.tsx); this takes the rest. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -454,11 +161,6 @@ html * {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  html,
-  html * {
-    cursor: auto !important;
   }
 }
 

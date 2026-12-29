@@ -27,6 +27,7 @@ import {
   type HealthWorker,
   type UnrecognizedField,
 } from "@shared/backend-health";
+import { Sign, type StateKind } from "@/components/look/marks";
 import { cn } from "@/lib/utils";
 import ReadingAge, { STALE_AFTER_MS, isCurrent, readingAgeOf, useNow } from "@/components/ReadingAge";
 
@@ -137,13 +138,14 @@ export const STATE_WORDS: Record<BackendHealthState, string> = {
 };
 
 const TONE: Record<BackendHealthState, string> = {
-  ok: "text-green-800 dark:text-green-400",
-  degraded: "text-sev-high",
-  unknown: "text-sev-medium",
-  unreachable: "text-sev-medium",
-  uncounted: "text-muted-foreground",
-  not_configured: "text-muted-foreground",
+  ok: "text-ok",
+  degraded: "text-bad",
+  unknown: "text-unk",
+  unreachable: "text-look",
+  uncounted: "text-unk",
+  not_configured: "text-unk",
 };
+const SIGN: Record<BackendHealthState, StateKind> = { ok: "ok", degraded: "bad", unknown: "unk", unreachable: "look", uncounted: "unk", not_configured: "unk" };
 
 function Counts({ counts, testid }: { counts: HealthCount[]; testid: string }) {
   if (counts.length === 0) return null;
@@ -209,13 +211,13 @@ export function BackendHealthPanel({ view, problem, problemState }: {
   return (
     <section
       aria-label="Athena-Backend health"
-      className="flex flex-col gap-1 border-b border-border/60 bg-surface-0/60 px-4 py-2 text-xs md:px-6"
+      className="strip flex flex-col gap-1"
       data-testid="backend-health-strip"
       data-state={state}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-muted-foreground">Athena-Backend health:</span>
-        <span className={cn("font-semibold", TONE[state])} data-testid="backend-health-state">{STATE_WORDS[state]}</span>
+        <span className={cn("inline-flex items-center gap-1.5 font-medium", TONE[state])}><Sign kind={SIGN[state]} /><span data-testid="backend-health-state">{STATE_WORDS[state]}</span></span>
         {view && view.backendStatus !== null && view.backendStatus !== view.state && !(view.state === "uncounted") && (
           <span className="text-muted-foreground" data-testid="backend-health-backend-status">
             (the backend&apos;s status: <code>{JSON.stringify(view.backendStatus)}</code>)

@@ -239,8 +239,8 @@ export default function CVEClassifier() {
   }, [active]);
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-6 max-w-5xl">
+    <div>
+      <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
         <PageHeader
           title="Classifiers"
           icon={<Boxes className="w-8 h-8 text-primary" />}
@@ -435,7 +435,7 @@ export default function CVEClassifier() {
           </div>
         )}
 
-        <GlassCard className="athena-fluted">
+        <GlassCard>
           <div className="athena-label mb-3 flex items-center gap-2">
             <ScanSearch className="w-3.5 h-3.5" />
             Classify a description

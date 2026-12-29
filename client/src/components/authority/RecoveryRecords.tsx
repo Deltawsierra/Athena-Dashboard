@@ -208,7 +208,7 @@ function Conditions({ conditions }: { conditions: RecoveryCondition[] | null }) 
           ) : (
             <span data-testid="condition-witness">
               <span className="text-muted-foreground">{one.witness.kind ?? "kind not served"}</span>{" "}
-              <code className="break-all font-mono text-foreground/90">{one.witness.ref ?? "no reference"}</code>
+              <code className="break-all font-mono text-foreground">{one.witness.ref ?? "no reference"}</code>
             </span>
           )}
         </li>

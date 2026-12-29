@@ -56,7 +56,7 @@ export default function EmergencyAccountsPanel() {
   return (
     <div className="p-4" data-testid="emergency-accounts">
       <div className="mb-3 flex items-center gap-2">
-        <Siren className="h-4 w-4 text-gold" />
+        <Siren className="h-4 w-4 text-primary" />
         <p className="text-[13px] font-semibold text-foreground">Emergency codes</p>
         <span className="text-[11px] text-muted-foreground">for a day nobody can sign in</span>
       </div>
@@ -65,7 +65,7 @@ export default function EmergencyAccountsPanel() {
         not away together, on paper or somewhere that needs no sign-in. Try each in a drill every {DRILL_EVERY_DAYS} days.
       </p>
       {fresh && (
-        <div className="mb-3 rounded-xl border border-gold-dim/50 bg-gold/5 p-3" data-testid="fresh-emergency-code">
+        <div className="mb-3 rounded-xl border border-input bg-surface-2/40 p-3" data-testid="fresh-emergency-code">
           <p className="mb-1 text-[12px] font-semibold text-foreground">The code of {fresh.holder}, shown this once</p>
           <code className="block break-all rounded-md border border-border/60 bg-surface-0/60 px-2 py-1.5 font-mono text-[12px]">{fresh.code}</code>
           <button type="button" className="mt-2 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setFresh(null)}>

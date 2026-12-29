@@ -59,11 +59,11 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden athena-horizon">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <div className="w-full max-w-md relative z-10 space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
-          <h1 className="text-2xl font-bold mb-2">Set a new password</h1>
+          <h1 className="page-title">Set a new password</h1>
           <p className="text-sm text-muted-foreground mb-6" data-testid="text-change-password-reason">
             The account <strong>{user.username}</strong> must set a new password before anything else. Its
             current password was set at installation, or is a default an earlier release shipped with.
@@ -72,7 +72,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm"
+                className="p-3 rounded-lg bg-bad/10 border border-bad/30 text-destructive text-sm"
                 data-testid="text-change-password-error"
               >
                 {error}

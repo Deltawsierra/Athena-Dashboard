@@ -34,15 +34,14 @@ import {
   Share2,
   UserX,
 } from "lucide-react";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import ExportFindings from "@/components/ExportFindings";
 import { UnreadableLists } from "@/components/authority/parts";
 import SampleDataNotice from "@/components/SampleDataNotice";
-import { Divider, Corners } from "@/components/mythos/Ornament";
+import { Owl } from "@/components/look/marks";
 import { SEV_LABEL, SeverityPill, StatusPill, severityFrom, type Severity, type StatusTone } from "@/components/mythos/atoms";
-import owlMedallion from "@assets/mythos/owl-medallion.webp";
 import { cn } from "@/lib/utils";
 import {
   DASHBOARD_DIRECT, LEDGER_READ_ONLY, RISKS_BACKEND_EMPTY, RISKS_BACKEND_READING, RISKS_BACKEND_SOURCE, RISKS_BACKEND_UNREAD,
@@ -92,7 +91,7 @@ const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low", "unrated", "
 // which were counted in none of them.
 const SEV_COLS = ["Critical", "High", "Medium", "Low", "Not rated"] as const;
 const SEV_HUE = ["--sev-critical", "--sev-high", "--sev-medium", "--sev-low", "--muted-foreground"];
-const CAT_COLORS = ["hsl(var(--gold))", "hsl(var(--sev-high))", "hsl(var(--sev-medium))", "hsl(var(--category-4))", "hsl(var(--accent-violet))", "hsl(var(--category-6))"];
+const CAT_COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))", "hsl(var(--unk))"];
 
 /** A finding's severity, read as every reader reads it (any case, trimmed); "unrated" when it has none, never info. */
 function normSev(s: string | null): Severity {
@@ -146,7 +145,7 @@ function Donut({ segments, center, sub }: { segments: { value: number; color: st
 }
 
 function HeatCell({ hue, count }: { hue: string; count: number }) {
-  if (count === 0) return <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] text-muted-foreground/80">0</td>;
+  if (count === 0) return <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] text-muted-foreground">0</td>;
   const alpha = 0.2 + Math.min(count, 5) / 5 * 0.55;
   return <td className="border border-border/30 px-2 py-2.5 text-center text-[12px] font-semibold text-foreground" style={{ background: `hsl(var(${hue}) / ${alpha})` }}>{count}</td>;
 }
@@ -184,7 +183,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left">
             <thead>
-              <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+              <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                 {["Severity", "Finding", "Status", "Repair", "Deployment", "Engine run", "Scan", RETEST_CHECKS_COLUMN].map((h) => (
                   <th key={h} className="px-3 py-2 font-medium">{h}</th>
                 ))}
@@ -212,7 +211,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                     </td>
                     <td className="px-3 py-2.5 text-[12px]">
                       {one.test !== null ? (
-                        <Link href={`/athena?test=${encodeURIComponent(one.test.id)}`} className="text-gold underline-offset-2 hover:underline" data-testid="link-record-finding-scan">{OPEN_SCAN}</Link>
+                        <Link href={`/athena?test=${encodeURIComponent(one.test.id)}`} className="text-primary underline-offset-2 hover:underline" data-testid="link-record-finding-scan">{OPEN_SCAN}</Link>
                       ) : one.scanUuid !== null ? (
                         <span className="text-muted-foreground" data-testid="text-record-finding-scan">{SCAN_NOT_YET_ADOPTED}</span>
                       ) : "—"}
@@ -240,7 +239,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                             />
                           )}
                         <details data-testid={`record-finding-retest-checks-${one.uuid}`}>
-                          <summary className="cursor-pointer text-gold" data-testid="text-record-finding-retest-checks-count">
+                          <summary className="cursor-pointer text-primary" data-testid="text-record-finding-retest-checks-count">
                             {retestChecksCount(one.retestChecks.length)}
                           </summary>
                           <p className="mt-1 text-[11px] text-muted-foreground" data-testid="text-record-finding-retest-checks-label">{RETEST_CHECK_RECORDED}</p>
@@ -411,9 +410,9 @@ export default function Risks() {
     )
     : "—";
   const remediation = [
-    { label: "Fixed", value: counts.fixed ?? 0, color: "hsl(var(--standing-fixed))" },
-    { label: "Acknowledged", value: counts.acknowledged ?? 0, color: "hsl(var(--standing-acknowledged))" },
-    { label: "Open", value: counts.open ?? 0, color: "hsl(var(--standing-open))" },
+    { label: "Fixed", value: counts.fixed ?? 0, color: "hsl(var(--ok))" },
+    { label: "Acknowledged", value: counts.acknowledged ?? 0, color: "hsl(var(--trail))" },
+    { label: "Open", value: counts.open ?? 0, color: "hsl(var(--unk))" },
   ];
 
   const empty = ready && view.length === 0;
@@ -423,13 +422,10 @@ export default function Risks() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Risks"
-        subtitle="Discover, prioritize, and remediate AI risks before they become real-world problems."
-        background="astrolabe"
-        verbs={["Analyze", "Evidence", "Mitigate", "Strengthen"]}
+        description="Discover, prioritize, and remediate AI risks before they become real-world problems."
       />
-      <Divider variant="astrolabe" className="mt-5" />
       {/* The engagement picker lists seeded demo clients like any other, and a
           seeded test's counts can reach the reasoning panel; this says how many. */}
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
@@ -460,11 +456,11 @@ export default function Risks() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search findings…"
-            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/80"
+            className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground"
           />
         </label>
         {filtersActive && (
-          <button onClick={clearFilters} className="flex items-center gap-1.5 pb-2 text-[12px] font-medium text-gold hover:text-primary"><X className="h-3.5 w-3.5" /> Clear filters</button>
+          <button onClick={clearFilters} className="flex items-center gap-1.5 pb-2 text-[12px] font-medium text-primary hover:text-primary"><X className="h-3.5 w-3.5" /> Clear filters</button>
         )}
       </GlassCard>
 
@@ -481,7 +477,7 @@ export default function Risks() {
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left">
                     <thead>
-                      <tr className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/80">
+                      <tr className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
                         <th className="px-2 py-1.5 font-medium"></th>
                         {SEV_COLS.map((s) => <th key={s} className="px-2 py-1.5 text-center font-medium">{s}</th>)}
                         <th className="px-2 py-1.5 text-center font-medium">Total</th>
@@ -502,7 +498,6 @@ export default function Risks() {
             </GlassCard>
 
             <GlassCard hover={false} className="relative overflow-hidden">
-              <Corners />
               <p className="athena-label mb-3">Open Risks by Category</p>
               <div className="flex items-center gap-4">
                 <Donut segments={donut.length ? donut : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={String(count(() => open.length))} sub="Open Risks" />
@@ -550,7 +545,7 @@ export default function Risks() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                       {["#", "Severity", "Finding", "Category", "Affected System", "Impact", "Owner", "Status", ""].map((h, i) => (
                         <th key={i} className="px-3 py-2 font-medium">{h}</th>
                       ))}
@@ -582,13 +577,13 @@ export default function Risks() {
           <GlassCard hover={false} ruling>
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Athena Reasoning</p>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-primary"><span className="athena-live h-1.5 w-1.5 rounded-full bg-primary" /> Live</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Live</span>
             </div>
             <div className="flex gap-3">
-              <img src={owlMedallion} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 select-none object-contain" />
+              <Owl size={34} />
               {/* The all-clear is said only about an answer that came back
                   empty -- never about one that failed or has not arrived. */}
-              <p className="min-w-0 break-words font-serif text-[13px] italic text-foreground">
+              <p className="min-w-0 break-words text-[13px] italic text-foreground">
                 {!ready
                   ? unavailable
                   : sharpest
@@ -629,7 +624,7 @@ export default function Risks() {
                 const Icon = r.icon;
                 return (
                   <li key={r.text} className="flex items-start gap-2.5">
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span className="text-[12px] leading-snug text-muted-foreground">{r.text}</span>
                   </li>
                 );
@@ -638,7 +633,6 @@ export default function Risks() {
           </GlassCard>
 
           <GlassCard hover={false} className="relative overflow-hidden">
-            <Corners />
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Remediation Progress</p>
             </div>

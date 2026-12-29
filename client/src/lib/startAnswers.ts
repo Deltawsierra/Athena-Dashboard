@@ -1,14 +1,12 @@
 /**
- * The three questions the start page answers first (components/StartAnswers.tsx): is anything stopped,
- * what waits for a person, may this go live. Worked out from reads the page has in hand, and from
- * nothing else.
+ * Two of the questions the start page answers first (components/StartAnswers.tsx): is anything stopped,
+ * and what waits for a person on the records that are not a release decision. What each decision is and
+ * asks for is the watch's (lib/watch.ts). Worked out from reads the page has in hand, and from nothing else.
  *
  * WHAT IT NEVER SAYS. That nothing is stopped: this console knows its own kill switch, the deployments
  * Athena-Backend lists as paused, and the stops of Achilles and Minotaur that were sent from here, and
- * each is said by itself. That something may go live: the decision is Athena-Backend's, in its own
- * words. A read that is still open or that failed is said as that, never as "no" and never as zero.
+ * each is said by itself. A read that is still open or that failed is said as that, never as "no" and never as zero.
  */
-import { decisionLabel } from "@/components/authority/parts";
 import { timeOf } from "@/components/OwedPauses";
 import type { Loaded } from "@/lib/loaded";
 import type { FindingsSummary } from "@shared/findings-summary";
@@ -21,13 +19,13 @@ export interface AnswerLine {
   /** The page of this console the line is about. */
   href?: string;
 }
-export interface StartModel { stopped: AnswerLine[]; waiting: AnswerLine[]; live: AnswerLine[] }
+/** What is stopped, and what waits on the other records. The decisions themselves are the watch's (lib/watch.ts). */
+export interface StartModel { stopped: AnswerLine[]; waiting: AnswerLine[] }
 
 export interface StartDeployment { uuid: string; name?: string; environment?: string; decision: string | null; decisionLabel?: string }
 
 /** The most deployments named on the start page. */
 const NAMED = 5;
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const named = (one: StartDeployment) => one.name || `deployment ${one.uuid}`;
 
 function ofKillSwitch(source: Loaded<unknown>): AnswerLine {
@@ -68,31 +66,6 @@ function ofFindings(source: Loaded<FindingsSummary>, caveat: (summary: FindingsS
   return { text: `Findings: ${total} open, ${critical} critical and ${high} high.${caveat(source.data)}`, alarm: critical + high > 0, href: "/findings" };
 }
 
-/** The decisions that ask somebody for something before they can become another. */
-const ASKS: ReadonlyArray<[string, string]> = [
-  ["needs_remediation", "for a repair"], ["needs_more_evidence", "for more evidence"], ["audit_incomplete", "for the rest of the assessment"],
-];
-function ofDecisions(source: Loaded<StartDeployment[]>): AnswerLine[] {
-  // Its failure is said under the third question, in full.
-  if (source.state !== "ready") return [];
-  const asked = ASKS.map(([state, what]) => ({ what, n: source.data.filter((one) => one.decision === state).length })).filter(({ n }) => n > 0);
-  if (asked.length === 0) return [];
-  return [{ text: `Release decisions that wait: ${asked.map(({ what, n }) => `${n} ${what}`).join(", ")}.`, href: "/authority/release" }];
-}
-
-function ofLive(source: Loaded<StartDeployment[]>, unread: boolean): AnswerLine[] {
-  if (source.state === "loading") return [{ text: "Reading the release decisions…" }];
-  if (source.state === "error") return [{ text: `The release decisions could not be read: ${source.message}`, href: "/authority/release" }];
-  if (source.data.length === 0) return [{ text: unread ? "No deployment could be read, so no decision is shown." : "Athena-Backend lists no deployment for you, so there is no decision to show." }];
-  const lines = source.data.slice(0, NAMED).map((one): AnswerLine => ({
-    text: `${named(one)}${one.environment ? `, ${one.environment}` : ""}: ${one.decision === null ? "Not assessed, so there is no decision" : decisionLabel(one.decision, one.decisionLabel)}`,
-    href: `/authority/release?deployment=${encodeURIComponent(one.uuid)}`,
-  }));
-  if (source.data.length > NAMED) lines.push({ text: `${count(source.data.length - NAMED, "more deployment")}: choose one on its release decision`, href: "/authority/release" });
-  if (unread) lines.push({ text: "Some deployments could not be read, and are not listed." });
-  return lines;
-}
-
 export function startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat }: {
   killSwitch: Loaded<unknown>;
   stopList: Loaded<unknown>;
@@ -107,9 +80,7 @@ export function startAnswers({ killSwitch, stopList, deployments, someUnread, su
     stopped: [ofKillSwitch(killSwitch), ofPauses(deployments, someUnread), ...ofOthers(stopList)],
     waiting: [
       ofFindings(summary, caveat),
-      ...ofDecisions(deployments),
       { text: "Promised fixes, retests and second signatures are listed for one deployment at a time, under Open tasks. They are not counted here.", href: "/authority/records" },
     ],
-    live: ofLive(deployments, someUnread),
   };
 }

@@ -282,7 +282,7 @@ export function ReachMapView(props: ReachMapViewProps) {
         {sample && (
           <div className="flex flex-wrap items-center gap-2">
             <SamplePanelLabel />
-            <p className="text-[12px] font-semibold text-gold" data-testid="reach-simulated">
+            <p className="text-[12px] font-semibold text-primary" data-testid="reach-simulated">
               {SIMULATED}
             </p>
           </div>
@@ -859,93 +859,97 @@ function Tables({
     <Section title="The same data as tables" testId="reach-tables">
       {sample && <SamplePanelLabel />}
       {steps.length > 0 && (
-        <table className="w-full text-left text-[12px]" data-testid="reach-path-table">
-          <caption className="mb-1 text-left text-[12px] font-semibold text-foreground">The recorded path, step by step</caption>
-          <thead>
-            <tr className="text-muted-foreground">
-              <th className={cell}>Step</th>
-              <th className={cell}>From</th>
-              <th className={cell}>Relation</th>
-              <th className={cell}>To</th>
-              <th className={cell}>Verdict</th>
-              <th className={cell}>Resolved assets</th>
-              <th className={cell}>Edge history row</th>
-              <th className={cell}>After the fix</th>
-            </tr>
-          </thead>
-          <tbody>
-            {steps.map((step) => (
-              <tr key={step.step} data-testid="reach-path-row" data-step={step.step} data-not-recorded={step.notRecorded ? "true" : undefined}>
-                <td className={cell}>Step {step.step}</td>
-                <td className={cell}>{`${step.hop.from.kind} ${step.hop.from.ref}`}</td>
-                <td className={cell}>{step.hop.relation}</td>
-                <td className={cell}>{`${step.hop.to.kind} ${step.hop.to.ref}`}</td>
-                <td className={cell}>
-                  <VerdictChip verdict={step.hop.verdict} hop />
-                </td>
-                <td className={cell}>
-                  <div>from {step.hop.resolvedSource ?? <Absent>not recorded</Absent>}</div>
-                  <div>to {step.hop.resolvedTarget ?? <Absent>not recorded</Absent>}</div>
-                </td>
-                <td className={cell}>
-                  {step.notRecorded ? (
-                    <Absent testId="reach-step-not-recorded">{NOT_RECORDED_STEP}</Absent>
-                  ) : (
-                    step.records.map((one) => (
-                      <div key={one.record} data-testid="reach-step-record" data-status={one.status}>
-                        {recordLabel(one.record)}: {RECORD_STATUS_TEXT[one.status]}
-                      </div>
-                    ))
-                  )}
-                </td>
-                <td className={cell}>
-                  {step.records.length === 0 || !fix ? (
-                    <Absent>not followed</Absent>
-                  ) : (
-                    step.records.map((one) => {
-                      const state = one.edge ? after.get(one.edge.key) : undefined;
-                      const never = one.edge !== null && neverRecorded.has(one.edge.key);
-                      return (
-                        <div key={one.record} data-testid="reach-step-after" data-status={state?.status ?? "not_followed"} data-never-recorded={never ? "true" : undefined}>
-                          {state ? `${AFTER_STATUS_TEXT[state.status]}${state.removedAt ? ` at ${state.removedAt}` : ""}` : "not followed: not drawn on the map"}
-                          {never && "; Athena-Backend records no change of this edge at all"}
-                        </div>
-                      );
-                    })
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {model?.state === "drawn" ? (
-        <>
-          <table className="w-full text-left text-[12px]" data-testid="reach-edge-table">
-            <caption className="mb-1 text-left text-[12px] font-semibold text-foreground">{`Recorded reach as of ${model.at ?? "the time read"}`}</caption>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[12px]" data-testid="reach-path-table">
+            <caption className="mb-1 text-left text-[12px] font-semibold text-foreground">The recorded path, step by step</caption>
             <thead>
               <tr className="text-muted-foreground">
+                <th className={cell}>Step</th>
                 <th className={cell}>From</th>
                 <th className={cell}>Relation</th>
                 <th className={cell}>To</th>
-                <th className={cell}>In force from</th>
+                <th className={cell}>Verdict</th>
+                <th className={cell}>Resolved assets</th>
                 <th className={cell}>Edge history row</th>
+                <th className={cell}>After the fix</th>
               </tr>
             </thead>
             <tbody>
-              {reachTable(model).map((row, i) => (
-                <tr key={`${row.record ?? "none"}:${i}`} data-testid="reach-edge-row" data-record={row.record ?? ""}>
-                  <td className={cell}>{row.from}</td>
-                  <td className={cell}>{row.relation}</td>
-                  <td className={cell}>{row.to}</td>
+              {steps.map((step) => (
+                <tr key={step.step} data-testid="reach-path-row" data-step={step.step} data-not-recorded={step.notRecorded ? "true" : undefined}>
+                  <td className={cell}>Step {step.step}</td>
+                  <td className={cell}>{`${step.hop.from.kind} ${step.hop.from.ref}`}</td>
+                  <td className={cell}>{step.hop.relation}</td>
+                  <td className={cell}>{`${step.hop.to.kind} ${step.hop.to.ref}`}</td>
                   <td className={cell}>
-                    <When iso={row.inForceFrom} />
+                    <VerdictChip verdict={step.hop.verdict} hop />
                   </td>
-                  <td className={cell}>{recordLabel(row.record)}</td>
+                  <td className={cell}>
+                    <div>from {step.hop.resolvedSource ?? <Absent>not recorded</Absent>}</div>
+                    <div>to {step.hop.resolvedTarget ?? <Absent>not recorded</Absent>}</div>
+                  </td>
+                  <td className={cell}>
+                    {step.notRecorded ? (
+                      <Absent testId="reach-step-not-recorded">{NOT_RECORDED_STEP}</Absent>
+                    ) : (
+                      step.records.map((one) => (
+                        <div key={one.record} data-testid="reach-step-record" data-status={one.status}>
+                          {recordLabel(one.record)}: {RECORD_STATUS_TEXT[one.status]}
+                        </div>
+                      ))
+                    )}
+                  </td>
+                  <td className={cell}>
+                    {step.records.length === 0 || !fix ? (
+                      <Absent>not followed</Absent>
+                    ) : (
+                      step.records.map((one) => {
+                        const state = one.edge ? after.get(one.edge.key) : undefined;
+                        const never = one.edge !== null && neverRecorded.has(one.edge.key);
+                        return (
+                          <div key={one.record} data-testid="reach-step-after" data-status={state?.status ?? "not_followed"} data-never-recorded={never ? "true" : undefined}>
+                            {state ? `${AFTER_STATUS_TEXT[state.status]}${state.removedAt ? ` at ${state.removedAt}` : ""}` : "not followed: not drawn on the map"}
+                            {never && "; Athena-Backend records no change of this edge at all"}
+                          </div>
+                        );
+                      })
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {model?.state === "drawn" ? (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[12px]" data-testid="reach-edge-table">
+              <caption className="mb-1 text-left text-[12px] font-semibold text-foreground">{`Recorded reach as of ${model.at ?? "the time read"}`}</caption>
+              <thead>
+                <tr className="text-muted-foreground">
+                  <th className={cell}>From</th>
+                  <th className={cell}>Relation</th>
+                  <th className={cell}>To</th>
+                  <th className={cell}>In force from</th>
+                  <th className={cell}>Edge history row</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reachTable(model).map((row, i) => (
+                  <tr key={`${row.record ?? "none"}:${i}`} data-testid="reach-edge-row" data-record={row.record ?? ""}>
+                    <td className={cell}>{row.from}</td>
+                    <td className={cell}>{row.relation}</td>
+                    <td className={cell}>{row.to}</td>
+                    <td className={cell}>
+                      <When iso={row.inForceFrom} />
+                    </td>
+                    <td className={cell}>{recordLabel(row.record)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {model.notDrawn.length > 0 && (
             <div data-testid="reach-not-drawn" className="text-[12px]">
               <p className="font-semibold text-foreground">Recorded and not drawn</p>

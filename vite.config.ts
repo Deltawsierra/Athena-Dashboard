@@ -26,6 +26,9 @@ export default defineConfig({
   build: {
     outDir: path.resolve(rootDir, "dist/public"),
     emptyOutDir: true,
+    // A face is always a file, never written into the stylesheet: the page's policy takes fonts from this server
+    // alone (server/built-client.ts). Everything else keeps Vite's own limit.
+    assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
   },
   // `vite` run on its own. The dev server this app starts (server/vite.ts
   // setupVite) sets its own: the directories it serves (DEV_SERVER_ALLOW) and

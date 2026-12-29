@@ -262,7 +262,7 @@ describe("page copy: every string a client page can put on screen lints clean", 
     for (const known of [
       "client/src/components/ErrorBoundary.tsx",
       "client/src/components/AppShell.tsx",
-      "client/src/components/mythos/PageHero.tsx",
+      "client/src/components/look/marks.tsx",
       "client/src/pages/Compliance.tsx",
       "client/src/pages/Evidence.tsx",
       "shared/kill-switch-said.ts",

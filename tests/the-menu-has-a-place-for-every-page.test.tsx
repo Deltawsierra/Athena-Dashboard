@@ -15,6 +15,9 @@ import { GROUPS, MOST_AT_ONCE, PINNED, placeOf, placesFor } from "@/lib/menu";
  * The rules of the menu (client/src/lib/menu.ts): the stops first and never folded away, at most seven
  * entries of a group and at most seven tabs at once, and a place for every page that has an address.
  */
+// The search scrolls its chosen entry into view and measures its list; jsdom does neither.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+HTMLElement.prototype.scrollIntoView ??= () => undefined;
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function shell(path: string, isAdmin = true) {
@@ -69,16 +72,24 @@ it("the rail has the stops first on every page, opens one group at a time, and k
   expect(screen.queryByTestId("nav-settings")).toBeNull();
 });
 
-it("the search field finds a page by the name it had before, from the keyboard alone, and no administrator's page for others", () => {
+it("the search finds a page by the name it had before, from the keyboard alone, and no administrator's page for others", async () => {
   const { history } = shell("/dashboard", false) as unknown as { history: string[] };
-  const field = screen.getByTestId("input-global-search") as HTMLInputElement;
-  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  expect(document.activeElement).toBe(field);
+  /** Ctrl K; the search is loaded when it is first asked for, and the stop beside it is never covered or taken away. */
+  const opened = async () => {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const field = (await screen.findByTestId("input-global-search")) as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByTestId("link-top-stops").closest("[aria-hidden], [inert]")).toBeNull();
+    return field;
+  };
+  let field = await opened();
+  expect(within(screen.getByRole("listbox")).getAllByRole("option")[0].textContent).toContain("Stop something");
   fireEvent.change(field, { target: { value: "release gate" } });
   expect(within(screen.getByRole("listbox")).getAllByRole("option")[0].textContent).toContain("Release decision");
   fireEvent.keyDown(field, { key: "Enter" });
   expect(history.at(-1)).toBe("/authority/release");
-  fireEvent.change(field, { target: { value: "terminate" } });
+  field = await opened();
+  fireEvent.change(field, { target: { value: "deletion" } });
   expect(screen.getByTestId("text-no-page-found").textContent).toContain("finds pages, not clients");
 });
 

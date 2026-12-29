@@ -13,18 +13,10 @@
  *   - every page that has an address is in exactly one place.
  */
 import {
-  Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
-  ArrowLeftRight, KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
-  ShieldHalf, ShieldQuestion, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
+  Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
+  ArrowLeftRight, KeyRound, Landmark, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanEye, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
+  ShieldQuestion, Siren, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
-import navAthena from "@assets/mythos/nav/athena.webp";
-import navCompliance from "@assets/mythos/nav/compliance.webp";
-import navDeployments from "@assets/mythos/nav/deployments.webp";
-import navEvidence from "@assets/mythos/nav/evidence.webp";
-import navOverview from "@assets/mythos/nav/overview.webp";
-import navRisks from "@assets/mythos/nav/risks.webp";
-import navSettings from "@assets/mythos/nav/settings.webp";
-import navTeams from "@assets/mythos/nav/teams.webp";
 
 export const MOST_AT_ONCE = 7;
 
@@ -38,8 +30,6 @@ export interface MenuTab {
 
 export interface MenuEntry extends MenuTab {
   icon: LucideIcon;
-  /** Optional struck-brass icon; falls back to the lucide `icon` when absent. */
-  img?: string;
   /** For administrators alone: absent for everybody else, as its route is. */
   admin?: boolean;
   /** The pages that share this entry, its own first. Absent where the entry is one page. */
@@ -102,15 +92,15 @@ export const PINNED: readonly MenuEntry[] = [
   { path: "/failsafe", label: "Failsafe", icon: ShieldAlert, admin: true, words: "pause stand down terminate resume engine" },
   // Many a page names it as where the kill switch is.
   { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true, words: "kill switch release limits" },
-  { path: "/dashboard", label: "Overview", icon: LayoutDashboard, img: navOverview, words: "start home" },
+  { path: "/dashboard", label: "Overview", icon: Landmark, words: "start home" },
 ];
 
 export const GROUPS: readonly MenuGroup[] = [
   {
     key: "release", label: "Check before release", entries: [
       screens(ShieldQuestion, ["release", "workflows", "contracts", "criteria", "runs", "lists"]),
-      { path: "/clients", label: "Deployments", icon: Boxes, img: navDeployments, words: "clients sites systems" },
-      { path: "/athena", label: "Scan an AI system", icon: ShieldHalf, img: navAthena, words: "athena agent" },
+      { path: "/clients", label: "Deployments", icon: Boxes, words: "clients sites systems" },
+      { path: "/athena", label: "Scan an AI system", icon: ScanEye, words: "athena agent" },
       { path: "/pentest", label: "Penetration test", icon: ScanLine, words: "pentest scanner web" },
       { path: "/tests", label: "Tests", icon: ListChecks, words: "scans results history" },
       { path: "/engagements", label: "Engagements", icon: ClipboardList, words: "scope authorization testing window" },
@@ -119,7 +109,7 @@ export const GROUPS: readonly MenuGroup[] = [
   },
   {
     key: "repair", label: "Fix what was found", entries: [
-      { path: "/findings", label: "Findings and risks", icon: AlertTriangle, img: navRisks, words: "vulnerabilities issues severity" },
+      { path: "/findings", label: "Findings and risks", icon: AlertTriangle, words: "vulnerabilities issues severity" },
       screens(ArrowLeftRight, ["handovers"]),
       screens(ListTodo, ["records"]),
       screens(Wrench, ["repairs", "outcomes"]),
@@ -160,16 +150,16 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
       { path: "/ask/loaded", label: "What did it load?", icon: FileSearch, words: "program dll library signature signed files endpoint" },
       screens(LifeBuoy, ["recovery", "back"], "Recovery"),
-      { path: "/economics", label: "What an incident costs", icon: Landmark, words: "economics economic exposure loss insurance money" },
-      screens(AlertTriangle, ["own"]),
+      { path: "/economics", label: "What an incident costs", icon: Coins, words: "economics economic exposure loss insurance money" },
+      screens(Siren, ["own"]),
     ],
   },
   {
     key: "audit", label: "Show an auditor", entries: [
       { path: "/assurance", label: "Assurance record", icon: ShieldQuestion, words: "decisions evidence gaps claims receipt aibom" },
       screens(Scale, ["obligations"]),
-      { path: "/compliance", label: "Compliance", icon: ScrollText, img: navCompliance, words: "controls asvs framework" },
-      { path: "/evidence", label: "Evidence", icon: FileCheck2, img: navEvidence, admin: true, words: "evidence pack proof" },
+      { path: "/compliance", label: "Compliance", icon: ScrollText, words: "controls asvs framework" },
+      { path: "/evidence", label: "Evidence", icon: FileCheck2, admin: true, words: "evidence pack proof" },
       { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true, words: "rule map regulation law" },
       { path: "/documents", label: "Documents", icon: FolderOpen, words: "files reports upload" },
       { path: "/audit-logs", label: "Audit logs", icon: FileText, admin: true, words: "activity who did what" },
@@ -177,8 +167,8 @@ export const GROUPS: readonly MenuGroup[] = [
   },
   {
     key: "administration", label: "Administration", entries: [
-      { path: "/admin", label: "Teams", icon: Users, img: navTeams, admin: true, words: "people users accounts roles" },
-      { path: "/settings", label: "Settings", icon: SettingsIcon, img: navSettings, admin: true, words: "configuration keys" },
+      { path: "/admin", label: "Teams", icon: Users, admin: true, words: "people users accounts roles" },
+      { path: "/settings", label: "Settings", icon: SettingsIcon, admin: true, words: "configuration keys" },
       { path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long" },
       screens(Send, ["destinations"]),
       { path: "/deletion", label: "Deletion", icon: Trash2, admin: true, words: "delete client erase" },

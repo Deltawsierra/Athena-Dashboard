@@ -1,18 +1,13 @@
 import { Switch, Route, Redirect, useLocation } from "wouter";
-import { MotionConfig } from "framer-motion";
 import { queryClient, onUnauthorized, onPasswordChangeRequired, onSignInAgain } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import AppShell from "@/components/AppShell";
 import KillSwitchPress from "@/components/KillSwitchPress";
-import WebGLBoundary from "@/components/three/WebGLBoundary";
-import MagneticCursor from "@/components/MagneticCursor";
-import CursorGlow from "@/components/CursorGlow";
-import SmoothScroll from "@/components/SmoothScroll";
 import RouteTransition from "@/components/RouteTransition";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Login from "@/pages/Login";
@@ -54,12 +49,9 @@ import ClientPage from "@/pages/ClientPage";
 import StopsOnly, { type WhyStopsOnly } from "@/pages/StopsOnly";
 import { AccountRole } from "@/hooks/use-changes-clients";
 import { checkAuth, logout as apiLogout, isAdmin, mustChangePassword } from "@/utils/auth";
-import { styleNonce } from "@/lib/styleNonce";
 import { applyStoredTheme } from "@/lib/theme";
 import { useRecordAdoption } from "@/hooks/useRecordAdoption";
 import type { PublicUser } from "@shared/schema";
-
-const AmbientField = lazy(() => import("@/components/three/AmbientField"));
 
 type AuthStatus = "loading" | "authenticated" | "anonymous";
 
@@ -286,7 +278,7 @@ function App() {
     content = (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div
-          className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"
+          className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-solid border-trail border-r-transparent"
           role="status"
           aria-label="Checking your session"
         />
@@ -323,27 +315,10 @@ function App() {
   return (
     <ErrorBoundary failsafe={failsafeAlone}>
       <QueryClientProvider client={queryClient}>
-        {/* "user": honour the OS prefers-reduced-motion setting for every
-            Framer Motion animation (page reveals, the custom cursor, hovers).
-            Transform/scale motion is dropped for those users while opacity
-            still fades, so nothing is left stuck invisible. */}
-        <MotionConfig reducedMotion="user" nonce={styleNonce}>
         <TooltipProvider>
-          <SmoothScroll>
-            {/* The ambient layer is decorative, so a machine that cannot give
-                it a WebGL context loses the gradient and keeps the app. */}
-            <WebGLBoundary label="ambient field" fallback={null}>
-              <Suspense fallback={null}>
-                <AmbientField />
-              </Suspense>
-            </WebGLBoundary>
-            <MagneticCursor />
-            <CursorGlow />
-            <Toaster />
-            {content}
-          </SmoothScroll>
+          <Toaster />
+          {content}
         </TooltipProvider>
-        </MotionConfig>
       </QueryClientProvider>
     </ErrorBoundary>
   );

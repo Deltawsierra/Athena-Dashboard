@@ -44,7 +44,7 @@ export default function EmergencySignIn({ onEmergency }: { onEmergency: (session
             it was used, by whom and when.
           </p>
           {error && (
-            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive" data-testid="text-emergency-error">
+            <div role="alert" className="rounded-lg border border-bad/30 bg-bad/10 p-3 text-destructive" data-testid="text-emergency-error">
               {error}
             </div>
           )}
@@ -65,7 +65,7 @@ export default function EmergencySignIn({ onEmergency }: { onEmergency: (session
             This is a drill. The buttons on the next page still send real stops.
           </label>
           {/* Never disabled: a press is never refused because an earlier one has not been answered. */}
-          <Button type="submit" variant="destructive" className="w-full" data-testid="button-emergency-signin">
+          <Button type="submit" className="w-full" data-testid="button-emergency-signin">
             Use the emergency code
           </Button>
         </form>

@@ -46,7 +46,7 @@ function Step({ step, cut }: { step: Doc; cut: boolean }) {
 }
 /** The line from one box to the next: whole where the way stands open, broken where it does not. */
 const Line = ({ open }: { open: boolean }) => (
-  <span className="flex shrink-0 items-center justify-center text-foreground/70 lg:w-8" aria-hidden="true">
+  <span className="flex shrink-0 items-center justify-center text-foreground lg:w-8" aria-hidden="true">
     <span className={cn("hidden w-4 border-t-2 lg:block", open ? "border-solid" : "border-dashed", "border-current")} /><ArrowRight className="-ml-1.5 hidden h-4 w-4 lg:block" />
     <span className="flex flex-col items-center lg:hidden"><span className={cn("h-3 border-l-2 border-current", open ? "border-solid" : "border-dashed")} /><ArrowDown className="-mt-1.5 h-4 w-4" /></span>
   </span>

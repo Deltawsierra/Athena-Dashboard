@@ -65,6 +65,18 @@ it("reads the rules and the laws as served, and sends each write whole, once, by
   }
 });
 
+it("passes the last hours on as served, asks for no stretch the backend has not, and says a backend that keeps none is that", async () => {
+  const at = "/api/assurance/deployments/last-hours/", kept = { hours: 24, deployments: [], note: "as served" };
+  backend.answer(at, 200, "application/json", JSON.stringify(kept));
+  expect((await admin.get("/api/assurance/last-hours?hours=24")).body).toEqual(kept);
+  const sent = backend.seen.length;
+  for (const hours of ["0", "169", "1.5", "24&hours=2"]) expect((await admin.get(`/api/assurance/last-hours?hours=${hours}`)).status, hours).toBe(400);
+  expect(backend.seen).toHaveLength(sent);
+  backend.answer(at, 404, "application/json", JSON.stringify({ detail: "Not found." }));
+  expect((await admin.get("/api/assurance/last-hours?hours=24")).status).toBe(404);
+  expect((await request(await makeApp()).get("/api/assurance/last-hours?hours=24")).status).toBe(401);
+});
+
 it("shows which files came in to an administrator or operator, and withdraws one in the person's name", async () => {
   expect((await member.get("/api/engine/admissions")).status).toBe(403);
   expect((await admin.get("/api/engine/admissions")).body.answer).toEqual(FILES_SAMPLE);

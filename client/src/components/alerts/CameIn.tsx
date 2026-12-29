@@ -17,11 +17,13 @@ import { changesClients } from "@shared/roles";
 import { AccountRole } from "@/hooks/use-changes-clients";
 import { known, whole } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
-import { BUTTON, CARD, FIELD, Labelled, NOTE, WARN, counted, lines } from "@/components/records/parts";
+import { BUTTON, FIELD, Labelled, NOTE, WARN, counted, lines } from "@/components/records/parts";
 import { OnDemand } from "@/components/authority/history";
 import { Chip, Fact, Moment, Section, type Tone } from "@/components/authority/parts";
 import { EngineRead, WhatBecame, useEngineWrite } from "@/components/kept/parts";
 import { Points } from "@/components/asked/Question";
+import { State, type StateKind } from "@/components/look/marks";
+import DataTable, { type Column } from "@/components/table/DataTable";
 import { SamplePanelLabel } from "@/sample";
 
 const KINDS: Record<string, string> = { model: "a model", signatures: "signatures", dataset: "a dataset", evidence_pack: "an evidence pack", package: "a package", log: "a log" };
@@ -65,31 +67,73 @@ function Withdraw({ file, write }: { file: Doc; write: ReturnType<typeof useEngi
   );
 }
 
+interface FileRow { key: string; file: Doc; name: string; kind: StateKind; said: string; is: string; by: string; from: string; notLooked: number; until: string | null; untilSays: string; may: boolean; waits: boolean }
+const keyOfFile = (row: FileRow) => row.key;
+/** The sign of each state of a file. "Admitted" is fine only while its end has not come. */
+const SIGNS: Record<string, StateKind> = { received: "look", quarantined: "look", admitted: "ok", refused: "bad", withdrawn: "held" };
+
+/** The entries that could be read, as the table holds them; what could not is counted above it. */
+function rowsOf(files: Array<Doc | null>): FileRow[] {
+  return files.flatMap((file, i): FileRow[] => {
+    if (file === null) return [];
+    const from = obj(file.handed_in), may = mayNow(file), stands = text(file.state), state = known(STATES, stands), size = whole(file.size_bytes), ended = stands === "admitted" && may.length === 0;
+    // Of several uses, the first end to come.
+    const ends = may.map((use) => text(obj(obj(file.uses)?.[use])?.until)).filter((one): one is string => one !== null).sort();
+    return [{
+      key: text(file.digest) ?? `no-digest-${i}`, file, name: text(file.name) ?? "A file without a name",
+      kind: ended ? "look" : stands !== null && Object.hasOwn(SIGNS, stands) ? SIGNS[stands] : "unk", said: ended ? "admitted once, not usable now" : state?.[0] ?? "state not known",
+      is: `${known(KINDS, text(file.kind)) ?? "of a kind that is not known"}${size !== null ? `, ${size.toLocaleString("en-US")} bytes` : ""}`,
+      by: who(from?.by), from: text(from?.from) ?? "not known", notLooked: lines(file.not_looked_at).length,
+      until: ends[0] ?? null, untilSays: may.length > 0 ? "with no end set" : ended ? "not usable now" : stands === "refused" ? "it was refused" : stands === "withdrawn" ? "taken back" : "nobody admitted it",
+      may: may.length > 0, waits: stands === "received" || stands === "quarantined",
+    }];
+  });
+}
+const FIND = { label: "Find a file", text: (row: FileRow) => `${row.name} ${row.is} ${row.by} ${row.from} ${row.said} ${row.key}` };
+const SHOWS = [
+  { key: "waits", label: "Waits for a decision", fits: (row: FileRow) => row.waits },
+  { key: "may", label: "May be used now", fits: (row: FileRow) => row.may },
+  { key: "not", label: "Not usable", fits: (row: FileRow) => !row.may && !row.waits },
+];
+const COLUMNS: Array<Column<FileRow>> = [
+  { id: "file", head: "File", value: (row) => row.name, cell: (row) => <span data-testid="file"><b className="font-medium [overflow-wrap:anywhere]">{row.name}</b><small>{row.is}</small></span> },
+  { id: "state", head: "State", value: (row) => row.said, cell: (row) => <State kind={row.kind}>{row.said}</State> },
+  { id: "by", head: "Brought by", value: (row) => row.by, cell: (row) => <span className="[overflow-wrap:anywhere]">{row.by}</span>, less: true },
+  { id: "from", head: "From", value: (row) => row.from, cell: (row) => <span className="[overflow-wrap:anywhere]">{row.from}</span>, less: true },
+  { id: "open", head: "Not looked at", value: (row) => row.notLooked, cell: (row) => (row.notLooked > 0 ? row.notLooked : <span className="text-muted-foreground">names none</span>), number: true, less: true },
+  { id: "until", head: "May be used until", value: (row) => row.until ?? row.untilSays, cell: (row) => (row.until !== null ? <Moment iso={row.until} /> : <span className="text-muted-foreground">{row.untilSays}</span>), less: true },
+];
+
+/** All that is on record of one file: what stands beside the table. */
+function OneFile({ file, write }: { file: Doc; write?: ReturnType<typeof useEngineWrite> }) {
+  const from = obj(file.handed_in), last = obj(file.last), may = mayNow(file), size = whole(file.size_bytes), digest = text(file.digest), name = text(file.name), ended = file.state === "admitted" && may.length === 0;
+  return (
+    <div className="space-y-2" data-testid="one-file" data-state={text(file.state) ?? "not known"}>
+      {file.trust === "attacker" && <Chip tone="critical">came from an attacker</Chip>}
+      <Fact label="Brought by">{who(from?.by)}, {text(from?.at) === null ? "when is not known" : <>on <Moment iso={text(from?.at)} /></>}{text(from?.from) !== null && <>, from {text(from?.from)}</>}</Fact>
+      <Fact label="It is">{known(KINDS, text(file.kind)) ?? "of a kind that is not known"}{size !== null && `, ${size.toLocaleString("en-US")} bytes`}{text(file.looks_like) !== null ? `, and it looks like ${text(file.looks_like)}` : ""}{text(file.file_name) !== null && text(file.file_name) !== name ? `. It came as ${text(file.file_name)}` : ""}</Fact>
+      {may.length === 0 && !ended && <Fact label="May be used">no: {file.state === "withdrawn" ? "its admission was taken back" : file.state === "refused" ? "it was refused" : "nobody admitted it"}</Fact>}
+      {FILE_USES.map((use) => <UseLine key={use} use={use} of={obj(obj(file.uses)?.[use])} />)}
+      {text(last?.why) !== null && file.state !== "admitted" && <Fact label="Last">{text(last?.why)}, by {who(last?.by)}</Fact>}
+      <div className="grid gap-3 "><Points title="Nobody looked at" items={lines(file.not_looked_at)} testId="nobody-looked-at" none="The record names nothing. That does not say that all was looked at." /><Points title="Looked at" items={lines(file.looked_at)} none="Nothing is on record." /></div>
+      {digest !== null && <p className="break-all font-mono text-[12px] text-muted-foreground">{digest}</p>}
+      {write !== undefined && digest !== null && may.length > 0 && <OnDemand label="the form that withdraws it" testId="withdraw">{() => <Withdraw file={file} write={write} />}</OnDemand>}
+    </div>
+  );
+}
+
 export function CameInView({ answer, write }: { answer: Doc; write?: ReturnType<typeof useEngineWrite> }) {
   const files = list(answer.files).map(obj), waiting = files.filter((one) => one?.state === "received" || one?.state === "quarantined").length, usable = files.filter((one) => mayNow(one).length > 0).length;
   const unread = whole(answer.lines_not_read), inUse = list(answer.in_use).map(obj);
   return (
     <div className="space-y-4">
-      <p className="text-[16px] font-semibold leading-snug text-foreground" data-testid="came-in-verdict">{files.length === 0 ? "No file is on record. That does not say that none came in." : `${counted(files.length, "file")} on record: ${usable} may be used now, ${waiting} ${waiting === 1 ? "waits" : "wait"} for a decision.`}</p>
+      <p className="text-[16px] font-medium leading-snug text-foreground" data-testid="came-in-verdict">{files.length === 0 ? "No file is on record. That does not say that none came in." : `${counted(files.length, "file")} on record: ${usable} may be used now, ${waiting} ${waiting === 1 ? "waits" : "wait"} for a decision.`}</p>
       {unread !== 0 && <p className={WARN} data-testid="lines-not-read">{unread === null ? "Whether every line of this record was read is not known." : `${counted(unread, "line")} of this record could not be read, so a decision may be missing here.`}</p>}
-      <ul className="space-y-3">{files.map((file, i) => {
-        if (file === null) return <li key={i} className={WARN}>A file whose entry could not be read.</li>;
-        const from = obj(file.handed_in), last = obj(file.last), may = mayNow(file), state = known(STATES, text(file.state)), size = whole(file.size_bytes), digest = text(file.digest), name = text(file.name) ?? "A file without a name", ended = file.state === "admitted" && may.length === 0;
-        return (
-          <li key={digest ?? i} className={CARD} data-testid="file" data-state={text(file.state) ?? "not known"}>
-            <h3 className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-foreground [overflow-wrap:anywhere]"><span className="min-w-0">{name}</span>
-              <Chip tone={ended ? "warning" : state?.[1] ?? "warning"}>{ended ? "admitted once, not usable now" : state?.[0] ?? "state not known"}</Chip>{file.trust === "attacker" && <Chip tone="critical">came from an attacker</Chip>}</h3>
-            <Fact label="Brought by">{who(from?.by)}, {text(from?.at) === null ? "when is not known" : <>on <Moment iso={text(from?.at)} /></>}{text(from?.from) !== null && <>, from {text(from?.from)}</>}</Fact>
-            <Fact label="It is">{known(KINDS, text(file.kind)) ?? "of a kind that is not known"}{size !== null && `, ${size.toLocaleString("en-US")} bytes`}{text(file.looks_like) !== null ? `, and it looks like ${text(file.looks_like)}` : ""}{text(file.file_name) !== null && text(file.file_name) !== name ? `. It came as ${text(file.file_name)}` : ""}</Fact>
-            {may.length === 0 && !ended && <Fact label="May be used">no: {file.state === "withdrawn" ? "its admission was taken back" : file.state === "refused" ? "it was refused" : "nobody admitted it"}</Fact>}
-            {FILE_USES.map((use) => <UseLine key={use} use={use} of={obj(obj(file.uses)?.[use])} />)}
-            {text(last?.why) !== null && file.state !== "admitted" && <Fact label="Last">{text(last?.why)}, by {who(last?.by)}</Fact>}
-            <div className="grid gap-3 md:grid-cols-2"><Points title="Nobody looked at" items={lines(file.not_looked_at)} testId="nobody-looked-at" none="The record names nothing. That does not say that all was looked at." /><Points title="Looked at" items={lines(file.looked_at)} none="Nothing is on record." /></div>
-            {digest !== null && <p className="break-all font-mono text-[12px] text-muted-foreground">{digest}</p>}
-            {write !== undefined && digest !== null && may.length > 0 && <OnDemand label="the form that withdraws it" testId="withdraw">{() => <Withdraw file={file} write={write} />}</OnDemand>}
-          </li>
-        );
-      })}</ul>
+      {files.some((file) => file === null) && <p className={WARN}>{counted(files.filter((file) => file === null).length, "file")} on record could not be read, and {files.filter((file) => file === null).length === 1 ? "is" : "are"} not in this table.</p>}
+      {files.length > 0 && (
+        <DataTable id="files" caption="Files that came in" columns={COLUMNS} rows={rowsOf(files)} keyOf={keyOfFile} find={FIND} shows={SHOWS} sort={{ by: "file" }}
+          beside={(row) => ({ title: row.name, state: <State kind={row.kind}>{row.said}</State>, body: <OneFile file={row.file} write={write} /> })} />
+      )}
       <section className="space-y-1"><h3 className="text-[13px] font-semibold text-foreground">What is in use now</h3>
         {!Array.isArray(answer.in_use) ? <p className={WARN}>Not known.</p> : inUse.length === 0 ? <p className={NOTE}>The engine names nothing.</p> : (
           <ul className="space-y-1 text-[13px] text-foreground [overflow-wrap:anywhere]">{inUse.map((one, i) => <li key={i}><span className="font-medium">{text(one?.name) ?? "Something without a name"}</span>: {one?.in_use === true ? "in use" : one?.in_use === false ? `not in use${text(one.why_not) === null ? "" : `, ${text(one.why_not)}`}` : "whether it is in use is not known"}, {text(one?.basis) ?? "on a basis that was not said"}</li>)}</ul>

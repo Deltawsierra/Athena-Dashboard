@@ -68,7 +68,7 @@ function ContractValue({ value, field, prefix = "contract" }: { value: unknown; 
   }
   return (
     <pre
-      className="mt-1 max-h-48 overflow-auto rounded-md border border-border/50 bg-surface-1/50 p-2 font-mono text-[11px] text-foreground/90"
+      className="mt-1 max-h-48 overflow-auto rounded-md border border-border/50 bg-surface-1/50 p-2 font-mono text-[11px] text-foreground"
       data-testid={`${prefix}-${field}`}
     >
       {JSON.stringify(value, null, 2)}

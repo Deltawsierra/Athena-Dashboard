@@ -54,10 +54,9 @@ import {
   Terminal,
 } from "lucide-react";
 
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
-import { Divider } from "@/components/mythos/Ornament";
 import { StatusPill, Label as AthenaLabel, type StatusTone } from "@/components/mythos/atoms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -753,20 +752,20 @@ function CommandConsole({
             </p>
           )}
           {canceled.backInForceNote && (
-            <p className="text-sm text-foreground/90" data-testid="text-back-in-force-note">{canceled.backInForceNote}</p>
+            <p className="text-sm text-foreground" data-testid="text-back-in-force-note">{canceled.backInForceNote}</p>
           )}
         </GlassCard>
       )}
       {refused && (
         <GlassCard ruling bodyClassName="space-y-1.5" data-testid="notice-cancel-refused">
           <div className="font-medium">The control plane refused this cancel ({refused.status}). Nothing was canceled. It said:</div>
-          <p className="text-sm text-foreground/90" data-testid="text-cancel-refused">{refused.said}</p>
+          <p className="text-sm text-foreground" data-testid="text-cancel-refused">{refused.said}</p>
         </GlassCard>
       )}
       {held && (
         <GlassCard ruling bodyClassName="space-y-1.5" data-testid="notice-start-held">
           <div className="font-medium">The control plane did not make this command ready ({held.status}). It said:</div>
-          <p className="text-sm text-foreground/90" data-testid="text-start-held">{held.said}</p>
+          <p className="text-sm text-foreground" data-testid="text-start-held">{held.said}</p>
           <p className="text-sm text-muted-foreground" data-testid="text-start-sign-again">
             This console has not sent the signature again, and will not. To go on, sign it again and submit it.
           </p>
@@ -856,7 +855,7 @@ function CommandConsole({
         <div className="flex items-center gap-3">
           {spec && (
             <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-surface-1/60">
-              <spec.icon className="h-5 w-5 text-gold" />
+              <spec.icon className="h-5 w-5 text-primary" />
             </span>
           )}
           <div>
@@ -887,7 +886,7 @@ function CommandConsole({
             ? `${signed} signed; how many operator signatures it needs is not known (the control plane did not say)`
             : `${signed} of ${need} operator ${need === 1 ? "signature" : "signatures"}`}
           {command.signers.length > 0 && (
-            <span className="athena-mono ml-2 text-xs text-gold">({command.signers.join(", ")})</span>
+            <span className="athena-mono ml-2 text-xs text-primary">({command.signers.join(", ")})</span>
           )}
         </span>
       </div>
@@ -908,8 +907,8 @@ function CommandConsole({
       <div className={cn("flex-1 space-y-5 overflow-y-auto pr-1", open && "min-h-[8rem]")} data-testid="command-console-steps">
       {fullySigned && (
         <GlassCard ruling bodyClassName="flex items-start gap-3">
-          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
-          <p className="text-sm text-foreground/90">
+          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <p className="text-sm text-foreground">
             Fully signed. The engine will verify the signatures itself and apply this on its next poll.
             Nothing on this server can make it act sooner.
           </p>
@@ -918,7 +917,6 @@ function CommandConsole({
 
       {open && (
         <>
-          <Divider className="my-1" />
           <div className="space-y-4">
             <div>
               <AthenaLabel>Step 1 — sign these exact bytes on your own machine</AthenaLabel>
@@ -950,7 +948,7 @@ function CommandConsole({
               </pre>
               <p className="mt-1 text-xs text-muted-foreground">
                 Signing bytes (for cross-checking):{" "}
-                <span className="athena-mono break-all text-gold">{signingBytes}</span>
+                <span className="athena-mono break-all text-primary">{signingBytes}</span>
               </p>
             </div>
 
@@ -998,7 +996,6 @@ function CommandConsole({
 
       {/* Cancel, Close and Submit signature: in view whatever the window's height, never below a scroll. */}
       <div className="shrink-0 space-y-5" data-testid="command-console-actions">
-      <Divider className="my-1" />
       <div className="flex flex-wrap justify-between gap-3">
         {data && command.inForce === true ? (
           // A cancel of a stop in force can only be refused: in its place, what ends it.
@@ -1130,7 +1127,7 @@ function UnopenedDraft({
         {drafted.signingBytes && (
           <p className="mt-1 text-xs text-muted-foreground">
             Signing bytes (for cross-checking):{" "}
-            <span className="athena-mono break-all text-gold">{drafted.signingBytes}</span>
+            <span className="athena-mono break-all text-primary">{drafted.signingBytes}</span>
           </p>
         )}
       </div>
@@ -1403,14 +1400,10 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Failsafe"
-        subtitle="Pause, stand down, or terminate a Mythos engine — guarded actions, signed out of band, verified by the engine itself."
-        background="storm"
-        verbs={["Pause", "Stand down", "Terminate", "Verify"]}
-        signoff={{ gold: ["Human", "Authority"], muted: "Over the machine" }}
+        description="Pause, stand down, or terminate a Mythos engine — guarded actions, signed out of band, verified by the engine itself."
       />
-      <Divider variant="laurel" className="mt-5" />
 
       {/* configuration / reachability banner */}
       {!canOperate && (
@@ -1499,7 +1492,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                   <spec.icon className="h-5 w-5" />
                 </span>
                 <div>
-                  <div className="font-serif text-lg leading-tight">{spec.label}</div>
+                  <div className="font-serif text-xl leading-tight">{spec.label}</div>
                   <div className="text-xs text-muted-foreground">
                     {spec.signatures === 1 ? "One operator" : "Two operators"}
                   </div>
@@ -1658,7 +1651,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-surface-1/60">
                   {(() => {
                     const Icon = ACTION_BY_KEY[cmd.action]?.icon ?? ShieldAlert;
-                    return <Icon className="h-4 w-4 text-gold" />;
+                    return <Icon className="h-4 w-4 text-primary" />;
                   })()}
                 </span>
                 <div>
@@ -1742,7 +1735,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                   )}
                 </p>
                 {pending?.weight === "critical" && (
-                  <div className="rounded-lg border border-sev-critical/40 bg-sev-critical/5 p-3 text-sm text-foreground/90">
+                  <div className="rounded-lg border border-sev-critical/40 bg-sev-critical/5 p-3 text-sm text-foreground">
                     Terminate <strong>cannot be undone</strong>: it ends this engine for good, and no resume or
                     release brings it back. It deletes nothing: the engine's data and evidence stay on its machine.
                     Wiping them is a separate step, done there once a custodian elsewhere holds a sealed copy, and it needs

@@ -61,7 +61,7 @@ export default function EmergencyNotices({ admin }: { admin: boolean }) {
 
   if (notices.length === 0) return null;
   return (
-    <section role="alert" aria-label="An emergency code was used" className="border-b border-destructive bg-destructive/10 px-6 py-2 text-[12px]" data-testid="emergency-notices">
+    <section role="alert" aria-label="An emergency code was used" className="strip border-bad bg-bad/10" data-testid="emergency-notices">
       <ul className="space-y-1">
         {notices.map((one) => (
           <li key={one.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -78,7 +78,7 @@ export default function EmergencyNotices({ admin }: { admin: boolean }) {
             {admin && (
               <button
                 type="button"
-                className="font-medium text-gold underline-offset-2 hover:underline"
+                className="font-medium text-primary underline-offset-2 hover:underline"
                 onClick={() => void acknowledge(one.id)}
                 data-testid={`button-acknowledge-${one.id}`}
               >

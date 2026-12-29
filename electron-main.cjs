@@ -179,7 +179,7 @@ function createWindow() {
       allowRunningInsecureContent: false,
     },
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    backgroundColor: '#0a0a0a',
+    backgroundColor: '#0A1230',
     show: false,
   });
 

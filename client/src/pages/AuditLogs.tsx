@@ -2,10 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
 import { Search, Filter, FileText, Calendar, User, Activity } from "lucide-react";
-import { motion } from "framer-motion";
 import { format } from "date-fns";
 import GlassCard from "@/components/GlassCard";
-import AnimatedContainer from "@/components/AnimatedContainer";
+import PageHeader from "@/components/PageHeader";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -103,33 +102,18 @@ export default function AuditLogs() {
   }
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
-          <div className="space-y-2">
-            <motion.h1
-              className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.3 }}
-            >
-              <FileText className="w-10 h-10 text-primary" />
-              Audit <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Logs</span>
-            </motion.h1>
-            <div className="athena-meander max-w-xs" aria-hidden="true" />
-            <motion.p
-              className="text-muted-foreground"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8, duration: 1 }}
-            >
-              Sign-ins, failed sign-ins and sign-outs; what was created, changed or deleted here; scans and
-              retests started; and every stop with what came of it. What was only read is not recorded.
-            </motion.p>
-          </div>
-        </AnimatedContainer>
+    <div>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
+          <PageHeader
+            className="min-w-0 flex-1"
+            title="Audit Logs"
+            icon={<FileText />}
+            description="Sign-ins, failed sign-ins and sign-outs; what was created, changed or deleted here; scans and retests started; and every stop with what came of it. What was only read is not recorded."
+          />
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.1}>
+        <div>
           <GlassCard>
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
@@ -172,9 +156,9 @@ export default function AuditLogs() {
               </Select>
             </div>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.2}>
+        <div>
           <GlassCard>
             {logsFailed ? (
               // A failed read is not an empty log: say so, not "No Activity Logs Found".
@@ -219,12 +203,9 @@ export default function AuditLogs() {
                   </thead>
                   <tbody>
                     {filteredLogs.map((log, index) => (
-                      <motion.tr
+                      <tr
                         key={log.id}
                         className="border-b border-border hover-elevate"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.02, duration: 0.3 }}
                       >
                         <td className="py-3 px-4 text-sm">
                           <div className="flex items-center gap-2">
@@ -266,21 +247,21 @@ export default function AuditLogs() {
                         <td className="py-3 px-4 text-sm font-mono text-muted-foreground" data-testid={`text-ip-${log.id}`}>
                           {log.ipAddress || "-"}
                         </td>
-                      </motion.tr>
+                      </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
         {filteredLogs.length > 0 && (
-          <AnimatedContainer direction="up" delay={0.3}>
+          <div>
             <div className="text-center text-sm text-muted-foreground">
               Showing {filteredLogs.length} of {logs.length} log entries
             </div>
-          </AnimatedContainer>
+          </div>
         )}
       </div>
     </div>

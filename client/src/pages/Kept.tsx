@@ -40,22 +40,21 @@ export default function Kept({ params }: { params?: { screen?: string } }) {
   const together = tabsAt(screen.key === "" ? "/kept" : `/kept/${screen.key}`);
   const refused = screen.people && role !== null && !changesClients(role);
   return (
-    <div className="space-y-6 p-6" data-kept-screen={screen.key}>
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-kept-screen={screen.key}>
       <PageHeader
         title={together.length === 0 ? "What is kept" : "AI use at work"}
         icon={<Archive className="h-8 w-8" />}
         description={together.length === 0
           ? "What the engine keeps of each kind of record, and until when."
           : "What the engine has on record of the AI routes people asked for, assistants on their computers, confirmations, and notices about people."}
-        actions={together.length > 0 && (
-          <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="The engine's lists">
-            {together.flatMap((tab) => SCREENS.filter((one) => tab.path === `/kept/${one.key}`)).map((one) => (
-              <Link key={one.key} href={one.key === "" ? "/kept" : `/kept/${one.key}`} aria-current={one.key === screen.key ? "page" : undefined}
-                className={cn("px-3 py-1.5 text-[12px] font-medium transition-colors", one.key === screen.key ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>{one.label}</Link>
-            ))}
-          </nav>
-        )}
       />
+      {together.length > 0 && (
+        <nav className="tabs" aria-label="The engine's lists">
+          {together.flatMap((tab) => SCREENS.filter((one) => tab.path === `/kept/${one.key}`)).map((one) => (
+            <Link key={one.key} href={one.key === "" ? "/kept" : `/kept/${one.key}`} aria-current={one.key === screen.key ? "page" : undefined}>{one.label}</Link>
+          ))}
+        </nav>
+      )}
       {refused ? <p className="text-[13px] text-muted-foreground" data-testid="kept-refused">Only administrators and operators read this list.</p> : screen.draw()}
     </div>
   );

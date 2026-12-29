@@ -80,13 +80,12 @@ export default function Ask({ params }: { params?: { question?: string } }) {
   if (page === null) return <NotFound />;
   const together = tabsAt(`/ask/${key}`);
   return (
-    <div className="space-y-6 p-6" data-ask-page={key} key={key}>
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-ask-page={key} key={key}>
       <PageHeader title={page.title} icon={<FileQuestion className="h-8 w-8" />} description={page.about} />
       {together.length > 0 && (
-        <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="Pages that belong together">
+        <nav className="tabs" aria-label="Pages that belong together">
           {together.map((tab) => (
-            <Link key={tab.path} href={tab.path} aria-current={tab.path === `/ask/${key}` ? "page" : undefined}
-              className={cn("px-3 py-1.5 text-[12px] font-medium transition-colors", tab.path === `/ask/${key}` ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>{tab.label}</Link>
+            <Link key={tab.path} href={tab.path} aria-current={tab.path === `/ask/${key}` ? "page" : undefined}>{tab.label}</Link>
           ))}
         </nav>
       )}

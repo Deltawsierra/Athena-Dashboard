@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
-import { motion } from "framer-motion";
 import { Trash2, AlertTriangle, FileText, Users, Shield, Database } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -13,8 +12,8 @@ import { alikeWords, whichOnes, type Deletable, type WhichOne } from "@/lib/whic
 import { isAdmin } from "@/utils/auth";
 import type { Client, Test, Document, PublicUser } from "@shared/schema";
 import { countsOf, staysOf, totalOf, type ClientHoldingsAnswer, type ClientRemoved, type LeftBehind } from "@shared/client-removal";
-import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
+import PageHeader from "@/components/PageHeader";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import {
   AlertDialog,
@@ -124,7 +123,7 @@ function LeftBehindByEarlierDeletes() {
       <CardContent className="flex flex-wrap items-center gap-3">
         {isAdmin(session?.user ?? null) ? (
           <Button
-            variant="destructive" disabled={remove.isPending} data-testid="button-remove-left-behind"
+            variant="removes" disabled={remove.isPending} data-testid="button-remove-left-behind"
             onClick={() => (sure ? remove.mutate() : setSure(true))}
           >
             {remove.isPending ? "Removing…" : sure ? `Yes, remove ${totalOf(left.data)} for good` : "Remove them"}
@@ -247,38 +246,24 @@ export default function DeletionManagement() {
   ];
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
-          <div className="space-y-2">
-            <motion.h1
-              className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.3 }}
-            >
-              <Trash2 className="w-10 h-10 text-destructive" />
-              Deletion <span className="bg-gradient-to-r from-destructive via-red-500 to-orange-500 bg-clip-text text-transparent">Management</span>
-            </motion.h1>
-            <div className="athena-meander max-w-xs" aria-hidden="true" />
-            <motion.p
-              className="text-muted-foreground"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8, duration: 1 }}
-            >
-              Delete clients, tests and documents from this console
-            </motion.p>
-          </div>
-        </AnimatedContainer>
+    <div>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
+          <PageHeader
+            className="min-w-0 flex-1"
+            title="Deletion Management"
+            icon={<Trash2 />}
+            description="Delete clients, tests and documents from this console"
+          />
+        </div>
 
         {/* This screen lists and counts every client, test and document --
             seeded demo rows among them -- so it says how many are seeded. */}
         <SampleDataNotice counts={["clients", "tests", "documents"]} />
 
         {/* Warning Banner */}
-        <AnimatedContainer direction="up" delay={0.1}>
-          <Card className="border-2 border-destructive/50 bg-destructive/5">
+        <div>
+          <Card className="border-2 border-bad/50 bg-bad/5">
             <CardContent className="pt-6">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-6 h-6 text-destructive flex-shrink-0 mt-0.5" />
@@ -292,7 +277,7 @@ export default function DeletionManagement() {
               </div>
             </CardContent>
           </Card>
-        </AnimatedContainer>
+        </div>
 
         {deleted && (
           <Card role="status" data-testid="what-was-done">
@@ -318,7 +303,7 @@ export default function DeletionManagement() {
             const Icon = category.icon;
             const which = whichOnes(category.type, category.items, clientsQ.data ?? null);
             return (
-              <AnimatedContainer key={category.type} direction="up" delay={0.2 + index * 0.1}>
+              <div key={category.type}>
                 <GlassCard>
                   <CardHeader>
                     <CardTitle className={`flex items-center gap-2 ${category.color}`}>
@@ -341,10 +326,8 @@ export default function DeletionManagement() {
                         category.items.map((item) => {
                           const one = which.get(item.id)!;
                           return (
-                          <motion.div
+                          <div
                             key={item.id}
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
                             className="flex items-center justify-between gap-3 p-3 rounded-lg border hover-elevate"
                             data-testid={`item-${category.type}-${item.id}`}
                           >
@@ -353,7 +336,7 @@ export default function DeletionManagement() {
                               <Which type={category.type} which={one} />
                             </div>
                             <Button
-                              variant="destructive"
+                              variant="removes"
                               size="icon"
                               aria-label={`Delete ${one.name}, id ${one.id}`}
                               onClick={() => setDeleteTarget({ type: category.type, id: item.id, which: one })}
@@ -361,20 +344,20 @@ export default function DeletionManagement() {
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
-                          </motion.div>
+                          </div>
                           );
                         })
                       )}
                     </div>
                   </CardContent>
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
             );
           })}
         </div>
 
         {/* Statistics */}
-        <AnimatedContainer direction="up" delay={0.5}>
+        <div>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -411,7 +394,7 @@ export default function DeletionManagement() {
               </div>
             </CardContent>
           </Card>
-        </AnimatedContainer>
+        </div>
 
         {/* Deletion Confirmation Dialog */}
         <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
@@ -453,7 +436,7 @@ export default function DeletionManagement() {
               <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
               <AlertDialogAction
                 onClick={confirmDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className={buttonVariants({ variant: "removes" })}
                 data-testid="button-confirm-delete"
                 disabled={deleteMutation.isPending || !counted}
               >

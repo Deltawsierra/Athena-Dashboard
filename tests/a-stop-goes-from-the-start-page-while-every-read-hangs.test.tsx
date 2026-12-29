@@ -4,11 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import App from "@/App";
 
-// The decorative layers want a GPU and a layout engine jsdom does not have; the app is what is under test.
-vi.mock("@/components/three/AmbientField", () => ({ default: () => null }));
-vi.mock("@/components/MagneticCursor", () => ({ default: () => null }));
-vi.mock("@/components/CursorGlow", () => ({ default: () => null }));
-vi.mock("@/components/SmoothScroll", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 /**
  * SAFETY: from the start page the stops are one click away and leave while every read hangs. The way there

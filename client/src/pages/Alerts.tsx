@@ -36,20 +36,17 @@ const SCREENS = [
 export default function Alerts({ params }: { params?: { screen?: string } }) {
   const screen = SCREENS.find((one) => one.key === (params?.screen ?? "")) ?? SCREENS[0];
   return (
-    <div className="space-y-6 p-6" data-alerts-screen={screen.key}>
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-alerts-screen={screen.key}>
       <PageHeader
         title="Alerts"
         icon={<BellRing className="h-8 w-8" />}
         description="What an alert may do without a person, how far a finding really went, whether a repair held, and what came in from outside."
-        actions={(
-          <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="Alerts">
-            {SCREENS.map((one) => (
-              <Link key={one.key} href={one.key === "" ? "/alerts" : `/alerts/${one.key}`} aria-current={one.key === screen.key ? "page" : undefined}
-                className={cn("px-3 py-1.5 text-[12px] font-medium transition-colors", one.key === screen.key ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>{one.label}</Link>
-            ))}
-          </nav>
-        )}
       />
+      <nav className="tabs" aria-label="Alerts">
+        {SCREENS.map((one) => (
+          <Link key={one.key} href={one.key === "" ? "/alerts" : `/alerts/${one.key}`} aria-current={one.key === screen.key ? "page" : undefined}>{one.label}</Link>
+        ))}
+      </nav>
       {screen.draw()}
     </div>
   );

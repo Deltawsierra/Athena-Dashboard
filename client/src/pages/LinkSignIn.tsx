@@ -40,7 +40,7 @@ export default function LinkSignIn({ go = (url: string) => window.location.assig
   return (
     <div className="mx-auto max-w-xl space-y-4 px-4 py-6">
       <GlassCard>
-        <h1 className="text-2xl font-bold">Sign in through your identity provider</h1>
+        <h1 className="page-title">Sign in through your identity provider</h1>
         {said !== null && <p className="mt-2 text-sm text-foreground" role="status">{said}</p>}
         {mine.isError && <p className="mt-2 text-sm text-sev-medium">Whether your sign-in is linked could not be read: {errorMessage(mine.error)}.</p>}
         {mine.data?.linked && (

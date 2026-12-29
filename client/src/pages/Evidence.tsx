@@ -31,12 +31,11 @@ import {
   Landmark,
   ScanLine,
 } from "lucide-react";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import StoredUrl from "@/components/StoredUrl";
-import { Divider } from "@/components/mythos/Ornament";
 import { StatusPill, Avatar } from "@/components/mythos/atoms";
 import { figure, loaded, notInHand } from "@/lib/loaded";
 import { documentTypeKey, documentTypesOf } from "@/lib/documentTypes";
@@ -131,13 +130,10 @@ export default function Evidence() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Evidence"
-        subtitle="What was recorded, by whom, and when. A record shows what was observed or asserted, not that it is true."
-        background="library"
-        verbs={["Evidence", "Proof", "Trust", "Deploys"]}
+        description="What was recorded, by whom, and when. A record shows what was observed or asserted, not that it is true."
       />
-      <Divider variant="laurel" className="mt-5" />
       {/* Seeded demo rows are real rows, so they are counted here; this says how many. */}
       <SampleDataNotice counts={["documents", "clients", "tests"]} className="mt-5" />
 
@@ -166,7 +162,7 @@ export default function Evidence() {
               </div>
               <label className="ml-auto flex items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground">
                 <Search className="h-3.5 w-3.5" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search evidence…" className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none" />
               </label>
             </div>
             {empty ? (
@@ -175,7 +171,7 @@ export default function Evidence() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
+                    <tr className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                       {["Evidence Artifact", "Type", "Owner", "Created", "Actions"].map((h) => (
                         <th key={h} className="px-4 py-2 font-medium">{h}</th>
                       ))}
@@ -192,7 +188,7 @@ export default function Evidence() {
                         <tr key={d.id} className="border-t border-border/40 hover:bg-surface-1/40">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-dim/40 bg-gold/5 text-gold"><Icon className="h-4 w-4" /></span>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-input bg-surface-2/40 text-primary"><Icon className="h-4 w-4" /></span>
                               <span className="leading-tight">
                                 <span className="block text-[13px] font-medium text-foreground">{d.title}</span>
                                 {d.description && <span className="block text-[11px] text-muted-foreground">{d.description}</span>}
@@ -236,13 +232,13 @@ export default function Evidence() {
 
           <GlassCard hover={false} ruling bodyClassName="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-dim/40 text-gold"><Landmark className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-input text-primary"><Landmark className="h-5 w-5" /></span>
               <div>
-                <p className="font-serif text-[18px] text-foreground">Documents on record.</p>
+                <p className="font-serif text-[20px] text-foreground">Documents on record.</p>
                 <p className="text-[13px] text-muted-foreground">Each entry&apos;s title, type, owner and date are read from the record.</p>
               </div>
             </div>
-            <button className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-gold">Turn evidence into opportunity <ChevronRight className="h-4 w-4" /></button>
+            <button className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-primary">Turn evidence into opportunity <ChevronRight className="h-4 w-4" /></button>
           </GlassCard>
         </div>
 
@@ -293,12 +289,12 @@ export default function Evidence() {
               <ul className="mt-2 space-y-3">
                 {docs.slice(0, 5).map((d) => (
                   <li key={d.id} className="flex items-start gap-2.5">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-trail" />
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-[12px] text-foreground">{d.title}</span>
                       <span className="block break-words text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground/80">{new Date(d.createdAt).toLocaleDateString()}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{new Date(d.createdAt).toLocaleDateString()}</span>
                   </li>
                 ))}
               </ul>

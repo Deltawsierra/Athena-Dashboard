@@ -12,13 +12,13 @@ import { FailsafeConsole } from "@/pages/Failsafe";
 
 export default function Emergency({ holder, onLogout }: { holder: string; onLogout: () => void }) {
   return (
-    <div className="min-h-screen p-4 athena-horizon" data-testid="emergency-page">
+    <div className="min-h-screen p-4" data-testid="emergency-page">
       <div className="mx-auto w-full max-w-6xl space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold">Emergency session</h1>
+              <h1 className="page-title">Emergency session</h1>
               <p className="mt-1 text-sm text-muted-foreground" data-testid="text-emergency-holder">
                 Signed in with the emergency code of <strong>{holder}</strong>. It sends stops and nothing else: it cannot
                 lift one, start anything, or open another page. Every administrator is told that it was used.

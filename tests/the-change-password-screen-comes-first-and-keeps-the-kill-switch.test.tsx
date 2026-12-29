@@ -4,11 +4,6 @@ import { render, screen, cleanup, waitFor, fireEvent, act } from "@testing-libra
 
 import App from "@/App";
 
-// The decorative layers want a GPU and a layout engine jsdom does not have; the app is what is under test.
-vi.mock("@/components/three/AmbientField", () => ({ default: () => null }));
-vi.mock("@/components/MagneticCursor", () => ({ default: () => null }));
-vi.mock("@/components/CursorGlow", () => ({ default: () => null }));
-vi.mock("@/components/SmoothScroll", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 /**
  * An account that must change its password sees the change-password screen

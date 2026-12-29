@@ -115,16 +115,6 @@ const ALLOWED: Array<{ file: string; text: string; why: string }> = [
     why: "an accuracy an operator recorded for a model, stored as typed; nothing here counts it",
   },
   {
-    file: "client/src/components/MetricCard.tsx",
-    text: "{trend.value}%",
-    why: "a change a caller passes in, drawn by a component no screen renders today; a caller that draws a share of counts goes through Rate",
-  },
-  {
-    file: "client/src/components/ProgressBar.tsx",
-    text: "{percentage.toFixed(0)}%",
-    why: "a progress bar no screen renders today; a caller that draws a share of counts goes through Rate",
-  },
-  {
     file: "client/src/components/economics/sections.tsx",
     text: "`${Math.min(100, Math.max(0, share * 100))}%`",
     why: "a bar's width returned for a style: geometry, no figure written",

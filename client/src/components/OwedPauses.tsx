@@ -57,7 +57,7 @@ export default function OwedPauses() {
   const shown = pauses.filter((one) => standingOf(one).open || one.endedAt === null || now - Date.parse(one.endedAt) < SAID_MS);
   if (shown.length === 0) return null;
   return (
-    <section role="status" aria-label="Pauses not in force yet" className="border-b border-border/60 bg-surface-1/60 px-6 py-2 text-[12px]" data-testid="owed-pauses">
+    <section role="status" aria-label="Pauses not in force yet" className="strip" data-testid="owed-pauses">
       <ul className="space-y-1">
         {shown.map((one) => {
           const { title, open } = standingOf(one);
@@ -67,7 +67,7 @@ export default function OwedPauses() {
                 {open && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />}
                 {title}:
               </span>{" "}
-              <Link href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`} className="text-gold underline-offset-2 hover:underline">
+              <Link href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`} className="text-primary underline-offset-2 hover:underline">
                 {nameOf(one.deploymentUuid)}
               </Link>
               . <span data-testid="text-owed-pause-sent">{sentLine(one)}</span>

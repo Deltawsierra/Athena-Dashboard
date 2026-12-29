@@ -129,7 +129,7 @@ function mount(served: Served) {
 
 const text = () => document.body.textContent ?? "";
 /** A command's row in "Commands in flight": the card its open button is on. */
-const rowOf = (uuid: string) => screen.getByTestId(`button-open-${uuid}`).closest(".group") as HTMLElement;
+const rowOf = (uuid: string) => screen.getByTestId(`button-open-${uuid}`).closest(".card-body") as HTMLElement;
 const dialog = () => screen.getByRole("dialog");
 const planted = () => document.querySelectorAll("[data-planted]").length;
 const stopsOffered = () => ["pause", "stand_down", "terminate"].map((key) => (screen.getByTestId(`button-draft-${key}`) as HTMLButtonElement).disabled);

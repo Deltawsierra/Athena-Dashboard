@@ -13,9 +13,33 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import type { Drawn, WatchRow } from "@/lib/watch";
 import type { OverviewModel } from "@/pages/Overview";
 
+/** Six made-up rings: hours before now, and how each stretch is drawn (lib/watch.ts). */
+const ring = (uuid: string, name: string, environment: string, kind: WatchRow["kind"], words: string, sinceWords: string, stretches: Array<[number, number, WatchRow["kind"], Drawn]>, repaired: WatchRow["repaired"] = null): WatchRow =>
+  ({ uuid, name, environment, kind, words, since: stretches[stretches.length - 1][0], sinceWords, stretches: stretches.map(([from, to, state, drawn]) => ({ from, to, kind: state, drawn })), repaired });
+
 export const OVERVIEW_SAMPLE: OverviewModel = {
+  lead: "Your AI assurance program at a glance: made-up deployments, and 24 made-up hours.",
+  held: false,
+  watch: {
+    heard: true, waits: 3, waitsUnread: 0, rest: [],
+    rows: [
+      ring("sample-1", "Customer Support Agent", "production", "bad", "Requires remediation", "since 9:04 AM", [[24, 17, "ok", "solid"], [17, 15.5, "ok", "dots"], [15.5, 5, "ok", "solid"], [5, 0, "bad", "solid"]]),
+      ring("sample-2", "Vendor Data Extractor", "production", "held", "Deployment paused", "since 5:20 AM", [[24, 9, "ok", "solid"], [9, 0, "held", "solid"]]),
+      ring("sample-3", "Marketing Assistant", "production", "look", "Ready with restrictions", "since 11:10 AM", [[24, 3, "ok", "solid"], [3, 0, "look", "solid"]]),
+      ring("sample-4", "Internal Knowledge Copilot", "staging", "look", "Requires additional evidence", "since 6:12 AM", [[24, 20, "ok", "dots"], [20, 8, "ok", "solid"], [8, 0, "look", "solid"]]),
+      ring("sample-5", "HR Policy Assistant", "staging", "unk", "Not assessed, so there is no decision", "never assessed", [[24, 0, "unk", "dots"]]),
+      ring("sample-6", "Fraud Detection", "production", "ok", "Ready", "since Oct 12", [[24, 12.5, "ok", "solid"], [12.5, 11.8, "ok", "dots"], [11.8, 0, "ok", "solid"]], { times: 1, at: "2026-10-12T09:00:00Z" }),
+    ],
+    waiting: [
+      { key: "sample-1", kind: "bad", title: "Customer Support Agent needs a repair", why: "Its release decision asks for one.", go: "Open the repair", href: "/authority/repairs" },
+      { key: "sample-4", kind: "look", title: "Internal Knowledge Copilot needs more evidence", why: "4 hours of it were not watched last night.", go: "See what is missing", href: "/authority/release" },
+      { key: "sample-2", kind: "held", title: "Vendor Data Extractor is paused", why: "It stays paused until a person ends it.", go: "Read the pause", href: "/assurance" },
+    ],
+    notes: ["Solid: somebody was heard. Dots: nobody was heard who should have been, or nobody can say."],
+  },
   start: {
     stopped: [
       { text: "Kill switch: not engaged." },
@@ -24,14 +48,7 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
     ],
     waiting: [
       { text: "Findings: 23 open, 1 critical and 4 high.", alarm: true, href: "/findings" },
-      { text: "Release decisions that wait: 2 for a repair, 5 for more evidence.", href: "/authority/release" },
       { text: "Promised fixes, retests and second signatures are listed for one deployment at a time, under Open tasks. They are not counted here.", href: "/authority/records" },
-    ],
-    live: [
-      { text: "Fraud Detection, production: Ready", href: "/authority/release" },
-      { text: "Customer Support Agent, production: Requires remediation", href: "/authority/release" },
-      { text: "Internal Knowledge Copilot, staging: Requires additional evidence", href: "/authority/release" },
-      { text: "39 more deployments: choose one on its release decision", href: "/authority/release" },
     ],
   },
   metrics: [
@@ -67,11 +84,11 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
   },
   environments: {
     rows: [
-      { env: "Production", value: 11, tone: "hsl(var(--sev-critical))" },
-      { env: "Staging", value: 7, tone: "hsl(var(--sev-high))" },
-      { env: "Development", value: 4, tone: "hsl(var(--sev-medium))" },
-      { env: "Third-party", value: 3, tone: "hsl(var(--sev-medium))" },
-      { env: "R&D", value: 2, tone: "hsl(var(--sev-info))" },
+      { env: "Production", value: 11, tone: "hsl(var(--trail))" },
+      { env: "Staging", value: 7, tone: "hsl(var(--trail))" },
+      { env: "Development", value: 4, tone: "hsl(var(--trail))" },
+      { env: "Third-party", value: 3, tone: "hsl(var(--trail))" },
+      { env: "R&D", value: 2, tone: "hsl(var(--trail))" },
     ],
   },
   coverage: {
