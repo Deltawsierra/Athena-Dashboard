@@ -4053,7 +4053,7 @@ export function registerRoutes(app: Express): void {
       const { person, link, next } = came;
       const details = { ...providerDetails(person), how: "saml", providerSaid: null };
       // Nobody is there any more to be signed in.
-      if (req.socket.destroyed) return void providerRefused(req, "not_finished", "the browser was gone before Athena-Backend answered", null, "saml");
+      if (req.socket.destroyed) return void providerRefused(req, "not_finished", "the browser hung up before Athena-Backend answered", null, "saml");
       if (link !== null) {
         // Linking: only for the session that asked, and only while it holds its account. A form from another site does not
         // bring that session's cookie, so it is found by the id this browser's attempt was begun with.
