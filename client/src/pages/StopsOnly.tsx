@@ -8,7 +8,7 @@ import ProductStops from "@/components/ProductStops";
 import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { Button } from "@/components/ui/button";
-import { PROVIDER_START } from "@/lib/providerSignIn";
+import { PROVIDER_START, SAML_START } from "@/lib/providerSignIn";
 import { FailsafeConsole } from "@/pages/Failsafe";
 
 export type WhyStopsOnly = "old" | "refused" | "silent";
@@ -19,8 +19,8 @@ const WHY: Record<WhyStopsOnly, string> = {
   silent: "Your identity provider has not answered for an hour, so whether it still vouches for you is not known.",
 };
 
-export default function StopsOnly({ why, username, admin, onLogout }: {
-  why: WhyStopsOnly; username: string; admin: boolean; onLogout: () => void;
+export default function StopsOnly({ why, through, username, admin, onLogout }: {
+  why: WhyStopsOnly; through?: "saml"; username: string; admin: boolean; onLogout: () => void;
 }) {
   return (
     <div className="min-h-screen p-4" data-testid="stops-only-page">
@@ -32,7 +32,7 @@ export default function StopsOnly({ why, username, admin, onLogout }: {
             {WHY[why]} This session, of <strong>{username}</strong>, can still stop things, and nothing else.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button asChild data-testid="button-sign-in-again"><a href={PROVIDER_START}>Sign in again</a></Button>
+            <Button asChild data-testid="button-sign-in-again"><a href={through === "saml" ? SAML_START : PROVIDER_START}>Sign in again</a></Button>
             <Button variant="outline" onClick={onLogout}>Sign out</Button>
           </div>
         </GlassCard>

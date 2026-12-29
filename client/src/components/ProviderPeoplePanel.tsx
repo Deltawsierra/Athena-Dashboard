@@ -59,7 +59,7 @@ export default function ProviderPeoplePanel() {
   const naming = (one: Person) => (
     <span className="min-w-0">
       <span className="font-medium text-foreground">{one.name ?? "No name given"}</span>{" "}
-      <span className="break-all text-muted-foreground">{one.email ?? "no address given"} · id {one.subject} · last seen {whenOf(one.lastSeenAt)}</span>
+      <span className="break-all text-muted-foreground">{one.email ?? "no address given"} · id {one.subject}{one.issuer.startsWith("saml:") && ` at ${one.issuer.slice(5)}, by SAML`} · last seen {whenOf(one.lastSeenAt)}</span>
     </span>
   );
   return (
@@ -69,7 +69,7 @@ export default function ProviderPeoplePanel() {
         <p className="text-[13px] font-semibold text-foreground">People from {read.data?.label ?? "the identity provider"}</p>
       </div>
       <p className="mb-3 text-[12px] text-muted-foreground">
-        The name and address are what the provider says, for you to know a person by. Somebody waiting holds nothing here until you give them an account.
+        The name and address are what the provider says, for you to know a person by; a SAML provider's are not read. Somebody waiting holds nothing here until you give them an account.
       </p>
       {read.isError && <p className="mb-2 text-[12px] text-sev-medium">Who is waiting could not be read: {errorMessage(read.error)}.</p>}
       {said !== null && <p className="mb-2 text-[12px]" role="status" data-testid="text-provider-said">{said}</p>}

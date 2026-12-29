@@ -162,6 +162,8 @@ function App() {
   const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
   /** Why the session, opened through the identity provider, holds only its stops now; null while it holds more. */
   const [stopsOnly, setStopsOnly] = useState<WhyStopsOnly | null>(null);
+  /** Which kind of provider that session came through. */
+  const [through, setThrough] = useState<"saml" | undefined>(undefined);
   /** An emergency session: whose code it is. It has no user, and its one page has the stops. */
   const [emergency, setEmergency] = useState<{ holder: string } | null>(null);
   /** Why the session could not be read, while it could not: then nobody is known to be signed out. */
@@ -182,6 +184,7 @@ function App() {
       setSignedOut((known) => state.signedOut ?? (state.unread !== undefined ? known : null));
       setEmergency(state.emergency ?? null);
       setStopsOnly(state.stopsOnly ?? null);
+      setThrough(state.through);
       setUnread(state.unread ?? null);
       setStatus(state.authenticated && state.user ? "authenticated" : "anonymous");
     });
@@ -230,7 +233,9 @@ function App() {
     () =>
       onSignInAgain(() => {
         void checkAuth().then((state) => {
-          if (state.authenticated && state.stopsOnly) setStopsOnly(state.stopsOnly);
+          if (!state.authenticated || !state.stopsOnly) return;
+          setThrough(state.through);
+          setStopsOnly(state.stopsOnly);
         });
       }),
     [],
@@ -294,7 +299,7 @@ function App() {
       </>
     );
   } else if (stopsOnly !== null) {
-    content = <StopsOnly why={stopsOnly} username={user.username} admin={isAdmin(user)} onLogout={handleLogout} />;
+    content = <StopsOnly why={stopsOnly} through={through} username={user.username} admin={isAdmin(user)} onLogout={handleLogout} />;
   } else if (mustChangePassword(user)) {
     // Before anything else. The kill switch is on this screen for an admin:
     // nothing that stops a scan waits on the password being changed.

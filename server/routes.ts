@@ -14,7 +14,7 @@ import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
 import {
-  requireAuth, requireAdmin, requireAdminOrOperator, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, noteAccount, noteAccountDeleted, reviseLiveSessions,
+  requireAuth, requireAdmin, requireAdminOrOperator, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, accountOfSession, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
   requirePasswordChanged, refusePasswordChangeRequired, PASSWORD_CHANGE_REQUIRED, endOtherSessions, passwordStamp, PROVIDER_SESSION_MS, whyStopsOnly,
   asTheSessionHoldsIt, isStopFromTheRequest,
@@ -69,6 +69,10 @@ import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
   ATTEMPT_COOKIE, OIDC_TIMING, SignInRefused, beginSignIn, codeOf, finishSignIn, loadProvider, providerLabel, watchProviderSession, type ProviderPerson, type SignInReason,
 } from "./oidc";
+import {
+  SAML_COOKIE, SAML_TIMING, UNLINKED_COOKIE, UNLINKED_PATH, beginSaml, finishSaml, keepUnlinked, loadSaml, samlCookie, samlForThePage, samlLabel, samlMetadata, unlinkedCookie, unlinkedOf, type CameBack,
+} from "./saml";
+import { PROVIDER_RETURN } from "./own-page";
 import {
   EMERGENCY_TIMING, emergencyAccountFor, emergencyAccountsKnown, emergencyNotices, emergencyRefused, emergencySession, emergencyUsed,
   forgetEmergencyAccount, generateEmergencyCode, hashEmergencyCode, keepEmergencyAccountsLearnt, noteEmergencyAccount,
@@ -3892,14 +3896,17 @@ export function registerRoutes(app: Express): void {
     }),
   );
 
-  // ==== PROVIDER SIGN-IN (server/oidc.ts) ====
+  // ==== PROVIDER SIGN-IN (server/oidc.ts, server/saml.ts) ====
   // Beside the password sign-in, and off until it is configured. The provider says who a person is; an administrator
   // here has said which account that is, or they get nothing. On no stop's path.
   loadProvider();
+  loadSaml();
   const attemptCookie = { httpOnly: true, sameSite: "lax" as const, secure: process.env.COOKIE_SECURE === "true", path: "/api/auth/oidc" };
   /** Back to this app's own page, always the same one, with one word of a fixed list for it to say. */
   const backFromProvider = (res: Response, said: SignInReason | "linked" | null): void => {
     res.clearCookie(ATTEMPT_COOKIE, attemptCookie);
+    // Whom a SAML provider named here a moment ago is not whom this one did.
+    if (said === "no_role") res.clearCookie(UNLINKED_COOKIE, unlinkedCookie);
     res.setHeader("Cache-Control", "no-store");
     // What came of linking is said on the page that began it; the rest on the sign-in page.
     const page = said === "linked" || said === "already_linked" ? "/link-sign-in" : "/";
@@ -3907,20 +3914,20 @@ export function registerRoutes(app: Express): void {
   };
   /** Sign-ins through the provider that were refused, by reason: the first is said and recorded, the rest counted into the next. */
   const refusals = new Map<string, { since: number; unsaid: number }>();
-  const providerRefused = (req: Request, reason: SignInReason, detail: string, who: ProviderPerson | null = null): void => {
+  const providerRefused = (req: Request, reason: SignInReason, detail: string, who: ProviderPerson | null = null, how: "oidc" | "saml" = "oidc"): void => {
     const now = Date.now();
-    const last = refusals.get(reason);
+    const last = refusals.get(`${how} ${reason}`);
     if (last && now - last.since < REFUSALS_COUNTED_MS) {
       last.unsaid += 1;
       return;
     }
-    refusals.set(reason, { since: now, unsaid: 0 });
+    refusals.set(`${how} ${reason}`, { since: now, unsaid: 0 });
     const before = last?.unsaid ?? 0;
-    console.warn(logLine(`[oidc] a sign-in through the provider was refused: ${detail}${before > 0 ? `; ${before} more since the line before this one` : ""}`));
+    console.warn(logLine(`[${how}] a sign-in through the provider was refused: ${detail}${before > 0 ? `; ${before} more since the line before this one` : ""}`));
     void Promise.resolve().then(() => storage.createActivityLog({
       action: "login_refused", entityType: "user", entityId: null, userId: null, ipAddress: req.ip ?? null,
-      details: { how: "oidc", reason, refusedSinceTheLastRecord: before, ...(who ? { issuer: who.issuer, subject: who.subject } : {}) },
-    })).catch((cause: unknown) => console.error(`[oidc] a refused sign-in could not be recorded: ${causeOf(cause)}`));
+      details: { how, reason, refusedSinceTheLastRecord: before, ...(who ? { issuer: who.issuer, subject: who.subject } : {}) },
+    })).catch((cause: unknown) => console.error(`[${how}] a refused sign-in could not be recorded: ${causeOf(cause)}`));
   };
   const attemptOf = (req: Request): string | null => /(?:^|;\s*)athena\.oidc=([\w-]{20,100})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1] ?? null;
   /** What is recorded of a sign-in: who and how, in the provider's words, and a digest of its statement. Never the statement. */
@@ -3928,9 +3935,29 @@ export function registerRoutes(app: Express): void {
     how: "oidc", issuer: person.issuer, subject: person.subject, tokenDigest: person.tokenDigest, providerSaid: { signedInAt: person.signedInAt, methods: person.methods },
   });
 
+  /** The account of whoever a provider says signed in, by its own name for them: an administrator here has said which it is, or there is none. */
+  const accountOf = async (person: ProviderPerson): Promise<{ user: User } | { reason: "no_role" | "not_active"; detail: string }> => {
+    const seen = await storage.noteProviderSeen(person);
+    const user = seen?.userId ? await storage.getUser(seen.userId) : undefined;
+    if (!user) return { reason: "no_role", detail: "the provider knows them, and nobody here has given them an account" };
+    return user.isActive ? { user } : { reason: "not_active", detail: "their account here is not active" };
+  };
+  /** A new session, of `user`, whom a provider says signed in. */
+  const openFor = async (req: Request, user: User, person: ProviderPerson, how?: "saml"): Promise<void> => {
+    await regenerateSession(req);
+    req.session.userId = user.id;
+    req.session.username = user.username;
+    req.session.role = user.role;
+    req.session.passwordStamp = passwordStamp(user.password);
+    req.session.provider = { issuer: person.issuer, subject: person.subject, signedInAt: Date.now(), ...(how ? { how } : {}) };
+    noteAccount(user);
+  };
+
+  // From memory: the sign-in page waits for no provider and no backend to be drawn.
   app.get("/api/auth/providers", (_req, res) => {
     const label = providerLabel();
-    res.json({ oidc: label === null ? null : { label } });
+    const saml = samlForThePage();
+    res.json({ oidc: label === null ? null : { label }, ...(saml === null ? {} : { saml }) });
   });
 
   app.get("/api/auth/oidc/start", asyncHandler(async (req, res) => {
@@ -3968,24 +3995,108 @@ export function registerRoutes(app: Express): void {
       await storage.createActivityLog({ action: "provider_linked", entityType: "user", entityId: account.id, details: providerDetails(person), ...actor(req) });
       return backFromProvider(res, "linked");
     }
-    const seen = await storage.noteProviderSeen(person);
-    const user = seen?.userId ? await storage.getUser(seen.userId) : undefined;
-    if (!user) return refuse("no_role", "the provider knows them, and nobody here has given them an account", person);
-    if (!user.isActive) return refuse("not_active", "their account here is not active", person);
-    await regenerateSession(req);
-    req.session.userId = user.id;
-    req.session.username = user.username;
-    req.session.role = user.role;
-    req.session.passwordStamp = passwordStamp(user.password);
-    req.session.provider = { issuer: person.issuer, subject: person.subject, signedInAt: Date.now() };
+    const theirs = await accountOf(person);
+    if (!("user" in theirs)) return refuse(theirs.reason, theirs.detail, person);
+    const { user } = theirs;
+    await openFor(req, user, person);
     watchProviderSession(req.sessionID, person.subject, refresh, Date.now() + PROVIDER_SESSION_MS);
-    noteAccount(user);
     // To Athena-Backend by the provider's own statement, as a password sign-in goes there with the password: in the
     // background, so this sign-in never waits on the backend, nor on whether it takes such a statement.
     void signInPersonByStatement(req.sessionID, user.username, statement);
     logSession("login", { userId: user.id, ipAddress: req.ip ?? null }, providerDetails(person));
     endPastTheCap(req, user.id);
     backFromProvider(res, null);
+  }));
+
+  // By SAML (server/saml.ts). Athena-Backend checks the provider's statement and says whose it is; which account that is
+  // here, and with it the role, is said here, as above.
+  /** Back to a page of this console, by a GET whatever the browser came with (303). */
+  const backFromSaml = (res: Response, to: string): void => {
+    res.clearCookie(SAML_COOKIE, samlCookie);
+    res.setHeader("Cache-Control", "no-store");
+    res.redirect(303, to);
+  };
+  const saidOfSaml = (said: SignInReason | "linked"): string => `${said === "linked" || said === "already_linked" ? "/link-sign-in" : "/"}?signin=${said}`;
+
+  app.get("/api/auth/saml/start", asyncHandler(async (req, res) => {
+    try {
+      const { cookie, url } = await beginSaml(req.query.next);
+      res.cookie(SAML_COOKIE, cookie, { ...samlCookie, maxAge: SAML_TIMING.attemptMs });
+      res.setHeader("Cache-Control", "no-store");
+      res.redirect(302, url);
+    } catch (cause) {
+      const reason = cause instanceof SignInRefused ? cause.reason : "not_finished";
+      providerRefused(req, reason, codeOf(cause), null, "saml");
+      backFromSaml(res, saidOfSaml(reason));
+    }
+  }));
+
+  // The one route that takes a form from another site. It asks for no token of this console's: the attempt this browser
+  // began, by a cookie nobody else can send, and the provider's signed answer to that very attempt stand for it.
+  app.post(PROVIDER_RETURN, asyncHandler(async (req, res) => {
+    const refuse = (reason: SignInReason, detail: string, who: ProviderPerson | null = null) => {
+      providerRefused(req, reason, detail, who, "saml");
+      if (reason === "no_role" && who !== null) res.cookie(UNLINKED_COOKIE, keepUnlinked(who), { ...unlinkedCookie, maxAge: SAML_TIMING.attemptMs });
+      backFromSaml(res, saidOfSaml(reason));
+    };
+    let came: CameBack | null = null;
+    let held = false;
+    try {
+      came = await finishSaml(req, res);
+      const { person, link, next } = came;
+      const details = { ...providerDetails(person), how: "saml", providerSaid: null };
+      // Nobody is there any more to be signed in.
+      if (req.socket.destroyed) return void providerRefused(req, "not_finished", "the browser was gone before Athena-Backend answered", null, "saml");
+      if (link !== null) {
+        // Linking: only for the session that asked, and only while it holds its account. A form from another site does not
+        // bring that session's cookie, so it is found by the id this browser's attempt was begun with.
+        const session = await new Promise<Parameters<typeof accountOfSession>[1] | null>((found, failed) =>
+          req.sessionStore.get(link.sessionId, (cause, one) => (cause ? failed(cause) : found(one ?? null))));
+        const account = session?.userId === link.userId ? await accountOfSession(link.sessionId, session) : undefined;
+        if (!account) return refuse("not_signed_in", "the session that began linking is not signed in now", person);
+        if (!await storage.linkProviderIdentity(person, account.id, account.username)) return refuse("already_linked", "the person, or the account, is linked to another", person);
+        await storage.createActivityLog({ action: "provider_linked", entityType: "user", entityId: account.id, details, userId: account.id, ipAddress: req.ip ?? null });
+        return backFromSaml(res, saidOfSaml("linked"));
+      }
+      const theirs = await accountOf(person);
+      if (!("user" in theirs)) return refuse(theirs.reason, theirs.detail, person);
+      const { user } = theirs;
+      await openFor(req, user, person, "saml");
+      came.hold(req.sessionID, user.username);
+      held = true;
+      logSession("login", { userId: user.id, ipAddress: req.ip ?? null }, details);
+      endPastTheCap(req, user.id);
+      backFromSaml(res, next);
+    } catch (cause) {
+      refuse(cause instanceof SignInRefused ? cause.reason : "not_finished", codeOf(cause));
+    } finally {
+      if (!held) came?.drop();
+    }
+  }));
+
+  // The two values an administrator links somebody by, for the browser that person has just come back in, and no other.
+  app.get(UNLINKED_PATH, (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ person: unlinkedOf(req) });
+  });
+
+  // What Athena-Backend says of the service, for a provider that reads that from an address: handed on as it is.
+  app.get("/api/auth/saml/metadata", asyncHandler(async (_req, res) => {
+    const metadata = await samlMetadata().catch((cause: unknown) => {
+      if (!(cause instanceof SignInRefused)) throw cause;
+      return cause;
+    });
+    res.setHeader("Cache-Control", "no-store");
+    if (metadata === null || metadata instanceof SignInRefused) {
+      const off = metadata !== null && (metadata.reason === "off" || metadata.reason === "no_https");
+      return void res.status(off ? 404 : 503).json({
+        message: off ? "Signing in through a SAML provider is not set up here." : "Athena-Backend, which describes this service to a SAML provider, gave no description. Try again shortly.",
+      });
+    }
+    // A file for a provider, and never a page of this console.
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    res.type("application/samlmetadata+xml").send(metadata);
   }));
 
   // ==== AN EMERGENCY CODE (server/emergency.ts) ====
@@ -4054,7 +4165,7 @@ export function registerRoutes(app: Express): void {
         // Opened through the provider, and too old or no longer vouched for: its stops are still there, and the page that has them.
         const why = whyStopsOnly(req);
         if (stored?.isActive && req.session.passwordStamp === passwordStamp(stored.password) && why !== null) {
-          res.json({ authenticated: true, user: publicUser(stored), stopsOnly: why });
+          res.json({ authenticated: true, user: publicUser(stored), stopsOnly: why, ...(req.session.provider?.how ? { through: req.session.provider.how } : {}) });
           return;
         }
       }
@@ -4156,15 +4267,20 @@ export function registerRoutes(app: Express): void {
     }),
   );
 
-  // ==== LINKING ONE'S OWN PROVIDER SIGN-IN (server/oidc.ts) ====
+  // ==== LINKING ONE'S OWN PROVIDER SIGN-IN (server/oidc.ts, server/saml.ts) ====
   // An account that was here before is linked by its holder, signed in to it and giving its password: never by an email
   // address or a username that happens to match, which would hand an account to whoever is given that address next.
   app.get("/api/auth/oidc/mine", asyncHandler(async (req, res) => {
     const mine = (await storage.getProviderIdentities()).find((one) => one.userId === req.currentUser?.id);
-    res.json({ label: providerLabel(), linked: mine ? { name: mine.name, linkedAt: mine.linkedAt } : null });
+    const saml = samlLabel();
+    res.json({
+      label: providerLabel(), linked: mine ? { name: mine.name, linkedAt: mine.linkedAt, ...(mine.issuer.startsWith("saml:") ? { how: "saml" } : {}) } : null,
+      ...(saml === null ? {} : { saml }),
+    });
   }));
 
-  app.post("/api/auth/oidc/link", asyncHandler(async (req, res) => {
+  /** Send the holder of an account, by its password, to a provider to link it: `begin` keeps the attempt and says where they go. */
+  const askToLink = async (req: Request, res: Response, begin: (link: { userId: string; sessionId: string }) => Promise<string>): Promise<void> => {
     const parsed = backendSignInSchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ message: "password is required" });
     const user = req.currentUser;
@@ -4181,13 +4297,23 @@ export function registerRoutes(app: Express): void {
     }
     if (ended !== "right") return void res.status(400).json({ message: "Nothing was linked: the password is incorrect." });
     try {
-      const { attempt, url } = await beginSignIn(user.id);
-      res.cookie(ATTEMPT_COOKIE, attempt, { ...attemptCookie, maxAge: OIDC_TIMING.attemptMs });
-      res.json({ url });
+      res.json({ url: await begin({ userId: user.id, sessionId: req.sessionID }) });
     } catch (cause) {
       res.status(503).json({ message: `Nothing was linked: the identity provider could not be asked (${codeOf(cause)}). Try again shortly.` });
     }
-  }));
+  };
+
+  app.post("/api/auth/oidc/link", asyncHandler((req, res) => askToLink(req, res, async ({ userId }) => {
+    const { attempt, url } = await beginSignIn(userId);
+    res.cookie(ATTEMPT_COOKIE, attempt, { ...attemptCookie, maxAge: OIDC_TIMING.attemptMs });
+    return url;
+  })));
+
+  app.post("/api/auth/saml/link", asyncHandler((req, res) => askToLink(req, res, async (link) => {
+    const { cookie, url } = await beginSaml("/", link);
+    res.cookie(SAML_COOKIE, cookie, { ...samlCookie, maxAge: SAML_TIMING.attemptMs });
+    return url;
+  })));
 
   // ==== CHANGING ONE'S OWN PASSWORD ====
   // The one write an account that must change its password may make. The
@@ -7238,13 +7364,13 @@ export function registerRoutes(app: Express): void {
     res.json(publicApiKey(revoked));
   }));
 
-  // ==== WHO THE PROVIDER KNOWS (server/oidc.ts) ====
+  // ==== WHO THE PROVIDER KNOWS (server/oidc.ts, server/saml.ts) ====
   // An administrator gives somebody the provider knows an account here, by name, or lets go of them.
   app.get("/api/provider-identities", requireAdmin, asyncHandler(async (_req, res) => {
     const names = new Map((await storage.getAllUsers()).map((one) => [one.id, one.username]));
     const people = await storage.getProviderIdentities();
     res.json({
-      label: providerLabel(),
+      label: [providerLabel(), samlLabel()].filter((one) => one !== null).join(" and ") || null,
       // An account deleted since is nobody's: they wait again.
       people: people.map((one) => ({ ...one, username: one.userId === null ? null : names.get(one.userId) ?? null })),
     });

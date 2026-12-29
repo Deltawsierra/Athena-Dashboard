@@ -9,7 +9,7 @@ import gateWebp from "@assets/look/athena-gate.webp";
 import gatePhone from "@assets/look/athena-gate-phone.avif";
 import gatePhoneWebp from "@assets/look/athena-gate-phone.webp";
 import EmergencySignIn from "@/components/EmergencySignIn";
-import { PROVIDER_START, signInSaid, useProviderLabel } from "@/lib/providerSignIn";
+import { PROVIDER_START, samlStart, signInSaid, useProviders, useUnlinked } from "@/lib/providerSignIn";
 import { login, type SlowedSignIn } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 import type { SignedOut } from "@shared/signed-out";
@@ -61,7 +61,8 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(() => signInSaid(window.location.search) ?? "");
-  const provider = useProviderLabel();
+  const { oidc, saml } = useProviders();
+  const unlinked = useUnlinked();
   const [loading, setLoading] = useState(false);
   // A sign-in the server slowed, which this page sends again when its turn comes; and the one on its way, to give it up.
   const [slowed, setSlowed] = useState<SlowedSignIn | null>(null);
@@ -123,7 +124,7 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
               className="p-3 rounded-lg bg-bad/10 border border-bad/30 text-destructive text-sm"
               data-testid="text-login-error"
             >
-              {error}
+              {error}{unlinked !== null && " They need the two values below."}
             </div>
           )}
 
@@ -166,13 +167,34 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
             {slowed !== null ? "Waiting to sign in..." : loading ? "Signing in..." : "Sign in"}
           </Button>
         </form>
-        {provider !== null && (
+        {oidc !== null && (
           <Button asChild variant="outline" className="gate-field w-full" data-testid="button-provider-signin">
-            <a href={PROVIDER_START}>Sign in through {provider}</a>
+            <a href={PROVIDER_START}>Sign in through {oidc}</a>
           </Button>
         )}
+        {saml !== null && !saml.needsHttps && (
+          <Button asChild variant="outline" className="gate-field w-full" data-testid="button-saml-signin">
+            <a href={samlStart(window.location)}>Sign in through {saml.label}</a>
+          </Button>
+        )}
+        {saml?.needsHttps && (
+          <p className="text-[13px] text-muted-foreground" data-testid="text-saml-needs-https">
+            Signing in through {saml.label} is off, because this console is not served over https.
+          </p>
+        )}
         {onEmergency && <EmergencySignIn onEmergency={onEmergency} />}
-        <p className="text-[13px] text-muted-foreground">No account yet? The person who runs this console can add you.</p>
+        {unlinked === null
+          ? <p className="text-[13px] text-muted-foreground">No account yet? The person who runs this console can add you.</p>
+          : (
+            // Below the way to the stops, which stays where it is.
+            <div className="rounded-lg border border-input p-3 text-[13px]" data-testid="text-unlinked">
+              <p>For the administrator, exactly as written here:</p>
+              <dl className="mt-2 grid gap-1.5">
+                <div><dt className="text-muted-foreground">Provider</dt><dd className="select-all break-all font-mono">{unlinked.issuer}</dd></div>
+                <div><dt className="text-muted-foreground">Its name for you</dt><dd className="select-all break-all font-mono">{unlinked.subject}</dd></div>
+              </dl>
+            </div>
+          )}
         </div>
         <OfTheHouse className="pb-6 text-muted-foreground" />
       </main>

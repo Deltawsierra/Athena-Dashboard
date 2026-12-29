@@ -86,6 +86,13 @@ const STOPS = (): Sent[] => [
 ];
 const routeOf = (one: Sent) => `${one.method} ${one.at.replace(/run-live|[0-9a-f]{8}-[0-9a-f-]{27}/g, ID)}`;
 
+/**
+ * The one write that takes a form from another site: where a SAML provider sends the browser back
+ * (server/saml.ts). What stands for it in place of the page is held in tests/a-saml-provider-s-form-
+ * signs-in-only-the-browser-that-began-it.test.ts. No second one is added here without its own.
+ */
+const A_PROVIDER_S_FORM = "POST /api/auth/saml/callback";
+
 /** Every write the server routes, from Express's own table, with nothing in it. */
 function writes(): Sent[] {
   const table = (app as unknown as { _router: { stack: Array<{ route?: { path: string | string[]; methods: Record<string, boolean> } }> } })._router.stack;
@@ -109,7 +116,8 @@ const ONLY_NOT_MATCHING: Array<Record<string, string>> = [{ Origin: ELSEWHERE },
 
 describe("a write the session's cookie carries", () => {
   it("is refused, on every route there is, when it was sent from another page; and nothing is done", async () => {
-    const all = writes();
+    const all = writes().filter((one) => routeOf(one) !== A_PROVIDER_S_FORM);
+    expect(all.length).toBe(writes().length - 1);
     expect(all.length).toBeGreaterThan(50);
     const from = plane.seen.length;
     // One that is a stop whatever is in it is held to the rule for stops, below.
@@ -220,6 +228,7 @@ describe("a body", () => {
     const from = plane.seen.length;
     const always = new Set(STOPS().filter((stop) => stop.body === undefined || /\/(signatures|withdraw-hosts)$/.test(stop.at)).map(routeOf));
     for (const one of writes()) {
+      if (routeOf(one) === A_PROVIDER_S_FORM) continue;
       if (always.has(routeOf(one)) && !one.at.endsWith("/cancel")) continue;
       for (const kind of [FORM, TEXT]) {
         const res = await send({ ...one, body: "name=x&username=x&password=y&action=resume&paused=false" }, kind);
@@ -228,6 +237,17 @@ describe("a body", () => {
     }
     expect(written(from)).toEqual([]);
   }, 120_000);
+
+  it("the one form another site may send signs nobody in and out of nothing, without a sign-in this browser began", async () => {
+    const from = plane.seen.length;
+    for (const headers of SAID_OUTRIGHT) {
+      const res = await send({ method: "POST", at: "/api/auth/saml/callback", body: "SAMLResponse=x" }, { ...FORM, ...headers });
+      expect([res.status, res.headers.location]).toEqual([303, "/?signin=expired"]);
+      expect(String(res.headers["set-cookie"])).not.toContain("athena.sid");
+    }
+    expect(written(from)).toEqual([]);
+    expect((await request(app).get("/api/auth/check").set("Cookie", cookie)).body.authenticated).toBe(true);
+  });
 
   it("a sign-in by another page's form gives no session, with a cookie or without one", async () => {
     for (const as of [null, cookie]) {

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import type { Request, RequestHandler } from "express";
-import "express-session";
+import type { SessionData } from "express-session";
 import { storage } from "./storage-unified";
 import type { ApiKey, User } from "@shared/schema";
 import { CLIENT_CHANGES_REFUSED, changesClients } from "@shared/roles";
@@ -20,8 +20,8 @@ declare module "express-session" {
     role?: string;
     /** The password this session signed in under (passwordStamp): it holds nothing once that changes. */
     passwordStamp?: string;
-    /** Opened through the identity provider (oidc.ts), and when: what it holds beside its stops lapses (PROVIDER_SESSION_MS). */
-    provider?: { issuer: string; subject: string; signedInAt: number };
+    /** Opened through the identity provider (oidc.ts, saml.ts), and when: what it holds beside its stops lapses (PROVIDER_SESSION_MS). */
+    provider?: { issuer: string; subject: string; signedInAt: number; how?: "saml" };
     /** Marked at sign-in to change its password when the mark could not be written to the account. */
     mustChangePassword?: boolean;
   }
@@ -831,6 +831,11 @@ export function requireAdminUnlessStop(kindOf: (req: Request) => Promise<StopKin
  */
 export function accountNow(req: Request): Promise<User | undefined> {
   return req.currentUser ? Promise.resolve(req.currentUser) : loadSessionUser(req);
+}
+
+/** The account the session `sessionID` holds now, read as accountNow reads this request's own: for a form that comes from a provider's site, which the session's cookie does not come with (saml.ts). */
+export function accountOfSession(sessionID: string, session: SessionData): Promise<User | undefined> {
+  return session.userId ? loadSessionUser({ sessionID, session } as unknown as Request) : Promise.resolve(undefined);
 }
 
 /** Who is acting, for activity-log attribution. Prefers the account a guard

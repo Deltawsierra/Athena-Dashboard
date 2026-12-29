@@ -20,6 +20,11 @@
  * match refuses none: it may be this console, by an old browser, behind a server that hides the
  * address. A stop nobody needed can be lifted; one that was needed and refused is not made up for.
  *
+ * ONE ROUTE takes a form, and from another site: PROVIDER_RETURN, where a SAML provider sends the
+ * browser back. It is let through by its method and its exact path, and stands on two things of its
+ * own, the cookie of the sign-in this browser began and a statement Athena-Backend checks
+ * (server/saml.ts). It gives no other route anything.
+ *
  * A caller with no session cookie is not asked: a key goes in a header no form can carry, and
  * whoever has neither is told to sign in. Whether a session is still good is server/auth.ts's to
  * say, not this file's. Nothing here is read or waited for.
@@ -32,6 +37,8 @@ import { knownActionOf } from "./failsafe";
 
 /** The session's cookie (server/app.ts). */
 export const SESSION_COOKIE = "athena.sid";
+/** Where a SAML provider's form arrives (server/saml.ts). */
+export const PROVIDER_RETURN = "/api/auth/saml/callback";
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** Who sent a request that is not this console's own page's: its origin, or "another site"; null for its own, or where nothing says. */
@@ -69,7 +76,7 @@ function mayBeAStop(req: Request): boolean {
 const hasBody = (req: Request) => req.headers["transfer-encoding"] !== undefined || Number(req.headers["content-length"] ?? 0) > 0;
 
 /**
- * The parser of form bodies. It has two users and no other: the plain page's sign-in
+ * The parser of form bodies. It has two users and no other (a SAML provider's form is read by server/saml.ts): the plain page's sign-in
  * (server/stop-page.ts), and a caller that presents a key, whose script may pause with one.
  */
 export const readForm = express.urlencoded({ extended: false, limit: "100kb" });
@@ -82,6 +89,7 @@ export function readAKeysForm(req: Request, res: Response, next: NextFunction): 
 /** After the session and the JSON body are read, before every route. /stop, a page of its own, asks `sentFrom` itself. */
 export function onlyOwnWrites(req: Request, res: Response, next: NextFunction): void {
   if (!WRITES.has(req.method) || !/^\/api(\/|$)/i.test(req.path)) return next();
+  if (req.method === "POST" && req.path === PROVIDER_RETURN) return next();
   const stop = mayBeAStop(req);
   if ((req.headers.cookie ?? "").split(";").some((one) => one.trim().startsWith(`${SESSION_COOKIE}=`))) {
     const from = sentFrom(req, { stop });

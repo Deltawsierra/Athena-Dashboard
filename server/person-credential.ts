@@ -115,7 +115,8 @@ const held = new Map<string, Held>();
 /** The session whose person a request is served for: null for a request with no signed-in session (an API key). */
 const persons = new AsyncLocalStorage<{ sessionId: string | null }>();
 
-function baseUrl(): string | null {
+/** Athena-Backend's address, or null where none is set. */
+export function baseUrl(): string | null {
   const raw = (process.env[URL_ENV] ?? "").trim();
   return raw ? withoutTrailingSlashes(raw) : null;
 }
@@ -186,12 +187,17 @@ function send(base: string, path: string, payload: unknown, what: string, signal
     ));
 }
 
-/** A POST of JSON to the backend, headers and body read within TIMEOUT_MS. `what`: the credential it carries, in words (send). */
-async function post(
-  base: string, path: string, payload: unknown, what: string,
-): Promise<{ status: number; body: Record<string, unknown> | null; text: string }> {
+/** What the backend answered a sign-in, or a request on the way to one. */
+export interface BackendAnswer {
+  status: number;
+  body: Record<string, unknown> | null;
+  text: string;
+}
+
+/** A POST of JSON to the backend, headers and body read `within` that time. `what`: the credential it carries, in words (send). */
+export async function post(base: string, path: string, payload: unknown, what: string, within = TIMEOUT_MS): Promise<BackendAnswer> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), within);
   try {
     const response = await send(base, path, payload, what, controller.signal);
     const { text, cut } = await bodyOf(response);
@@ -284,7 +290,7 @@ export function signInPerson(sessionId: string, username: string, password: stri
 export const PROVIDER_SIGN_IN_PATH = "/api/accounts/provider-sign-in/";
 
 /** Why the backend did not take the identity provider's statement, in words for the person. */
-function statementRefusal(answer: { status: number; body: Record<string, unknown> | null }): string {
+function statementRefusal(answer: Pick<BackendAnswer, "status" | "body">): string {
   const code = answer.body?.code;
   if (code === "no_account") {
     return "Athena-Backend has no account linked to you at your identity provider: its administrator links one. Until then sign in to it with a password, if you have one there";
@@ -306,6 +312,39 @@ export function signInPersonByStatement(sessionId: string, username: string, sta
   });
 }
 
+/**
+ * Session `sessionId`'s person is who the backend answered a sign-in for already: a
+ * SAML provider's statement is checked by the backend before this console opens a
+ * session (server/saml.ts), so there is nothing left to send. `refusal`: why there is no
+ * credential, where the backend knew the person and gave none.
+ */
+export function holdSignIn(sessionId: string, username: string, answer: BackendAnswer, refusal: string): void {
+  prune();
+  const one: Held = { username, access: null, refresh: null, until: null, pending: null, missing: null, refused: false };
+  held.set(sessionId, one);
+  take(one, answer, () => refusal);
+}
+
+/** The backend signed somebody in and no session came of it here: what it gave is revoked, in the background. */
+export function dropSignIn(answer: BackendAnswer): void {
+  if (answer.status === 200) revokeInBackground(tokensOf(answer, null)?.refresh ?? null);
+}
+
+/** What the backend answered a sign-in, into the session's credential. */
+function take(one: Held, answer: BackendAnswer, refusal: (answer: BackendAnswer) => string): void {
+  const tokens = answer.status === 200 ? tokensOf(answer, null) : null;
+  if (tokens === null) {
+    one.missing = answer.status === 200 ? "Athena-Backend's sign-in answered with no access token" : refusal(answer);
+    one.refused = answer.status >= 400 && answer.status < 500;
+    return;
+  }
+  one.access = tokens.access;
+  one.refresh = tokens.refresh;
+  one.until = tokens.refresh ? expiryOf(tokens.refresh) : null;
+  // By a statement, the backend says which account of its own that was.
+  if (typeof answer.body?.username === "string" && answer.body.username !== "") one.username = answer.body.username;
+}
+
 function signIn(sessionId: string, username: string, by: {
   path: string; payload: unknown; what: string; refusal: (answer: { status: number; body: Record<string, unknown> | null }) => string;
 }): Promise<PersonState & { refused: boolean }> {
@@ -322,22 +361,9 @@ function signIn(sessionId: string, username: string, by: {
   const attached = () => held.get(sessionId) === one;
   one.pending = post(base, by.path, by.payload, by.what).then(
     (answer) => {
-      const tokens = answer.status === 200 ? tokensOf(answer, null) : null;
-      if (!attached()) {
-        // The session ended while the sign-in was in flight: what it got is revoked at once.
-        revokeInBackground(tokens?.refresh ?? null);
-        return;
-      }
-      if (tokens === null) {
-        one.missing = answer.status === 200 ? "Athena-Backend's sign-in answered with no access token" : by.refusal(answer);
-        one.refused = answer.status >= 400 && answer.status < 500;
-        return;
-      }
-      one.access = tokens.access;
-      one.refresh = tokens.refresh;
-      one.until = tokens.refresh ? expiryOf(tokens.refresh) : null;
-      // By a statement, the backend says which account of its own that was.
-      if (typeof answer.body?.username === "string" && answer.body.username !== "") one.username = answer.body.username;
+      // The session ended while the sign-in was in flight: what it got is revoked at once.
+      if (attached()) take(one, answer, by.refusal);
+      else dropSignIn(answer);
     },
     (cause: unknown) => {
       if (attached()) one.missing = `${cause instanceof Error ? cause.message : String(cause)}: you are not signed in to it`;
