@@ -16,6 +16,7 @@ import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
 import { MEASURED_RUNS_SAMPLE, OUTSIDE_REPORTS_SAMPLE, WATCHED_SAMPLE } from "./assurance-records";
 import { OUTCOMES_SAMPLE } from "./outcomes";
+import { DEFENSE_NUMBERS_SAMPLE, OWN_ORDERS_SAMPLE } from "./measures";
 import { DESTINATIONS_SAMPLE, FILES_SAMPLE, OBLIGATIONS_SAMPLE, VISITORS_SAMPLE } from "./came-in";
 import { HANDOVERS_SAMPLE } from "./handovers";
 import { LEARNED_SAMPLE } from "./learned";
@@ -60,6 +61,14 @@ export function measuredRunsSample() {
 
 export function outcomesSample() {
   return guarded("time and wrong alarms", OUTCOMES_SAMPLE);
+}
+
+export function ownOrdersSample() {
+  return guarded("an outage in the customer's orders", OWN_ORDERS_SAMPLE);
+}
+
+export function defenseNumbersSample() {
+  return guarded("how well the defenses worked", DEFENSE_NUMBERS_SAMPLE);
 }
 
 export function watchedSample() {

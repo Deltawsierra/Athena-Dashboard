@@ -18,6 +18,7 @@ import { Timer } from "lucide-react";
 import { SamplePanelLabel } from "@/sample";
 import { at, list, obj, text, type Doc } from "@/lib/economics";
 import { known, whole } from "@/lib/assuranceRecords";
+import DefenseNumbers from "./DefenseNumbers";
 import { Absent, Chip, Fact, NotInHand, Section, When, served } from "./parts";
 
 const NOTE = "text-[12px] leading-relaxed text-muted-foreground";
@@ -250,8 +251,11 @@ export function OutcomesSampleScreen({ answer }: { answer: unknown }) {
 export default function OutcomesScreen({ deployment }: { deployment: string }) {
   const source = served(useQuery<unknown>({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/outcome-measures`] }));
   return (
+    <div className="space-y-4">
     <Section title={TITLE} icon={<Timer className="h-4 w-4 text-primary" />} testId="outcomes-section">
       {source.state === "ready" ? <OutcomesView answer={source.data} deployment={deployment} /> : <NotInHand source={source} what="this deployment's times and wrong alarms" />}
     </Section>
+    <DefenseNumbers deployment={deployment} />
+    </div>
   );
 }
