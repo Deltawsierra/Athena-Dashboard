@@ -53,6 +53,8 @@ import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
 import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssistantHandler, stateAssistantHandler, withdrawFileHandler, agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { actingAloneHandler, actingCaseHandler, actingCasesHandler, actingSecondHandler, actingWriteHandler } from "./acting-alone";
+import { ACTING_ALONE_REFUSED, ACT_WRITES, CASE_WRITES } from "@shared/acting-alone";
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
 import * as ownOrders from "./own-orders";
@@ -3712,6 +3714,8 @@ export const ENGINE_RELAY_READS = [
   "/api/engine/exposed-persons",
   "/api/engine/assistant-reach",
   "/api/engine/alert-policy",
+  "/api/engine/acting-alone",
+  "/api/engine/acting-alone/cases",
   "/api/engine/log-batches",
   "/api/engine/admissions",
   "/api/engine/known-assistants",
@@ -7219,6 +7223,13 @@ export function registerRoutes(app: Express): void {
   app.post("/api/engine/alert-policy/take", requireAdmin, takePolicyHandler);
   app.post("/api/engine/alert-policy/leave", requireAdmin, leavePolicyHandler);
   app.post("/api/engine/alert-policy/waiting/:change", requireAdmin, agreePolicyHandler);
+  // What Athena may do alone (server/acting-alone.ts): everybody reads, administrators and operators write.
+  const actsAlone = requireAdminOrOperator(ACTING_ALONE_REFUSED, "role_changes_no_acting_alone");
+  app.get("/api/engine/acting-alone", actingAloneHandler);
+  app.get("/api/engine/acting-alone/cases", actingCasesHandler);
+  for (const which of ACT_WRITES) app.post(`/api/engine/acting-alone/${which}`, actsAlone, actingWriteHandler(which));
+  app.post("/api/engine/acting-alone/waiting/:change", actsAlone, actingSecondHandler);
+  for (const which of CASE_WRITES) app.post(`/api/engine/acting-alone/cases/:case/${which}`, actsAlone, actingCaseHandler(which));
   app.post("/api/engine/ask/finding", askFindingHandler);
   app.post("/api/engine/ask/repair", askRepairHandler);
   // Questions about records handed in after something went wrong (server/asked.ts): nothing of them is kept.

@@ -125,6 +125,7 @@ export const GROUPS: readonly MenuGroup[] = [
       {
         path: "/alerts", label: "Alerts", icon: BellRing, words: "alert policy table", tabs: [
           { path: "/alerts", label: "The table" },
+          { path: "/alerts/acting-alone", label: "What Athena may do alone", words: "steps ladder slow hold refuse by itself autonomy judge cases" },
           { path: "/alerts/finding", label: "A finding", words: "how far a finding went" },
           { path: "/alerts/repair", label: "A repair", words: "whether a repair held" },
           { path: "/alerts/logs", label: "Logs that came in", words: "batches decoys timeline paths looked for" },
