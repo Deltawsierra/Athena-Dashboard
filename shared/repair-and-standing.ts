@@ -19,6 +19,7 @@
  * client/src/lib/claimStanding.ts); a word it does not know is drawn as not known,
  * with the word.
  */
+import type { ScanVerdict } from "./scan-verdict";
 import type { UnreadableRows } from "./unreadable-rows";
 
 /** One property's latest repair record, as served. */
@@ -48,6 +49,8 @@ export interface RepairRetest {
   verdict: string | null;
   /** `attack_not_reproduced`, `attack_reproduced`, `inconclusive` or `unknown`; null when not served. */
   result: string | null;
+  /** What the engine said the whole retest came to (shared/scan-verdict.ts); null when none was served. */
+  scanVerdict: ScanVerdict | null;
   /** Always false from the backend: a check closes nothing. Null when not served as a boolean. */
   closes: boolean | null;
   collectedAt: string | null;

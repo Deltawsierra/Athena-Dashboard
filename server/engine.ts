@@ -27,6 +27,7 @@ import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { withoutBlanksAround, withoutTrailingSlashes } from "@shared/trim";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { coverageOf } from "@shared/scan-coverage";
+import { retestVerdictOf, scanVerdictOf, type ScanVerdict } from "@shared/scan-verdict";
 import { familyAnswers, lookedFrom, type FamilyAnswer, type LookedFrom } from "@shared/looked-from";
 import type { LoadedModel } from "@shared/schema";
 
@@ -144,6 +145,8 @@ export interface EngineScan {
    * Set by runState, and by startScan for a run the engine finished inline.
    */
   coverage?: Record<string, unknown> | null;
+  /** What the engine said the scan came to (shared/scan-verdict.ts); null while it runs, and when it did not say. */
+  scanVerdict?: ScanVerdict | null;
   /**
    * The id a stop can address this run by exactly (shared/engine-record.ts
    * stopIdFrom): `runId`, or a non-empty id that is blank after trimming, which
@@ -1280,6 +1283,7 @@ export async function startScan(request: ScanRequest, key?: string): Promise<Eng
     detail: "the engine accepted the scan",
     // The manifest comes with the run's end: only a 200 carries one (shared/scan-coverage.ts).
     coverage: final ? coverageOf(inline.coverage) : null,
+    scanVerdict: final ? scanVerdictOf(inline.scan_verdict ?? payload.scan_verdict, "scan") : null,
     final,
     ...(replayed ? { replayed: true } : {}),
     // A run it may still be running with no id a stop can name: kept as it
@@ -1644,6 +1648,7 @@ export async function runState(runId: string): Promise<EngineScan> {
     detail: (payload.reason as string) ?? "",
     // The engine's coverage manifest, from the same answer (shared/scan-coverage.ts).
     coverage: coverageOf(result.coverage),
+    scanVerdict: scanVerdictOf(result.scan_verdict ?? payload.scan_verdict, "scan"),
     // Read from the one answer this bounded read (jsonWithin) already holds, as
     // retestRun reads a run that failed: no further request, and nothing on any
     // stop path. A run that completed carries no error.
@@ -1977,6 +1982,8 @@ export async function listDecisions(runId: string, limit = 100): Promise<Decisio
 export interface RetestResult {
   twinId: number | null;
   verdict: string;
+  /** What the engine said the retest came to, in the shared words (shared/scan-verdict.ts); null when it did not say. */
+  scanVerdict: ScanVerdict | null;
   detail: string;
   target: string | null;
   findingType: string | null;
@@ -2124,6 +2131,7 @@ function verdictOf(
     // No verdict is not a pass. An engine that answered without one has not
     // said the finding is gone.
     verdict: typeof payload.verdict === "string" ? payload.verdict : "inconclusive",
+    scanVerdict: retestVerdictOf(payload.scan_verdict, typeof payload.verdict === "string" ? payload.verdict : "inconclusive"),
     detail: typeof payload.detail === "string" ? payload.detail : "",
     target: typeof payload.target === "string" ? payload.target : null,
     findingType: typeof payload.finding_type === "string" ? payload.finding_type : null,

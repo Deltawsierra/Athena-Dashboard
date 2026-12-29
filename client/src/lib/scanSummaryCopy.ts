@@ -40,6 +40,13 @@ export const NOT_ASSESSED = "Not assessed";
 /** The Risk band's basis beneath it. */
 export const NOT_ASSESSED_BASIS = "The scan did not finish, so no result and no band is derived from it.";
 
+/** The Risk band's word for a finished run with nothing gradable on record, as Deployments says it: silence is no all-clear. */
+export const NONE_REPORTED = "None reported";
+
+/** Beside it, for a run that finished with an empty list. The coverage panel is below, on both screens. */
+export const RETURNED_NONE =
+  "The scan finished and returned no findings. That says no more than the checks that ran could see: which ran, and which did not, is listed below.";
+
 /** How the run ended, in the page's words, for when the engine gave no reason or error of its own. */
 export const ENDED_HOW: Record<EndedState, string> = {
   aborted: "it was stopped before it finished",
@@ -74,6 +81,8 @@ export function allScanSummaryStrings(): string[] {
   return [
     NOT_ASSESSED,
     NOT_ASSESSED_BASIS,
+    NONE_REPORTED,
+    RETURNED_NONE,
     ...Object.values(ENDED_HOW),
     notFinished("aborted", null),
     notFinished("failed", null),

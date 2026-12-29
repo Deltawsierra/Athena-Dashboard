@@ -384,7 +384,7 @@ describe("the dashboard's client reads each answer by its own field", () => {
     expect(recorded).toMatchObject({ answer: "recorded", status: 201, existing: false });
     if (recorded.answer !== "recorded") throw new Error("unreachable");
     expect(recorded.check).toEqual({
-      engineRunId: "rt-c1", scanRecordId: "502", twinId: 7, twinRunId: scanRun, verdict: "closed", verdictKnown: true,
+      engineRunId: "rt-c1", scanRecordId: "502", twinId: 7, twinRunId: scanRun, verdict: "closed", verdictKnown: true, scanVerdict: null,
       detail: expect.stringMatching(/^xss was not reported/), state: "completed", stoppedAfterRecording: false,
       engineCheckedAt: "2026-10-23T04:00:00+00:00", collectedAt: expect.any(String), collectedBy: "admin",
     });
@@ -461,7 +461,7 @@ describe("the dashboard's client reads each answer by its own field", () => {
     expect(backendScans.readRetestCheck(null)).toBeNull();
     expect(backendScans.readRetestCheck({ verdict: "closed" })).toBeNull();
     expect(backendScans.readRetestCheck({ engine_run_id: 7, verdict: "closed", twin_id: "7", verdict_known: "yes" })).toEqual({
-      engineRunId: "7", scanRecordId: null, twinId: null, twinRunId: null, verdict: "closed", verdictKnown: null, detail: null, state: null,
+      engineRunId: "7", scanRecordId: null, twinId: null, twinRunId: null, verdict: "closed", verdictKnown: null, scanVerdict: null, detail: null, state: null,
       stoppedAfterRecording: null, engineCheckedAt: null, collectedAt: null, collectedBy: null,
     });
   });

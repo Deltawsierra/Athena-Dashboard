@@ -645,7 +645,7 @@ export class MemStorage implements IStorage {
       endpoint: null, header: null, status: "open", ownerId: null,
       statusNote: null, statusChangedBy: null, statusChangedAt: null,
       timesSeen: 1, lastTestId: null, lastRunId: null,
-      fixedAt: null, fixedByRunId: null, fixedVerdict: null, reopenedAt: null,
+      fixedAt: null, fixedByRunId: null, fixedVerdict: null, fixedScanWord: null, reopenedAt: null,
       source: LEDGER_SOURCE_DASHBOARD_DIRECT,
       isSample: false,
       ...insert,

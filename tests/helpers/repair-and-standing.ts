@@ -67,7 +67,7 @@ export function repair(over: Partial<FindingRepair> = {}): FindingRepair {
     basis: "verifications",
     verified: true,
     properties: [property()],
-    retest: { engineRunId: "run-7", verdict: "closed", result: "attack_not_reproduced", closes: false, collectedAt: T_CHECK },
+    retest: { engineRunId: "run-7", verdict: "closed", result: "attack_not_reproduced", scanVerdict: null, closes: false, collectedAt: T_CHECK },
     ...over,
   };
 }

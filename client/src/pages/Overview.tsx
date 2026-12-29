@@ -543,13 +543,13 @@ function useLiveOverview(): OverviewModel {
     // Exactly what it covers: tracked findings open or in review, the results
     // of each site's latest completed scan, and completed scans. It does not
     // say those scans reported nothing -- a scan whose critical was filed and
-    // later fixed or accepted reported one -- only that nothing they
+    // later accepted or not reported again reported one -- only that nothing they
     // reported at critical or high is without a finding.
     return rowsOr(
       flagged.slice(0, 5).map((one) => one.row),
       clientData.length === 0
         ? "No clients registered yet."
-        : "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks and verified fixes are not counted as open.",
+        : "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks, and findings that a retest did not report again, are not counted as open.",
     );
   })();
 

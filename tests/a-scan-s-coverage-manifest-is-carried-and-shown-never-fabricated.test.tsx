@@ -325,7 +325,7 @@ describe("both scan screens draw the engine's manifest for this scan, and say wh
       expect(screen.queryByTestId("text-coverage-pending")).toBeNull();
       expect(text()).not.toMatch(/checks performed|manifest is complete/);
       // The completed scan's own rendering stands beside it, unchanged.
-      expect(text()).toContain("The scan finished and returned no findings. That is a result, not an absence of one.");
+      expect(text()).toContain("The scan finished and returned no findings. That says no more than the checks that ran could see: which ran, and which did not, is listed below.");
     });
   }
 

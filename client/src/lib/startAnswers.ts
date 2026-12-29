@@ -62,7 +62,7 @@ function ofFindings(source: Loaded<FindingsSummary>, caveat: (summary: FindingsS
   if (source.state === "loading") return { text: "Findings: counting the open ones…" };
   if (source.state === "error") return { text: `Findings: the open ones could not be counted (${source.message}).`, href: "/findings" };
   const { total, critical, high } = source.data.open;
-  if (total === 0) return { text: `Findings: none is open on this console's record. Accepted risks and verified fixes are not counted as open.${caveat(source.data)}`, href: "/findings" };
+  if (total === 0) return { text: `Findings: none is open on this console's record. Accepted risks, and findings that a retest did not report again, are not counted as open.${caveat(source.data)}`, href: "/findings" };
   return { text: `Findings: ${total} open, ${critical} critical and ${high} high.${caveat(source.data)}`, alarm: critical + high > 0, href: "/findings" };
 }
 

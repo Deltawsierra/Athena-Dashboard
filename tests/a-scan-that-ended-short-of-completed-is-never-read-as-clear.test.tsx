@@ -177,7 +177,7 @@ const shieldCheck = () => document.querySelector("svg.lucide-shield-check");
 const notFinishedText = () => screen.getByTestId("text-not-completed").textContent;
 const NOT_ASSESSED_BASIS = "The scan did not finish, so no result and no band is derived from it.";
 const NOTHING_HERE = "Nothing here is a result.";
-const FINISHED_AND_RETURNED_NONE = "The scan finished and returned no findings. That is a result, not an absence of one.";
+const FINISHED_AND_RETURNED_NONE = "The scan finished and returned no findings. That says no more than the checks that ran could see: which ran, and which did not, is listed below.";
 const RETEST_AFTER_ENDED =
   "This scan did not finish. A retest here looks again only at a finding it returned before it ended, " +
   "and says nothing about checks that did not run.";
@@ -271,16 +271,17 @@ describe("Athena: a scan that ended short of completed, with nothing gradable on
     expect(text()).not.toMatch(/Not assessed|Clear/);
   });
 
-  it("completed with nothing gradable: unchanged -- Clear, the shield, and a result that is not an absence of one", async () => {
+  it("completed with nothing gradable: none reported, no shield, and that the engine did not say what the scan came to", async () => {
     finishesInline([]);
     realRoutes();
     render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
     await startAScan("completed");
-    await waitFor(() => expect(screen.getByTestId("text-risk-band").textContent).toBe("Clear"));
+    await waitFor(() => expect(screen.getByTestId("text-risk-band").textContent).toBe("None reported"));
     expect(screen.getByTestId("text-risk-basis").textContent).toBe("The scan returned no gradable findings.");
     expect(screen.getByTestId("text-total").textContent).toBe("0");
     expect(text()).toContain(FINISHED_AND_RETURNED_NONE);
-    expect(shieldCheck()).not.toBeNull();
+    expect(shieldCheck()).toBeNull();
+    expect(screen.getByTestId("scan-came-to").textContent).toContain("not said by the engine then");
     expect(screen.queryByTestId("text-not-completed")).toBeNull();
     expect(text()).not.toMatch(/Not assessed|did not finish/);
   });
@@ -312,13 +313,14 @@ describe("Penetration testing: a scan that ended short of completed, with nothin
     expect(shieldCheck()).toBeNull();
   });
 
-  it("completed with nothing gradable: unchanged -- the shield and a result that is not an absence of one, no retest caveat", async () => {
+  it("completed with nothing gradable: no shield, that the engine did not say what the scan came to, and no retest caveat", async () => {
     finishesInline([]);
     realRoutes();
     render(<QueryClientProvider client={queryClient}><PentestScan /></QueryClientProvider>);
     await startAScan("completed");
     await waitFor(() => expect(text()).toContain(FINISHED_AND_RETURNED_NONE));
-    expect(shieldCheck()).not.toBeNull();
+    expect(shieldCheck()).toBeNull();
+    expect(screen.getByTestId("scan-came-to").textContent).toContain("not said by the engine then");
     expect(screen.queryByTestId("text-not-completed")).toBeNull();
     expect(screen.queryByTestId("text-retest-after-ended")).toBeNull();
     expect(text()).not.toMatch(/did not finish/);

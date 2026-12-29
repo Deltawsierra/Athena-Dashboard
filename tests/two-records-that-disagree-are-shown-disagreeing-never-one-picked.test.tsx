@@ -92,7 +92,7 @@ describe("the retest panel", () => {
     const headline = await screen.findByTestId("text-verdict-7");
     expect(headline.textContent).toBe("The records disagree");
     expect(headline.textContent).not.toBe("Closed");
-    expect(screen.getByTestId("verdict-disagreement-7-side-0").textContent).toBe(`the engine's answer to this retest: Closed (${CHECKED_AT})`);
+    expect(screen.getByTestId("verdict-disagreement-7-side-0").textContent).toBe(`the engine's answer to this retest: Not reported again on retest (${CHECKED_AT})`);
     expect(screen.getByTestId("verdict-disagreement-7-side-1").textContent).toBe(
       "Athena-Backend's record of the check: Still open (2026-10-23T04:31:00.000Z)",
     );
@@ -103,7 +103,7 @@ describe("the retest panel", () => {
   it("says nothing of a disagreement where they agree", async () => {
     panelOver(verdictView("closed", recorded(CHECK)));
     const headline = await screen.findByTestId("text-verdict-7");
-    expect(headline.textContent).toBe("Closed");
+    expect(headline.textContent).toBe("Not reported again on retest");
     expect(screen.queryByTestId("verdict-disagreement-7")).toBeNull();
   });
 });
@@ -146,7 +146,7 @@ describe("the Risks page's Backend record", () => {
     const first = screen.getByTestId("record-finding-bf1");
     const said = within(first).getByTestId("record-finding-retest-checks-disagree-bf1");
     expect(said.closest("details")).toBeNull();
-    expect(within(said).getByTestId("record-finding-retest-checks-disagree-bf1-side-0").textContent).toBe(`2 recorded checks: closed (${CHECKED_AT})`);
+    expect(within(said).getByTestId("record-finding-retest-checks-disagree-bf1-side-0").textContent).toBe(`2 recorded checks: not reported again (the engine's verdict closed) (${CHECKED_AT})`);
     expect(within(said).getByTestId("record-finding-retest-checks-disagree-bf1-side-1").textContent).toBe(`1 recorded check: still open (${LATER})`);
     expect(within(screen.getByTestId("record-finding-bf2")).queryByTestId("record-finding-retest-checks-disagree-bf2")).toBeNull();
   });

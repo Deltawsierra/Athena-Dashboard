@@ -189,7 +189,7 @@ describe("the retest panel reads a status as a status", () => {
 
     await waitFor(() => expect(screen.getByTestId(`text-retest-phase-${twinId}`).textContent).toBe("Running"));
     expect(screen.queryByTestId(`verdict-${twinId}`)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Inconclusive|Closed|Still open/);
+    expect(document.body.textContent).not.toMatch(/Inconclusive|Not reported again|Still open/);
     const stop = screen.getByTestId(`button-stop-retest-${twinId}`) as HTMLButtonElement;
     // The watcher's read is held open; the Stop does not wait on it.
     expect(stop.disabled).toBe(false);
@@ -224,7 +224,7 @@ describe("the retest panel reads a status as a status", () => {
     const fx = load("pr71-f4610ae", "running-then-verdict");
     state.statusReads = statusReadsOf(fx);
     const twinId = await pressRetest(fx);
-    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Closed"), { timeout: 8_000 });
+    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Not reported again on retest"), { timeout: 8_000 });
     expect(screen.queryByTestId(`retest-status-${twinId}`)).toBeNull();
   });
 
@@ -245,7 +245,7 @@ describe("the retest panel reads a status as a status", () => {
   });
 
   it("201 verdict on #71, and the synchronous verdict on main, are drawn as verdicts", async () => {
-    for (const [dir, word] of [["pr71-f4610ae", "Closed"], ["main-5779e99", "Closed"]] as const) {
+    for (const [dir, word] of [["pr71-f4610ae", "Not reported again on retest"], ["main-5779e99", "Not reported again on retest"]] as const) {
       const fx = load(dir, "verdict-closed");
       const twinId = await pressRetest(fx);
       await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent, dir).toBe(word));
@@ -279,7 +279,7 @@ describe("a verdict whose run was stopped after its check was recorded is drawn 
     const fx = load("pr71-f4610ae", "at-once-then-stopped-after-recording");
     state.statusReads = statusReadsOf(fx);
     const twinId = await pressRetest(fx);
-    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Closed"), { timeout: 8_000 });
+    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Not reported again on retest"), { timeout: 8_000 });
     const marked = screen.getByTestId(`text-verdict-stopped-after-recording-${twinId}`);
     expect(marked.textContent).toContain("Stopped after its check was recorded (customer called)");
     expect(marked.textContent).not.toContain("The stop sent from this dashboard was taken");
@@ -302,7 +302,7 @@ describe("a verdict whose run was stopped after its check was recorded is drawn 
     await waitFor(async () => expect((await agent.get(`/api/retests/${runId}`)).body.stopAcceptedAt).toBeTruthy());
     release();
     state.hold = null;
-    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Closed"), { timeout: 8_000 });
+    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Not reported again on retest"), { timeout: 8_000 });
     const marked = screen.getByTestId(`text-verdict-stopped-after-recording-${twinId}`);
     expect(marked.textContent).toContain("Stopped after its check was recorded (customer called)");
     expect(marked.textContent).toContain("The stop sent from this dashboard was taken");
@@ -313,7 +313,7 @@ describe("a verdict whose run was stopped after its check was recorded is drawn 
   it("answered inline (201, state aborted): the verdict panel carries the marking too", async () => {
     const fx = load("pr71-f4610ae", "stopped-after-recording");
     const twinId = await pressRetest(fx);
-    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Closed"));
+    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Not reported again on retest"));
     expect(screen.getByTestId(`text-verdict-stopped-after-recording-${twinId}`).textContent)
       .toContain("Stopped after its check was recorded (customer called)");
   });
@@ -322,7 +322,7 @@ describe("a verdict whose run was stopped after its check was recorded is drawn 
     const fx = load("pr71-f4610ae", "at-once-then-verdict");
     state.statusReads = statusReadsOf(fx);
     const twinId = await pressRetest(fx);
-    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Closed"), { timeout: 8_000 });
+    await waitFor(() => expect(screen.getByTestId(`text-verdict-${twinId}`).textContent).toBe("Not reported again on retest"), { timeout: 8_000 });
     expect(screen.queryByTestId(`text-verdict-stopped-after-recording-${twinId}`)).toBeNull();
     expect(screen.getByTestId(`verdict-${twinId}`).textContent).not.toMatch(/stop/i);
   });

@@ -175,7 +175,7 @@ describe("the relay carries a repair, a claim's standing and the withdrawn count
           attackRetest: "not_run", legitimateControl: "missing", reason: HOSTILE, recordedBy: HOSTILE, recordedAt: T_REC, ref: "rv-2",
         },
       ],
-      retest: { engineRunId: "run-7", verdict: "closed", result: "attack_not_reproduced", closes: false, collectedAt: T_CHECK },
+      retest: { engineRunId: "run-7", verdict: "closed", result: "attack_not_reproduced", scanVerdict: null, closes: false, collectedAt: T_CHECK },
       // The two property rows that are not records are counted, never dropped silently.
       unreadable: { properties: 2 },
     });
