@@ -13,9 +13,9 @@
  *   - every page that has an address is in exactly one place.
  */
 import {
-  Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, FileCheck2, FileText, FolderOpen, Gauge, GitBranch, Inbox,
-  Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, ScanLine, ScrollText, Settings as SettingsIcon, ShieldAlert,
-  ShieldHalf, ShieldQuestion, SlidersHorizontal, Trash2, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
+  Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
+  KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, ScanLine, ScrollText, SearchCheck, Settings as SettingsIcon, ShieldAlert,
+  ShieldHalf, ShieldQuestion, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
 import navAthena from "@assets/mythos/nav/athena.webp";
 import navCompliance from "@assets/mythos/nav/compliance.webp";
@@ -77,6 +77,8 @@ const SCREENS = {
   recovery: { label: "Recovery records", words: "incident steps scope" },
   back: { label: "Back to service", words: "way back gates retests owed" },
   own: { label: "Incidents in our products", words: "our own incidents" },
+  incident: { label: "Was this a break-in?", words: "incident judgments what happened who did it breach" },
+  keys: { label: "What stops working if I turn this key off?", words: "keys revoke rotate dependents dns name uses" },
 } as const;
 
 export type ScreenKey = keyof typeof SCREENS;
@@ -88,6 +90,8 @@ const screen = (key: ScreenKey): MenuTab => ({ path: `/authority/${key}`, ...SCR
 const screens = (icon: LucideIcon, keys: readonly ScreenKey[], label?: string): MenuEntry => ({
   ...screen(keys[0]), ...(label === undefined ? {} : { label }), icon, ...(keys.length > 1 ? { tabs: keys.map(screen) } : {}),
 });
+
+const PROTECTION: MenuTab = { path: "/ask/protection", label: "Does it work on every way in?", words: "ipv6 region session firewall stopped rule manifest" };
 
 /** Above the groups, on every page. The stops first: nothing folds them away. */
 export const PINNED: readonly MenuEntry[] = [
@@ -115,12 +119,13 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/findings", label: "Findings and risks", icon: AlertTriangle, img: navRisks, words: "vulnerabilities issues severity" },
       screens(ListTodo, ["records"]),
       screens(Wrench, ["repairs", "outcomes"]),
+      screens(KeyRound, ["keys"]),
       { path: "/classify-cve", label: "CVE lookup", icon: Bug, words: "cve classifier vulnerability loaded models" },
     ],
   },
   {
     key: "operation", label: "Watch in operation", entries: [
-      screens(Waypoints, ["gateway", "unanswered"]),
+      { ...screens(Waypoints, ["gateway", "unanswered"]), tabs: [screen("gateway"), screen("unanswered"), PROTECTION] },
       {
         path: "/alerts", label: "Alerts", icon: BellRing, words: "alert policy table", tabs: [
           { path: "/alerts", label: "The table" },
@@ -145,6 +150,9 @@ export const GROUPS: readonly MenuGroup[] = [
   },
   {
     key: "incident", label: "After an incident", entries: [
+      { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
+      { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
+      { path: "/ask/loaded", label: "What did this program load?", icon: FileSearch, words: "dll library signature signed files endpoint" },
       screens(LifeBuoy, ["recovery", "back"], "Recovery"),
       { path: "/economics", label: "What an incident costs", icon: Landmark, words: "economics economic exposure loss insurance money" },
       screens(AlertTriangle, ["own"]),

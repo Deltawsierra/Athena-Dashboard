@@ -867,10 +867,10 @@ export interface OwnListAnswer { status: number; answer: Record<string, unknown>
 /**
  * One of the engine's own lists (server/engine-lists.ts), or with `write` one record handed to it, sent
  * once. The answer's status and its JSON object; null for a body that is not one. A body that is for the
- * engine is never sent on to another address. Never for a stop, which waits for none of these.
+ * engine is never sent on to another address; one that is text goes as it is. Never for a stop, which waits for none of these.
  */
-export async function ownList(path: string, what: string, write?: object): Promise<OwnListAnswer> {
-  const response = await call(path, write === undefined ? undefined : { method: "POST", body: JSON.stringify(write), bodyStays: "this record" }, OWN_LIST_MS);
+export async function ownList(path: string, what: string, write?: object | string): Promise<OwnListAnswer> {
+  const response = await call(path, write === undefined ? undefined : { method: "POST", body: typeof write === "string" ? write : JSON.stringify(write), bodyStays: "this record" }, OWN_LIST_MS);
   const raw = await bodyWithin(response, OWN_LIST_MS);
   if (raw === null) throw new EngineTimedOut(`the engine began its answer of ${what} and did not end it in time`);
   if (raw.cut) throw new EngineAnswerTooLarge(what);

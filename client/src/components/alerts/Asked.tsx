@@ -15,7 +15,7 @@ import { BUTTON, CARD, FIELD, Labelled, NOTE, Say, WARN, lines } from "@/compone
 import { Chip, Fact, Moment, Section, type Tone } from "@/components/authority/parts";
 import { DOES } from "./Policy";
 
-function useQuestion(url: string) {
+export function useQuestion(url: string) {
   const ask = useMutation({ mutationFn: async (body: Record<string, unknown>) => (await apiRequest("POST", url, body)).json() as Promise<unknown> });
   const error = ask.error instanceof ApiError ? ask.error.message : ask.error !== null ? "No answer came: ask again. Nothing was kept of it." : null;
   return { pending: ask.isPending, error, answer: ask.data === undefined ? null : obj(ask.data) ?? {}, ask: (body: Record<string, unknown>) => { if (!ask.isPending) ask.mutate(body); } };

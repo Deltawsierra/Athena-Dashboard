@@ -159,6 +159,29 @@ For the Pauses, the console keeps the id, name and environment of each deploymen
 somebody has read here in the last 90 days, and says when that was. It keeps
 nothing else of one. A deployment nobody has read here is paused by its id.
 
+### Questions after a break-in
+
+Each page answers one question, in one sentence first, then what was looked at and what was not, then what
+to do next. A count that is not known reads "not known", never zero.
+
+| Page | Question | Answered by |
+| --- | --- | --- |
+| `/authority/incident` | Was this a break-in? | Athena-Backend, for one deployment |
+| `/ask/open` | What is still open after a break-in? | the engine |
+| `/ask/access` | Who still has access? | the engine |
+| `/ask/loaded` | What did this program load? | the engine |
+| `/ask/protection` | Does the protection work on every way in?, and what the firewall stopped | the engine |
+| `/authority/keys` | What stops working if I turn this key off? | Athena-Backend, for one deployment |
+
+For the engine's questions a person pastes or opens a record, at most 80,000 bytes; each has an example with
+made-up data, marked as such. Nothing of the record or the answer is kept here. Smaller parts stand on pages
+that were there: repairs and updates on Repair plans, outages on Back to service, a fleet on Records still
+arriving, decoys and an export in order on Logs that came in.
+
+No page turns a key off, and nothing that stops or revokes something waits for one. A question writes nothing,
+so an engaged kill switch lets it through. Code: `server/asked.ts`, `server/incident-questions.ts`,
+`client/src/pages/Ask.tsx`, `client/src/components/asked`.
+
 ### Stops of all three products
 
 At the top of the Stops page, of the page of an emergency code and of a session that holds only its
@@ -166,11 +189,18 @@ stops, one button stops Athena, Achilles and Minotaur. Below it each has a part 
 stops, its button, and what came of the last press. It is a safety net beside the stops in each
 product's own console.
 
-- **Athena:** the kill switch. It takes an administrator; anybody else stops each scan by itself, and
-  the common button then sends the other two.
+- **Athena:** the stop of every scan (`POST /api/scans/stop-all`), and for an administrator the kill
+  switch as well. Whoever may stop one scan may stop them all: administrators, operators and members. It
+  reaches the scans on this console's list, and says what it did not reach: a scan that is being started,
+  or somebody else's retest. It holds nothing new back. The kill switch does, and asks the engine for its
+  own list too. Each scan's outcome is said by itself, and one without an answer is sent again until the
+  engine answers or the scan's record says that it has ended.
 - **Achilles:** every customer set here, or one of them, each with that customer's own key
   (`POST /api/achilles/stop-all`, `/api/achilles/customers/<customer>/stop`). Two customers with one
   key, or one variable, are both shown as not set up: one of the two would stop the wrong customer.
+  Several engines: put their addresses into `ATHENA_ACHILLES_STOP_URL` with commas between, a new one at
+  the end. A customer's variable then holds one key for all, or one for each address in the same order.
+  Every engine has an outcome of its own, and one that cannot be used takes nothing from the others.
 - **Minotaur:** everything that is running on a replica (`POST /api/replicas/stop-all`).
 
 The three leave at the same moment, none waits for another, and each outcome is said by itself. The
@@ -186,7 +216,7 @@ record says who it was. Where no name is in memory it goes without one, and at t
 that is sent again, after a restart too, carries the name of the first press. Where a product does not
 take the connection the page says "it does not answer", and the technical word is in the log.
 
-`/stop`, the page without a script, has the same four buttons.
+`/stop`, the page without a script, has the same buttons. The page that asks for a new password has them too.
 
 **To act on when you update:** the building key no longer stands in for a missing stop key. Where
 `ATHENA_REPLICA_STOP_KEY` is not set, no replica can be stopped from here, and the log says so at the
@@ -377,7 +407,7 @@ a reverse proxy the connections are the proxy's, so give the proxy limits of its
 | `ATHENA_FAILSAFE_PASSWORD`| unset                          | The stop credential's password. Analyst-role to draft pause/stand-down; admin-role to draft terminate. Its token is renewed with the refresh token; the password is used again only when a refresh is refused. Used only by stops and by that read. |
 | `ATHENA_FAILSAFE_SERVICE_TOKEN` | unset                    | The control plane's failsafe service token (its `FAILSAFE_SERVICE_TOKEN`). Every stop this server relays presents it and waits on no sign-in; see [Stops and the failsafe service token](#stops-and-the-failsafe-service-token). Read once at start-up; never logged or sent to the browser. |
 | `ATHENA_FAILSAFE_ENGINE_ID` | unset                        | Default engine id a fresh failsafe draft targets. |
-| `ATHENA_ACHILLES_STOP_URL` | unset | Where the Achilles engine takes its stops, for "stop this customer". Unset, the Stops page says that Achilles is not set up here. See [Stops of all three products](#stops-of-all-three-products). |
+| `ATHENA_ACHILLES_STOP_URL` | unset | Where the Achilles engine takes its stops, for "stop this customer"; of several engines each address, with commas between. Unset, the Stops page says that Achilles is not set up here. See [Stops of all three products](#stops-of-all-three-products). |
 | `ATHENA_ACHILLES_STOP_CUSTOMERS` | unset | The customers that can be stopped from here, by name, with commas between. |
 | `ATHENA_ACHILLES_STOP_KEY_<CUSTOMER>` | unset | That customer's key of the engine's role `stop`, and no other key: capitals, and `_` for every character that is no letter or digit (`Harbor Bank` is `..._HARBOR_BANK`). |
 | `ATHENA_REPLICA_URL`      | unset                          | Base URL of the replica service (Minotaur), for the stop of all replicas and nothing else. |

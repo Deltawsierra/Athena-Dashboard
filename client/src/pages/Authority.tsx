@@ -41,6 +41,8 @@
  *                          ?finding=<uuid> is one incident's. Under it, the retests that are owed.
  *   /authority/own         Our own incidents: what happened in a product of ours, eight stages each said
  *                          by itself, what did not report, and who was behind it.
+ *   /authority/incident    Was this a break-in: each incident in three judgments, none filled from another
+ *   /authority/keys        What stops working if I turn this key off: what hangs on each key and DNS name
  *   /authority/connections Connections: the ways into the deployment that people listed, and which were
  *                          looked at.
  *   /authority/looked      What was looked at: each running copy, and which of its network, host,
@@ -87,6 +89,9 @@ import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watch
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
 import BackToServiceScreen from "@/components/authority/BackToService";
+import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
+import { FleetPart, OutagePart, RepairParts } from "@/components/asked/Parts";
+import WasItABreakIn from "@/components/asked/WasItABreakIn";
 import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
 import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
@@ -173,6 +178,8 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   watched: "When the last record of each kind arrived, and whether the engines still ask for their commands.",
   recovery: "Each incident's recovery steps, every one with what supports it. An administrator may declare an incident's scope.",
   back: "Whether service may be called back after an incident, and what is missing: eight gates, each with who said so and what it rests on, and beside them whether remote control can be trusted.",
+  incident: "Whether somebody got in, judged apart from what happened and who did it, with what nobody has answered yet.",
+  keys: "What still uses a key or a DNS name, what recovery needs of it, and whether somebody saw it refused.",
   own: "What happened in a product of ours, in eight stages, each said by itself, with what did not report and who was behind it.",
 };
 
@@ -231,9 +238,13 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
     case "outside":
       return <OutsideReportsScreen key={deployment} deployment={deployment} />;
     case "repairs":
-      return <RepairPlansScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
+      return <div key={`${deployment} ${finding}`} className="space-y-4"><RepairPlansScreen deployment={deployment} finding={finding} /><RepairParts deployment={deployment} /></div>;
     case "back":
-      return <BackToServiceScreen key={`${deployment} ${finding}`} deployment={deployment} finding={finding} />;
+      return <div key={`${deployment} ${finding}`} className="space-y-4"><BackToServiceScreen deployment={deployment} finding={finding} /><OutagePart deployment={deployment} /></div>;
+    case "incident":
+      return <WasItABreakIn key={deployment} deployment={deployment} />;
+    case "keys":
+      return <BeforeAKeyIsOff key={deployment} deployment={deployment} />;
     case "own":
       return <OwnIncidentsScreen key={deployment} deployment={deployment} />;
     case "connections":
@@ -241,7 +252,7 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
     case "looked":
       return <StageCoverageScreen key={deployment} deployment={deployment} />;
     case "watched":
-      return <WatchedScreen key={deployment} deployment={deployment} />;
+      return <div key={deployment} className="space-y-4"><WatchedScreen deployment={deployment} /><FleetPart /></div>;
     case "reach":
       return <ReachMapScreen key={deployment} deployment={deployment} />;
     case "recovery":

@@ -53,6 +53,8 @@ import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
 import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { askedHandler, isAsked } from "./asked";
+import * as incidentQuestions from "./incident-questions";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { isProductStopRow, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
@@ -2605,7 +2607,8 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   // Comparing the full path silently exempted nothing, which would have left
   // no way to switch the kill switch back off.
   const fullPath = withoutTrailingSlashes(`${req.baseUrl}${req.path}`) || req.path;
-  if (killSwitchExempt.has(fullPath)) {
+  // A question about records handed in writes nothing and starts nothing (server/asked.ts), and is asked after an incident.
+  if (killSwitchExempt.has(fullPath) || isAsked(req.method, fullPath)) {
     next();
     return;
   }
@@ -6859,6 +6862,8 @@ export function registerRoutes(app: Express): void {
   app.post("/api/engine/alert-policy/waiting/:change", requireAdmin, agreePolicyHandler);
   app.post("/api/engine/ask/finding", askFindingHandler);
   app.post("/api/engine/ask/repair", askRepairHandler);
+  // Questions about records handed in after something went wrong (server/asked.ts): nothing of them is kept.
+  app.post("/api/engine/asked/:question", askedHandler);
   app.get("/api/engine/value-sources", peoplesLists, valueSourcesHandler);
   app.get("/api/engine/exposed-persons", peoplesLists, exposedPersonsHandler);
   app.get("/api/engine/assistant-reach", peoplesLists, assistantReachHandler);
@@ -8954,6 +8959,15 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/attributions", ownIncidents.writeAttributionHandler);
   app.post("/api/assurance/deployments/:uuid/attributions/yes", ownIncidents.sayYesHandler);
   app.get("/api/assurance/deployments/:uuid/connections", ownIncidents.connectionsHandler);
+  // What is read once something has happened (server/incident-questions.ts). No key is turned off here.
+  app.get("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.incidentRecordsHandler);
+  app.post("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.writeIncidentRecordHandler);
+  app.get("/api/assurance/deployments/:uuid/dependents", incidentQuestions.dependentsHandler);
+  app.get("/api/assurance/deployments/:uuid/dependents/:ref/text", incidentQuestions.dependentsTextHandler);
+  app.post("/api/assurance/deployments/:uuid/dependents", incidentQuestions.writeDependentsHandler);
+  app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
+  app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
+  app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

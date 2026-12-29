@@ -4,7 +4,7 @@
  *   /alerts            the table: four kinds of evidence, and what each may do without a person
  *   /alerts/finding    how far a finding went, and what could be done with the harm of each option
  *   /alerts/repair     whether a repair held, by a log from before it and one from after
- *   /alerts/logs       what came in of a log that was handed in in parts
+ *   /alerts/logs       what came in of a log that was handed in in parts; who touched a decoy; an export in order
  *
  * The table and the logs are read when their page is opened, and nothing is polled (server/engine-lists.ts). No Stop
  * is on this page or waits for it.
@@ -15,13 +15,14 @@ import PageHeader from "@/components/PageHeader";
 import Policy from "@/components/alerts/Policy";
 import { AskFinding, AskRepair } from "@/components/alerts/Asked";
 import LogBatches from "@/components/alerts/LogBatches";
+import { DecoyPart, TimelinePart } from "@/components/asked/Parts";
 import { cn } from "@/lib/utils";
 
 const SCREENS = [
   { key: "", label: "The table", draw: () => <Policy /> },
   { key: "finding", label: "A finding", draw: () => <AskFinding /> },
   { key: "repair", label: "A repair", draw: () => <AskRepair /> },
-  { key: "logs", label: "Logs that came in", draw: () => <LogBatches /> },
+  { key: "logs", label: "Logs that came in", draw: () => <><LogBatches /><DecoyPart /><TimelinePart /></> },
 ] as const;
 
 export default function Alerts({ params }: { params?: { screen?: string } }) {

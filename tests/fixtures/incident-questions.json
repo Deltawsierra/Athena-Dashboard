@@ -1,0 +1,548 @@
+{
+ "about": "Made-up data, in the shapes of athena-backend assurance/records.",
+ "deployment": "0d6f0e5e-6c1a-4a7b-9d2e-3b8a1c5f7e90",
+ "incident_records": {
+  "is": "What happened, who did it and what it did are judged one by one.",
+  "total": 2,
+  "offset": 0,
+  "page_size": 20,
+  "incidents": [
+   {
+    "subject": {
+     "kind": "finding",
+     "ref": "6f1f7a52-3f6b-4d0c-8a53-1f2f0b9b7c11"
+    },
+    "is": "an incident",
+    "record": {
+     "document": {
+      "happened": {
+       "answer": "confirmed",
+       "confidence": "medium",
+       "evidence": [
+        "log/gateway-7"
+       ],
+       "judged_by": "ada",
+       "judged_at": "2026-12-27T08:59:00.000000Z",
+       "what": "orders-read-out",
+       "cause": "malicious",
+       "cause_evidence": [
+        "trace/41"
+       ]
+      },
+      "who": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null,
+       "actor": null,
+       "basis": null
+      },
+      "effect": {
+       "access": {
+        "answer": "unknown",
+        "confidence": "unknown",
+        "evidence": [],
+        "judged_by": null,
+        "judged_at": null
+       },
+       "action": {
+        "answer": "unknown",
+        "confidence": "unknown",
+        "evidence": [],
+        "judged_by": null,
+        "judged_at": null
+       }
+      },
+      "dates": {},
+      "figures": []
+     },
+     "sentences": [
+      "What happened: confirmed, orders-read-out, with medium confidence.",
+      "Who did it: not known."
+     ],
+     "because": null,
+     "word": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1,
+      "why": "",
+      "by": "ada",
+      "at": "2026-12-27T09:00:00Z"
+     },
+     "not_known": [
+      "who",
+      "access",
+      "action"
+     ],
+     "unanswered": {
+      "happened": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null,
+       "what": null,
+       "cause": "unknown",
+       "cause_evidence": []
+      },
+      "who": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null,
+       "actor": null,
+       "basis": null
+      },
+      "access": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null
+      },
+      "action": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null
+      }
+     }
+    },
+    "actions": [],
+    "action_count": 0,
+    "times": {
+     "because": null,
+     "instants": [],
+     "stages": [
+      {
+       "stage": "signal_to_alert",
+       "is": "From the first signal to the alert",
+       "microseconds": null,
+       "reads": "not known",
+       "because": "no first signal is on record"
+      }
+     ],
+     "open_window": {
+      "microseconds": null,
+      "reads": "not known"
+     },
+     "exposure": {
+      "upper_estimate": null,
+      "highest_rate": null,
+      "already_queued": null,
+      "missing": [
+       "how long it was open"
+      ],
+      "says": "What could still have happened meanwhile is not known: how long it was open is missing."
+     },
+     "word": null
+    },
+    "figures_without_a_label": [],
+    "beside": {
+     "title": "Orders were read out",
+     "stages": null,
+     "recovery": null,
+     "who_was_behind_it": []
+    }
+   },
+   {
+    "subject": {
+     "kind": "finding",
+     "ref": "6f1f7a52-3f6b-4d0c-8a53-1f2f0b9b7c12"
+    },
+    "is": "an incident",
+    "record": {
+     "document": null,
+     "sentences": [],
+     "because": null,
+     "word": null,
+     "not_known": [
+      "happened",
+      "who",
+      "access",
+      "action"
+     ],
+     "unanswered": {
+      "happened": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null,
+       "what": null,
+       "cause": "unknown",
+       "cause_evidence": []
+      },
+      "who": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null,
+       "actor": null,
+       "basis": null
+      },
+      "access": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null
+      },
+      "action": {
+       "answer": "unknown",
+       "confidence": "unknown",
+       "evidence": [],
+       "judged_by": null,
+       "judged_at": null
+      }
+     }
+    },
+    "actions": [],
+    "action_count": 0,
+    "times": {
+     "because": null,
+     "instants": [],
+     "stages": [
+      {
+       "stage": "signal_to_alert",
+       "is": "From the first signal to the alert",
+       "microseconds": null,
+       "reads": "not known",
+       "because": "no first signal is on record"
+      }
+     ],
+     "open_window": {
+      "microseconds": null,
+      "reads": "not known"
+     },
+     "exposure": {
+      "upper_estimate": null,
+      "highest_rate": null,
+      "already_queued": null,
+      "missing": [
+       "how long it was open"
+      ],
+      "says": "What could still have happened meanwhile is not known: how long it was open is missing."
+     },
+     "word": null
+    },
+    "figures_without_a_label": [],
+    "beside": {
+     "title": "A key was used at night",
+     "stages": null,
+     "recovery": null,
+     "who_was_behind_it": []
+    }
+   }
+  ]
+ },
+ "dependents": {
+  "is": "What hangs on each key.",
+  "total": 2,
+  "offset": 0,
+  "page_size": 20,
+  "subjects": [
+   {
+    "ref": "2b8c4a10-7d3e-4f51-9a6b-5e0d1c2f3a41",
+    "kind": "key",
+    "is": "a key",
+    "name": "reports key of 2025",
+    "used_at": "the model supplier",
+    "made_at": null,
+    "word": {
+     "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "version": 1,
+     "why": "",
+     "by": "ada",
+     "at": "2026-12-27T09:00:00Z"
+    },
+    "uses": {
+     "uses": [
+      {
+       "what": "the night report",
+       "since": null,
+       "last_seen": "2026-12-28T01:00:00Z",
+       "how_known": "the supplier's usage page",
+       "moved": "not_moved",
+       "recovery_needs_it": "no"
+      },
+      {
+       "what": "restore from backup",
+       "since": null,
+       "last_seen": null,
+       "how_known": "the supplier's usage page",
+       "moved": "not_known",
+       "recovery_needs_it": "yes"
+      },
+      {
+       "what": "the web shop",
+       "since": null,
+       "last_seen": "2026-12-20T10:00:00Z",
+       "how_known": "the supplier's usage page",
+       "moved": "moved",
+       "recovery_needs_it": "no"
+      }
+     ],
+     "use_count": 3,
+     "still_use_it": 2,
+     "whole": "no",
+     "says": "The list is not whole: what else uses it is not known.",
+     "word": {
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "version": 1,
+      "why": "",
+      "by": "ada",
+      "at": "2026-12-27T09:00:00Z"
+     }
+    },
+    "says": [],
+    "history": [],
+    "not_known": [
+     "both_work",
+     "old_one_gone"
+    ],
+    "made_from": null,
+    "replaced_by": {
+     "ref": "2b8c4a10-7d3e-4f51-9a6b-5e0d1c2f3a42",
+     "name": "reports key of 2026"
+    },
+    "replaces": [],
+    "states": [
+     {
+      "part": "new_one_made",
+      "is": "A new key was made",
+      "reads": "yes",
+      "because": null,
+      "rests_on": null,
+      "word": null
+     },
+     {
+      "part": "both_work",
+      "is": "Both were tried and work",
+      "reads": "not known",
+      "because": "nobody has said so",
+      "rests_on": null,
+      "word": null
+     },
+     {
+      "part": "old_one_refused",
+      "is": "The old one was tried and refused",
+      "reads": "not known",
+      "because": "nobody has said so",
+      "rests_on": null,
+      "word": null
+     },
+     {
+      "part": "old_one_gone",
+      "is": "It is on no list any more",
+      "reads": "not known",
+      "because": "nobody has said so",
+      "rests_on": null,
+      "word": null
+     }
+    ],
+    "revoked": {
+     "reads": "not known",
+     "because": "nobody has said that it was tried and refused"
+    },
+    "made_from_it": {
+     "keys": [],
+     "says": null
+    }
+   },
+   {
+    "ref": "2b8c4a10-7d3e-4f51-9a6b-5e0d1c2f3a42",
+    "kind": "key",
+    "is": "a key",
+    "name": "reports key of 2026",
+    "used_at": "the model supplier",
+    "made_at": "2026-12-20T09:00:00Z",
+    "word": {
+     "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "version": 1,
+     "why": "",
+     "by": "ada",
+     "at": "2026-12-27T09:00:00Z"
+    },
+    "uses": {
+     "uses": [],
+     "use_count": 0,
+     "still_use_it": 0,
+     "whole": "not known",
+     "says": "Nobody has written down what uses it.",
+     "word": null
+    },
+    "says": [],
+    "history": [],
+    "not_known": [
+     "uses"
+    ],
+    "made_from": null,
+    "replaced_by": null,
+    "replaces": [
+     {
+      "ref": "2b8c4a10-7d3e-4f51-9a6b-5e0d1c2f3a41",
+      "name": "reports key of 2025"
+     }
+    ],
+    "states": [],
+    "revoked": {
+     "reads": "not known",
+     "because": "nobody has said so"
+    },
+    "made_from_it": {
+     "keys": [],
+     "says": null
+    }
+   }
+  ]
+ },
+ "repair_objects": {
+  "total": 1,
+  "offset": 0,
+  "page_size": 20,
+  "repairs": [
+   {
+    "finding": "6f1f7a52-3f6b-4d0c-8a53-1f2f0b9b7c11",
+    "finding_title": "Orders were read out",
+    "finding_status": "open",
+    "objects": [
+     {
+      "path": "shop/import.py",
+      "digest_before": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "digest_after": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "owner": "Shop systems",
+      "made_by": "mia",
+      "made_at": "2026-12-28T10:00:00Z",
+      "same_bytes": false,
+      "not_known": []
+     }
+    ],
+    "because": null,
+    "parts": [
+     {
+      "part": "retest",
+      "is": "The attack was tried again",
+      "reads": "not known",
+      "because": "no try is on record"
+     }
+    ],
+    "not_known": [
+     "retest"
+    ],
+    "word": {
+     "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "version": 1,
+     "why": "",
+     "by": "ada",
+     "at": "2026-12-27T09:00:00Z"
+    }
+   }
+  ]
+ },
+ "advisory_updates": {
+  "says": "What each update closed, by the two newest lists of parts of each place.",
+  "places": [
+   {
+    "place": "shop-1",
+    "older_list_at": "2026-12-01T00:00:00Z",
+    "newer_list_at": "2026-12-27T00:00:00Z",
+    "updated": 1,
+    "parts": [
+     {
+      "product_id": "p1",
+      "name": "example-lib",
+      "from": "1.0",
+      "to": "1.1",
+      "closed": [
+       {
+        "advisory_ids": [
+         "EX-2026-1"
+        ],
+        "fixed_in": "1.1",
+        "reads": "closed",
+        "because": "1.1 is a version it is fixed in"
+       }
+      ],
+      "open": [
+       {
+        "advisory_ids": [
+         "EX-2026-2"
+        ],
+        "fixed_in": "1.2",
+        "reads": "open",
+        "because": "1.1 is before 1.2"
+       }
+      ],
+      "not_known": [],
+      "new": [],
+      "looked_at_before": null,
+      "looked_at_since": null
+     }
+    ],
+    "counts": {
+     "closed": 1,
+     "open": 1,
+     "not_known": 0,
+     "new": 0
+    },
+    "no_longer_listed": {
+     "parts": [],
+     "count": 0,
+     "gone": "not known"
+    }
+   }
+  ],
+  "one_list_only": [
+   "shop-2"
+  ],
+  "more_places": 0
+ },
+ "outages": {
+  "total": 1,
+  "offset": 0,
+  "page_size": 20,
+  "outages": [
+   {
+    "outage": "2b8c4a10-7d3e-4f51-9a6b-5e0d1c2f3a41",
+    "because": null,
+    "document": {
+     "system": "order desk",
+     "began_at": "2026-12-27T08:00:00Z",
+     "ended_at": null,
+     "source": "the shift book",
+     "counts": []
+    },
+    "figures": [
+     {
+      "process": "orders",
+      "unit": "order",
+      "method": "paper",
+      "basis": "observed",
+      "done": 12,
+      "hours": null,
+      "per_hour": null,
+      "share_of_usual": null,
+      "usual_basis": null,
+      "not_measured": true,
+      "counts": 1,
+      "reads": "12 orders were taken on paper; how many an hour is not known."
+     }
+    ],
+    "left_out": [],
+    "counted_within": null,
+    "says": "Its end is not on record.",
+    "word": {
+     "digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "version": 1,
+     "why": "",
+     "by": "ada",
+     "at": "2026-12-27T09:00:00Z"
+    }
+   }
+  ]
+ }
+}

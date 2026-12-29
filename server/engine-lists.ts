@@ -60,7 +60,7 @@ const LISTS: Record<EngineList, { what: string; holds: string }> = {
 const say = (res: Response, status: number, code: string, error: string) => void res.status(status).json({ error, code });
 
 /** Why nothing is in hand, in this file's own words: the engine's address and its key are never among them. */
-function notRead(res: Response, cause: unknown, what: string): void {
+export function notRead(res: Response, cause: unknown, what: string): void {
   if (cause instanceof engine.EngineNotConfigured) return say(res, 503, ENGINE_NOT_CONFIGURED, `No engine is set for this console, so ${what} cannot be read.`);
   if (cause instanceof engine.EngineTimedOut) return say(res, 504, ENGINE_LATE, `The engine did not answer ${what} in time.`);
   if (cause instanceof engine.EngineUnavailable) return say(res, 503, ENGINE_NO_ANSWER, `The engine could not be reached for ${what}, or stopped before the end of its answer.`);

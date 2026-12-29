@@ -138,6 +138,8 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/authority/RecoveryRecords.tsx", text: "href={backHref(deployment, incident.finding)}", why: "the way back of the incident on the card, both ids encoded (backHref)" },
   { file: "client/src/pages/Kept.tsx", text: 'href={one.key === "" ? "/kept" : `/kept/${one.key}`}', why: "the page's own screens, each a constant of this file" },
   { file: "client/src/pages/Alerts.tsx", text: 'href={one.key === "" ? "/alerts" : `/alerts/${one.key}`}', why: "the page's own screens, each a constant of this file" },
+  { file: "client/src/components/asked/BeforeAKeyIsOff.tsx", text: "href={recordsAt(deployment, `dependents/${encodeURIComponent(ref)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text" },
+  { file: "client/src/components/asked/WasItABreakIn.tsx", text: "href={recordsAt(deployment, `incident-records?${query}=${encodeURIComponent(ref)}`)}", why: "this server's own route of the record as JSON: query is one of two words of this file, and the id is encoded" },
   { file: "client/src/components/own/OwnIncidents.tsx", text: "href={recordsAt(deployment, `${LIST}/${encodeURIComponent(id)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
