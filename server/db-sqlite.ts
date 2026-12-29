@@ -636,7 +636,8 @@ function createSchema(handle: DatabaseType): void {
       user_id TEXT,
       ip_address TEXT,
       ended_at INTEGER,
-      pressed_by TEXT
+      pressed_by TEXT,
+      about TEXT
     );
 
     CREATE TABLE IF NOT EXISTS documents (
@@ -982,6 +983,8 @@ function addMissingColumns(handle: DatabaseType): void {
     ["finding_sightings", "source", "TEXT NOT NULL DEFAULT 'dashboard-direct'"],
     // The name that goes with a stop sent again (server/product-stops.ts): a row from before has none.
     ["owed_pauses", "pressed_by", "TEXT"],
+    // What a stop sent again needs where its run has no row here (shared/product-stops.ts AboutRun).
+    ["owed_pauses", "about", "TEXT"],
   ];
   for (const [table, column, definition] of additions) {
     const present = handle

@@ -214,17 +214,19 @@ export default function Tests() {
     // asked in so many words; the server refuses it otherwise.
     mutationFn: async ({ id, force }: { id: string; force?: boolean }) => {
       const response = await apiRequest("DELETE", `/api/tests/${id}${force ? "?force=1" : ""}`);
-      return (await response.json().catch(() => ({}))) as { stops?: Array<{ runId: string; stopped: boolean }>; detail?: string };
+      return (await response.json().catch(() => ({}))) as { stops?: Array<{ runId: string; stopped: boolean; sentAgain?: boolean }>; detail?: string };
     },
     onSuccess: (result) => {
       void invalidateTestsAndFindings();
-      // A running scan is deleted only after the engine accepted its stop; say that it was stopped.
-      const stopped = (result.stops ?? []).filter((one) => one.stopped).map((one) => one.runId);
+      const owed = (result.stops ?? []).some((one) => one.sentAgain === true);
+      // Say what came of its stop: that the engine accepted it, or that it is owed and sent again. Never "stopped" for one only asked for.
+      const stopped = (result.stops ?? []).filter((one) => one.stopped && one.sentAgain !== true).map((one) => one.runId);
       toast({
-        title: "Test deleted successfully",
+        title: owed ? "Test deleted, its scan is not confirmed stopped" : "Test deleted successfully",
+        ...(owed ? { variant: "destructive" as const } : {}),
         ...(stopped.length > 0
           ? { description: `Its engine run ${stopped.join(", ")} was sent a stop first, and the engine accepted it.` }
-          : result.detail ? { description: `Its record is deleted; ${result.detail}.` } : {}),
+          : result.detail ? { description: owed ? result.detail : `Its record is deleted; ${result.detail}.` } : {}),
       });
     },
     onError: (error) => {

@@ -43,6 +43,10 @@
  * tried again too, or a restart would send a pause that was lifted; but that late, it
  * ends nothing that was sent since (`late`): a pause pressed after a lift stands.
  *
+ * HELD. A stop that goes to one address alone (`about`) is not sent while the console is set to
+ * another (`held`). It stays owed and on the record, it says so, and it is sent once the address is
+ * back: nothing but an answer from there ends it.
+ *
  * The stops of the two other products that got no answer are kept by a second one of these, on rows
  * of their own (server/product-stops.ts): there `paused` reads as taken, and nothing lifts one.
  */
@@ -88,6 +92,10 @@ export interface OwedPauseView {
   /** Why it is in this server's memory only, once it could not be stored; and when it was stored after that. */
   notStored: string | null;
   storedAt: string | null;
+  /** What is kept with it to send it by, as its keeper wrote it (OwedPauseRow.about); absent for a deployment's pause. */
+  about?: string;
+  /** Why it is not being sent now, though it is owed. */
+  held?: string;
 }
 
 export interface Presser {
@@ -122,7 +130,9 @@ interface Hooks {
   /** What is owed by this key, in the words of the log; a deployment's pause without it. */
   what?(key: string): string;
   /** Send the pause: as a stop, with the stop's own credential. */
-  send(deploymentUuid: string, who: Presser): Promise<PauseAnswer>;
+  send(deploymentUuid: string, who: Presser, about?: string): Promise<PauseAnswer>;
+  /** Why it must not be sent now; null when it can be. Asked before every send. */
+  held?(key: string, about?: string): string | null;
   /** It ended, by an answer: called once for a press, whichever console saw it end. Never awaited. */
   ended(view: OwedPauseView, who: Presser): void;
 }
@@ -144,6 +154,7 @@ function rowOf({ view, who }: Kept): OwedPauseRow {
   return {
     deploymentUuid: view.deploymentUuid, state: "owed", firstPressedAt: new Date(view.firstPressedAt), presses: view.presses, timesSent: view.timesSent,
     lastSentAt: new Date(view.lastSentAt), lastAnswer: view.lastAnswer, decision: view.decision, userId: who.userId, ipAddress: who.ipAddress, endedAt: null, pressedBy: who.name ?? null,
+    about: view.about ?? null,
   };
 }
 
@@ -160,9 +171,10 @@ export class OwedPauses {
   }
 
   /** A press the backend answered as owed: sent again from here on. A press while one is owed joins it. */
-  owe(deploymentUuid: string, pressedAt: Date, who: Presser, answer: PauseOwed): OwedPauseView {
+  owe(deploymentUuid: string, pressedAt: Date, who: Presser, answer: PauseOwed, about?: string): OwedPauseView {
     const already = this.kept.get(deploymentUuid);
     if (already?.view.state === "owed") {
+      if (about !== undefined) already.view.about = about;
       already.view.presses += 1;
       this.sent(already, pressedAt);
       this.said(already, answer);
@@ -174,7 +186,7 @@ export class OwedPauses {
       who, retryMs: owedPauseTiming.retryMs, onRecord: false, noting: false,
       view: {
         deploymentUuid, state: "owed", firstPressedAt: at, presses: 1, timesSent: 1, lastSentAt: at, lastAnswer: null, decision: null, endedAt: null,
-        notStored: null, storedAt: null,
+        notStored: null, storedAt: null, ...(about === undefined ? {} : { about }),
       },
     };
     this.kept.set(deploymentUuid, one);
@@ -200,7 +212,7 @@ export class OwedPauses {
           view: {
             deploymentUuid: row.deploymentUuid, state: "owed", firstPressedAt: row.firstPressedAt.toISOString(), presses: row.presses, timesSent: row.timesSent,
             lastSentAt: row.lastSentAt.toISOString(), lastAnswer: row.lastAnswer, decision: row.decision, endedAt: null,
-            notStored: null, storedAt: null,
+            notStored: null, storedAt: null, ...(row.about == null ? {} : { about: row.about }),
           },
         };
         this.kept.set(row.deploymentUuid, one);
@@ -262,8 +274,17 @@ export class OwedPauses {
   /** Send it now, and again at the interval given, while it is owed. */
   private async keep(one: Kept): Promise<void> {
     while (one.view.state === "owed" && !this.halted) {
+      const held = this.hooks.held?.(one.view.deploymentUuid, one.view.about) ?? null;
+      if (held !== null) {
+        one.view.held = held;
+        // Another console on this store may be able to send it, and have ended it.
+        this.note(one);
+        await later(one.retryMs);
+        continue;
+      }
+      delete one.view.held;
       this.sent(one, new Date());
-      const answer = this.hooks.send(one.view.deploymentUuid, one.who).then(
+      const answer = this.hooks.send(one.view.deploymentUuid, one.who, one.view.about).then(
         (said) => this.said(one, said),
         (cause) => { if (one.view.state === "owed") one.view.lastAnswer = wordsOf(cause); },
       );
@@ -298,6 +319,7 @@ export class OwedPauses {
       view.firstPressedAt = row.firstPressedAt.toISOString();
       view.presses = Math.max(view.presses, row.presses);
       view.timesSent = Math.max(view.timesSent, row.timesSent);
+      if (row.about != null) view.about = row.about;
       one.who = { userId: row.userId, ipAddress: row.ipAddress, name: row.pressedBy };
     });
   }
@@ -372,6 +394,7 @@ export class OwedPauses {
     one.view.state = state;
     one.view.endedAt = at.toISOString();
     one.view.notStored = null;
+    delete one.view.held;
     // What a server that ends now takes along is no longer the pause, but its end: the row says it is owed.
     heldInMemory(`pause ${one.view.deploymentUuid}`, one.onRecord && !late
       ? () => `the end (${state}) of what was owed, ${this.what(one.view.deploymentUuid)}: the server that starts next sends it again`

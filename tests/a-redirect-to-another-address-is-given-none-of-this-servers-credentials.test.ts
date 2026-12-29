@@ -68,8 +68,13 @@ async function boot(url: string, { serviceToken = true } = {}) {
   process.env.ATHENA_FAILSAFE_PASSWORD = PASSWORD;
   if (serviceToken) process.env.ATHENA_FAILSAFE_SERVICE_TOKEN = TOKEN;
   vi.resetModules();
-  return signIn(await makeApp());
+  const app = await makeApp();
+  consoles.push(() => app.locals.owedPauses.halt());
+  return signIn(app);
 }
+/** Ends what a console of an earlier test goes on sending: a pause nobody answered is owed. */
+const consoles: Array<() => void> = [];
+afterEach(() => { for (const halt of consoles.splice(0)) halt(); });
 
 const pause = (admin: Awaited<ReturnType<typeof signIn>>, deployment = randomUUID()) =>
   admin.post(`/api/assurance/deployments/${deployment}/recompute`).send({ paused: true });

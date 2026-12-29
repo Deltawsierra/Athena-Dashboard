@@ -29,7 +29,7 @@ const engine = http.createServer((req, res) => {
   if (abort !== undefined) aborts.push(id);
   if (state === undefined) return json(404, { detail: "No such scan run" });
   if (abort === undefined) return json(200, { run_id: id, state: state === "ended" ? "aborted" : state, result: null });
-  if (refusing.has(id)) return json(500, { detail: "no" });
+  if (refusing.has(id)) return json(403, { detail: "no" });
   if (state === "ended") return json(200, { state: "aborted", detail: "not running" });
   runs.set(id, "aborting");
   json(200, { run_id: id, state: "aborting" });

@@ -37,6 +37,27 @@ export interface StopPressed {
   takenBefore: string | null;
   /** It could not be kept on the record: a restart of this console forgets it. */
   inMemoryOnly: boolean;
+  /** It is owed and not being sent now, and why. */
+  held?: string;
+}
+
+/**
+ * What is kept with the stop of a run whose record here goes, or never was: all that is needed to
+ * send it, to read its answer and to say what it is, with no row to read it from.
+ */
+export interface AboutRun {
+  /** Why it was sent. */
+  why: "delete" | "authority_taken" | "start_not_recorded" | "kill_switch_start" | "client_deleted";
+  /** A mark of the address the run is at: it is sent there and nowhere else. */
+  at: string | null;
+  testId: string | null;
+  target: string | null;
+  retest: boolean;
+  /**
+   * What the engine's "No such scan run" says of this id. `ended`: the engine issued it to this console, so the run
+   * is over. `named_only`: an answer nobody could read named it. `not_this_key`: this console's key may not see the run.
+   */
+  unknown: "ended" | "named_only" | "not_this_key";
 }
 
 export interface StopTarget {
@@ -57,6 +78,8 @@ export interface RunStop {
   atBackend?: boolean;
   target: string | null;
   retest: boolean;
+  /** Why it was sent, where the run's record here goes or never was. `gone`: this console holds no record of it any more. */
+  because?: { why: AboutRun["why"]; gone: boolean };
   last: StopPressed;
 }
 
@@ -119,8 +142,28 @@ export function saidOfScans(scans: ScanStops | undefined, time: (iso: string) =>
   return [`Pressed at ${time(scans.pressedAt)}. ${sent}.`, ...scans.left].join(" ");
 }
 
+/** Why one scan's stop was sent, where no record of the run here says it; "" where one does. */
+function becauseOf({ because, retest, last }: RunStop): string {
+  if (because === undefined) return "";
+  const what = retest ? "retest" : "scan";
+  // Whatever a stop came to, only the engine's word that the run is over or being stopped takes this off.
+  const open = last.state === "taken" ? "" : `; its ${what} was not confirmed stopped`;
+  switch (because.why) {
+    case "delete": return because.gone ? `The test was deleted${open}.` : `Its stop was sent to delete the test, which is still on record${open}.`;
+    case "authority_taken": return `Its stop was sent because its site was taken out or its testing window was closed${open}.`;
+    case "start_not_recorded": return `This console could not record the start of this ${what}, and sent it a stop${open}.`;
+    case "kill_switch_start": return `The kill switch was pressed while this ${what} was starting${open}.`;
+    case "client_deleted": return `The client was deleted${last.state === "taken" ? "" : "; it is not confirmed that its engagement authorizes nothing any more"}.`;
+    default: return "";
+  }
+}
+
 /** What came of one scan's stop, in words. */
-export function saidOfRun({ last, atBackend }: RunStop, time: (iso: string) => string): string {
+export function saidOfRun(run: RunStop, time: (iso: string) => string): string {
+  return [becauseOf(run), saidOfItsAnswer(run, time)].filter((one) => one !== "").join(" ");
+}
+
+function saidOfItsAnswer({ last, atBackend }: RunStop, time: (iso: string) => string): string {
   if (atBackend) return `Athena-Backend's own Stop. ${last.state === "taken" ? last.notes.join(" ") : saidOfStop({ customer: "", notSetUp: null, last }, time)}`;
   if (last.state === "taken") return [...(last.since === null ? [] : [`The engine took the stop at ${time(last.since)}.`]), ...last.notes].join(" ");
   return saidOfStop({ customer: "", notSetUp: null, last }, time);
@@ -136,6 +179,7 @@ export function saidOfStop({ customer, notSetUp, last }: StopTarget, time: (iso:
     case "refused": return `Nothing was stopped by this press: ${last.why ?? "it was refused"}.${before}`;
     case "sending_again": {
       const times = last.timesSent === 1 ? "Sent once" : `Sent ${last.timesSent} times`;
+      if (last.held !== undefined) return `${times} since ${time(last.pressedAt)}, no answer that it was taken. It is owed and is not being sent now: ${last.held}.${before}`;
       return `Sent, no answer that it was taken, sending again. ${times} since ${time(last.pressedAt)}.${last.why === null ? "" : ` Last: ${last.why}.`}${before}` +
         (last.inMemoryOnly ? " It is in this server's memory only, so a restart forgets it." : "");
     }

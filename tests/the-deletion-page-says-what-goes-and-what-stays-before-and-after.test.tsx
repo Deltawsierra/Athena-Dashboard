@@ -95,7 +95,7 @@ describe("a client's delete", () => {
     const { at, writes } = await page({ holdings: { running: { scans: 2, retests: 1 } } });
     await pick("clients", "c1");
     expect((await screen.findByTestId("still-running")).textContent).toBe("2 scans and 1 retest of this client may still be running. " +
-      "Pressing Delete sends each its stop, and nothing is deleted until every one has ended.");
+      "Pressing Delete sends each its stop, and nothing is deleted until every one has ended. Where the engine gives a stop no answer, the client goes all the same, and the stop is sent again until it is answered.");
     at["DELETE /api/clients/c1"] = { status: 409, body: { message: "Nothing is deleted yet. 3 runs of this client were sent a stop and have not been seen to end.", reason: "still_ending" } };
     fireEvent.click(confirm());
     expect((await screen.findByText("Not deleted")).parentElement!.textContent).toContain("Nothing is deleted yet. 3 runs of this client were sent a stop");

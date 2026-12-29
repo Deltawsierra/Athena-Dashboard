@@ -399,6 +399,8 @@ export const owedPauses = sqliteTable("owed_pauses", {
   endedAt: timestamp("ended_at"),
   /** Their name as it goes with a stop sent again to another product; null where none was in memory, and for a deployment's pause. */
   pressedBy: text("pressed_by"),
+  /** For a stop whose run has no row here to read it from: what is needed to send it and to say what it is (shared/product-stops.ts AboutRun). */
+  about: text("about"),
 });
 
 /**

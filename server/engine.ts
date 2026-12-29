@@ -15,6 +15,7 @@
  * there is a fact about the deployment, not an excuse for fiction.
  */
 
+import { createHash } from "node:crypto";
 import http from "http";
 import https from "https";
 import type { LookupFunction } from "net";
@@ -591,6 +592,15 @@ function baseUrl(): string | null {
 export function isConfigured(): boolean {
   return baseUrl() !== null;
 }
+
+/** A mark of the engine's address as it is set now, for a stop that goes to one engine alone; null when none is set. */
+export function addressMark(): string | null {
+  return markOf(baseUrl());
+}
+
+/** A mark of an address, which does not say the address. */
+export const markOf = (address: string | null): string | null =>
+  (address === null ? null : createHash("sha256").update(address).digest("hex").slice(0, 12));
 
 /** The engine's hostname now, for priming its address off the stop path; null when none, or an IP literal (nothing to resolve). */
 function engineHost(): string | null {

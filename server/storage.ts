@@ -363,6 +363,7 @@ export function joinedOwedPause(kept: OwedPauseRow, row: OwedPauseRow): OwedPaus
   const last = row.lastSentAt < kept.lastSentAt ? kept : row;
   return {
     ...last, firstPressedAt: first.firstPressedAt, userId: first.userId, ipAddress: first.ipAddress, pressedBy: first.pressedBy,
+    about: last.about ?? kept.about ?? row.about,
     presses: same ? Math.max(kept.presses, row.presses) : kept.presses + row.presses,
     timesSent: same ? Math.max(kept.timesSent, row.timesSent) : kept.timesSent + row.timesSent,
   };
