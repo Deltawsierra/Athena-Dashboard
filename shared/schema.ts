@@ -432,6 +432,8 @@ export interface BackendMirrorReading {
   mirrored: boolean;
   via: "stop credential" | "person" | null;
   detail: string;
+  /** It did not arrive, and this server sends it again until the backend answers (server/product-stops.ts). */
+  sentAgain?: boolean;
   /** What the backend said of its own stop of the run, when it took it: carried out, or still owed. Null when it did not say. */
   stop?: { state: "delivered" | "owed"; detail: string | null } | null;
 }

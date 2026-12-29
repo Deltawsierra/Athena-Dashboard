@@ -6,7 +6,7 @@
  */
 
 import {
-  NOT_KNOWN_STATUS, engineRunIdOf, engineStopIdOf, isEngineRecord, notKnownMarkOf, stoppedOnlyAtBackend,
+  NOT_KNOWN_STATUS, engineRunIdOf, engineStopIdOf, isEngineRecord, notKnownMarkOf, stoppedAtBackendToo, stoppedOnlyAtBackend,
 } from "@shared/engine-record";
 
 /**
@@ -63,11 +63,20 @@ export function noStopCanBeSent(test: { findings: unknown; status: string }): bo
  * it yet (shared/engine-record.ts stoppedOnlyAtBackend; owner decision 7): the
  * server marked the row `stop: "backend"` -- a scan adopted from the record, or
  * one whose run this dashboard's key could not read -- until a direct read of
- * the run succeeds. The screens show NoStopPanel's backend variant for it in
- * place of a Stop; the kill switch and the backend's own stop still reach it.
+ * the run succeeds. The screens say so with NoStopPanel's backend variant, beside
+ * both of its Stops (backendToo); the kill switch reaches it as well.
  */
 export function backendOnly(test: { findings: unknown; status: string }): boolean {
   return unfinishedRunOf(test) !== null && stoppedOnlyAtBackend(test.findings);
+}
+
+/**
+ * Whether a scan that may be running has a Stop at Athena-Backend beside the direct
+ * one (shared/engine-record.ts stoppedAtBackendToo, the server's own rule): the screens
+ * offer both (components/BackendStops.tsx), and neither waits for the other.
+ */
+export function backendToo(test: { findings: unknown; status: string }): boolean {
+  return (unfinishedRunOf(test) !== null || failsafeOnly(test)) && stoppedAtBackendToo(test.findings) !== null;
 }
 
 /** How often a list of tests is read again while it holds a run that may still be going (ms); false when it holds none. */

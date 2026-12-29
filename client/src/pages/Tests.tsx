@@ -40,8 +40,9 @@ import { Textarea } from "@/components/ui/textarea";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
-import { backendOnly, failsafeOnly, noStopCanBeSent, notKnownToEngine, unfinishedRunOf, whileRunsAreOpen } from "@/lib/engineRuns";
+import { backendToo, failsafeOnly, noStopCanBeSent, notKnownToEngine, unfinishedRunOf, whileRunsAreOpen } from "@/lib/engineRuns";
 import { RunningSince } from "@/components/ReadingAge";
 import { NOT_KNOWN_LABEL, readingNote, recordedBy } from "@/lib/notKnownCopy";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
@@ -255,6 +256,12 @@ export default function Tests() {
       toast({ title: "Not stopped", description: error.message, variant: "destructive" });
     },
   });
+
+  const stopDirectly = (id: string) => {
+    // The stop first; the press is recorded after it has been started, never before.
+    stopMutation.mutate(id);
+    stopReports.pressed(id);
+  };
 
   const handleCreateTest = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -654,6 +661,14 @@ export default function Tests() {
                 const client = clients.find((c) => c.id === test.clientId);
                 const site = sites.find((s) => s.id === test.siteId);
                 const recordPillFor = recordSourcePill(test);
+                const directReport = (
+                  <StopReport
+                    report={stopReports.reports[test.id]}
+                    status={`its record says ${test.status}`}
+                    readAt={testsReadAt > 0 ? testsReadAt : null}
+                    testId={`stop-report-${test.id}`}
+                  />
+                );
 
                 return (
                   <div
@@ -704,23 +719,14 @@ export default function Tests() {
                                 {notKnownNoteOf(test)}
                               </p>
                             )}
-                            <StopReport
-                              report={stopReports.reports[test.id]}
-                              status={`its record says ${test.status}`}
-                              readAt={testsReadAt > 0 ? testsReadAt : null}
-                              testId={`stop-report-${test.id}`}
-                            />
+                            {!backendToo(test) && directReport}
                           </div>
                           <div className="flex gap-2">
-                            {unfinishedRunOf(test) && !backendOnly(test) && (
+                            {unfinishedRunOf(test) && !backendToo(test) && (
                               <Button
                                 size="sm"
                                 variant="destructive"
-                                onClick={() => {
-                                  // The stop first; the press is recorded after it has been started, never before.
-                                  stopMutation.mutate(test.id);
-                                  stopReports.pressed(test.id);
-                                }}
+                                onClick={() => stopDirectly(test.id)}
                                 data-testid={`button-stop-${test.id}`}
                               >
                                 <Square className="w-4 h-4 mr-1" />
@@ -782,15 +788,24 @@ export default function Tests() {
                           </div>
                         </div>
 
-                        {/* Only the backend's Stop reaches this run until a direct read of
-                            it succeeds (decision 7): no Stop here, and what stops it said. */}
-                        {backendOnly(test) && <NoStopPanel variant="backend" testId={test.id} />}
+                        {/* Athena-Backend has a stop of its own for it: both are here, neither
+                            waits for the other, and what each answered is said apart. */}
+                        {backendToo(test) && (
+                          <BackendStops
+                            testId={test.id}
+                            findings={test.findings}
+                            directTestId={`button-stop-${test.id}`}
+                            onDirect={() => stopDirectly(test.id)}
+                            directPending={stopMutation.isPending && stopMutation.variables === test.id}
+                            directReport={directReport}
+                          />
+                        )}
 
                         {/* The engine gave this scan no run id a stop can name: no
                             Stop here, and what stops it said in its place. */}
                         {failsafeOnly(test) && (
                           <div className="space-y-2">
-                            <NoStopPanel testId={test.id} />
+                            {!backendToo(test) && <NoStopPanel testId={test.id} />}
                             <p className="text-sm text-muted-foreground" data-testid={`text-no-stop-record-${test.id}`}>
                               This app cannot ask the engine about a scan with no run id, so its record stays running
                               after the engine has stopped it, and counts toward Max Concurrent Tests whenever the

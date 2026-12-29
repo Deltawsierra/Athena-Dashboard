@@ -50,9 +50,10 @@
  * read deadline (the route runs it under runBoundedRead, which cancels the
  * backend reads with it) and never awaited by a stop, the kill switch, a
  * launch's answer or the abort route. A sync that fails changes nothing and is
- * answered "could not be read". No direct Stop is offered for an adopted
- * running row until a direct read of its run has succeeded (the row is adopted
- * marked `stop: "backend"`, PR-B's rule, owner decision 7): the first such read
+ * answered "could not be read". An adopted running row has its direct Stop and
+ * the backend's own from the start, and neither waits for a read. The row is
+ * marked `stop: "backend"` (a direct Stop may not reach it, and the screens say
+ * so) until a direct read of its run has succeeded: the first such read
  * is sent after the sync's answer and never awaited by it (firstDirectReads),
  * and the status route's own reads clear the mark too. The kill switch sends
  * every adopted run its stop by id regardless, as it does every run.
@@ -207,7 +208,7 @@ export function adoptedRowFor(
       ...(finished && record !== null ? { backend: deps.snapshotOf(record) } : {}),
       source: "backend",
       adoptedAt: now.toISOString(),
-      // Decision 7: no direct Stop until a direct read of the run has succeeded.
+      // Decision 7: whether a direct Stop reaches it is not known until a direct read of the run has succeeded.
       ...(finished ? {} : { stop: "backend" }),
     },
     ...counts,
@@ -376,7 +377,7 @@ async function endKnownRowsFromRecord(
 /**
  * The first direct read of each adopted RUNNING run, by this dashboard's engine
  * key (decision 7, PR-B's rule): a read that succeeds clears the row's
- * `stop: "backend"` mark, so its direct Stop is offered; a 404 (the key cannot
+ * `stop: "backend"` mark, as its direct Stop reaches it; a 404 (the key cannot
  * see the run) or a read that failed leaves the mark, and the status route's
  * own reads try again. Sent AFTER the sync's answer, never awaited by it; never
  * throws.

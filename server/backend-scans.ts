@@ -937,6 +937,8 @@ export interface MirrorOutcome {
   detail: string;
   /** What a stop it took came to at the backend, in its answer's `stop`: carried out, or owed. Null when it did not say. */
   stop?: BackendStopSaid | null;
+  /** Both credentials were answered, and refused: sent again, it would be refused again. */
+  refused?: true;
 }
 
 export type BackendStopSaid = { state: "delivered" | "owed"; detail: string | null };
@@ -960,12 +962,16 @@ async function stopSaid(response: Response): Promise<BackendStopSaid | null> {
  */
 async function sentAsStopThenPerson(path: string, init: { method: string; body: string }, what: string): Promise<MirrorOutcome> {
   let first: string;
+  let refusedFirst = false;
+  // An answer that says no, and not one that says "later".
+  const saysNo = (status: number) => status >= 400 && status < 500 && status !== 408 && status !== 425 && status !== 429;
   try {
     // SAFETY: `stop: true` presents the service token and waits on no person's
     // sign-in. The caller has already answered the engine's stop; nothing here
     // can hold it back or change it.
     const response = await call(path, { ...init, stop: true });
     if (response.ok) return { mirrored: true, via: "stop credential", status: response.status, detail: "", stop: await stopSaid(response) };
+    refusedFirst = saysNo(response.status);
     first = `Athena-Backend answered ${response.status} to ${what} sent with the stop credential: ${await body(response)}`;
   } catch (cause) {
     first = `${what} could not be sent with the stop credential: ${causeOf(cause)}`;
@@ -977,6 +983,7 @@ async function sentAsStopThenPerson(path: string, init: { method: string; body: 
     return {
       mirrored: false, via: null, status: response.status,
       detail: `${first}; sent as the person, Athena-Backend answered ${response.status}: ${await body(response)}`,
+      ...(refusedFirst && saysNo(response.status) ? { refused: true as const } : {}),
     };
   } catch (cause) {
     return { mirrored: false, via: null, status: null, detail: `${first}; sent as the person: ${causeOf(cause)}` };

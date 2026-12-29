@@ -36,7 +36,7 @@ import NoStopPanel from "@/components/NoStopPanel";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
 import ReadingAge, { RunningSince, STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
-import { backendOnly, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
+import { backendToo, failsafeOnly, unfinishedRunOf } from "@/lib/engineRuns";
 import { loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
 import { NOT_LINKED_TO_CLIENT } from "@/lib/backendRecordCopy";
@@ -224,7 +224,8 @@ export default function RunningScans({ exclude, className }: { exclude: string |
           const recorded = test.findings as { target?: unknown };
           const runId = unfinishedRunOf(test);
           const target = typeof recorded.target === "string" ? recorded.target : runId !== null ? `run ${runId}` : "a scan";
-          if (runId === null) {
+          const both = backendToo(test);
+          if (runId === null && !both) {
             return (
               <li key={test.id} className="space-y-2 rounded-lg border p-3" data-testid={`running-scan-${test.id}`}>
                 <div className="min-w-0 text-[13px]">
@@ -251,20 +252,19 @@ export default function RunningScans({ exclude, className }: { exclude: string |
               testId={`stop-report-scan-${test.id}`}
             />
           );
-          const both = backendOnly(test);
           return (
             <li key={test.id} className={cn("gap-3 rounded-lg border p-3", both ? "space-y-2" : "flex items-center justify-between")} data-testid={`running-scan-${test.id}`}>
               <div className="min-w-0 text-[13px]">
                 <p className="break-all font-medium text-foreground">{target}</p>
                 <p className="text-muted-foreground">
-                  {clientName(test.clientId)} · engine run {runId} · {test.status} · started{" "}
+                  {clientName(test.clientId)} · {runId === null ? "no run id from the engine" : `engine run ${runId}`} · {test.status} · started{" "}
                   {new Date(test.startedAt).toLocaleString()}
                 </p>
                 <RunningSince test={test} testId={`text-running-since-${test.id}`} />
                 {!both && stopReport}
               </div>
               {both ? (
-                // The backend's Stop reaches this run; a direct one may not, until a direct read of it succeeds. Both are here.
+                // The backend has a stop of its own for it: both are here, and neither waits for the other.
                 <BackendStops
                   testId={test.id}
                   findings={test.findings}

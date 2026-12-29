@@ -33,6 +33,7 @@ import FindingNarrative from "@/components/FindingNarrative";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import SampleDataNotice from "@/components/SampleDataNotice";
+import { OneScansStops } from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
 import NotKnownPanel, { NotKnownRecordedSummary, type NotKnownReading } from "@/components/NotKnownPanel";
 import RunningScans from "@/components/RunningScans";
@@ -52,7 +53,7 @@ import { DASHBOARD_DIRECT, HYBRID_SOURCE, coverageSourceFor } from "@/lib/source
 import { NOT_KNOWN_BASIS } from "@/lib/notKnownCopy";
 import BackendRecordPanel from "@/components/BackendRecordPanel";
 import type { BackendRecordView } from "@shared/backend-record";
-import { NOT_KNOWN_STATUS, notKnownRecordedOf } from "@shared/engine-record";
+import { NOT_KNOWN_STATUS, notKnownRecordedOf, stoppedAtBackendToo } from "@shared/engine-record";
 import {
   SEVERITY_LABEL,
   SEVERITY_ORDER,
@@ -99,8 +100,8 @@ interface ScanView {
   detail?: string;
   /**
    * "failsafe": the engine gave this scan no run id a stop can name, so no Stop can reach it (NoStopPanel).
-   * "backend": this dashboard's engine key could not read the run Athena-Backend started, so no direct Stop is
-   * offered until a read succeeds (NoStopPanel's backend variant).
+   * "backend": this dashboard's engine key could not read the run Athena-Backend started, so a direct Stop may not
+   * reach it, and stands beside the backend's own (BackendStops).
    */
   stop?: "failsafe" | "backend";
   /** Athena-Backend's record of a scan started through it (shared/backend-record.ts); null for a scan this dashboard dispatched itself. */
@@ -188,7 +189,7 @@ export default function AthenaScan() {
     if (siteId && !sitesForClient.some((site) => site.id === siteId)) setSiteId("");
   }, [siteId, sitesForClient]);
 
-  const scan$ = loaded(useQuery<ScanView>({
+  const scanQ = useQuery<ScanView>({
     queryKey: [`/api/scans/${testId}`],
     enabled: testId !== null,
     // Polled while it moves, left alone once it has stopped.
@@ -206,7 +207,8 @@ export default function AthenaScan() {
       // longer asked for, and at once for a scan with no record there.
       return data.backend && data.backend.collected === false && data.backend.watch === "running" ? 2_000 : false;
     },
-  }));
+  });
+  const scan$ = loaded(scanQ);
   // The scan's last state, only while it is current. When a poll fails the
   // run may still be going: the state is said to be unread, the stop stays
   // within reach, and a second scan is not started over it.
@@ -304,13 +306,13 @@ export default function AthenaScan() {
     ? start.data.warning : null;
   const failsafeOnly = testId !== null
     && ((start.data !== undefined && start.data.test.id === testId && start.data.stop === "failsafe") || scan?.stop === "failsafe");
-  // A run this dashboard's engine key could not read (the server marked it
-  // `stop: "backend"`, decision 7): no direct Stop is offered, and NoStopPanel's
-  // backend variant names what reaches it. The start's word until the first
-  // read; then each read's -- a direct read that succeeds clears the mark, and
-  // the Stop is back.
-  const backendOnly = testId !== null
-    && (scan !== undefined ? scan.stop === "backend" : start.data !== undefined && start.data.test.id === testId && start.data.stop === "backend");
+  // A scan Athena-Backend has a stop of its own for (shared/engine-record.ts
+  // stoppedAtBackendToo): both Stops are offered, side by side. By the start's
+  // answer until the first read, then by the last read there was: one that fails
+  // takes neither away. Where the page does not know, the normal Stop stays, and
+  // the server asks the backend with it all the same.
+  const lastRead = scanQ.data ?? (start.data !== undefined && start.data.test.id === testId ? start.data : undefined);
+  const backendToo = testId !== null && lastRead !== undefined && stoppedAtBackendToo(lastRead.test.findings) !== null;
   // Athena-Backend's record of this scan (shared/backend-record.ts): null for a scan this dashboard dispatched itself.
   const backendRecord = scan?.backend ?? null;
   const recordedTarget = typeof (scan?.test.findings as { target?: unknown } | undefined)?.target === "string"
@@ -554,7 +556,7 @@ export default function AthenaScan() {
               <Play className="mr-2 h-4 w-4" />
               {start.isPending ? "Asking the engine…" : "Start scan"}
             </Button>
-            {mayBeRunning && !failsafeOnly && !backendOnly && (
+            {mayBeRunning && !failsafeOnly && !backendToo && (
               <Button
                 type="button"
                 variant="destructive"
@@ -583,8 +585,18 @@ export default function AthenaScan() {
               </Button>
             </div>
           )}
-          {mayBeRunning && failsafeOnly && <NoStopPanel className="mt-3" />}
-          {mayBeRunning && backendOnly && !failsafeOnly && <NoStopPanel variant="backend" className="mt-3" />}
+          {mayBeRunning && failsafeOnly && !backendToo && <NoStopPanel className="mt-3" />}
+          {mayBeRunning && backendToo && (
+            <div className="mt-3">
+              <OneScansStops
+                key={testId}
+                testId={testId!}
+                findings={lastRead?.test.findings}
+                status={scan !== undefined ? `the engine or its record says ${scan.state}` : "its state could not be read"}
+                readAt={scan !== undefined ? scanQ.dataUpdatedAt : null}
+              />
+            </div>
+          )}
           {/* The engine has not known this run for a while: said beside the Stop, which is offered as before. */}
           {notKnownReading !== null && testId !== null && <NotKnownPanel testId={testId} reading={notKnownReading} className="mt-3" />}
           {/* What the engine said went wrong around a run it started all the

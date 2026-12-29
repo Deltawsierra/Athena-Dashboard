@@ -155,9 +155,9 @@ async function startAScan(target = "https://nostop.example/") {
   fireEvent.click(screen.getByTestId("button-start-scan"));
 }
 
-/** The panel says what stops the scan, and links to it; no Stop is on the page for it. */
-function expectPanelNotStop(panel: HTMLElement) {
-  expect(panel.textContent).toContain("No Stop can reach this scan");
+/** The panel says what stops the scan, and links to it; no direct Stop is on the page for it. One Athena-Backend started has its Stop there. */
+function expectPanelNotStop(panel: HTMLElement, atBackend = false) {
+  expect(panel.textContent).toContain(atBackend ? "No direct Stop can reach this scan" : "No Stop can reach this scan");
   expect(panel.textContent).toContain("the engine never named the run");
   expect(panel.textContent).toContain("pause, stand down or terminate the engine");
   expect(panel.querySelector('a[href="/failsafe"]')?.textContent).toBe("Failsafe console");
@@ -178,7 +178,8 @@ for (const [name, Screen] of [["Athena", AthenaScan], ["Penetration testing", Pe
         render(<QueryClientProvider client={queryClient}><Screen /></QueryClientProvider>);
         await startAScan();
         const panel = await screen.findByTestId("panel-no-stop");
-        await waitFor(() => expectPanelNotStop(panel));
+        await waitFor(() => expectPanelNotStop(panel, true));
+        expect(document.querySelector('[data-testid^="button-backend-stop-"]')?.textContent).toBe("Stop at Athena-Backend");
         expect(screen.queryByTestId("button-stop-scan")).toBeNull();
         // Start is off while the scan may be running, and says why beside it.
         expect((screen.getByTestId("button-start-scan") as HTMLButtonElement).disabled).toBe(true);
@@ -261,7 +262,8 @@ describe("Scans running now", () => {
     const row = await screen.findByTestId(`running-scan-${unnamed.body.test.id}`);
     expect(row.textContent).toContain("https://nostop.example/unnamed");
     expect(row.textContent).toContain("no run id from the engine");
-    await waitFor(() => expectPanelNotStop(screen.getByTestId(`panel-no-stop-${unnamed.body.test.id}`)));
+    await waitFor(() => expectPanelNotStop(screen.getByTestId(`panel-no-stop-${unnamed.body.test.id}`), true));
+    expect(screen.getByTestId(`button-backend-stop-${unnamed.body.test.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`button-stop-scan-${unnamed.body.test.id}`)).toBeNull();
     expect(screen.getByTestId(`button-stop-scan-${named.body.test.id}`)).toBeTruthy();
   });
