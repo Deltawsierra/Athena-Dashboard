@@ -2,6 +2,7 @@
  * What an alert may do by itself, and what a finding or a repair is worth, each at its own address:
  *
  *   /alerts            the table: four kinds of evidence, and what each may do without a person
+ *   /alerts/acting-alone  what the engine has shown it may do alone, and the cases to judge (components/alerts/ActingAlone.tsx)
  *   /alerts/finding    how far a finding went, and what could be done with the harm of each option
  *   /alerts/repair     whether a repair held, by a log from before it and one from after
  *   /alerts/logs       what came in of a log that was handed in in parts; who touched a decoy; an export in order; and
@@ -15,6 +16,7 @@
 import { Link } from "wouter";
 import { BellRing } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import ActingAlone from "@/components/alerts/ActingAlone";
 import Policy from "@/components/alerts/Policy";
 import { AskFinding, AskRepair } from "@/components/alerts/Asked";
 import LogBatches from "@/components/alerts/LogBatches";
@@ -26,6 +28,7 @@ import { cn } from "@/lib/utils";
 
 const SCREENS = [
   { key: "", label: "The table", draw: () => <Policy /> },
+  { key: "acting-alone", label: "What Athena may do alone", draw: () => <ActingAlone /> },
   { key: "finding", label: "A finding", draw: () => <AskFinding /> },
   { key: "repair", label: "A repair", draw: () => <AskRepair /> },
   { key: "logs", label: "Logs that came in", draw: () => <><LogBatches /><DecoyPart /><TimelinePart /><LookedForPart /></> },

@@ -238,6 +238,15 @@ No page turns a key off, and nothing that stops or revokes something waits for o
 so an engaged kill switch lets it through. Code: `server/asked.ts`, `server/incident-questions.ts`,
 `client/src/pages/Ask.tsx`, `client/src/components/asked`.
 
+### What Athena may do alone
+
+Alerts, "What Athena may do alone": for slowing a sender down, holding an address and refusing a request, the step
+Athena has shown it can be trusted on, what is missing for the next one, and the cases a person judges. Everybody
+reads it; administrators and operators write. Letting the steps decide needs a second person with another operator
+key: this console holds one, so what it asked for is agreed to with another one. A step down needs one press and is
+offered even where the page cannot be read. Nothing on the page is a stop, and no stop waits for it. It needs an
+engine that has the ladder; an older one is said in one sentence.
+
 ### Stops of all three products
 
 At the top of the Stops page, of the page of an emergency code and of a session that holds only its
