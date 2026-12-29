@@ -154,7 +154,8 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/handovers/Handovers.tsx", text: "href={achilles}", why: "the operator's own setting at Athena-Backend, shown only where it is a plain https address (shared/other-consoles.ts plainHttps)" },
   { file: "client/src/components/handovers/Yes.tsx", text: "href={href}", why: "where a task is done: routes of this app, constants of that file, the ids encoded (repairHref)" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
-  { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
+  { file: "client/src/pages/Login.tsx", text: "href={samlStart(window.location)}", why: "this server's own route that begins a sign-in, a constant, with the page somebody is at encoded behind it (lib/providerSignIn.ts samlStart)" },
+  { file: "client/src/pages/StopsOnly.tsx", text: "href={through === \"saml\" ? SAML_START : PROVIDER_START}", why: "the same routes, for signing in again" },
   {
     file: "client/src/components/OwedPauses.tsx",
     text: "href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`}",
