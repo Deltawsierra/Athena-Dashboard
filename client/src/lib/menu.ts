@@ -150,7 +150,7 @@ export const GROUPS: readonly MenuGroup[] = [
     key: "incident", label: "After an incident", entries: [
       { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
       { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
-      screens(ScrollText, ["traces"]),
+      screens(ScrollText, ["traces"], "Who reads the AI's log?"),
       { path: "/ask/loaded", label: "What did it load?", icon: FileSearch, words: "program dll library signature signed files endpoint" },
       screens(LifeBuoy, ["recovery", "back"], "Recovery"),
       { path: "/economics", label: "What an incident costs", icon: Coins, words: "economics economic exposure loss insurance money" },

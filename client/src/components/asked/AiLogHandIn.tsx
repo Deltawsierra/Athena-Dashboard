@@ -52,15 +52,20 @@ const YES_NO: Array<[string, string]> = [["", "not known"], ["yes", "yes"], ["no
 function Words({ maker }: { maker: Doc }) {
   const words = obj(maker.words) ?? {};
   return (
-    <div className="space-y-1 text-[12px]" data-testid="maker-words">
-      <ul className="space-y-1">
-        {Object.entries(words).map(([role, may]) => (
-          <li key={role} className="border-t border-border/50 pt-1 [overflow-wrap:anywhere]">
-            <strong className="text-foreground">{role}</strong>
-            <span className="text-muted-foreground">: {MAY.map((name) => `${name} ${yesNo(obj(may)?.[name]) || "not said"}`).join(", ")}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-1" data-testid="maker-words">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-[11px]">
+          <thead><tr>{["Role or key", "read", "write", "delete", "admin", "export"].map((head) => <th key={head} scope="col" className="p-1 font-semibold text-muted-foreground">{head}</th>)}</tr></thead>
+          <tbody>
+            {Object.entries(words).map(([role, may]) => (
+              <tr key={role} className="border-t border-border/50">
+                <th scope="row" className="p-1 font-medium text-foreground [overflow-wrap:anywhere]">{role}</th>
+                {MAY.map((name) => <td key={name} className="p-1 text-foreground">{yesNo(obj(may)?.[name]) || <span className="italic text-muted-foreground">not said</span>}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {list(maker.notes).map((note, i) => <p key={i} className={NOTE}>{text(note)}</p>)}
       <p className={`${NOTE} [overflow-wrap:anywhere]`}>Read on {text(maker.read_on) ?? "a day not said"}: {list(maker.read).map((one) => text(one)).join(" ")}</p>
     </div>
@@ -126,22 +131,10 @@ function Form({ deployment, form, stores }: { deployment: string; form: Doc; sto
       <div className="grid gap-2 sm:grid-cols-2">
         <Labelled label="Its short name (a-z, 0-9, dot, dash)"><input className={FIELD} value={now.store} onChange={typed("store")} readOnly={chosen !== ""} data-testid="trace-name" /></Labelled>
         <Choice label="What keeps it" value={now.product} onChange={set("product")} options={makers.map((one): [string, string] => [text(one.product) ?? "", text(one.name) ?? ""])} />
-        <Labelled label="Which AI it logs"><input className={FIELD} maxLength={200} value={now.logs} onChange={typed("logs")} data-testid="trace-logs" /></Labelled>
-        <Choice label="Reachable from" value={now.reachable_from} onChange={set("reachable_from")} options={[["", "not known"], ["internet", "the internet"], ["network", "our own network"]]} />
-        <Choice label="Is it masked before it is stored?" value={now.masks} onChange={set("masks")} options={YES_NO} />
-        <Labelled label="Kept for, in days, or: without end"><input className={FIELD} value={now.kept} onChange={typed("kept")} /></Labelled>
-        <Labelled label="The days that were stated to people"><input className={FIELD} inputMode="numeric" value={now.stated} onChange={typed("stated")} /></Labelled>
-        <Labelled label="Where its found secrets are on record"><input className={FIELD} maxLength={200} value={now.secrets_place} onChange={typed("secrets_place")} /></Labelled>
-        <Labelled label="Where its parts are on record"><input className={FIELD} maxLength={200} value={now.parts_place} onChange={typed("parts_place")} /></Labelled>
       </div>
       <label className="flex items-center gap-2 text-[13px] text-foreground"><input type="checkbox" checked={now.read} onChange={(event) => setNow({ ...now, read: event.target.checked })} />Somebody has read out who can get in</label>
       {now.read && (
         <>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Labelled label="Read out on (2026-12-24)"><input className={FIELD} value={now.on} onChange={typed("on")} /></Labelled>
-            <Labelled label="Read out by"><input className={FIELD} maxLength={200} value={now.by} onChange={typed("by")} data-testid="trace-by" /></Labelled>
-            {KINDS.map(([kind, label]) => <Choice key={kind} label={`Are all ${label} on the list?`} value={now.whole[kind]} onChange={(value) => setNow((was) => ({ ...was, whole: { ...was.whole, [kind]: value } }))} options={YES_NO} />)}
-          </div>
           <div className="flex flex-wrap gap-2">
             <label className={`${BUTTON} cursor-pointer focus-within:ring-2 focus-within:ring-ring`}>Open a CSV file<input type="file" accept="text/*" className="sr-only" onChange={open} /></label>
             <AppFileLink path={TRACE_SAMPLE_PATH} fileName={TRACE_SAMPLE_NAME} className={BUTTON} testId="trace-sample">Download a small sample</AppFileLink>
@@ -150,6 +143,25 @@ function Form({ deployment, form, stores }: { deployment: string; form: Doc; sto
           <p className={`${NOTE} [overflow-wrap:anywhere]`}>Columns: {columns}. kind is person, group, service_key or link. Leave a cell empty where it is not known.</p>
         </>
       )}
+      <details className="rounded-lg border border-border/60 p-3" open={problem !== null && /Kept|Stated/.test(problem) ? true : undefined} data-testid="more-about">
+        <summary className="cursor-pointer text-[13px] font-medium text-foreground">More about this store</summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <Labelled label="Which AI it logs"><input className={FIELD} maxLength={200} value={now.logs} onChange={typed("logs")} data-testid="trace-logs" /></Labelled>
+          <Choice label="Reachable from" value={now.reachable_from} onChange={set("reachable_from")} options={[["", "not known"], ["internet", "the internet"], ["network", "our own network"]]} />
+          <Choice label="Is it masked before it is stored?" value={now.masks} onChange={set("masks")} options={YES_NO} />
+          <Labelled label="Kept for, in days, or: without end"><input className={FIELD} value={now.kept} onChange={typed("kept")} /></Labelled>
+          <Labelled label="The days that were stated to people"><input className={FIELD} inputMode="numeric" value={now.stated} onChange={typed("stated")} /></Labelled>
+          <Labelled label="Where its found secrets are on record"><input className={FIELD} maxLength={200} value={now.secrets_place} onChange={typed("secrets_place")} /></Labelled>
+          <Labelled label="Where its parts are on record"><input className={FIELD} maxLength={200} value={now.parts_place} onChange={typed("parts_place")} /></Labelled>
+          {now.read && (
+            <>
+              <Labelled label="Read out on (2026-12-24)"><input className={FIELD} value={now.on} onChange={typed("on")} /></Labelled>
+              <Labelled label="Read out by"><input className={FIELD} maxLength={200} value={now.by} onChange={typed("by")} data-testid="trace-by" /></Labelled>
+              {KINDS.map(([kind, label]) => <Choice key={kind} label={`Are all ${label} on the list?`} value={now.whole[kind]} onChange={(value) => setNow((was) => ({ ...was, whole: { ...was.whole, [kind]: value } }))} options={YES_NO} />)}
+            </>
+          )}
+        </div>
+      </details>
       {chosen !== "" && <p className={NOTE}>Nothing is carried over from the version before: the list takes the place of every row on record.</p>}
       {digest !== null && <Labelled label="Why this replaces the list on record"><input className={FIELD} maxLength={1000} value={now.why} onChange={typed("why")} /></Labelled>}
       {problem !== null && <p role="alert" className={WARN}>{problem}</p>}
