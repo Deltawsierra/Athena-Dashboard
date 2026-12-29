@@ -94,3 +94,13 @@ it("SAFETY: a scan's Stop goes while the lists of files and assistants hang", as
   stub.closeAllConnections();
   await Promise.all(hanging);
 }, 60_000);
+
+it("SAFETY: what only takes access away goes through an engaged kill switch, and what gives it does not", async () => {
+  expect((await admin.patch("/api/ai-control").send({ killSwitchEnabled: true })).status).toBe(200);
+  const digest = FILES_SAMPLE.files[0].digest, sent = seen.length;
+  expect((await member.post("/api/engine/admissions/withdraw").send({ digest, why: "Not ours" })).status).toBe(403);
+  expect((await admin.post("/api/engine/known-assistants").send({ name: "Shop Helper" })).status).toBe(503);
+  expect(seen.slice(sent).filter((one) => /admissions|assistants/.test(one.line))).toEqual([]);
+  expect((await admin.post("/api/engine/admissions/withdraw").send({ digest, why: "Not ours" })).status).toBe(201);
+  expect((await admin.post("/api/engine/known-assistants/remove").send({ name: "Shop Helper" })).status).toBe(201);
+}, 60_000);

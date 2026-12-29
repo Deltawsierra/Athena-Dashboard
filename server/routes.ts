@@ -2211,7 +2211,8 @@ const FAILSAFE_RECOVER_ACTIONS = new Set(["resume", "release"]);
  * someone reaches for them is worse than none.
  *
  *   "stop"    -- a scan's Stop, a failsafe draft whose action is a stop, and
- *                revoking an API key (it only takes access away). Never
+ *                revoking an API key or a file's admission (it only takes
+ *                access away). Never
  *                refused, and decided without reading anything, so no failed
  *                read can stand in its way either.
  *   "command" -- a signature for, or the withdrawal of, a failsafe command.
@@ -2238,6 +2239,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
   if (method === "DELETE" && /^\/api\/emergency-accounts\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // A file's admission taken back, and an assistant's entry taken out, only take away as well: neither waits for the switch.
+  if (method === "POST" && /^\/api\/engine\/(admissions\/withdraw|known-assistants\/remove)$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
