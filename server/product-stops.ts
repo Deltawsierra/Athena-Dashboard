@@ -28,6 +28,8 @@
  * EVERY SCAN. Each scan is a stop like the others, with its own outcome and its own row while it is
  * owed. Which there are, and how one is sent, is the server's own (OwnRuns, server/routes.ts). One that
  * nobody answered is sent again until the engine answers, or until the scan's record says it has ended.
+ * One scan's own Stop, and Athena-Backend's own Stop of a scan, are kept here too once nobody has
+ * answered them (keepUntilAnswered): their routes send them, and what did not arrive is sent again.
  * It starts nothing and refuses no start: that is the kill switch's, which asks the engine for its list
  * as well. What a press did not reach is said with it.
  *
@@ -76,7 +78,11 @@ interface Target {
 }
 
 /** A scan or a retest that may be running, by the id the engine stops it by. */
-export interface RunToStop { runId: string; testId: string | null; target: string | null; retest: boolean }
+export interface RunToStop {
+  runId: string; testId: string | null; target: string | null; retest: boolean;
+  /** The stop is Athena-Backend's own, of its scan of this id, and goes there and not to the engine. */
+  backendScanId?: string;
+}
 
 /** Athena's own runs, as the server holds them in memory (server/routes.ts). */
 export interface OwnRuns {
@@ -87,18 +93,24 @@ export interface OwnRuns {
   running(req: Request): { runs: RunToStop[]; left: string[]; later: Promise<RunToStop[]> | null };
   /** The run of an id: for a stop that a console before this one still owes. */
   byId(runId: string): RunToStop;
+  /** The same for Athena-Backend's own stop, by the id of its scan. */
+  byBackendScan(backendScanId: string): RunToStop;
   send(run: RunToStop, who: Presser): Promise<Outcome>;
   /** Called once the stops of a press are on their way. */
   pressed(runs: RunToStop[], who: Presser): void;
-  /** Write down what came of it. Never awaited. */
-  noted(run: RunToStop, who: Presser): void;
+  /** Write down what came of it; `again`: of one that was sent again until it was answered. Never awaited. */
+  noted(run: RunToStop, who: Presser, again: boolean): void;
 }
 let ownRuns: OwnRuns | null = null;
 /** The last press for every scan: when, how many stops it sent, and what it did not reach. */
 let lastOfAll: { at: Date; sent: number; left: string[] } | null = null;
 const RUN = `${ROW}scan:`;
+const AT_BACKEND = `${ROW}backend-scan:`;
+const isRun = (key: string): boolean => key.startsWith(RUN) || key.startsWith(AT_BACKEND);
+const runOf = (key: string, own: OwnRuns): RunToStop =>
+  (key.startsWith(RUN) ? own.byId(key.slice(RUN.length)) : own.byBackendScan(key.slice(AT_BACKEND.length)));
 const runTarget = (run: RunToStop): Target => ({
-  key: `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : null, send: (who) => ownRuns!.send(run, who),
+  key: run.backendScanId !== undefined ? `${AT_BACKEND}${run.backendScanId}` : `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : null, send: (who) => ownRuns!.send(run, who),
 });
 
 const MINOTAUR = `${ROW}minotaur`;
@@ -119,9 +131,9 @@ const customers = (): Target[] => achillesStops().map(({ name, engine, mark, why
 }));
 const targets = (): Target[] => [minotaur(), ...customers()];
 const targetOf = (key: string): Target | undefined =>
-  (key.startsWith(RUN) ? (ownRuns === null ? undefined : runTarget(ownRuns.byId(key.slice(RUN.length)))) : targets().find((one) => one.key === key));
+  (isRun(key) ? (ownRuns === null ? undefined : runTarget(runOf(key, ownRuns))) : targets().find((one) => one.key === key));
 const nameOf = ({ customer, run, engine }: Pick<Target, "customer" | "run" | "engine">) =>
-  (run !== undefined ? `the stop of ${run.retest ? "retest" : "scan"} run ${run.runId}` : customer === null ? "the stop of all replicas" : `the stop of customer ${whoseStop({ customer, engine })}`);
+  (run?.backendScanId !== undefined ? `Athena-Backend's own stop of its scan ${run.backendScanId}` : run !== undefined ? `the stop of ${run.retest ? "retest" : "scan"} run ${run.runId}` : customer === null ? "the stop of all replicas" : `the stop of customer ${whoseStop({ customer, engine })}`);
 
 // ---- how each stands ----
 
@@ -172,13 +184,13 @@ function runStops(owed: Map<string, OwedPauseView>): RunStop[] {
     if (one.run !== undefined && one.cameAt !== undefined && one.outcome !== null && one.outcome.state !== "not_known" && owed.get(key)?.state !== "owed" &&
       now - one.cameAt > productStopTiming.shownMs) presses.delete(key);
   }
-  const keys = new Set([...Array.from(presses.keys()), ...Array.from(owed.keys())].filter((key) => key.startsWith(RUN)));
+  const keys = new Set([...Array.from(presses.keys()), ...Array.from(owed.keys())].filter(isRun));
   return Array.from(keys, (key): RunStop | null => {
-    const run = presses.get(key)?.run ?? ownRuns?.byId(key.slice(RUN.length));
+    const run = presses.get(key)?.run ?? (ownRuns === null ? undefined : runOf(key, ownRuns));
     const last = lastOf(key, owed.get(key));
-    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last };
+    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last, ...(run.backendScanId !== undefined ? { atBackend: true } : {}) };
   }).filter((one): one is RunStop => one !== null)
-    .sort((a, b) => Number(a.last.state === "taken") - Number(b.last.state === "taken") || a.runId.localeCompare(b.runId));
+    .sort((a, b) => Number(a.last.state === "taken") - Number(b.last.state === "taken") || a.runId.localeCompare(b.runId) || Number(a.atBackend ?? false) - Number(b.atBackend ?? false));
 }
 
 // ---- sending ----
@@ -196,8 +208,8 @@ function forKeeper(outcome: Outcome): PauseAnswer {
 }
 
 /** Its line in the activity log. Never awaited: no stop waits on the log. */
-function noted(target: Target, outcome: Outcome["state"], who: Presser, details: Record<string, unknown>): void {
-  if (target.run !== undefined) return void ownRuns?.noted(target.run, who);
+function noted(target: Target, outcome: Outcome["state"], who: Presser, details: Record<string, unknown>, again = false): void {
+  if (target.run !== undefined) return void ownRuns?.noted(target.run, who, again);
   const { userId, ipAddress } = who;
   const what = target.customer === null ? "replicas" : "customer";
   const action = `${what}_${outcome === "taken" ? (what === "replicas" ? "all_stopped" : "stopped") : outcome === "refused" ? "stop_refused" : "stop_owed"}`;
@@ -237,8 +249,40 @@ function startKeeper(): OwedPauses {
     ended: (view, who) => {
       const target = targetOf(view.deploymentUuid);
       if (target === undefined || (view.state !== "paused" && view.state !== "refused")) return;
-      noted(target, view.state === "paused" ? "taken" : "refused", who, { firstPressedAt: view.firstPressedAt, timesSent: view.timesSent, presses: view.presses, answer: view.lastAnswer });
+      noted(target, view.state === "paused" ? "taken" : "refused", who, { firstPressedAt: view.firstPressedAt, timesSent: view.timesSent, presses: view.presses, answer: view.lastAnswer }, true);
     },
+  });
+}
+
+function begun({ key, run }: Target, at: Date): void {
+  const before = presses.get(key);
+  presses.set(key, { at, run, outcome: null, takenBefore: before?.outcome?.state === "taken" ? before.outcome.since ?? before.at.toISOString() : before?.takenBefore ?? null });
+}
+
+/**
+ * A stop of one run that its own route has sent, and what comes of it: with no answer
+ * within `answerMs`, or one that does not say, it is owed and sent again as every stop
+ * here is, until it is answered. An answer in time leaves nothing here, and ends what an
+ * earlier press still owed. The route says and records its own answer; nothing waits for this.
+ */
+export function keepUntilAnswered(run: RunToStop, who: Presser, sent: Promise<Outcome>): void {
+  const target = runTarget(run);
+  const at = new Date();
+  let owed = false;
+  const owe = (why: string) => {
+    if (owed) return;
+    owed = true;
+    begun(target, at);
+    const answer = forKeeper({ state: "not_known", why });
+    if ("owed" in answer) keeper?.owe(target.key, at, who, answer);
+  };
+  const late = setTimeout(() => owe(`no answer came within ${productStopTiming.answerMs / 1000} s`), productStopTiming.answerMs);
+  void sent.catch((cause: unknown): Outcome => ({ state: "not_known", why: whyNoAnswer(cause) })).then((outcome) => {
+    clearTimeout(late);
+    if (outcome.state === "not_known") return owe(outcome.why);
+    if (owed || presses.has(target.key)) arrived(target.key, outcome);
+    if (owed) keeper?.cameIn(target.key, forKeeper(outcome));
+    else keeper?.answered(target.key, at, forKeeper(outcome));
   });
 }
 
@@ -247,8 +291,7 @@ function press(target: Target, who: Presser): Promise<void> {
   // The stop first: whatever is written or said of it comes after.
   const sent = target.send(who);
   const at = new Date();
-  const before = presses.get(target.key);
-  presses.set(target.key, { at, run: target.run, outcome: null, takenBefore: before?.outcome?.state === "taken" ? before.outcome.since ?? before.at.toISOString() : before?.takenBefore ?? null });
+  begun(target, at);
   let counted = false;
   const came = (outcome: Outcome) => {
     if (counted) {
@@ -341,7 +384,9 @@ const stopEveryScan: RequestHandler = asyncHandler(async (req: Request, res: Res
   if (res.headersSent || res.destroyed) return;
   res.setHeader("Cache-Control", "no-store");
   const products = productStops();
-  const open = products.scans!.runs.filter((one) => one.last.state !== "taken");
+  // Athena-Backend's own stop, beside one the engine took, is said in its own line and is no answer of this press.
+  const { runs } = products.scans!;
+  const open = runs.filter((one) => one.last.state !== "taken" && !(one.atBackend && runs.some((other) => other.runId === one.runId && !other.atBackend && other.last.state === "taken")));
   if (open.length === 0) return void res.json({ sent: products.scans!.sent, left: products.scans!.left, products });
   const refused = open.some((one) => one.last.state === "refused");
   res.status(refused ? 502 : 504).json({

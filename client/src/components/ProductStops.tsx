@@ -108,9 +108,9 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
           {scans !== undefined && scans.runs.length > 0 && (
             <ul className="space-y-2">
               {scans.runs.map((one) => (
-                <li key={one.runId} className="border-t border-border/60 pt-2" data-testid={`stop-run-${one.runId}`} data-state={one.last.state}>
+                <li key={`${one.runId}${one.atBackend ? "-backend" : ""}`} className="border-t border-border/60 pt-2" data-testid={`stop-run-${one.runId}${one.atBackend ? "-backend" : ""}`} data-state={one.last.state}>
                   <p className="break-all text-sm font-medium">{one.target ?? `${one.retest ? "Retest" : "Scan"}, run ${one.runId}`}</p>
-                  <Said alarm={one.last.state !== "taken"} testId={`text-stop-run-${one.runId}`}>{saidOfRun(one, timeOf)}</Said>
+                  <Said alarm={one.last.state !== "taken"} testId={`text-stop-run-${one.runId}${one.atBackend ? "-backend" : ""}`}>{saidOfRun(one, timeOf)}</Said>
                 </li>
               ))}
             </ul>

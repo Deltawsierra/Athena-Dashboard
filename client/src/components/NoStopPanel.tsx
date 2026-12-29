@@ -18,9 +18,8 @@
  * The `backend` variant is for a scan started through Athena-Backend whose run
  * this dashboard's engine key could not read (the engine answered 404 to the
  * first direct read; the server marks the row `stop: "backend"`, owner decision
- * 7): a Stop sent from here would not reach the run, so none is offered until
- * a direct read succeeds -- but among the running scans, where both ways to stop
- * it are, beside this (`besideStops`, components/BackendStops.tsx).
+ * 7): a Stop sent from here may not reach the run. It stands beside both ways to
+ * stop it (components/BackendStops.tsx), and never in place of one.
  * Athena-Backend's own Stop on the scan's record reaches
  * it, and so do the failsafes. The kill switch sends it a stop by id all the
  * same, and mirrors that stop into the backend's record.
@@ -39,12 +38,12 @@ import type { PublicUser } from "@shared/schema";
  * is given the links; anyone else is told to ask an admin. Until the session is
  * read, the page does not know, and says so as it does for anyone else.
  */
-export default function NoStopPanel({ className, testId, variant = "failsafe", besideStops = false }: {
+export default function NoStopPanel({ className, testId, variant = "failsafe", atBackend = false }: {
   className?: string;
   testId?: string;
   variant?: "failsafe" | "backend";
-  /** The `backend` variant beside both ways to stop it (components/BackendStops.tsx), and not in place of one. */
-  besideStops?: boolean;
+  /** The `failsafe` variant for a scan Athena-Backend has a stop of its own for, which is beside this. */
+  atBackend?: boolean;
 }) {
   const { data: session, isError: sessionUnread } = useQuery<{ authenticated: boolean; user: PublicUser | null }>({
     queryKey: ["/api/auth/check"],
@@ -64,23 +63,13 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
         <>
           <p className="flex items-center gap-2 font-semibold text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            {besideStops ? "A direct Stop may not reach this scan" : "No direct Stop reaches this scan"}
+            A direct Stop may not reach this scan
           </p>
           <p className="mt-1" data-testid="text-no-stop-backend">
             Athena-Backend started this run with its own engine key, and this dashboard&apos;s key could not read it
-            (the engine answered 404 to the first direct read), so{" "}
-            {besideStops ? (
-              <>
-                the engine may answer a direct Stop as if there were no such run. It may still be running.
-                Athena-Backend&apos;s own Stop reaches it. Each is asked by its button below, the direct one asks for
-                both, and neither waits for the other.
-              </>
-            ) : (
-              <>
-                a Stop sent from here would not reach it. It may still be running. Athena-Backend&apos;s Stop on this
-                scan&apos;s record reaches it: ask for it there.
-              </>
-            )}{" "}
+            (the engine answered 404 to the first direct read), so the engine may answer a direct Stop as if there were no
+            such run. It may still be running. Athena-Backend&apos;s own Stop reaches it. Each is asked by its button
+            below, the direct one asks for both, and neither waits for the other.{" "}
             {admin ? (
               <>
                 The{" "}
@@ -91,13 +80,13 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
                 <Link href="/failsafe" className="font-medium underline" data-testid="link-failsafe-console">
                   Failsafe console
                 </Link>{" "}
-                pauses, stands down or terminates the engine itself. A direct read that succeeds brings the Stop back.
+                pauses, stands down or terminates the engine itself. A direct read that succeeds shows that the direct Stop reaches it.
               </>
             ) : (
               <span data-testid="text-ask-an-admin">
                 To stop it from here, ask an admin to press the kill switch on the AI Control page, which sends it a
                 stop by its run id and mirrors that stop into the backend&apos;s record, or to use the Failsafe console
-                (pause, stand down or terminate the engine). A direct read that succeeds brings the Stop back.
+                (pause, stand down or terminate the engine). A direct read that succeeds shows that the direct Stop reaches it.
               </span>
             )}
           </p>
@@ -106,11 +95,14 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
         <>
       <p className="flex items-center gap-2 font-semibold text-destructive">
         <AlertTriangle className="h-4 w-4 shrink-0" />
-        No Stop can reach this scan
+        {atBackend ? "No direct Stop can reach this scan" : "No Stop can reach this scan"}
       </p>
       <p className="mt-1">
-        The engine started this scan without a run id a stop can name, which its contract does not allow: the engine
-        never named the run, so this app cannot stop it by itself. It may still be running.{" "}
+        {atBackend
+          ? <>This console knows no engine run to stop: the engine never named the run by an id a stop can use. Athena-Backend started the scan and has a Stop of its own for it, below. </>
+          : <>The engine started this scan without a run id a stop can name, which its contract does not allow: the engine
+              never named the run, so this app cannot stop it by itself. </>}
+        It may still be running.{" "}
         {admin ? (
           <>
             Stop it from the{" "}

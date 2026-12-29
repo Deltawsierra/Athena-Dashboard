@@ -253,12 +253,13 @@ describe("Tests: rows by source", () => {
     render(<QueryClientProvider client={queryClient}><Tests /></QueryClientProvider>);
   }
 
-  it("an adopted row says so by source, names no client, and offers the backend's Stop in place of its own while only that reaches the run", async () => {
+  it("an adopted row says so by source, names no client, and offers the backend's Stop beside its own", async () => {
     serve();
     await screen.findByTestId("text-test-type-adopted");
     expect(screen.getByTestId("text-adopted-adopted").textContent).toBe(ADOPTED_FROM_RECORD);
     expect(screen.getByTestId("text-client-adopted").textContent).toBe(NOT_LINKED_TO_CLIENT);
-    expect(screen.queryByTestId("button-stop-adopted")).toBeNull();
+    expect(screen.getByTestId("button-stop-adopted").textContent).toBe("Stop directly at the engine");
+    expect(screen.getByTestId("button-backend-stop-adopted").textContent).toBe("Stop at Athena-Backend");
     expect(screen.getByTestId("panel-no-stop-adopted").getAttribute("data-variant")).toBe("backend");
     // A scan started here keeps its Stop; the pills name each source.
     expect(screen.getByTestId("button-stop-direct")).toBeTruthy();

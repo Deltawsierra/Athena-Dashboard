@@ -8,7 +8,10 @@ import type { ProductStops } from "./product-stops";
 export interface StopListScan {
   /** The recorded test: its Stop is POST /api/scans/:testId/abort. */
   testId: string;
-  runId: string;
+  /** Null: the engine gave it no id a stop can name, and Athena-Backend's own Stop is the one there is. */
+  runId: string | null;
+  /** Athena-Backend has a stop of its own for it, asked for by itself: POST /api/scans/:testId/backend-stop. */
+  atBackend: boolean;
   target: string | null;
   status: string;
   startedAt: string | null;
