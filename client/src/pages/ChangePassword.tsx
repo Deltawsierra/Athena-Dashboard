@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassCard from "@/components/GlassCard";
-import KillSwitchPress from "@/components/KillSwitchPress";
+import ProductStops from "@/components/ProductStops";
 import StopList from "@/components/StopList";
 import StoreNotice from "@/components/StoreNotice";
 import { FailsafeConsole } from "@/pages/Failsafe";
@@ -24,9 +24,9 @@ interface ChangePasswordProps {
  * Shown before anything else to an account that must set a new password (the
  * first-run admin, or an account found on a legacy default). The server
  * refuses such an account everything but this, signing out, reading itself
- * and every stop -- so the kill switch is on this screen too, for an admin:
- * engaging it sends a stop to every running scan and retest, and nothing here
- * waits on the password being changed first. So is the failsafe console: an
+ * and every stop -- so the stops of all three products are on this screen too
+ * (components/ProductStops.tsx), the kill switch among them for an admin, and
+ * nothing here waits on the password being changed first. So is the failsafe console: an
  * admin may be the second operator a pause, stand-down or terminate waits on,
  * and signs it here without changing the password first.
  */
@@ -125,7 +125,11 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
             </div>
           </form>
         </GlassCard>
-        {admin && <KillSwitchPress about="It works now, before the password is changed." />}
+      </div>
+      {/* What there is to stop, for whoever may: nothing here waits for the password. */}
+      <div className="relative z-10 mt-4 w-full max-w-6xl space-y-4">
+        <ProductStops admin={admin} about="It works now, before the password is changed." />
+        <StopList admin={admin} stopsOnly />
         {admin && (
           <GlassCard>
             <h2 className="text-lg font-semibold mb-2">Failsafe console</h2>
@@ -144,8 +148,6 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
           </GlassCard>
         )}
       </div>
-      {/* What there is to stop, for whoever may: nothing here waits for the password. */}
-      <div className="w-full max-w-md relative z-10 mt-4"><StopList admin={admin} stopsOnly /></div>
       {admin && consoleOpen && (
         <div className="w-full max-w-6xl relative z-10 mt-4" data-testid="change-password-failsafe-console">
           <FailsafeConsole showActivity={false} />

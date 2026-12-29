@@ -16,8 +16,9 @@
  * ALL THREE, or one of the others. /stop/achilles and /stop/minotaur are handed on as the stops of
  * server/product-stops.ts. /stop/all is the switch's own request, marked so that the other two leave
  * as soon as the press is known to come from somebody signed in (server/routes.ts), whatever the
- * switch then answers. Each product's outcome is a line of its own; the others are waited for as long
- * as their own pages wait, after the switch has answered.
+ * switch then answers. So does the stop of every scan on this console's list, which needs no
+ * administrator; /stop/scans is that one by itself. Each product's outcome is a line of its own, and so
+ * is each scan's; the others are waited for as long as their own pages wait, after the switch has answered.
  *
  * NO OTHER PAGE'S FORM. Who sent one is asked as for every write (server/own-page.ts), for the
  * press as for a stop and for the sign-in as for any other write: a form the browser says another
@@ -25,7 +26,7 @@
  * frame this one, and no cache keeps it.
  */
 import type { Express, NextFunction, Request, Response } from "express";
-import { productStopsIn, saidOfStop, WHAT_IT_STOPS, type ProductStops } from "@shared/product-stops";
+import { productStopsIn, saidOfRun, saidOfScans, saidOfStop, WHAT_IT_STOPS, whoseStop, type ProductStops } from "@shared/product-stops";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { saidOfPress } from "@shared/kill-switch-said";
 import { readForm, sentFrom } from "./own-page";
@@ -46,13 +47,17 @@ function pageOf(said: Said): string {
 <h1>Stop what is running</h1>
 <p>This page is written by the console's server. It needs none of the console's own files, and works when the console does not start.</p>
 ${said === null ? "" : [said].flat().map((one) => `<p role="status">${asText(one)}</p>\n`).join("")}<form method="post" action="/stop/all">
-<p>One press sends all three stops at the same moment, and none waits for another. What came of each is said by itself.</p>
+<p>One press sends all three stops at the same moment, and none waits for another. What came of each is said by itself. Of Athena, everybody who is signed in stops every scan with it; an administrator engages the kill switch as well.</p>
 <p><button type="submit">Stop Athena, Achilles and Minotaur</button></p>
 </form>
 <h2>Athena</h2>
 <form method="post" action="/stop">
 <p>The kill switch sends a stop to every running scan and retest, and refuses every write but a stop until it is lifted. This server takes it from an administrator.</p>
 <p><button type="submit">Engage the kill switch</button></p>
+</form>
+<form method="post" action="/stop/scans">
+<p>${WHAT_IT_STOPS.scans} Everybody who is signed in may press it.</p>
+<p><button type="submit">Stop every scan</button></p>
 </form>
 <h2>Achilles</h2>
 <form method="post" action="/stop/achilles">
@@ -93,7 +98,11 @@ function signedInOrNot(status: number, answer: unknown): string {
 const inUtc = (iso: string) => `${iso.slice(0, 19).replace("T", " ")} UTC`;
 const saidOfAchilles = ({ achilles }: ProductStops): string[] => (achilles.customers.length === 0
   ? [`Achilles: ${saidOfStop({ customer: "", notSetUp: achilles.notSetUp ?? "no customer is named", last: null }, inUtc)}`]
-  : achilles.customers.map((one) => `Achilles, ${one.customer}: ${saidOfStop(one, inUtc)}`));
+  : achilles.customers.map((one) => `Achilles, ${whoseStop(one)}: ${saidOfStop(one, inUtc)}`));
+/** What a press for every scan came to: a line for it, and one for each scan. */
+const saidOfAthenasScans = ({ scans }: ProductStops): string[] => [
+  `Athena's scans: ${saidOfScans(scans, inUtc)}`, ...(scans?.runs ?? []).map((one) => `Athena, ${one.target ?? `${one.retest ? "retest" : "scan"} run ${one.runId}`}: ${saidOfRun(one, inUtc)}`),
+];
 const saidOfMinotaur = ({ minotaur }: ProductStops): string => `Minotaur: ${saidOfStop(minotaur, inUtc)}`;
 /** The lines of a press on one of the others, by its route's answer: with nothing of the stops in it, it was refused before it was sent. */
 const saidOfOther = (name: string, lines: (stops: ProductStops) => Said) => (_status: number, answer: unknown): Said => {
@@ -120,7 +129,7 @@ export function registerStopPage(app: Express): void {
   app.use((req, res, next) => {
     const at = withoutTrailingSlashes(req.path);
     if (at === "/stop" && (req.method === "GET" || req.method === "HEAD")) return sendStopPage(res, 200, null);
-    if (req.method !== "POST" || !["/stop", "/stop/all", "/stop/achilles", "/stop/minotaur", "/stop/sign-in"].includes(at)) return next();
+    if (req.method !== "POST" || !["/stop", "/stop/all", "/stop/scans", "/stop/achilles", "/stop/minotaur", "/stop/sign-in"].includes(at)) return next();
     const press = at !== "/stop/sign-in";
     const from = sentFrom(req, { stop: press });
     if (from !== null) {
@@ -129,14 +138,17 @@ export function registerStopPage(app: Express): void {
     }
     // Nothing of a press's form is read: it can only stop.
     if (at === "/stop/achilles") return handOn(req, res, next, ["POST", "/api/achilles/stop-all", {}], saidOfOther("Achilles", saidOfAchilles));
+    if (at === "/stop/scans") return handOn(req, res, next, ["POST", "/api/scans/stop-all", {}], saidOfOther("Athena's scans", saidOfAthenasScans));
     if (at === "/stop/minotaur") return handOn(req, res, next, ["POST", "/api/replicas/stop-all", {}], saidOfOther("Minotaur", saidOfMinotaur));
     if (at === "/stop/all") {
       res.locals.stopEveryProduct = true;
       return handOn(req, res, next, ["PATCH", "/api/ai-control", { killSwitchEnabled: true }], (status, answer) => {
-        const athena = `Athena: ${saidOfPress(status, answer).said}`;
-        if (res.locals.others === undefined) return [athena, "Achilles: no stop was sent.", "Minotaur: no stop was sent."];
+        const others = res.locals.others !== undefined;
+        // Refused for not being an administrator's: that took nothing from the stops of the scans, said below it.
+        const athena = `Athena: ${others && status === 403 ? "the kill switch was not engaged, as this server takes it from an administrator alone. Every scan was sent its stop." : saidOfPress(status, answer).said}`;
+        if (!others) return [athena, "Achilles: no stop was sent.", "Minotaur: no stop was sent."];
         const stops = productStops();
-        return [athena, ...saidOfAchilles(stops), saidOfMinotaur(stops)];
+        return [athena, ...saidOfAthenasScans(stops), ...saidOfAchilles(stops), saidOfMinotaur(stops)];
       });
     }
     if (press) return handOn(req, res, next, ["PATCH", "/api/ai-control", { killSwitchEnabled: true }], (status, answer) => saidOfPress(status, answer).said);

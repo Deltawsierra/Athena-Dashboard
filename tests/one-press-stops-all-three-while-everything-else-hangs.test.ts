@@ -95,7 +95,7 @@ describe("the stops of all three products", () => {
     await storage.createUser({ username: "member", password: TEST_ADMIN_PASSWORD, role: "user", isActive: true });
     const member = await (await signIn(app, "member")).post("/stop/all").type("form").send({});
     expect(lines(member.text)).toEqual([
-      expect.stringContaining("Athena: Refused: the kill switch was not engaged"), "Achilles, acme: In force since 2026-01-02 03:04:05 UTC.", "Achilles, Harbor Bank: In force since 2026-01-02 03:04:05 UTC.",
+      expect.stringContaining("Athena: the kill switch was not engaged"), expect.stringContaining("Athena's scans: Pressed at"), "Achilles, acme: In force since 2026-01-02 03:04:05 UTC.", "Achilles, Harbor Bank: In force since 2026-01-02 03:04:05 UTC.",
       expect.stringMatching(/^Minotaur: Taken at .* UTC: 2 jobs stopped\.$/),
     ]);
   }, 60_000);

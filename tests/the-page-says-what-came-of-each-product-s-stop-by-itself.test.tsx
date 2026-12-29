@@ -48,12 +48,12 @@ describe("the stops of all three products", () => {
     answers["/api/ai-control"] = async () => json({ killSwitchEnabled: true });
     show(page());
     fireEvent.click(screen.getByTestId("button-stop-all-three"));
-    expect(sent).toEqual(["POST /api/replicas/stop-all", "POST /api/achilles/stop-all", "PATCH /api/ai-control"]);
+    expect(sent).toEqual(["POST /api/replicas/stop-all", "POST /api/achilles/stop-all", "POST /api/scans/stop-all", "PATCH /api/ai-control"]);
     expect((await screen.findByTestId("text-change-password-kill-switch")).textContent).toContain("The kill switch is engaged");
     expect(said("text-minotaur-stop")).toBe("Sent, no answer yet.");
     // Pressed again, they go again.
     fireEvent.click(screen.getByTestId("button-stop-all-three"));
-    expect(sent).toHaveLength(6);
+    expect(sent).toHaveLength(8);
   });
 
   it("are each said in the words of their own answer", async () => {
@@ -83,6 +83,6 @@ describe("the stops of all three products", () => {
     expect(said("text-achilles-stop")).toContain("nothing was stopped");
     expect(said("text-athena-needs-admin")).toContain("Only an administrator");
     fireEvent.click(screen.getByTestId("button-stop-all-three"));
-    expect(sent).toEqual(["POST /api/replicas/stop-all", "POST /api/achilles/stop-all"]);
+    expect(sent).toEqual(["POST /api/replicas/stop-all", "POST /api/achilles/stop-all", "POST /api/scans/stop-all"]);
   });
 });

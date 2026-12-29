@@ -42,10 +42,31 @@ export interface StopPressed {
 export interface StopTarget {
   /** A customer's name, as the operator set it; null for a product that is stopped whole. */
   customer: string | null;
+  /** Which of several engines, by its place in the operator's list; absent where there is one. Its address is not said. */
+  engine?: number;
   /** Why no stop can be sent from here; null when one can. */
   notSetUp: string | null;
   /** Null: not pressed since this server started. */
   last: StopPressed | null;
+}
+
+/** What came of the stop of one scan or retest, pressed for all of them at once. */
+export interface RunStop {
+  runId: string;
+  target: string | null;
+  retest: boolean;
+  last: StopPressed;
+}
+
+/** The last press for every scan, and what came of each. */
+export interface ScanStops {
+  /** Null: not pressed since this console started. */
+  pressedAt: string | null;
+  /** How many stops that press sent. */
+  sent: number;
+  /** What it did not reach, a sentence each. */
+  left: string[];
+  runs: RunStop[];
 }
 
 export interface ProductStops {
@@ -54,12 +75,15 @@ export interface ProductStops {
   minotaur: StopTarget;
   /** `notSetUp`: why no customer can be stopped from here at all. */
   achilles: { notSetUp: string | null; customers: StopTarget[] };
+  /** Athena's own scans; absent from a server that does not say it. */
+  scans?: ScanStops;
 }
 
 /** What each product's stop does, in one sentence. */
 export const WHAT_IT_STOPS = {
   athena: "Stops every running scan and retest, and lets nothing new start until an administrator lifts it.",
   achilles: "For a customer it stops, no action goes out and every scan ends, until two operators lift it with their signatures.",
+  scans: "Sends a stop to every scan and retest on this console's list. New ones can still start: only the kill switch holds those back, and only it asks the engine for its own list.",
   minotaur: "Stops everything that is running on a replica. It holds back nothing that is started afterward.",
 } as const;
 
@@ -68,11 +92,35 @@ const isTarget = (value: unknown): value is StopTarget =>
   isRecord(value) && (value.customer === null || typeof value.customer === "string") && (value.notSetUp === null || typeof value.notSetUp === "string") &&
   (value.last === null || (isRecord(value.last) && typeof value.last.state === "string" && Array.isArray(value.last.notes)));
 
+const isRunStop = (value: unknown): value is RunStop => isRecord(value) && typeof value.runId === "string" && isRecord(value.last) && typeof value.last.state === "string" && Array.isArray(value.last.notes);
+
+/** A customer, and which engine where there are several. */
+export const whoseStop = ({ customer, engine }: { customer: string | null; engine?: number | null }): string =>
+  `${customer ?? ""}${engine == null ? "" : `, engine ${engine}`}`;
+
 /** What a server's answer says of the stops; null when it says nothing that can be read. */
 export function productStopsIn(body: unknown): ProductStops | null {
   const said = isRecord(body) ? body.products : null;
   if (!isRecord(said) || typeof said.asOf !== "number" || !isTarget(said.minotaur) || !isRecord(said.achilles)) return null;
-  return Array.isArray(said.achilles.customers) && said.achilles.customers.every(isTarget) ? (said as unknown as ProductStops) : null;
+  if (!Array.isArray(said.achilles.customers) || !said.achilles.customers.every(isTarget)) return null;
+  const { scans, ...rest } = said;
+  const read = isRecord(scans) && Array.isArray(scans.runs) && scans.runs.every(isRunStop) && Array.isArray(scans.left);
+  // What it says of the scans is left out where it cannot be read, and takes nothing away from the others.
+  return (read ? said : rest) as unknown as ProductStops;
+}
+
+/** What came of the last press for every scan, before each scan's own line. */
+export function saidOfScans(scans: ScanStops | undefined, time: (iso: string) => string): string {
+  if (scans === undefined) return "Whether it was pressed is not known here.";
+  if (scans.pressedAt === null) return "Not pressed since this console started.";
+  const sent = scans.sent === 0 ? "No scan was on this console's list as running, so no stop was sent" : `${scans.sent} ${scans.sent === 1 ? "stop was" : "stops were"} sent, and what came of each is said below`;
+  return [`Pressed at ${time(scans.pressedAt)}. ${sent}.`, ...scans.left].join(" ");
+}
+
+/** What came of one scan's stop, in words. */
+export function saidOfRun({ last }: RunStop, time: (iso: string) => string): string {
+  if (last.state === "taken") return [...(last.since === null ? [] : [`The engine took the stop at ${time(last.since)}.`]), ...last.notes].join(" ");
+  return saidOfStop({ customer: "", notSetUp: null, last }, time);
 }
 
 /** What came of the last press on `target`, in words. `time` writes a time for whoever reads it. */

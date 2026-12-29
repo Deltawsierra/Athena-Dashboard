@@ -1,8 +1,10 @@
 /**
  * The stops of the two other products, sent from this console: every replica of Minotaur, and one or
  * all of Achilles' customers. A safety net beside the stops that each product has in its own console:
- * in an emergency nobody opens three.
+ * in an emergency nobody opens three. And the stop of every scan of Athena's own at once, for whoever
+ * may stop one and may not engage the kill switch.
  *
+ *   POST /api/scans/stop-all                          every scan this server's memory holds as running
  *   POST /api/replicas/stop-all                       everything that runs on a replica
  *   POST /api/achilles/customers/<customer>/stop      one customer
  *   POST /api/achilles/stop-all                       every customer set here
@@ -23,18 +25,24 @@
  * What is written, to the record and to the activity log, is written after the stop has gone and is
  * waited for by nothing.
  *
+ * EVERY SCAN. Each scan is a stop like the others, with its own outcome and its own row while it is
+ * owed. Which there are, and how one is sent, is the server's own (OwnRuns, server/routes.ts). One that
+ * nobody answered is sent again until the engine answers, or until the scan's record says it has ended.
+ * It starts nothing and refuses no start: that is the kill switch's, which asks the engine for its list
+ * as well. What a press did not reach is said with it.
+ *
  * WHAT IT DOES NOT DO: it lifts nothing, reads nothing of either product, and never says one word for
  * all three. One that is not set up here says so and is not counted as stopped.
  */
 import type { Express, Request, RequestHandler, Response } from "express";
 
-import { achillesCustomers, loadAchillesStops, stopCustomer, whyNoAchilles } from "./achilles-stops";
+import { achillesStops, loadAchillesStops, stopCustomer, whyNoAchilles } from "./achilles-stops";
 import { actor, actorName, asyncHandler } from "./auth";
 import { OwedPauses, type OwedPauseView, type PauseAnswer, type Presser } from "./owed-pauses";
 import { loadReplicaService, stopAllReplicas, whyNoReplicaStop } from "./replicas";
 import { storage } from "./storage-unified";
 import { whyNoAnswer, type Outcome } from "./stop-wire";
-import { saidOfStop, type ProductStops, type StopPressed, type StopTarget } from "@shared/product-stops";
+import { saidOfRun, saidOfStop, whoseStop, type ProductStops, type RunStop, type StopPressed, type StopTarget } from "@shared/product-stops";
 
 /** Tests shorten these. */
 export const productStopTiming = {
@@ -44,6 +52,8 @@ export const productStopTiming = {
   againMs: 2_000,
   /** How long a stop sent AGAIN may wait for its answer: the next has long gone by then, and none is left open for good. */
   repeatMs: 60_000,
+  /** How long what came of a scan's stop is still shown. */
+  shownMs: 10 * 60_000,
 };
 
 /** The rows of these stops among the pauses still owed: no deployment's id begins so. */
@@ -55,16 +65,46 @@ interface Target {
   key: string;
   /** Null for a product that is stopped whole. */
   customer: string | null;
+  /** Which of several engines, by its place in the list; null where there is one. */
+  engine?: number | null;
+  /** A scan or a retest of Athena's own engine. */
+  run?: RunToStop;
   /** Why it cannot be sent from here. */
   why: string | null;
-  /** `by`: the name that goes with it, where the product keeps one. */
-  send(by: string | null, signal?: AbortSignal): Promise<Outcome>;
+  /** `who`: their name goes with it, where the product keeps one. */
+  send(who: Presser, signal?: AbortSignal): Promise<Outcome>;
 }
+
+/** A scan or a retest that may be running, by the id the engine stops it by. */
+export interface RunToStop { runId: string; testId: string | null; target: string | null; retest: boolean }
+
+/** Athena's own runs, as the server holds them in memory (server/routes.ts). */
+export interface OwnRuns {
+  /**
+   * Every run that may be going and that whoever presses may stop. `left`: what a press does not reach, in words.
+   * `later`: where the recorded scans were not read yet, those still to come.
+   */
+  running(req: Request): { runs: RunToStop[]; left: string[]; later: Promise<RunToStop[]> | null };
+  /** The run of an id: for a stop that a console before this one still owes. */
+  byId(runId: string): RunToStop;
+  send(run: RunToStop, who: Presser): Promise<Outcome>;
+  /** Called once the stops of a press are on their way. */
+  pressed(runs: RunToStop[], who: Presser): void;
+  /** Write down what came of it. Never awaited. */
+  noted(run: RunToStop, who: Presser): void;
+}
+let ownRuns: OwnRuns | null = null;
+/** The last press for every scan: when, how many stops it sent, and what it did not reach. */
+let lastOfAll: { at: Date; sent: number; left: string[] } | null = null;
+const RUN = `${ROW}scan:`;
+const runTarget = (run: RunToStop): Target => ({
+  key: `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : null, send: (who) => ownRuns!.send(run, who),
+});
 
 const MINOTAUR = `${ROW}minotaur`;
 const minotaur = (): Target => ({
   key: MINOTAUR, customer: null, why: whyNoReplicaStop(),
-  send: async (_by, signal) => {
+  send: async (_who, signal) => {
     const { status, count } = await stopAllReplicas(signal);
     if (status === 401 || status === 403) return { state: "refused", status, why: "the replica service refused this console's key" };
     if (status === 400 || status === 413 || status === 422) return { state: "refused", status, why: `the replica service could not read the stop (it answered ${status})` };
@@ -74,21 +114,25 @@ const minotaur = (): Target => ({
   },
 });
 
-const customers = (): Target[] => achillesCustomers().map(({ name, why }) => ({
-  key: `${ROW}achilles:${name}`, customer: name, why, send: (by, signal) => stopCustomer(name, by, signal),
+const customers = (): Target[] => achillesStops().map(({ name, engine, mark, why }) => ({
+  key: `${ROW}achilles:${name}${mark}`, customer: name, engine, why, send: (who, signal) => stopCustomer(name, who.name ?? null, signal, engine ?? 1),
 }));
 const targets = (): Target[] => [minotaur(), ...customers()];
-const nameOf = ({ customer }: Pick<Target, "customer">) => (customer === null ? "the stop of all replicas" : `the stop of customer ${customer}`);
+const targetOf = (key: string): Target | undefined =>
+  (key.startsWith(RUN) ? (ownRuns === null ? undefined : runTarget(ownRuns.byId(key.slice(RUN.length)))) : targets().find((one) => one.key === key));
+const nameOf = ({ customer, run, engine }: Pick<Target, "customer" | "run" | "engine">) =>
+  (run !== undefined ? `the stop of ${run.retest ? "retest" : "scan"} run ${run.runId}` : customer === null ? "the stop of all replicas" : `the stop of customer ${whoseStop({ customer, engine })}`);
 
 // ---- how each stands ----
 
-interface Press { at: Date; outcome: Outcome | null; takenBefore: string | null }
+interface Press { at: Date; outcome: Outcome | null; takenBefore: string | null; run?: RunToStop; cameAt?: number }
 const presses = new Map<string, Press>();
 
 /** An answer that came: one that says taken stands, whichever try it answers; a refusal of an older try takes nothing back. */
 function arrived(key: string, outcome: Outcome, pressedAt = new Date()): void {
   const press = presses.get(key) ?? { at: pressedAt, outcome: null, takenBefore: null };
   presses.set(key, press);
+  press.cameAt = Date.now();
   if (outcome.state === "taken" || press.outcome?.state !== "taken") press.outcome = outcome;
 }
 
@@ -114,8 +158,27 @@ function lastOf(key: string, kept: OwedPauseView | undefined): StopPressed | nul
 /** How every stop stands. From memory. */
 export function productStops(): ProductStops {
   const owed = new Map(keeper?.list().map((view) => [view.deploymentUuid, view]));
-  const stand = ({ key, customer, why }: Target): StopTarget => ({ customer, notSetUp: why, last: lastOf(key, owed.get(key)) });
-  return { asOf: Date.now(), minotaur: stand(minotaur()), achilles: { notSetUp: whyNoAchilles(), customers: customers().map(stand) } };
+  const stand = ({ key, customer, engine, why }: Target): StopTarget => ({ customer, ...(engine == null ? {} : { engine }), notSetUp: why, last: lastOf(key, owed.get(key)) });
+  return {
+    asOf: Date.now(), minotaur: stand(minotaur()), achilles: { notSetUp: whyNoAchilles(), customers: customers().map(stand) },
+    scans: { pressedAt: lastOfAll?.at.toISOString() ?? null, sent: lastOfAll?.sent ?? 0, left: lastOfAll?.left ?? [], runs: runStops(owed) },
+  };
+}
+
+/** What came of each scan's stop pressed for all of them: every one that is not settled, and for a while each that is. */
+function runStops(owed: Map<string, OwedPauseView>): RunStop[] {
+  const now = Date.now();
+  for (const [key, one] of Array.from(presses)) {
+    if (one.run !== undefined && one.cameAt !== undefined && one.outcome !== null && one.outcome.state !== "not_known" && owed.get(key)?.state !== "owed" &&
+      now - one.cameAt > productStopTiming.shownMs) presses.delete(key);
+  }
+  const keys = new Set([...Array.from(presses.keys()), ...Array.from(owed.keys())].filter((key) => key.startsWith(RUN)));
+  return Array.from(keys, (key): RunStop | null => {
+    const run = presses.get(key)?.run ?? ownRuns?.byId(key.slice(RUN.length));
+    const last = lastOf(key, owed.get(key));
+    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last };
+  }).filter((one): one is RunStop => one !== null)
+    .sort((a, b) => Number(a.last.state === "taken") - Number(b.last.state === "taken") || a.runId.localeCompare(b.runId));
 }
 
 // ---- sending ----
@@ -133,18 +196,19 @@ function forKeeper(outcome: Outcome): PauseAnswer {
 }
 
 /** Its line in the activity log. Never awaited: no stop waits on the log. */
-function noted(target: Target, outcome: Outcome["state"], { userId, ipAddress }: Presser, details: Record<string, unknown>): void {
+function noted(target: Target, outcome: Outcome["state"], who: Presser, details: Record<string, unknown>): void {
+  if (target.run !== undefined) return void ownRuns?.noted(target.run, who);
+  const { userId, ipAddress } = who;
   const what = target.customer === null ? "replicas" : "customer";
   const action = `${what}_${outcome === "taken" ? (what === "replicas" ? "all_stopped" : "stopped") : outcome === "refused" ? "stop_refused" : "stop_owed"}`;
   Promise.resolve().then(() => storage.createActivityLog({
-    action, entityType: target.customer === null ? "replica" : "achilles_customer", entityId: target.customer, details, userId, ipAddress,
+    action, entityType: target.customer === null ? "replica" : "achilles_customer", entityId: target.customer, details: { ...details, ...(target.engine == null ? {} : { engine: target.engine }) }, userId, ipAddress,
   })).catch((cause: unknown) => console.warn(`[product stops] the activity line of ${nameOf(target)} was not kept: ${cause instanceof Error ? cause.message : String(cause)}`));
 }
 
 function startKeeper(): OwedPauses {
-  const targetOf = (key: string) => targets().find((one) => one.key === key);
   return new OwedPauses({
-    what: (key) => nameOf(targetOf(key) ?? { customer: key.slice(`${ROW}achilles:`.length) }),
+    what: (key) => nameOf(targetOf(key) ?? { customer: key.slice(`${ROW}achilles:`.length).replace(/#.*$/, " at an engine that is not in the list any more") }),
     store: {
       saveOwedPause: (row) => storage.saveOwedPause(row),
       noteOwedPause: (key, note) => storage.noteOwedPause(key, note),
@@ -163,7 +227,7 @@ function startKeeper(): OwedPauses {
       const target = targetOf(key);
       if (target === undefined) throw new Error("it is not set up here any more");
       try {
-        const outcome = await target.send(who.name ?? null, AbortSignal.timeout(productStopTiming.repeatMs));
+        const outcome = await target.send(who, AbortSignal.timeout(productStopTiming.repeatMs));
         arrived(key, outcome);
         return forKeeper(outcome);
       } catch (cause) {
@@ -181,10 +245,10 @@ function startKeeper(): OwedPauses {
 /** Send one stop now. Settles once it is answered, or once `answerMs` have passed without one; never rejects. */
 function press(target: Target, who: Presser): Promise<void> {
   // The stop first: whatever is written or said of it comes after.
-  const sent = target.send(who.name ?? null);
+  const sent = target.send(who);
   const at = new Date();
   const before = presses.get(target.key);
-  presses.set(target.key, { at, outcome: null, takenBefore: before?.outcome?.state === "taken" ? before.outcome.since ?? before.at.toISOString() : before?.takenBefore ?? null });
+  presses.set(target.key, { at, run: target.run, outcome: null, takenBefore: before?.outcome?.state === "taken" ? before.outcome.since ?? before.at.toISOString() : before?.takenBefore ?? null });
   let counted = false;
   const came = (outcome: Outcome) => {
     if (counted) {
@@ -215,9 +279,32 @@ function press(target: Target, who: Presser): Promise<void> {
   });
 }
 
-/** Send every stop there is of the two products, each by itself, and settle when each is answered or was not in time. */
-export function pressEveryOther(who: Presser): Promise<unknown> {
-  return Promise.all(targets().filter((one) => one.why === null).map((one) => press(one, who)));
+/** Send every scan that may be running its stop; settles as `press` does. What it did not reach is kept with the press. */
+function pressEveryScan(req: Request): Promise<unknown> {
+  if (ownRuns === null) return Promise.resolve();
+  const own = ownRuns, who = presserOf(req);
+  const { runs, left, later } = own.running(req);
+  const sending = runs.map((run) => press(runTarget(run), who));
+  own.pressed(runs, who);
+  const said = { at: new Date(), sent: runs.length, left };
+  lastOfAll = said;
+  if (later === null) return Promise.all(sending);
+  // The recorded scans were not read yet: each is sent its stop once they are, whether or not the page still waits.
+  const rest = later.then((more) => {
+    const others = more.filter((one) => !runs.some(({ runId }) => runId === one.runId));
+    const sent = others.map((run) => press(runTarget(run), who));
+    own.pressed(others, who);
+    said.sent += others.length;
+    said.left = [];
+    return Promise.all(sent);
+  }).catch((cause: unknown) => { said.left = [`${left.join(" ")} They could not be read: ${cause instanceof Error ? cause.message : String(cause)}.`]; });
+  return Promise.all([...sending, Promise.race([rest, new Promise((over) => { setTimeout(over, productStopTiming.answerMs).unref?.(); })])]);
+}
+
+/** Send every stop there is of the two products and of every scan, each by itself, and settle when each is answered or was not in time. */
+export function pressEveryOther(req: Request): Promise<unknown> {
+  const who = presserOf(req);
+  return Promise.all([...targets().filter((one) => one.why === null).map((one) => press(one, who)), pressEveryScan(req)]);
 }
 
 // ---- the routes ----
@@ -235,12 +322,12 @@ const pressing = (chosen: (req: Request) => { asked: Target[]; none: string | nu
     const code = asked.length === 0 && none === null ? "no_such_customer" : "not_configured";
     return void res.status(code === "no_such_customer" ? 404 : 503).json({ error: `Nothing was sent: ${none ?? asked[0]?.why ?? "no such customer is set up here"}.`, code, products });
   }
-  const pressed = [products.minotaur, ...products.achilles.customers].filter((one) => set.some(({ customer }) => customer === one.customer));
+  const pressed = [products.minotaur, ...products.achilles.customers].filter((one) => set.some(({ customer, engine }) => customer === one.customer && (engine ?? null) === (one.engine ?? null)));
   const open = pressed.filter((one) => one.last?.state !== "taken");
   if (open.length > 0) {
     const refused = open.some((one) => one.last?.state === "refused");
     return void res.status(refused ? 502 : 504).json({
-      error: open.map((one) => `${one.customer === null ? "" : `${one.customer}: `}${saidOfStop(one, (iso) => iso)}`).join(" "),
+      error: open.map((one) => `${one.customer === null ? "" : `${whoseStop(one)}: `}${saidOfStop(one, (iso) => iso)}`).join(" "),
       code: refused ? "stop_refused" : "stop_unanswered", products,
     });
   }
@@ -248,10 +335,27 @@ const pressing = (chosen: (req: Request) => { asked: Target[]; none: string | nu
   res.json({ ...(set[0].customer === null ? { count: products.minotaur.last?.count ?? null } : {}), products });
 });
 
+/** Every scan: 200 when each stop was taken or none had to be sent, 504 when one has no answer yet, 502 when one was refused. */
+const stopEveryScan: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+  await pressEveryScan(req);
+  if (res.headersSent || res.destroyed) return;
+  res.setHeader("Cache-Control", "no-store");
+  const products = productStops();
+  const open = products.scans!.runs.filter((one) => one.last.state !== "taken");
+  if (open.length === 0) return void res.json({ sent: products.scans!.sent, left: products.scans!.left, products });
+  const refused = open.some((one) => one.last.state === "refused");
+  res.status(refused ? 502 : 504).json({
+    error: open.map((one) => `${one.target ?? `run ${one.runId}`}: ${saidOfRun(one, (iso) => iso)}`).join(" "), code: refused ? "stop_refused" : "stop_unanswered", products,
+  });
+});
+
 /** Mounted behind the `/api` guards (server/routes.ts). */
-export function registerProductStops(app: Express): void {
+export function registerProductStops(app: Express, own: OwnRuns): void {
   loadReplicaService();
   loadAchillesStops();
+  ownRuns = own;
+  lastOfAll = null;
+  app.post("/api/scans/stop-all", stopEveryScan);
   app.post("/api/replicas/stop-all", pressing(() => ({ asked: [minotaur()], none: null })));
   app.post("/api/achilles/stop-all", pressing(() => ({ asked: customers(), none: whyNoAchilles() })));
   app.post("/api/achilles/customers/:customer/stop", pressing((req) => ({
