@@ -23,5 +23,6 @@ const MOST_HOURS = 168;
 export const lastHoursHandler = asyncHandler((req, res) => relayWhole(req, res, "the last hours", () => {
   const hours = req.query.hours === undefined ? "24" : String(req.query.hours);
   if (!/^[1-9][0-9]{0,2}$/.test(hours) || Number(hours) > MOST_HOURS) throw new Refused(`hours is a whole number from 1 to ${MOST_HOURS}`);
-  return { path: `/api/assurance/deployments/last-hours/?hours=${hours}`, asked: { withinMs: WITHIN_MS } };
+  const query = `?hours=${hours}`;
+  return { path: `/api/assurance/deployments/last-hours/${query}`, asked: { withinMs: WITHIN_MS } };
 }));
