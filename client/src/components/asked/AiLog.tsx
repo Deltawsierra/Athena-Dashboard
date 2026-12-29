@@ -23,7 +23,7 @@ import HandIn from "./AiLogHandIn";
 
 const docs = (value: unknown): Doc[] => list(value).map(obj).filter((one): one is Doc => one !== null);
 const names = (value: unknown): string[] => list(value).map((one) => text(one) ?? "one that could not be read");
-const KIND: Record<string, string> = { person: "person", group: "group", service_key: "service key", link: "shared link" };
+const KIND: Record<string, string> = { person: "person", group: "group", service_key: "service key", link: "shared link" }; // pragma: allowlist secret (a word for the page)
 /** The backend's words that are no words. One this page does not know stays as it came. */
 const WORDS: Record<string, string> = {
   langfuse: "Langfuse", langsmith: "LangSmith", phoenix: "Arize Phoenix", helicone: "Helicone", grafana_tempo: "Grafana with Tempo",
