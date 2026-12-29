@@ -53,7 +53,11 @@ it("states a new outage once as written, for an administrator, and answers its n
   backend.answer(path, 201, "application/json", JSON.stringify({ recorded: true, entry: D, outage: { outage: O } }));
   expect((await admin.post(at).send(body)).body).toEqual({ recorded: true, number: O });
   expect(JSON.parse(String(backend.seen.at(-1)!.body))).toEqual(body);
+  const next = { ...body, outage: O, supersedes: `sha256:${"0".repeat(64)}`, why: "It ended." };
+  expect((await admin.post(at).send(next)).status).toBe(201);
+  expect(JSON.parse(String(backend.seen.at(-1)!.body))).toEqual(next);
   const sent = backend.seen.length;
   expect((await member.post(at).send(body)).status).toBe(403);
+  expect((await admin.post(at).send({ ...body, outage: O })).body.code).toBe("refused_here");
   expect(backend.seen).toHaveLength(sent);
 });

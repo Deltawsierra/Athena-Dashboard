@@ -15,7 +15,7 @@ import { EXAMPLES } from "@/lib/askExamples";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { SamplePanelLabel } from "@/sample";
 import { FromBackend, useStored } from "./FromTheBackend";
-import NewOutage from "./NewOutage";
+import NewOutage, { CorrectOutage } from "./NewOutage";
 import OwnOrders, { type Fresh } from "./OwnOrders";
 import Question, { Card, Points, Verdict, many, n, names } from "./Question";
 import { DecoysView, FleetView, TimelineView } from "./views";
@@ -85,6 +85,7 @@ export function Outages({ answer, deployment = null }: { answer: Doc; deployment
         return (
           <Card key={text(one?.outage) ?? i} title={text(document?.system) ?? "A system that is not named"} chip={one?.counted_within === true ? null : one?.counted_within === false ? "counted outside the outage" : "whether it was counted within is not known"} tone="warning">
             <Fact label="From">{<Moment iso={text(document?.began_at)} absent="not known" />} to <Moment iso={text(document?.ended_at)} absent="not known" /></Fact>
+            {deployment !== null && one !== null && <CorrectOutage deployment={deployment} outage={one} />}
             <Points title="What was done meanwhile" items={list(one?.figures).map(obj).map((figure) => text(figure?.reads) ?? "a count that could not be read")} none="Nothing was counted." />
             <Points title="Left out" items={list(one?.left_out).map(obj).map((left) => text(left?.says) ?? "a count that could not be read")} />
             {text(one?.says) !== null && <p className={NOTE}>{sentence(text(one?.says)!)}</p>}

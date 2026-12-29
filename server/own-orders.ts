@@ -2,7 +2,7 @@
  * The dashboard's way to two things Athena-Backend works out (athena-backend assurance/records/outage_orders.py
  * and defense_numbers.py). Each path is under /api/assurance/deployments/<d>/, here and there:
  *
- *   POST outages                          {document}: state a new outage, by an administrator
+ *   POST outages                          {document} a new outage, or with {outage, supersedes, why} its next version
  *   GET  outages/<o>/orders[?offset=]     the counted hours handed in for one outage
  *   POST outages/<o>/orders               {said, file}: hand them in, by an administrator
  *   GET  defense-numbers[?from=&to=]      how well the defenses worked, figure by figure
@@ -54,15 +54,17 @@ const stated = z.object({
       from: z.string().max(40), to: z.string().max(40), basis: z.string().max(40),
     }).strict()).max(200),
   }).strict(),
-}).strict();
+  // A next version names the outage, the version it replaces and why: all three, or none for a new outage.
+  outage: z.string().regex(UUID).optional(), supersedes: z.string().regex(RECORD_DIGEST).optional(), why: z.string().trim().min(1).max(1000).optional(),
+}).strict().refine((one) => (one.outage === undefined) === (one.supersedes === undefined) && (one.outage === undefined) === (one.why === undefined));
 
-/** A new outage. A later version of one is not written here. */
+/** A new outage, or the next version of one: the backend keeps what stood before, and its orders. */
 export const writeOutageHandler = asyncHandler(async (req, res) => {
   const read = stated.safeParse(req.body ?? {});
   if (!UUID.test(req.params.uuid) || !read.success) return malformed(res, "this is not an outage as this console writes it");
   if (Buffer.byteLength(JSON.stringify(read.data)) > 64 * 1024) return malformed(res, "an outage is at most 64 KB");
   await write(req, res, `/api/assurance/deployments/${req.params.uuid}/outages/`, read.data, {
-    action: "outage_recorded", details: { counts: read.data.document.counts.length }, quote: true, numbered: "outage",
+    action: "outage_recorded", details: { outage: read.data.outage, supersedes: read.data.supersedes, counts: read.data.document.counts.length }, quote: true, numbered: "outage",
   });
 });
 

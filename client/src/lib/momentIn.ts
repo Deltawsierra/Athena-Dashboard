@@ -10,12 +10,24 @@ function wall(instant: number, format: Intl.DateTimeFormat): number {
   return Date.UTC(part.year, part.month - 1, part.day, part.hour % 24, part.minute, part.second);
 }
 
+const clock = (zone: string) => new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** A recorded moment as the clocks of `zone` showed it, for a time field. "" where there is none, or no such zone. */
+export function wallIn(at: string | null, zone: string): string {
+  const instant = at === null ? NaN : Date.parse(at);
+  try {
+    return Number.isNaN(instant) ? "" : new Date(wall(instant, clock(zone))).toISOString().slice(0, 16);
+  } catch {
+    return "";
+  }
+}
+
 export function momentIn(local: string, zone: string): Moment {
   const read = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(local);
   if (read === null) return { problem: "Give the day and the time." };
   let format: Intl.DateTimeFormat;
   try {
-    format = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    format = clock(zone);
   } catch {
     return { problem: "Name the time zone, as Europe/Berlin." };
   }
