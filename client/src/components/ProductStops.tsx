@@ -8,6 +8,9 @@
  * whoever may stop one may press, and for an administrator the kill switch as well. What came of each is said in its own part, in its
  * product's own words, and there is no sentence here for all three. A product that is known not to be
  * set up here says so and has no button of its own; the common press asks for it all the same.
+ *
+ * Whether the kill switch is engaged stands above its button, whoever engaged it and wherever
+ * (components/KillSwitchStands.tsx): what this page itself sent is said apart from it.
  */
 import { useState, type ReactNode } from "react";
 import { OctagonX } from "lucide-react";
@@ -15,6 +18,7 @@ import type { Pressed } from "@shared/kill-switch-said";
 import { saidOfRun, saidOfScans, saidOfStop, WHAT_IT_STOPS, type StopTarget } from "@shared/product-stops";
 
 import GlassCard from "@/components/GlassCard";
+import KillSwitchStands, { KillSwitchNotRead, letGoOfTheRead, readItAgain } from "@/components/KillSwitchStands";
 import { timeOf } from "@/components/OwedPauses";
 import { Button } from "@/components/ui/button";
 import { pressKillSwitch } from "@/lib/killSwitchPress";
@@ -41,17 +45,22 @@ function Part({ name, what, children, testId }: { name: string; what: string; ch
   );
 }
 
-export default function ProductStops({ admin, about }: { admin: boolean; about: string }) {
+/** `reads`: a whole session, which may read how the kill switch stands and open the page that releases it; one that holds its stops alone may not. */
+export default function ProductStops({ admin, about, reads = false }: { admin: boolean; about: string; reads?: boolean }) {
   const stops = useProductStops();
   const [athena, setAthena] = useState<Pressed | "sent" | null>(null);
+  /** When the kill switch was last pressed on this page. */
+  const [pressedAt, setPressedAt] = useState<number | null>(null);
   /** Why nothing is known of a press, by what it is kept under. */
   const [lost, setLost] = useState<Record<string, string | null>>({});
   const [reached, setReached] = useState(false);
 
   const engage = () => {
     const answered = pressKillSwitch();
+    letGoOfTheRead();
+    setPressedAt(Date.now());
     setAthena("sent");
-    void answered.then(setAthena);
+    void answered.then((came) => { setAthena(came); if (reads) readItAgain(); });
   };
   /** Called with a stop that has just been sent. */
   const follow = (what: string, answered: Promise<string | null>) => {
@@ -92,11 +101,13 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
       </GlassCard>
       <div className="grid gap-4 md:grid-cols-3">
         <Part name="Athena" what={admin ? WHAT_IT_STOPS.athena : WHAT_IT_STOPS.scans} testId="stop-part-athena">
+          {reads ? <KillSwitchStands pressedAt={pressedAt} /> : <KillSwitchNotRead />}
           {admin ? (
             <>
               <p className="text-sm text-muted-foreground">{about}</p>
               <Button type="button" variant="destructive" className="w-full" onClick={engage} data-testid="button-change-password-kill-switch">Engage kill switch</Button>
-              {athena === null ? <Said alarm={false} testId="text-athena-stop">Not pressed on this page.</Said>
+              {athena !== null && pressedAt !== null && <p className="text-xs text-muted-foreground">What came of your press at {timeOf(new Date(pressedAt).toISOString())}:</p>}
+              {athena === null ? null
                 : athena === "sent" ? <Said alarm={false} testId="text-athena-stop">Sent, no answer yet.</Said>
                   : <Said alarm={!athena.took} testId="text-change-password-kill-switch">{athena.said}</Said>}
             </>

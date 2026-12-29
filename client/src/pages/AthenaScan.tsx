@@ -34,6 +34,7 @@ import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { OneScansStops } from "@/components/BackendStops";
+import OwedStop, { readOwedStops } from "@/components/OwedStop";
 import NoStopPanel from "@/components/NoStopPanel";
 import NotKnownPanel, { NotKnownRecordedSummary, type NotKnownReading } from "@/components/NotKnownPanel";
 import RunningScans from "@/components/RunningScans";
@@ -55,7 +56,7 @@ import { DASHBOARD_DIRECT, HYBRID_SOURCE, coverageSourceFor } from "@/lib/source
 import { NOT_KNOWN_BASIS } from "@/lib/notKnownCopy";
 import BackendRecordPanel from "@/components/BackendRecordPanel";
 import type { BackendRecordView } from "@shared/backend-record";
-import { NOT_KNOWN_STATUS, notKnownRecordedOf, stoppedAtBackendToo } from "@shared/engine-record";
+import { engineRunIdOf, NOT_KNOWN_STATUS, notKnownRecordedOf, stoppedAtBackendToo } from "@shared/engine-record";
 import {
   SEVERITY_LABEL,
   SEVERITY_ORDER,
@@ -271,6 +272,7 @@ export default function AthenaScan() {
       const response = await apiRequest("POST", `/api/scans/${testId}/abort`, undefined);
       return (await response.json()) as unknown;
     },
+    onSettled: readOwedStops,
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: [`/api/scans/${testId}`] });
       toast(stopToast(readStopAnswer(result, "this scan", "The engine will send no further request for this scan.")));
@@ -603,6 +605,8 @@ export default function AthenaScan() {
               />
             </div>
           )}
+          {/* Its Stop, for as long as this server owes it, whoever pressed it and whenever: what /stops says of it. */}
+          {testId !== null && <OwedStop key={`owed-${testId}`} testId={testId} runId={lastRead?.test.id === testId ? engineRunIdOf(lastRead.test.findings) : null} className="mt-3" />}
           {/* The engine has not known this run for a while: said beside the Stop, which is offered as before. */}
           {notKnownReading !== null && testId !== null && <NotKnownPanel testId={testId} reading={notKnownReading} className="mt-3" />}
           {/* What the engine said went wrong around a run it started all the

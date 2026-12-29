@@ -124,6 +124,9 @@ describe("a stop nobody answered", () => {
       [plain.runId, adopted.runId, retest].forEach((run, at) => expect(engine.sentTo(run)).toBeGreaterThan(before[at]));
       expect(backend.sentTo(backendScanId)).toBeGreaterThan(beforeAtBackend);
     }, { timeout: 10_000 });
+    // The next console says of which scan it is, to a session it never saw press: the page of that scan says it is owed.
+    await vi.waitFor(async () => expect(await runOf(plain.runId)).toMatchObject({ testId: plain.id, last: { state: "sending_again" } }), { timeout: 10_000 });
+    await vi.waitFor(async () => expect(await runOf(adopted.runId, true) ?? await runOf(backendScanId, true)).toMatchObject({ testId: adopted.id, last: { state: "sending_again" } }), { timeout: 10_000 });
     engine.answer = TAKEN;
     backend.answer = DELIVERED;
     await vi.waitFor(async () => expect(await owed()).toEqual([]), { timeout: 10_000 });

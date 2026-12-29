@@ -33,6 +33,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
 import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
+import OwedStop, { readOwedStops } from "@/components/OwedStop";
 import StopReport, { useStopReports } from "@/components/StopReport";
 import { readStopAnswer, runNamedIn, stopToast } from "@/lib/stopAnswer";
 import ReadingAge, { RunningSince, STALE_AFTER_MS, servedReadTime } from "@/components/ReadingAge";
@@ -91,6 +92,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
       const response = await apiRequest("POST", `/api/scans/${testId}/abort`, undefined);
       return (await response.json()) as unknown;
     },
+    onSettled: readOwedStops,
     onSuccess: (result, testId) => {
       queryClient.invalidateQueries({ queryKey: [`/api/scans/${testId}`] });
       void invalidateTestsAndFindings();
@@ -262,6 +264,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                 </p>
                 <RunningSince test={test} testId={`text-running-since-${test.id}`} />
                 {!both && stopReport}
+                <OwedStop testId={test.id} runId={runId} className="mt-1" />
               </div>
               {both ? (
                 // The backend has a stop of its own for it: both are here, and neither waits for the other.
