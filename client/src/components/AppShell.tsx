@@ -2,67 +2,33 @@
  * The Mythos shell: a fixed left rail of navigation and a top bar of context,
  * with every screen rendered into the panel between them.
  *
- * The rail is the marquee -- the eight destinations a customer is sold on --
- * mapped onto the routes that already exist, so the rename is a rename and not
- * a rebuild. Everything the product also does but does not lead with (the
- * pentest bench, the classifiers, the audit trail) lives under a Tools heading
- * below the fold, reachable and out of the way. Admin-only destinations are not
- * dimmed for everyone else, they are absent -- a link to a page whose API will
- * 403 is a worse experience than no link.
+ * What the rail lists, and in which group, is lib/menu.ts. The stops stand first
+ * and outside the groups, in a part of the rail that does not scroll; one group is
+ * open at a time, the one the page on screen belongs to until another is opened.
+ * Admin-only destinations are not dimmed for everyone else, they are absent -- a
+ * link to a page whose API will 403 is a worse experience than no link.
+ *
+ * SAFETY: the way to the Stops page is a plain link on every page and at every
+ * width. In a window too narrow for the rail it stands in the top bar, beside the
+ * button that opens the same menu. It waits for no read, and the shell keeps none
+ * open for the menu.
  */
-import { Link, useLocation } from "wouter";
-import {
-  LayoutDashboard,
-  Boxes,
-  FileCheck2,
-  AlertTriangle,
-  ScrollText,
-  Users,
-  Settings as SettingsIcon,
-  ShieldHalf,
-  ShieldAlert,
-  ShieldQuestion,
-  Waypoints,
-  ClipboardList,
-  Landmark,
-  Copy,
-  ListChecks,
-  OctagonX,
-  FolderOpen,
-  Brain,
-  Bug,
-  Activity,
-  Archive,
-  BellRing,
-  MessageSquare,
-  SlidersHorizontal,
-  FileText,
-  Trash2,
-  Search,
-  Bell,
-  ChevronDown,
-  LogOut,
-  type LucideIcon,
-} from "lucide-react";
-import { ReactNode } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import { Bell, ChevronDown, LogOut, Menu, OctagonX } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
+import PageFinder from "./PageFinder";
 import { useProviderLabel } from "@/lib/providerSignIn";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
+import { GROUPS, PINNED, aboutTheSame, placeOf, type MenuEntry } from "@/lib/menu";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import athenaStatue from "@assets/mythos/athena-statue.webp";
 import mythosGlyph from "@assets/mythos/mark-glyph.webp";
-import navOverview from "@assets/mythos/nav/overview.webp";
-import navAthena from "@assets/mythos/nav/athena.webp";
-import navDeployments from "@assets/mythos/nav/deployments.webp";
-import navEvidence from "@assets/mythos/nav/evidence.webp";
-import navRisks from "@assets/mythos/nav/risks.webp";
-import navCompliance from "@assets/mythos/nav/compliance.webp";
-import navTeams from "@assets/mythos/nav/teams.webp";
-import navSettings from "@assets/mythos/nav/settings.webp";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,53 +38,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: LucideIcon;
-  /** Optional struck-brass icon; falls back to the lucide `icon` when absent. */
-  img?: string;
-  admin?: boolean;
-}
-
-/** The eight the product leads with. Order is the pitch: see it, scan it,
- *  trace the estate, hold the evidence, weigh the risk, prove compliance,
- *  run the team, tune the machine. */
-const PRIMARY: NavItem[] = [
-  { path: "/dashboard", label: "Overview", icon: LayoutDashboard, img: navOverview },
-  { path: "/athena", label: "Athena", icon: ShieldHalf, img: navAthena },
-  { path: "/clients", label: "Deployments", icon: Boxes, img: navDeployments },
-  { path: "/evidence", label: "Evidence", icon: FileCheck2, img: navEvidence, admin: true },
-  { path: "/findings", label: "Risks", icon: AlertTriangle, img: navRisks },
-  { path: "/compliance", label: "Compliance", icon: ScrollText, img: navCompliance },
-  { path: "/admin", label: "Teams", icon: Users, img: navTeams, admin: true },
-  { path: "/settings", label: "Settings", icon: SettingsIcon, img: navSettings, admin: true },
-];
-
-/** Everything else the app can do, kept reachable without crowding the pitch. */
-const TOOLS: NavItem[] = [
-  { path: "/stops", label: "Stops", icon: OctagonX },
-  { path: "/assurance", label: "Assurance", icon: ShieldQuestion },
-  { path: "/engagements", label: "Engagements", icon: ClipboardList },
-  { path: "/authority", label: "Authority", icon: Waypoints },
-  { path: "/economics", label: "Economics", icon: Landmark },
-  { path: "/replicas", label: "Replicas", icon: Copy },
-  { path: "/pentest", label: "Pentest", icon: ShieldHalf },
-  { path: "/tests", label: "Tests", icon: ListChecks },
-  { path: "/documents", label: "Documents", icon: FolderOpen },
-  { path: "/classifiers", label: "Classifiers", icon: Brain },
-  { path: "/classify-cve", label: "CVE Classifier", icon: Bug },
-  { path: "/ai-health", label: "AI Health", icon: Activity },
-  { path: "/alerts", label: "Alerts", icon: BellRing },
-  { path: "/kept", label: "What is kept", icon: Archive },
-  { path: "/ai-chat", label: "AI Chat", icon: MessageSquare },
-  { path: "/ai-control", label: "AI Control", icon: SlidersHorizontal, admin: true },
-  { path: "/audit-logs", label: "Audit Logs", icon: FileText, admin: true },
-  { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true },
-  { path: "/deletion", label: "Deletion", icon: Trash2, admin: true },
-  { path: "/failsafe", label: "Failsafe", icon: ShieldAlert, admin: true },
-];
-
 interface AppShellProps {
   children: ReactNode;
   onLogout: () => void;
@@ -126,11 +45,12 @@ interface AppShellProps {
   username: string;
 }
 
-function NavRow({ item, active }: { item: NavItem; active: boolean }) {
+function NavRow({ item, active, onChosen }: { item: MenuEntry; active: boolean; onChosen?: () => void }) {
   const Icon = item.icon;
   return (
     <Link
       href={item.path}
+      onClick={onChosen}
       data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -138,6 +58,8 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
         active
           ? "bg-primary/10 text-foreground"
           : "text-muted-foreground hover:bg-surface-1/60 hover:text-foreground",
+        // The one entry that is found without reading.
+        item.icon === OctagonX && "border border-destructive font-semibold text-foreground hover:bg-destructive/20",
       )}
     >
         {/* The lit rail. Present on the active row, and a whisper on hover so
@@ -164,7 +86,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
         ) : (
           <Icon
             className={cn(
-              "h-[18px] w-[18px] shrink-0",
+              "mx-0.5 h-[18px] w-[18px] shrink-0",
               active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
             )}
           />
@@ -174,11 +96,92 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
+/** The menu, in the rail and in the panel of a narrow window: what is above the groups, and the groups. */
+function MainMenu({ isAdmin, onChosen }: { isAdmin: boolean; onChosen?: () => void }) {
   const [location] = useLocation();
+  const search = useSearch();
+  const here = placeOf(location);
+  // A page above the groups opens the first: the way to a scan is as short from the overview as it was.
+  const its = here?.group?.key ?? GROUPS[0].key;
+  const [open, setOpen] = useState<string | null>(its);
+  useEffect(() => setOpen(its), [its, location]);
+  const id = useId();
+  const rows = (entries: readonly MenuEntry[]) => entries.filter((one) => one.admin !== true || isAdmin).map((one) => (
+    <NavRow key={one.path} item={{ ...one, path: aboutTheSame(one.path, location, search) }} active={here?.entry.path === one.path} onChosen={onChosen} />
+  ));
+  return (
+    <nav aria-label="Pages" className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-1 border-b border-border/40 px-3 pb-3" data-testid="nav-pinned">{rows(PINNED)}</div>
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3">
+        {GROUPS.map((group) => {
+          const shown = open === group.key;
+          return (
+            <div key={group.key} data-testid={`nav-group-${group.key}`}>
+              <button
+                type="button"
+                aria-expanded={shown}
+                aria-controls={`${id}-${group.key}`}
+                onClick={() => setOpen(shown ? null : group.key)}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold transition-colors hover:bg-surface-1/60",
+                  here?.group?.key === group.key ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {group.label}
+                <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-transform", shown && "rotate-180")} />
+              </button>
+              <div id={`${id}-${group.key}`} role="group" aria-label={group.label} hidden={!shown} className="space-y-1 pb-2">
+                {rows(group.entries)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** The menu of a window too narrow for the rail: the same one, in a panel that a button opens. */
+function NarrowMenu({ isAdmin }: { isAdmin: boolean }) {
+  const [location] = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [location]);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          aria-label="Open the menu"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-surface-1/50 text-foreground md:hidden"
+          data-testid="button-menu"
+        >
+          <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="left-0 top-0 flex h-dvh max-h-dvh w-[min(20rem,90vw)] max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden px-0 pb-0 pt-4 sm:rounded-none" data-testid="narrow-menu"
+        // Not the search field: that would bring up the keyboard of a phone over the menu.
+        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
+      >
+        <DialogTitle className="px-5 text-base">Menu</DialogTitle>
+        <DialogDescription className="sr-only">Every page of this console, the stops first.</DialogDescription>
+        <PageFinder isAdmin={isAdmin} testId="input-menu-search" className="mx-3 flex shrink-0" />
+        <MainMenu isAdmin={isAdmin} onChosen={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Where the page on screen stands in the menu; nothing for a page above the groups or outside the menu. */
+function WhereThisIs() {
+  const [location] = useLocation();
+  const here = placeOf(location);
+  if (here === null || here.group === null) return null;
+  const names = [here.group.label, here.entry.label, here.tab.label].filter((one, index, all) => all.indexOf(one) === index);
+  return <p className="px-6 pt-4 text-[12px] text-muted-foreground" data-testid="text-where-this-is">{names.join(" / ")}</p>;
+}
+
+export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
   const provider = useProviderLabel();
-  const isActive = (p: string) => location === p || location.startsWith(p + "/");
-  const visible = (items: NavItem[]) => items.filter((i) => !i.admin || isAdmin);
   const initials =
     username
       ?.split(/[\s._-]+/)
@@ -199,8 +202,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
           <img src={mythosGlyph} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 select-none object-contain" />
           <div className="flex flex-col leading-none">
             <span className="text-[17px] font-semibold tracking-[0.18em] text-foreground">
-              MYTHOS
+              ATHENA
             </span>
+            <span className="mt-1.5 text-[10px] tracking-[0.08em] text-muted-foreground">Mythos AI Security</span>
           </div>
         </Link>
         <p className="px-5 pb-5 text-[10px] uppercase leading-relaxed tracking-[0.22em] text-muted-foreground/80">
@@ -208,20 +212,10 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
           <br />a more human tomorrow.
         </p>
 
-        {/* Nav */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-          {visible(PRIMARY).map((item) => (
-            <NavRow key={item.path} item={item} active={isActive(item.path)} />
-          ))}
-
-          <p className="athena-label px-3 pb-1 pt-5">Tools</p>
-          {visible(TOOLS).map((item) => (
-            <NavRow key={item.path} item={item} active={isActive(item.path)} />
-          ))}
-        </nav>
+        <MainMenu isAdmin={isAdmin} />
 
         {/* Emblem + creed */}
-        <div className="relative overflow-hidden border-t border-border/40 px-5 py-6">
+        <div className="relative shrink-0 overflow-hidden border-t border-border/40 px-5 py-6 [@media(max-height:900px)]:hidden">
           <img
             src={athenaStatue}
             alt=""
@@ -239,20 +233,14 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
       {/* ---- Column ------------------------------------------------------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md md:px-6">
-          {/* Search */}
-          <label className="relative hidden max-w-md flex-1 items-center sm:flex">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
-            <input
-              type="search"
-              placeholder="Search deployments, scans, or findings…"
-              className="h-9 w-full rounded-lg border border-border/70 bg-surface-1/50 pl-9 pr-14 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary/40"
-              data-testid="input-global-search"
-            />
-            <kbd className="pointer-events-none absolute right-3 hidden items-center gap-1 rounded border border-border/70 bg-surface-2/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:flex">
-              ⌘K
-            </kbd>
-          </label>
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border/60 bg-background/80 px-4 md:gap-4 backdrop-blur-md md:px-6">
+          <NarrowMenu isAdmin={isAdmin} />
+          {/* In the rail from the width that has one, and first there. */}
+          <Link href="/stops" className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-destructive bg-destructive px-3 text-sm font-semibold text-destructive-foreground md:hidden" data-testid="link-top-stops">
+            <OctagonX className="h-4 w-4" aria-hidden="true" />
+            Stops
+          </Link>
+          <PageFinder isAdmin={isAdmin} shortcut testId="input-global-search" className="hidden max-w-md flex-1 sm:flex" />
 
           <div className="ml-auto flex items-center gap-2 md:gap-3">
             {/* Org switcher. Sample mode only: this build stores no
@@ -344,6 +332,8 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
 
         {/* A deployment's pause the backend has not saved yet, on every screen until it is in force. */}
         <OwedPauses />
+
+        <WhereThisIs />
 
         {/* Page */}
         <main className="min-w-0 flex-1">{children}</main>

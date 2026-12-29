@@ -44,6 +44,8 @@ const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.
 export function ExposureTabs({ view, at }: { view: View; at: At }) {
   const admin = useAdmin(), [, setLocation] = useLocation();
   const shown = VIEWS.filter((one) => one.key !== "desk" || admin);
+  // Two levels: what the pages are about, and the pages of the one that is open.
+  const group = VIEWS.find((one) => one.key === view)!.group;
   return (
     <>
       <label className="block space-y-1 text-[12px] text-muted-foreground md:hidden"><span>Page</span>
@@ -51,18 +53,23 @@ export function ExposureTabs({ view, at }: { view: View; at: At }) {
           {GROUPS.map((group) => <optgroup key={group} label={group}>{shown.filter((one) => one.group === group).map((one) => <option key={one.key} value={one.key}>{one.label}</option>)}</optgroup>)}
         </select>
       </label>
-      <nav className="hidden space-y-2 md:block" aria-label="Economic exposure of this deployment">
-        {GROUPS.map((group) => (
-          <div key={group} role="group" aria-label={group} className="flex items-start gap-2">
-            <span className="w-36 shrink-0 pt-2 text-[12px] text-muted-foreground" aria-hidden="true">{group}</span>
-            <div className="flex min-w-0 flex-1 flex-wrap gap-2">{shown.filter((one) => one.group === group).map((one) => (
-              <Link key={one.key} href={viewHref(one.key, at)} aria-current={view === one.key ? "page" : undefined} data-testid={`exposure-tab-${one.key}`}
-                className={cn("rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors", view === one.key ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>
-                {one.label}
-              </Link>
-            ))}</div>
-          </div>
-        ))}
+      <nav className="hidden space-y-3 md:block" aria-label="Economic exposure of this deployment">
+        <div role="group" aria-label="What the pages are about" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border">
+          {GROUPS.map((label) => ({ label, key: shown.find((one) => one.group === label)!.key })).map((one) => (
+            <Link key={one.key} href={viewHref(one.key, at)} aria-current={one.label === group ? "true" : undefined} data-testid={`exposure-group-${one.key}`}
+              className={cn("-mb-px border-b-2 px-1 py-2 text-[13px] font-medium transition-colors", one.label === group ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {one.label}
+            </Link>
+          ))}
+        </div>
+        <div role="group" aria-label={group} className="flex flex-wrap gap-2">
+          {shown.filter((one) => one.group === group).map((one) => (
+            <Link key={one.key} href={viewHref(one.key, at)} aria-current={view === one.key ? "page" : undefined} data-testid={`exposure-tab-${one.key}`}
+              className={cn("rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors", view === one.key ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
+              {one.label}
+            </Link>
+          ))}
+        </div>
       </nav>
     </>
   );

@@ -74,8 +74,6 @@ const RECORD_ROUTES = new Map<string, string>([
 const REFUSES_THE_SAMPLE = new Map<string, string>([
   // The stop trail's later pages, each read on from the cursor the page before it ended with.
   [`/api/failsafe/audit?cursor=${SAMPLE}`, "cursor is one that a page of this trail gave"],
-  // One record of a stop exercise, opened from the list the engine gave.
-  [`/api/action-gate/stop-exercises/${SAMPLE}`, "An exercise is named by its id: 32 of 0-9 and a-f."],
 ]);
 
 /** Why the server's answer to a swept URL means the key is wrong; null when a route accepted it. */

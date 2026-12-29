@@ -227,14 +227,14 @@ describe("the assurance records share nothing with a stop", () => {
     for (const file of ["server/engine.ts", "server/failsafe.ts", "server/control-plane.ts", "server/assurance.ts", "server/backend-scans.ts"]) expect(code(file), file).not.toMatch(/assurance-records|deployment-records|economics-stated|economics-answers|economics-first|\.\/repairs"|\.\/recoveries"|\.\/own-incidents"|\.\/engine-lists"/);
     for (const file of ["server/assurance-records.ts", "server/deployment-records.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/engine-lists.ts"]) for (const one of ["setInterval", "setTimeout", "retry"]) expect(code(file).includes(one), `${file} ${one}`).toBe(false);
     const screens = ["components/authority/MeasuredRuns.tsx", "components/authority/Outcomes.tsx", "components/authority/Watched.tsx", "components/authority/OutsideReports.tsx", "components/authority/recordWrite.tsx",
-      "components/authority/RepairPlans.tsx", "components/authority/RepairPlanForm.tsx", "components/authority/StageCoverage.tsx", "components/authority/StopExercises.tsx", "components/authority/ComesFrom.tsx",
+      "components/authority/RepairPlans.tsx", "components/authority/RepairPlanForm.tsx", "components/authority/StageCoverage.tsx", "components/authority/ComesFrom.tsx",
       "components/authority/BackToService.tsx", "components/authority/RecoveryForms.tsx", "components/authority/RetestsOwed.tsx", "pages/Kept.tsx",
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/kept")).map((file) => `components/kept/${file}`),
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/records")).map((file) => `components/records/${file}`),
       ...fs.readdirSync(path.join(__dirname, "..", "client/src/components/economics/exposure")).map((file) => `components/economics/exposure/${file}`)];
     for (const file of screens) for (const one of ["refetchInterval", "setInterval", "setTimeout", "useEffect"]) expect(code(`client/src/${file}`).includes(one), `${file} ${one}`).toBe(false);
     for (const file of ["pages/Failsafe.tsx", "pages/AIControlPanel.tsx", "pages/Tests.tsx", "pages/AthenaScan.tsx", "pages/PentestScan.tsx", "components/RunningScans.tsx", "components/AppShell.tsx"]) {
-      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|outside-reports|repair-plans|repair-tries|stage-coverage|stop-exercises|authority\/(?:MeasuredRuns|Outcomes|Watched|OutsideReports|RepairPlans|StageCoverage|StopExercises|BackToService|RetestsOwed)|recoveries|result-parts|own-incidents|attributions|gateway\/routes|alert-policy|components\/(?:records|kept|own|alerts)/);
+      expect(code(`client/src/${file}`), file).not.toMatch(/measured-runs|fixed-lists|outcome-measures|outside-reports|repair-plans|repair-tries|stage-coverage|authority\/(?:MeasuredRuns|Outcomes|Watched|OutsideReports|RepairPlans|StageCoverage|BackToService|RetestsOwed)|recoveries|result-parts|own-incidents|attributions|gateway\/routes|alert-policy|components\/(?:records|kept|own|alerts)/);
     }
   });
 });

@@ -1,5 +1,6 @@
 /**
- * What the engine keeps, and four of its lists, each at its own address:
+ * What the engine keeps, and four of its lists, each at its own address. The four stand together in the
+ * menu, as what is watched while AI is used at work; what is kept, and until when, stands by itself:
  *
  *   /kept                  what is kept of each kind of record, and until when
  *   /kept/confirmations    whether a confirmation leads back to whoever asked
@@ -16,6 +17,7 @@ import { useContext } from "react";
 import { Archive } from "lucide-react";
 import { changesClients } from "@shared/roles";
 import PageHeader from "@/components/PageHeader";
+import { tabsAt } from "@/lib/menu";
 import { AccountRole } from "@/hooks/use-changes-clients";
 import WhatIsKept from "@/components/kept/WhatIsKept";
 import Confirmations from "@/components/kept/Confirmations";
@@ -35,16 +37,19 @@ const SCREENS = [
 export default function Kept({ params }: { params?: { screen?: string } }) {
   const screen = SCREENS.find((one) => one.key === (params?.screen ?? "")) ?? SCREENS[0], role = useContext(AccountRole);
   // A role that is not known hides nothing: the server decides.
+  const together = tabsAt(screen.key === "" ? "/kept" : `/kept/${screen.key}`);
   const refused = screen.people && role !== null && !changesClients(role);
   return (
     <div className="space-y-6 p-6" data-kept-screen={screen.key}>
       <PageHeader
-        title="What is kept"
+        title={together.length === 0 ? "What is kept" : "AI use at work"}
         icon={<Archive className="h-8 w-8" />}
-        description="What the engine keeps of each kind of record and until when, and what it has on record of confirmations, AI routes, people and assistants."
-        actions={(
+        description={together.length === 0
+          ? "What the engine keeps of each kind of record, and until when."
+          : "What the engine has on record of the AI routes people asked for, assistants on their computers, confirmations, and notices about people."}
+        actions={together.length > 0 && (
           <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="The engine's lists">
-            {SCREENS.map((one) => (
+            {together.flatMap((tab) => SCREENS.filter((one) => tab.path === `/kept/${one.key}`)).map((one) => (
               <Link key={one.key} href={one.key === "" ? "/kept" : `/kept/${one.key}`} aria-current={one.key === screen.key ? "page" : undefined}
                 className={cn("px-3 py-1.5 text-[12px] font-medium transition-colors", one.key === screen.key ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>{one.label}</Link>
             ))}

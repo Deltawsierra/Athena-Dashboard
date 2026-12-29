@@ -93,6 +93,8 @@ export interface OwedPauseView {
 export interface Presser {
   userId: string | null;
   ipAddress: string | null;
+  /** Their name, where what is sent carries one (server/product-stops.ts). */
+  name?: string | null;
 }
 
 /** Tests shorten these. */
@@ -120,7 +122,7 @@ interface Hooks {
   /** What is owed by this key, in the words of the log; a deployment's pause without it. */
   what?(key: string): string;
   /** Send the pause: as a stop, with the stop's own credential. */
-  send(deploymentUuid: string): Promise<PauseAnswer>;
+  send(deploymentUuid: string, who: Presser): Promise<PauseAnswer>;
   /** It ended, by an answer: called once for a press, whichever console saw it end. Never awaited. */
   ended(view: OwedPauseView, who: Presser): void;
 }
@@ -141,7 +143,7 @@ const wordsOf = (cause: unknown): string => (cause instanceof Error ? cause.mess
 function rowOf({ view, who }: Kept): OwedPauseRow {
   return {
     deploymentUuid: view.deploymentUuid, state: "owed", firstPressedAt: new Date(view.firstPressedAt), presses: view.presses, timesSent: view.timesSent,
-    lastSentAt: new Date(view.lastSentAt), lastAnswer: view.lastAnswer, decision: view.decision, userId: who.userId, ipAddress: who.ipAddress, endedAt: null,
+    lastSentAt: new Date(view.lastSentAt), lastAnswer: view.lastAnswer, decision: view.decision, userId: who.userId, ipAddress: who.ipAddress, endedAt: null, pressedBy: who.name ?? null,
   };
 }
 
@@ -194,7 +196,7 @@ export class OwedPauses {
         // One pressed here since this console started is being sent, and has joined its row (save).
         if (this.halted || this.kept.get(row.deploymentUuid)?.view.state === "owed") continue;
         const one: Kept = {
-          who: { userId: row.userId, ipAddress: row.ipAddress }, retryMs: owedPauseTiming.retryMs, onRecord: true, noting: false,
+          who: { userId: row.userId, ipAddress: row.ipAddress, name: row.pressedBy }, retryMs: owedPauseTiming.retryMs, onRecord: true, noting: false,
           view: {
             deploymentUuid: row.deploymentUuid, state: "owed", firstPressedAt: row.firstPressedAt.toISOString(), presses: row.presses, timesSent: row.timesSent,
             lastSentAt: row.lastSentAt.toISOString(), lastAnswer: row.lastAnswer, decision: row.decision, endedAt: null,
@@ -261,7 +263,7 @@ export class OwedPauses {
   private async keep(one: Kept): Promise<void> {
     while (one.view.state === "owed" && !this.halted) {
       this.sent(one, new Date());
-      const answer = this.hooks.send(one.view.deploymentUuid).then(
+      const answer = this.hooks.send(one.view.deploymentUuid, one.who).then(
         (said) => this.said(one, said),
         (cause) => { if (one.view.state === "owed") one.view.lastAnswer = wordsOf(cause); },
       );
@@ -296,7 +298,7 @@ export class OwedPauses {
       view.firstPressedAt = row.firstPressedAt.toISOString();
       view.presses = Math.max(view.presses, row.presses);
       view.timesSent = Math.max(view.timesSent, row.timesSent);
-      one.who = { userId: row.userId, ipAddress: row.ipAddress };
+      one.who = { userId: row.userId, ipAddress: row.ipAddress, name: row.pressedBy };
     });
   }
 

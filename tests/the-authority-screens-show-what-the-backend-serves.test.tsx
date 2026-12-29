@@ -595,21 +595,21 @@ const DEPLOYMENTS = [
 ];
 
 describe("the authority page", () => {
-  it("is reached from the Tools list of the shell, for every signed-in person", () => {
+  it("is reached from the menu of the shell, for every signed-in person", () => {
     for (const isAdmin of [true, false]) {
       render(
         <QueryClientProvider client={new QueryClient()}>
           <AppShell onLogout={() => {}} isAdmin={isAdmin} username="someone"><div /></AppShell>
         </QueryClientProvider>,
       );
-      const link = screen.getByTestId("nav-authority");
-      expect(link.getAttribute("href")).toBe("/authority");
-      expect(link.textContent).toContain("Authority");
+      const link = screen.getByTestId("nav-release-decision");
+      expect(link.getAttribute("href")).toBe("/authority/release");
+      expect(link.textContent).toContain("Release decision");
       cleanup();
     }
   });
 
-  it("lists the deployments to choose from, links the four screens, and reads the chosen deployment's record", async () => {
+  it("lists the deployments to choose from, links the screens that belong with it, and reads the chosen deployment's record", async () => {
     const requested = serve({
       "/api/assurance/status": STATUS,
       "/api/assurance/deployments": DEPLOYMENTS,
@@ -625,7 +625,7 @@ describe("the authority page", () => {
       "eu-assistant · staging · not assessed",
     ]);
     expect(picker.value).toBe("dep-1");
-    for (const [key, label] of [["workflows", "Approved workflows"], ["chains", "Authority chains"], ["contracts", "Tool contracts"], ["release", "Release gate"]]) {
+    for (const [key, label] of [["workflows", "Approved workflows"], ["contracts", "What each tool may do"], ["criteria", "Acceptance criteria"], ["release", "Release decision"]]) {
       const tab = screen.getByTestId(`authority-tab-${key}`);
       expect(tab.textContent).toBe(label);
       expect(tab.getAttribute("href")).toBe(`/authority/${key}?deployment=dep-1`);

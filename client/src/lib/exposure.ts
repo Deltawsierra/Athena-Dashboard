@@ -10,7 +10,7 @@
 import { list, obj, servedAmount, text, type Doc } from "@/lib/economics";
 
 const BEGIN = "Begin without an expert", COST = "What it could cost", WHY = "How it happens", DO = "What to do about it", OUTSIDE = "What others report";
-/** `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
+/** At most seven pages to a group: a group is one strip of tabs. `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
 export const VIEWS = [
   { key: "places", label: "Where does money move?", group: BEGIN, scenario: false },
   { key: "first", label: "A few short questions", group: BEGIN, scenario: false },
@@ -22,7 +22,6 @@ export const VIEWS = [
   { key: "often", label: "How often", group: COST, scenario: true },
   { key: "insurance", label: "Insurance", group: COST, scenario: true },
   { key: "checks", label: "Real losses and forecasts", group: COST, scenario: true },
-  { key: "report", label: "The whole report", group: COST, scenario: true },
   { key: "path", label: "The path to the money", group: WHY, scenario: false },
   { key: "together", label: "Costs that rise together", group: WHY, scenario: true },
   { key: "learning", label: "Your figures and the evidence", group: WHY, scenario: true },
@@ -33,6 +32,7 @@ export const VIEWS = [
   { key: "provider", label: "If one provider falls", group: DO, scenario: false },
   { key: "ahead", label: "The next twelve months", group: DO, scenario: false },
   { key: "reports", label: "Reports to print", group: DO, scenario: true },
+  { key: "report", label: "The whole report", group: DO, scenario: true },
   { key: "concerns", label: "What the news means for you", group: OUTSIDE, scenario: false },
   { key: "outside", label: "News from outside", group: OUTSIDE, scenario: true },
   { key: "starting", label: "Starting values and prices", group: OUTSIDE, scenario: true },

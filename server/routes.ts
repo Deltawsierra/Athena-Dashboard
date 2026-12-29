@@ -49,15 +49,14 @@ import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
-import { reapprovalsHandler, stopExerciseHandler, stopExercisesHandler } from "./action-gate";
 import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
 import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
-import { isProductStopRow, pressEveryOther, productStops, registerProductStops } from "./product-stops";
-import { registerReplicaRoutes } from "./replicas";
+import { isProductStopRow, presserOf, pressEveryOther, productStops, registerProductStops } from "./product-stops";
+import { registerOtherConsoles } from "./other-consoles";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
   ATTEMPT_COOKIE, OIDC_TIMING, SignInRefused, beginSignIn, codeOf, finishSignIn, loadProvider, providerLabel, watchProviderSession, type ProviderPerson, type SignInReason,
@@ -2230,8 +2229,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
-  // A replica's Stop, and all of them; a customer's at Achilles, and every one's (server/replicas.ts, server/product-stops.ts).
-  if (method === "POST" && /^\/api\/(replicas\/(stop-all|[^/]+\/stop)|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(fullPath)) return { kind: "stop" };
+  // The Stop of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
+  if (method === "POST" && /^\/api\/(replicas\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(fullPath)) return { kind: "stop" };
   // So does letting go of somebody the identity provider knows.
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
@@ -3985,7 +3984,7 @@ export function registerRoutes(app: Express): void {
   // One press for all three on the server's own page (server/stop-page.ts): the other two products' stops leave now, before
   // the kill switch's own handler asks who may engage it, and that handler goes on without waiting for either.
   app.patch("/api/ai-control", (req, res, next) => {
-    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(actor(req));
+    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(presserOf(req));
     next();
   });
 
@@ -7711,15 +7710,6 @@ export function registerRoutes(app: Express): void {
     res.json(result);
   }));
 
-  // ==== THE ACTION GATE ====
-  // The approvals a stop cancelled, for their approvers to sign again (server/action-gate.ts):
-  // and the records of stop exercises it keeps. The two things read from the gate, for an
-  // administrator, as the Failsafe console is. GETs that share nothing with a stop and that no
-  // stop reads or waits for.
-  app.get("/api/action-gate/reapprovals", requireAdmin, reapprovalsHandler);
-  app.get("/api/action-gate/stop-exercises", requireAdmin, stopExercisesHandler);
-  app.get("/api/action-gate/stop-exercises/:exercise", requireAdmin, stopExerciseHandler);
-
   // ==== EVIDENCE ====
   // "Evidence Pack" is one of the six things this product says it produces.
   // The engine has built them all along -- signed, Merkle-committed, with a
@@ -8972,9 +8962,9 @@ export function registerRoutes(app: Express): void {
   // and back-off on failure. On no stop's path (server/backend-health.ts).
   registerBackendHealthRoutes(app);
 
-  // ==== REPLICAS (sealed copies of sample programs; its two stops go first: server/replicas.ts) ====
+  // ==== THE OTHER TWO PRODUCTS: their stops (server/product-stops.ts), and where their own consoles are ====
   registerProductStops(app);
-  registerReplicaRoutes(app);
+  registerOtherConsoles(app);
 
   // ==== REMEDIATION WORKFLOW (Phase 2.3; admin-only writes) ====
   //

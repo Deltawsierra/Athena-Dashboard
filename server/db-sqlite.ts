@@ -635,7 +635,8 @@ function createSchema(handle: DatabaseType): void {
       decision TEXT,
       user_id TEXT,
       ip_address TEXT,
-      ended_at INTEGER
+      ended_at INTEGER,
+      pressed_by TEXT
     );
 
     CREATE TABLE IF NOT EXISTS documents (
@@ -976,6 +977,8 @@ function addMissingColumns(handle: DatabaseType): void {
     // this dashboard directly from the engine, and is labelled so.
     ["findings", "source", "TEXT NOT NULL DEFAULT 'dashboard-direct'"],
     ["finding_sightings", "source", "TEXT NOT NULL DEFAULT 'dashboard-direct'"],
+    // The name that goes with a stop sent again (server/product-stops.ts): a row from before has none.
+    ["owed_pauses", "pressed_by", "TEXT"],
   ];
   for (const [table, column, definition] of additions) {
     const present = handle

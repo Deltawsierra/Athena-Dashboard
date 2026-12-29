@@ -27,20 +27,19 @@ describe("the stop of all replicas", () => {
     minotaur.answer = () => ({ status: 200, body: { jobs: [{ id: "a" }, { id: "b" }] } });
     const two = await agent.post("/api/replicas/stop-all");
     expect([two.status, two.body.count, JSON.stringify(two.body).includes('"jobs"')]).toEqual([200, 2, false]);
-    // The pages have no key to read with, and say so.
-    expect((await agent.get("/api/replicas/about")).body.configured).toBe(false);
-    expect((await agent.get("/api/replicas")).body.code).toBe("not_configured");
+    // It is the one thing of a replica that has a route here.
+    for (const path of ["/api/replicas", "/api/replicas/about"]) expect((await agent.get(path)).status, path).toBe(404);
     expect(minotaur.seen.map((seen) => [seen.path, seen.headers["x-minotaur-key"]])).toEqual(Array(2).fill(["/replicas/stop-all", "key-that-stops"]));
     expect(warned.filter((line) => line.includes("[replicas]"))).toEqual([]);
   });
 
-  it("is said to be not set up where only other keys are, and the start says which go away", async () => {
+  it("is said to be not set up where only other keys are, and the start says which to withdraw", async () => {
     const agent = await agentWith({ ATHENA_REPLICA_READ_KEY: "key-that-reads", ATHENA_REPLICA_BUILD_KEY: "key-that-builds" });
     const answer = await agent.post("/api/replicas/stop-all");
     expect([answer.status, answer.body.code, answer.body.products.minotaur.notSetUp]).toEqual([503, "not_configured", "ATHENA_REPLICA_STOP_KEY is not set, or cannot be used"]);
     expect(minotaur.seen).toEqual([]);
     const said = warned.join("\n");
-    expect(said).toMatch(/Still set: ATHENA_REPLICA_READ_KEY, ATHENA_REPLICA_BUILD_KEY\..*go away/);
+    expect(said).toMatch(/Still set: ATHENA_REPLICA_READ_KEY, ATHENA_REPLICA_BUILD_KEY\..*withdraw each key/);
     expect(said).toContain("NO REPLICA CAN BE STOPPED FROM HERE");
     expect(said).not.toContain("key-that");
   });

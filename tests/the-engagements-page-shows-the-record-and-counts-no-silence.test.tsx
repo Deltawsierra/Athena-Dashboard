@@ -369,7 +369,7 @@ describe("the Engagements page reads the record as the person", () => {
 });
 
 describe("the record's links", () => {
-  it("the nav lists Engagements beside Assurance", () => {
+  it("the nav lists Engagements among what is checked before a release", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AppShell onLogout={() => {}} isAdmin username="admin"><div /></AppShell>
@@ -378,8 +378,7 @@ describe("the record's links", () => {
     const engagements = screen.getByTestId("nav-engagements");
     expect(engagements.getAttribute("href")).toBe("/engagements");
     expect(engagements.textContent).toContain("Engagements");
-    const assurance = screen.getByTestId("nav-assurance");
-    expect(assurance.nextElementSibling).toBe(engagements);
+    expect(screen.getByTestId("nav-group-release").contains(engagements)).toBe(true);
   });
 
   it("the scan page opens the scan a record link names, polled as one started here", async () => {

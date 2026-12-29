@@ -143,12 +143,12 @@ describe("where a claim comes from", () => {
   });
 });
 
-it("a sample build draws the three pages, marked, and asks for none of them", async () => {
+it("a sample build draws the two pages, marked, and asks for none of them", async () => {
   vi.stubEnv("VITE_MYTHOS_SAMPLE_MODE", "1");
-  for (const [name, section] of [["repairs", "repair-plans-section"], ["looked", "coverage-section"], ["exercises", "exercises-section"]]) {
+  for (const [name, section] of [["repairs", "repair-plans-section"], ["looked", "coverage-section"]]) {
     const view = mountAuthority(Authority as never, name, D, () => [500, {}]);
     expect((await screen.findByTestId(section)).textContent, name).toContain(SAMPLE_LABEL);
-    expect(view.asked.filter((one) => /repair-|stage-coverage|action-gate/.test(one)), name).toEqual([]);
+    expect(view.asked.filter((one) => /repair-|stage-coverage/.test(one)), name).toEqual([]);
     cleanup();
   }
 });

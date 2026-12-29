@@ -305,11 +305,11 @@ function authorisedByApiKey(req: Request): boolean {
  * Kept current by sign-in, by every guard that reads the account, and by the
  * user routes when they change or delete one (noteAccount / noteAccountDeleted).
  */
-const accounts = new Map<string, { role: string; isActive: boolean } | null>();
+const accounts = new Map<string, { role: string; isActive: boolean; name: string | null } | null>();
 
 /** Remember an account as it is now: at sign-in, on every read of it, and when an admin changes it. */
-export function noteAccount(user: Pick<User, "id" | "role" | "isActive">): void {
-  accounts.set(user.id, { role: user.role, isActive: user.isActive !== false });
+export function noteAccount(user: Pick<User, "id" | "role" | "isActive"> & Partial<Pick<User, "username">>): void {
+  accounts.set(user.id, { role: user.role, isActive: user.isActive !== false, name: user.username ?? null });
 }
 
 /** Remember that an account is gone: its live sessions authorise nothing from now on. */
@@ -418,7 +418,7 @@ export function endOtherSessions(
  *     field sent with it is authorised from the account, after the stops are
  *     sent (routes.ts, PATCH /api/ai-control);
  *   - drafting a failsafe pause, stand-down or terminate;
- *   - a replica's Stop, and the Stop of all of them (server/replicas.ts, server/product-stops.ts);
+ *   - the Stop of all replicas of Minotaur (server/product-stops.ts);
  *   - the Stop of one customer of Achilles, or of every one set here (server/product-stops.ts);
  *   - revoking an API key: it only takes access away. From memory only for a
  *     key of the session's own account; revoking another account's key reads
@@ -458,8 +458,8 @@ export function isStopRequest(req: Request): boolean {
     return action === "pause" || action === "stand_down" || action === "terminate";
   }
   if (req.method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(path)) return true;
-  // A replica's Stop, and all of them; a customer's at Achilles, and every one's (server/replicas.ts, server/product-stops.ts).
-  if (req.method === "POST" && /^\/api\/(replicas\/(stop-all|[^/]+\/stop)|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(path)) return true;
+  // The Stop of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
+  if (req.method === "POST" && /^\/api\/(replicas\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(path)) return true;
   return false;
 }
 
@@ -841,6 +841,24 @@ export function actor(req: Request): { userId: string | null; ipAddress: string 
     userId: req.currentUser?.id ?? req.session?.userId ?? emergencySession(req)?.actor ?? req.apiKeyHolder?.id ?? null,
     ipAddress: req.ip ?? null,
   };
+}
+
+/** The most of a name that goes with a stop. */
+const NAME_MOST = 80;
+const NOT_TEXT = new RegExp("\\p{C}", "gu");
+
+/**
+ * The name of whoever is acting, for another product's own record of a stop: from memory, as plain
+ * text of at most NAME_MOST characters, or null when it is not in memory. It never throws and waits
+ * for nothing: a stop goes without a name rather than late.
+ */
+export function actorName(req: Request): string | null {
+  if (!req.session?.userId && emergencySession(req)) return "emergency code";
+  const { userId } = actor(req);
+  const name = req.currentUser?.username ?? (userId === null ? null : accounts.get(userId)?.name) ?? null;
+  // No control character, and no half of a pair, which is no proper text to whoever reads it.
+  const plain = typeof name === "string" ? Array.from(name.replace(NOT_TEXT, " ").trim()).slice(0, NAME_MOST).join("").trim() : "";
+  return plain === "" ? null : plain;
 }
 
 type AsyncHandler = (req: Request, res: import("express").Response, next: import("express").NextFunction) => Promise<unknown>;

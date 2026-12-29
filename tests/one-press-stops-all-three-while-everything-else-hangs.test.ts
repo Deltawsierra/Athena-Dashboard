@@ -71,10 +71,10 @@ describe("the stops of all three products", () => {
     // Exactly what each product takes, and with its own key.
     expect(minotaur.seen.map((one) => [one.method, one.path, one.headers["x-minotaur-key"], one.body])).toEqual([["POST", "/replicas/stop-all", "key-that-stops", ""]]);
     expect(achilles.seen.map((one) => [one.method, one.path, one.headers.authorization, JSON.parse(one.body)]).sort()).toEqual(["key-of-acme", "key-of-harbor"].map((key) =>
-      ["POST", "/action-gate/revoke", `Bearer ${key}`, { answer: { step: "stop_customer" } }]));
+      ["POST", "/action-gate/revoke", `Bearer ${key}`, { answer: { step: "stop_customer", by: "admin", why: "stopped from Athena's console" } }]));
 
     // The switch is engaged now: they pass it, and how they stand is read from memory.
-    expect((await send("POST", "/api/achilles/customers/acme/stop")).status).toBe(200);
+    for (const path of ["/api/achilles/customers/acme/stop", "/api/replicas/stop-all"]) expect((await send("POST", path)).status, path).toBe(200);
     const text = await (await send("GET", "/api/stop-list")).text();
     const { products } = JSON.parse(text);
     expect(products.minotaur).toMatchObject({ notSetUp: null, last: { state: "taken", count: 2 } });
@@ -100,11 +100,23 @@ describe("the stops of all three products", () => {
     ]);
   }, 60_000);
 
+  it("carry a name that any reader can take, and go without one that is not in memory", async () => {
+    const { actorName, noteAccount } = await import("../server/auth");
+    const as = (id: string) => actorName({ session: { userId: id } } as never);
+    noteAccount({ id: "odd", role: "user", isActive: true, username: `\u0000 ${"\u{1F600}".repeat(90)}\ud83d` });
+    noteAccount({ id: "blank", role: "user", isActive: true, username: "\u0007" });
+    expect([as("odd"), as("blank"), as("nobody-knows")]).toEqual(["\u{1F600}".repeat(80), null, null]);
+    const { stopCustomer } = await import("../server/achilles-stops");
+    expect((await stopCustomer("acme", null)).state).toBe("taken");
+    expect(JSON.parse(achilles.seen[0].body)).toEqual({ answer: { step: "stop_customer", why: "stopped from Athena's console" } });
+  });
+
   it("go with an emergency code", async () => {
     const made = await (await signIn(app)).post("/api/emergency-accounts").send({ holder: "The night lead" });
     const night = request.agent(app);
     expect((await night.post("/api/auth/emergency").send({ code: made.body.code })).status).toBe(200);
     await theStoreHangs();
     for (const path of ["/api/replicas/stop-all", "/api/achilles/stop-all", "/api/achilles/customers/Harbor%20Bank/stop"]) expect((await night.post(path)).status, path).toBe(200);
+    expect(achilles.seen.map((one) => JSON.parse(one.body).answer.by)).toEqual(Array(3).fill("emergency code"));
   }, 60_000);
 });

@@ -287,6 +287,7 @@ describe("Overview with sample mode on", () => {
     );
 
     const panels = [
+      "start-stopped", "start-waiting", "start-live",
       ...OVERVIEW_SAMPLE.metrics.map((m) => `overview-metric-${m.key}`),
       "overview-panel-posture",
       "overview-panel-trend",

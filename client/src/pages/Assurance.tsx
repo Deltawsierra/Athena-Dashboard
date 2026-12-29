@@ -8859,7 +8859,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                         {depOpenUnknowns.length === 1 ? "gap" : "gaps"}
                       </span>
                       <Link href={`/authority/records?deployment=${encodeURIComponent(d.uuid)}`} className="text-[12px] font-medium text-primary hover:underline" data-testid="link-records">
-                        Records to act on
+                        Open tasks
                       </Link>
                       {/* Recompute mutates the decision → admin-only. Disabled
                           while the deployment is paused by the operator failsafe,

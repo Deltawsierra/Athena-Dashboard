@@ -1,18 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
-import { GATE_KEY_ENV, GATE_URL_ENV, _resetForTests } from "../server/action-gate";
-import { STOP_EXERCISES_SAMPLE } from "../client/src/sample/repairs";
 import { makeApp, signIn, signInToBackend } from "./helpers";
-import { REVIEW_KEY, actionGateStandIn } from "./helpers/action-gate";
 import { economicsStandIn, type EconomicsStandIn } from "./helpers/economics-stand-in";
 import held from "./fixtures/repair-plan-and-stages.json";
 
 /**
- * The console's server between a page and the plan of a repair (server/repairs.ts), and between a
- * page and the engine's records of stop exercises (server/action-gate.ts): each read as the person
- * and as served, a page to print only as plain text, the two writes sent once as the person, whose
- * right to them is Athena-Backend's to say, and an exercise asked for by a GET with the review key and by nothing else.
+ * The console's server between a page and the plan of a repair (server/repairs.ts): each read as the
+ * person and as served, a page to print only as plain text, and the two writes sent once as the
+ * person, whose right to them is Athena-Backend's to say.
  */
 const D = held["repair-plans"].deployment, OF = `/api/assurance/deployments/${D}`, plan = held["repair-plans"].repair_plans[0];
 const TEXT = `${OF}/repair-plans/${plan.uuid}/text`, ACTS = `${OF}/repair-plans/${plan.uuid}/acts`;
@@ -20,11 +16,10 @@ const NEXT = {
   finding: plan.finding, supersedes: plan.digest, why: "One more change.", changes: plan.changes, repairs_by: "user:3", answers_by: "user:4",
   before: [], access: [], attack: plan.two_tests.attack, ordinary_work: plan.two_tests.ordinary_work, way_back: plan.way_back,
 };
-const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD", GATE_URL_ENV, GATE_KEY_ENV] as const;
+const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD"] as const;
 const saved = Object.fromEntries(ENV.map((key) => [key, process.env[key]]));
 
 let backend: EconomicsStandIn;
-let gate: Awaited<ReturnType<typeof actionGateStandIn>>;
 let app: Awaited<ReturnType<typeof makeApp>>;
 let admin: ReturnType<typeof request.agent>;
 const seen = () => backend.seen.filter((one) => /repair-|stage-coverage/.test(one.path)).map((one) => `${one.method} ${one.path}${one.query}`);
@@ -34,20 +29,16 @@ beforeAll(async () => {
   backend = await economicsStandIn([
     ...(["repair-plans", "repair-tries", "stage-coverage"] as const).map((name) => get(`${OF}/${name}`, JSON.stringify(held[name]))), get(TEXT, "Repair plan: <script>x</script>\n", "text/plain; charset=utf-8"),
   ] as never);
-  gate = await actionGateStandIn();
-  Object.assign(process.env, { ATHENA_FAILSAFE_URL: backend.url, ATHENA_FAILSAFE_USER: "svc-dashboard", ATHENA_FAILSAFE_PASSWORD: "stand-in-only", [GATE_URL_ENV]: gate.url, [GATE_KEY_ENV]: REVIEW_KEY }); // pragma: allowlist secret
+  Object.assign(process.env, { ATHENA_FAILSAFE_URL: backend.url, ATHENA_FAILSAFE_USER: "svc-dashboard", ATHENA_FAILSAFE_PASSWORD: "stand-in-only" }); // pragma: allowlist secret
   app = await makeApp();
-  _resetForTests();
   admin = await signIn(app);
   await signInToBackend(admin);
 }, 60_000);
-beforeEach(() => { backend.seen.length = 0; gate.seen.length = 0; });
+beforeEach(() => { backend.seen.length = 0; });
 afterEach(() => { vi.restoreAllMocks(); });
 afterAll(async () => {
   await backend.close();
-  await gate.close();
   for (const key of ENV) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
-  _resetForTests();
 });
 
 describe("the plan of a repair and what was looked at", () => {
@@ -89,30 +80,5 @@ describe("the plan of a repair and what was looked at", () => {
     expect(new Set(backend.seen.filter((one) => one.path === `${ACTS}/`).map((one) => one.bearer)).size).toBe(2);
     expect((await request(app).post(ACTS).send({ act: "approve", plan: plan.digest, said: null })).status).toBe(401);
     expect(seen()).toHaveLength(3);
-  });
-});
-
-describe("the records of stop exercises", () => {
-  const AT = "/api/action-gate/stop-exercises", ID = "0123456789abcdef0123456789abcdef";
-  it("are asked for by one GET each, with the review key, and passed on as served; the key is in no answer", async () => {
-    gate.answer = { status: 200, body: STOP_EXERCISES_SAMPLE.list };
-    expect((await admin.get(AT)).body.answer).toEqual(STOP_EXERCISES_SAMPLE.list);
-    gate.answer = { status: 200, body: { ...(STOP_EXERCISES_SAMPLE.record as object), kept: `not written yet (${REVIEW_KEY})` } };
-    const one = await admin.get(`${AT}/${ID}`);
-    expect(one.body.answer.exercise).toEqual((STOP_EXERCISES_SAMPLE.record as { exercise: unknown }).exercise);
-    expect(one.text).not.toContain(REVIEW_KEY);
-    expect(gate.seen.map((each) => `${each.method} ${each.url} ${each.headers["x-api-key"] === REVIEW_KEY}`)).toEqual(["GET /stop-exercises true", `GET /stop-exercises/${ID} true`]);
-  });
-  it("an older gate, a record that is gone, an answer that is none and a wrong id are four things; nobody but an administrator reads them", async () => {
-    gate.answer = { status: 404, body: { detail: "Not Found" } };
-    expect((await admin.get(AT)).body.code).toBe("action_gate_list_not_served");
-    expect((await admin.get(`${AT}/${ID}`)).body.code).toBe("action_gate_no_such_exercise");
-    gate.answer = { status: 200, body: { detail: "x" } };
-    expect((await admin.get(AT)).body.code).toBe("action_gate_answer_unreadable");
-    const asked = gate.seen.length;
-    expect((await admin.get(`${AT}/..%2Faction-gate%2Fheld`)).status).toBe(400);
-    expect((await request(app).get(AT)).status).toBe(401);
-    for (const method of ["post", "put", "delete"] as const) expect((await admin[method](AT)).status).toBeGreaterThanOrEqual(400);
-    expect(gate.seen).toHaveLength(asked);
   });
 });

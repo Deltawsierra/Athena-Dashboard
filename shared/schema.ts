@@ -387,6 +387,8 @@ export const owedPauses = sqliteTable("owed_pauses", {
   userId: text("user_id"),
   ipAddress: text("ip_address"),
   endedAt: timestamp("ended_at"),
+  /** Their name as it goes with a stop sent again to another product; null where none was in memory, and for a deployment's pause. */
+  pressedBy: text("pressed_by"),
 });
 
 /**
