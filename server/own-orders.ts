@@ -2,6 +2,7 @@
  * The dashboard's way to two things Athena-Backend works out (athena-backend assurance/records/outage_orders.py
  * and defense_numbers.py). Each path is under /api/assurance/deployments/<d>/, here and there:
  *
+ *   POST outages                          {document}: state a new outage, by an administrator
  *   GET  outages/<o>/orders[?offset=]     the counted hours handed in for one outage
  *   POST outages/<o>/orders               {said, file}: hand them in, by an administrator
  *   GET  defense-numbers[?from=&to=]      how well the defenses worked, figure by figure
@@ -44,6 +45,26 @@ export const ordersHandler = asyncHandler((req, res) => relayWhole(req, res, "th
 
 export const defenseNumbersHandler = asyncHandler((req, res) => relayWhole(req, res, "how well the defenses worked", () =>
   ({ path: `/api/assurance/deployments/${deployment(req)}/defense-numbers/${filtersOf(req, { from: DAY, to: DAY })}`, asked: { withinMs: WITHIN_MS } })));
+
+const stated = z.object({
+  document: z.object({
+    system: z.string().min(1).max(200), began_at: z.string().max(40).nullable(), ended_at: z.string().max(40).nullable(), source: z.string().min(1).max(300),
+    counts: z.array(z.object({
+      id: z.string().max(200), process: z.string().max(200), unit: z.string().max(200), method: z.string().max(40), done: z.number().int().min(0),
+      from: z.string().max(40), to: z.string().max(40), basis: z.string().max(40),
+    }).strict()).max(200),
+  }).strict(),
+}).strict();
+
+/** A new outage. A later version of one is not written here. */
+export const writeOutageHandler = asyncHandler(async (req, res) => {
+  const read = stated.safeParse(req.body ?? {});
+  if (!UUID.test(req.params.uuid) || !read.success) return malformed(res, "this is not an outage as this console writes it");
+  if (Buffer.byteLength(JSON.stringify(read.data)) > 64 * 1024) return malformed(res, "an outage is at most 64 KB");
+  await write(req, res, `/api/assurance/deployments/${req.params.uuid}/outages/`, read.data, {
+    action: "outage_recorded", details: { counts: read.data.document.counts.length }, quote: true, numbered: "outage",
+  });
+});
 
 /** The sample file: made up, the same for everybody, read from nowhere. */
 export const ordersSampleHandler = (_req: Request, res: Response) => void res.attachment(ORDERS_SAMPLE_NAME).send(ORDERS_SAMPLE);

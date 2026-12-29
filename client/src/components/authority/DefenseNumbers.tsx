@@ -17,7 +17,7 @@ import { notKeptYet } from "@/lib/exposure";
 import { at, list, obj, text, type Doc } from "@/lib/economics";
 import { whole } from "@/lib/assuranceRecords";
 import { Bound, Value } from "./MeasuredRuns";
-import { Absent, Chip, Section, When, served } from "./parts";
+import { Absent, Section, When, served } from "./parts";
 
 const words = (value: unknown) => list(value).map(text).filter(Boolean).join("; ");
 const count = (value: unknown) => (whole(value) === null ? <Absent>not known</Absent> : <span className="text-foreground">{whole(value)}</span>);
@@ -49,18 +49,10 @@ function Row({ row }: { row: Doc }) {
 }
 
 function Figure({ figure }: { figure: Doc }) {
-  const rows = list(figure.rows).map(obj), measured = figure.measured === true;
-  const could = words(figure.could_be_counted_by);
+  const rows = list(figure.rows).map(obj);
   return (
-    <li className="min-w-0 space-y-2 rounded-lg border border-border/60 p-3" data-testid="defense-figure" data-figure={text(figure.key) ?? ""} data-measured={String(measured)}>
+    <li className="min-w-0 space-y-2 rounded-lg border border-border/60 p-3" data-testid="defense-figure" data-figure={text(figure.key) ?? ""}>
       <h4 className="text-[13px] font-semibold text-foreground">{text(figure.asks) ?? "A question that could not be read"}</h4>
-      {!measured && (
-        <div className="space-y-1 rounded-md border border-dashed border-border p-2" data-testid="not-measured">
-          <p><Chip tone="neutral">{figure.counted_here === true ? "not measured" : "not measured here"}</Chip></p>
-          <p className="text-[12px] text-foreground">Why: {text(figure.not_measured_because) ?? "no reason was served"}.</p>
-          {could !== "" && <p className={NOTE}>It could be counted by: {could}.</p>}
-        </div>
-      )}
       {rows.length > 0 && <ul className="space-y-2">{rows.map((row, i) => (row === null ? <li key={i} className={WARN}>A row that could not be read.</li> : <Row key={i} row={row} />))}</ul>}
       <p className="border-l-2 border-amber-400/70 pl-2 text-[12px] leading-relaxed text-foreground" data-testid="does-not-prove">
         <span className="font-semibold">Does not prove: </span>{text(figure.does_not_prove) ?? "what it does not prove was not said"}
@@ -69,18 +61,52 @@ function Figure({ figure }: { figure: Doc }) {
   );
 }
 
+/** One figure that is not measured, a line: never a count, so never a 0. */
+function Unmeasured({ figure }: { figure: Doc }) {
+  const could = words(figure.could_be_counted_by);
+  return (
+    <li className="min-w-0 space-y-0.5 border-t border-border/40 py-2 text-[12px] leading-relaxed [overflow-wrap:anywhere]" data-testid="unmeasured-figure" data-figure={text(figure.key) ?? ""}>
+      <p className="text-[13px] font-medium text-foreground">{text(figure.asks) ?? "A question that could not be read"}</p>
+      <p className={NOTE}>
+        <Absent>{figure.counted_here === true ? "not measured" : "not measured here"}</Absent>: {text(figure.not_measured_because) ?? "no reason was served"}.
+        {could !== "" && <> Could be counted by: {could}.</>}
+      </p>
+      <details>
+        <summary className="cursor-pointer text-primary">What it does not prove</summary>
+        <p className="text-foreground" data-testid="does-not-prove">{text(figure.does_not_prove) ?? "what it does not prove was not said"}</p>
+      </details>
+    </li>
+  );
+}
+
+/** The figures of one group of those not measured, in the backend's order. */
+function Group({ title, figures, testId }: { title: string; figures: Doc[]; testId: string }) {
+  return figures.length === 0 ? null : (
+    <section data-testid={testId}>
+      <h3 className="pb-1 text-[13px] font-semibold text-foreground">{title}</h3>
+      <ul>{figures.map((figure, i) => <Unmeasured key={text(figure.key) ?? i} figure={figure} />)}</ul>
+    </section>
+  );
+}
+
 export function DefenseNumbersView({ answer, deployment }: { answer: unknown; deployment?: string }) {
   const doc = obj(answer);
   if (doc === null || !Array.isArray(doc.figures)) return <p className={WARN} data-testid="defense-unreadable">The answer could not be read as these figures, so what they are is not known here.</p>;
   if (deployment !== undefined && doc.deployment !== deployment) return <p className={WARN}>Athena-Backend answered for another deployment, so nothing is shown as this one's.</p>;
+  const figures = list(doc.figures).map(obj), read = figures.filter((one): one is Doc => one !== null), unread = figures.length - read.length;
+  const measured = read.filter((one) => one.measured === true), not = read.filter((one) => one.measured !== true);
   return (
     <div className="space-y-3">
+      <p className="text-[15px] font-semibold text-foreground" data-testid="defense-count">{count(doc.measured_count)} of {count(doc.figure_count)} measured</p>
       <p className={NOTE} data-testid="defense-period">From <When iso={text(at(doc, "period", "from"))} /> up to, and not including, <When iso={text(at(doc, "period", "to"))} />.</p>
       <p className="text-[13px] text-foreground">{text(doc.says)}</p>
       <p className={NOTE}>
-        Figures: {count(doc.figure_count)}. Measured: {count(doc.measured_count)}. Recorded runs read: {count(at(doc, "runs", "read"))}; unreadable: {count(at(doc, "runs", "unreadable"))}; not shown: {count(at(doc, "runs", "not_shown"))}.
+        Recorded runs read: {count(at(doc, "runs", "read"))}; unreadable: {count(at(doc, "runs", "unreadable"))}; not shown: {count(at(doc, "runs", "not_shown"))}.
       </p>
-      <ol className="grid gap-3 lg:grid-cols-2">{list(doc.figures).map(obj).map((figure, i) => (figure === null ? <li key={i} className={WARN}>A figure that could not be read.</li> : <Figure key={text(figure.key) ?? i} figure={figure} />))}</ol>
+      {unread > 0 && <p className={WARN}>{unread === 1 ? "A figure" : "More than one figure"} could not be read.</p>}
+      <ol className="grid gap-3 lg:grid-cols-2">{measured.map((figure, i) => <Figure key={text(figure.key) ?? i} figure={figure} />)}</ol>
+      <Group title="Nothing recorded in this period" testId="nothing-recorded" figures={not.filter((one) => one.counted_here === true)} />
+      <Group title="Cannot be counted here" testId="not-countable" figures={not.filter((one) => one.counted_here !== true)} />
     </div>
   );
 }

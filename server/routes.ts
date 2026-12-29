@@ -9249,6 +9249,7 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
   app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
   app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
+  app.post("/api/assurance/deployments/:uuid/outages", requireAdmin, ownOrders.writeOutageHandler);
   // An outage in the customer's own counted orders, and the defenses figure by figure (server/own-orders.ts).
   app.get("/api/assurance/deployments/:uuid/outages/:outage/orders", ownOrders.ordersHandler);
   app.post("/api/assurance/deployments/:uuid/outages/:outage/orders", requireAdmin, ownOrders.handInOrdersHandler);

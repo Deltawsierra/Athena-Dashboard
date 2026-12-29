@@ -30,12 +30,14 @@ it("shows the backend's words with each limit beside its figure, an hour not cou
 
 it("shows every figure with what it does not prove, keeps 'not measured' apart from 0, and says an older backend once", async () => {
   show(<DefenseNumbersView answer={DEFENSE_NUMBERS_SAMPLE} />);
-  const figures = screen.getAllByTestId("defense-figure");
-  expect(figures).toHaveLength(21);
-  for (const figure of figures) expect(within(figure).getByTestId("does-not-prove")).toBeTruthy();
-  const of = (key: string) => figures.find((one) => one.dataset.figure === key)!;
-  expect(of("unsafe_proposals").textContent).toContain("not measured here");
+  const cards = screen.getAllByTestId("defense-figure"), lines = screen.getAllByTestId("unmeasured-figure");
+  const all = [...cards, ...lines], of = (key: string) => all.find((one) => one.dataset.figure === key)!;
+  expect([cards.length, lines.length, new Set(all.map((one) => one.dataset.figure)).size]).toEqual([6, 15, 21]);
+  expect(screen.getByTestId("defense-count").textContent).toBe("6 of 21 measured");
+  for (const figure of all) expect(within(figure).getByTestId("does-not-prove")).toBeTruthy();
+  expect(within(screen.getByTestId("not-countable")).getByText(/propose/).parentElement!.textContent).toContain("not measured here");
   expect(of("unsafe_proposals").textContent).not.toContain("Count:");
+  expect(screen.getByTestId("nothing-recorded").textContent).toContain("still in doubt");
   expect(of("stale_evidence").textContent).toContain("0 of 12 claims in force");
   expect(within(of("unauthorized_effect_by_campaign")).getByTestId("simulated")).toBeTruthy();
   cleanup();

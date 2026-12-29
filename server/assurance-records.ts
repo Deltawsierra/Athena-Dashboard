@@ -124,7 +124,7 @@ const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).st
  * person's own and nobody else's, of which this console keeps no line. `sent`: a body that is not
  * JSON, already written, with its own content type.
  */
-export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number; sent?: { type: string; text: string } }
+export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round" | "outage"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number; sent?: { type: string; text: string } }
 
 /** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
 const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
@@ -155,7 +155,7 @@ export async function write(req: Request, res: Response, path: string, body: obj
   const { status } = upstream;
   if (status === 201 || (status === 200 && done.same === true)) {
     // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
-    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
+    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : done.numbered === "outage" ? /"outage":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
     if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
     if (status === 201 && done.action !== null) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })

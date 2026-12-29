@@ -214,10 +214,10 @@ export function fileProblem(file: string): string | null {
   return rows > ORDERS_MOST_ROWS ? "A file of orders holds at most 10,000 rows." : null;
 }
 
-function HandIn({ deployment, outage, digest, orders }: { deployment: string; outage: string; digest: string; orders: Doc | null }) {
+function HandIn({ deployment, outage, digest, orders, zone }: { deployment: string; outage: string; digest: string; orders: Doc | null; zone: string }) {
   const given = obj(orders?.value_per_order);
   const [form, setForm] = useState({
-    file: "", zone: text(orders?.time_zone) ?? "", days: list(orders?.not_ordinary).map(text).join(", "),
+    file: "", zone: text(orders?.time_zone) ?? zone, days: list(orders?.not_ordinary).map(text).join(", "),
     amount: text(given?.amount) ?? "", currency: text(given?.currency) ?? "", why: "",
   });
   const [problem, setProblem] = useState<string | null>(null);
@@ -273,23 +273,27 @@ function HandIn({ deployment, outage, digest, orders }: { deployment: string; ou
 }
 
 /** The customer's own orders of one outage. `deployment` null: a sample, which reads and writes nothing. */
-export default function OwnOrders({ deployment, outage }: { deployment: string | null; outage: Doc }) {
+export default function OwnOrders({ deployment, outage, fresh = null }: { deployment: string | null; outage: Doc; fresh?: Fresh | null }) {
   const orders = obj(outage.from_orders), id = text(outage.outage), digest = text(obj(outage.word)?.digest);
   return (
     <div className="space-y-2 border-t border-border/60 pt-2">
       <h4 className="text-[13px] font-semibold text-foreground">In the customer's own orders</h4>
       {orders === null ? <p className={NOTE} data-testid="no-orders">No counted orders have been handed in for this outage.</p> : <OrdersAnswer from={orders} />}
-      {deployment !== null && id !== null && <Forms deployment={deployment} outage={id} digest={digest} orders={orders} />}
+      {deployment !== null && id !== null && <Forms deployment={deployment} outage={id} digest={digest} orders={orders} fresh={fresh !== null && fresh.outage === id ? fresh : null} />}
     </div>
   );
 }
 
-function Forms({ deployment, outage, digest, orders }: { deployment: string; outage: string; digest: string | null; orders: Doc | null }) {
-  const admin = useAdmin();
+/** The outage just stated here: its form opens by itself, with the zone its times were given in. */
+export interface Fresh { outage: string; zone: string }
+
+function Forms({ deployment, outage, digest, orders, fresh }: { deployment: string; outage: string; digest: string | null; orders: Doc | null; fresh: Fresh | null }) {
+  // Open by itself for the outage just stated, whether its row or that word arrives first; after that as the person leaves it.
+  const admin = useAdmin(), [chosen, setOpen] = useState<boolean | null>(null), open = chosen ?? fresh !== null;
   return (
     <>
       {orders !== null && <OnDemand label="the counted hours handed in" testId="own-rows-open">{() => <HandedRows deployment={deployment} outage={outage} />}</OnDemand>}
-      {admin && digest !== null && <OnDemand label="the form to hand in orders" testId="hand-in-open">{() => <HandIn deployment={deployment} outage={outage} digest={digest} orders={orders} />}</OnDemand>}
+      {admin && digest !== null && <OnDemand label="the form to hand in orders" testId="hand-in-open" open={open} onToggle={setOpen}>{() => <HandIn deployment={deployment} outage={outage} digest={digest} orders={orders} zone={fresh?.zone ?? ""} />}</OnDemand>}
     </>
   );
 }

@@ -5,7 +5,7 @@
  * and what a tool's export says in order (Logs that came in). They are read only, or keep nothing of what is handed
  * in. No Stop is on them or waits for them.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Layers } from "lucide-react";
 import { OnDemand } from "@/components/authority/history";
 import { Fact, Moment, Section } from "@/components/authority/parts";
@@ -15,7 +15,8 @@ import { EXAMPLES } from "@/lib/askExamples";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { SamplePanelLabel } from "@/sample";
 import { FromBackend, useStored } from "./FromTheBackend";
-import OwnOrders from "./OwnOrders";
+import NewOutage from "./NewOutage";
+import OwnOrders, { type Fresh } from "./OwnOrders";
 import Question, { Card, Points, Verdict, many, n, names } from "./Question";
 import { DecoysView, FleetView, TimelineView } from "./views";
 
@@ -71,22 +72,23 @@ export function AdvisoryUpdates({ answer }: { answer: Doc }) {
 }
 
 export function Outages({ answer, deployment = null }: { answer: Doc; deployment?: string | null }) {
-  const outages = list(answer.outages).map(obj);
+  const outages = list(answer.outages).map(obj), [fresh, setFresh] = useState<Fresh | null>(null);
   // An older Athena-Backend serves no `from_orders` at all: said once, and nothing of the orders is offered.
   const old = outages.length > 0 && outages.every((one) => one === null || !("from_orders" in one));
   return (
     <div className="space-y-2">
       <Verdict tone="neutral">{!Array.isArray(answer.outages) ? "The outages could not be read." : outages.length === 0 ? "No outage is on record. That does not say that there was none." : `${many(answer.total, "outage")} on record, with what was done meanwhile.`}</Verdict>
+      {deployment !== null && <NewOutage deployment={deployment} onRecorded={setFresh} />}
       {old && <p className={NOTE} data-testid="no-own-orders-here">Not known: this Athena-Backend does not measure an outage from the customer's own orders yet. A newer version does.</p>}
       <ul className="grid gap-2">{outages.map((one, i) => {
         const document = obj(one?.document);
         return (
-          <Card key={i} title={text(document?.system) ?? "A system that is not named"} chip={one?.counted_within === true ? null : one?.counted_within === false ? "counted outside the outage" : "whether it was counted within is not known"} tone="warning">
+          <Card key={text(one?.outage) ?? i} title={text(document?.system) ?? "A system that is not named"} chip={one?.counted_within === true ? null : one?.counted_within === false ? "counted outside the outage" : "whether it was counted within is not known"} tone="warning">
             <Fact label="From">{<Moment iso={text(document?.began_at)} absent="not known" />} to <Moment iso={text(document?.ended_at)} absent="not known" /></Fact>
             <Points title="What was done meanwhile" items={list(one?.figures).map(obj).map((figure) => text(figure?.reads) ?? "a count that could not be read")} none="Nothing was counted." />
             <Points title="Left out" items={list(one?.left_out).map(obj).map((left) => text(left?.says) ?? "a count that could not be read")} />
             {text(one?.says) !== null && <p className={NOTE}>{sentence(text(one?.says)!)}</p>}
-            {!old && one !== null && <OwnOrders deployment={deployment} outage={one} />}
+            {!old && one !== null && <OwnOrders deployment={deployment} outage={one} fresh={fresh} />}
           </Card>
         );
       })}</ul>
