@@ -14,7 +14,7 @@
  */
 import {
   Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
-  KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
+  ArrowLeftRight, KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
   ShieldHalf, ShieldQuestion, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
 import navAthena from "@assets/mythos/nav/athena.webp";
@@ -68,6 +68,7 @@ const SCREENS = {
   outside: { label: "Results from other tools", words: "outside reports scanners" },
   records: { label: "Open tasks", words: "records to act on promised fixes copies devices failure cards people affected suppliers today" },
   repairs: { label: "Repair plans", words: "plans of repairs remediation" },
+  handovers: { label: "From Achilles", words: "handovers red team got through handed over weak spot both sides learning loop" },
   outcomes: { label: "Time to fix and false alarms", words: "time and wrong alarms outcomes" },
   gateway: { label: "Gateway", words: "blocking watching firewall" },
   unanswered: { label: "When the gateway does not answer", words: "without an answer delay fail open closed" },
@@ -119,6 +120,7 @@ export const GROUPS: readonly MenuGroup[] = [
   {
     key: "repair", label: "Fix what was found", entries: [
       { path: "/findings", label: "Findings and risks", icon: AlertTriangle, img: navRisks, words: "vulnerabilities issues severity" },
+      screens(ArrowLeftRight, ["handovers"]),
       screens(ListTodo, ["records"]),
       screens(Wrench, ["repairs", "outcomes"]),
       screens(KeyRound, ["keys"], "Before a key goes off"),
