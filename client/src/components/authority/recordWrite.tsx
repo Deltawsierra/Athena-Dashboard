@@ -25,6 +25,8 @@ export interface RecordWrite<T> {
   changed?: readonly string[];
   /** Told the number of what was recorded, where one came back. */
   onRecorded: (number: string | null) => void;
+  /** Told the backend's own answer, where this console's server passes it on. */
+  answered?: (answer: unknown) => void;
   send: (body: T) => [url: string, body: unknown];
 }
 
@@ -34,7 +36,7 @@ function readAgain(client: QueryClient, feeds: string | readonly string[]): void
   void client.invalidateQueries({ predicate: fed });
 }
 
-export function useRecordWrite<T>({ what, recorded, feeds, refused, changed = [], onRecorded, send }: RecordWrite<T>) {
+export function useRecordWrite<T>({ what, recorded, feeds, refused, changed = [], onRecorded, answered, send }: RecordWrite<T>) {
   const client = useQueryClient();
   const [said, setSaid] = useState<Said | null>(null);
   const inFlight = useIsMutating({ mutationKey: RECORD_WRITE });
@@ -45,7 +47,8 @@ export function useRecordWrite<T>({ what, recorded, feeds, refused, changed = []
       const response = await apiRequest("POST", url, sent);
       // Only this console's 201 says it was recorded; any other answer leaves it unknown.
       if (response.status !== 201) throw new ApiError(`answered ${response.status}`, response.status, null);
-      const answer = (await response.json().catch(() => null)) as { number?: unknown } | null;
+      const answer = (await response.json().catch(() => null)) as { number?: unknown; answer?: unknown } | null;
+      answered?.(answer?.answer);
       return typeof answer?.number === "string" ? answer.number : null;
     },
     onMutate: () => setSaid(null),

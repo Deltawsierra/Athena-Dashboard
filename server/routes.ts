@@ -56,6 +56,7 @@ import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssi
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
 import * as ownOrders from "./own-orders";
+import * as traceStores from "./trace-stores";
 import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
@@ -9350,6 +9351,12 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/outages/:outage/orders", requireAdmin, ownOrders.handInOrdersHandler);
   app.get("/api/assurance/deployments/:uuid/defense-numbers", ownOrders.defenseNumbersHandler);
   app.get("/api/orders-sample", requireAuth, ownOrders.ordersSampleHandler);
+  // Who can read what an AI was asked, from the lists a customer handed in (server/trace-stores.ts).
+  app.get("/api/assurance/deployments/:uuid/trace-stores", traceStores.storesHandler);
+  app.get("/api/assurance/deployments/:uuid/trace-stores/:store", traceStores.storeRowsHandler);
+  app.post("/api/assurance/deployments/:uuid/trace-stores", requireAdmin, traceStores.handInStoreHandler);
+  app.post("/api/assurance/deployments/:uuid/trace-store-findings", requireAdmin, traceStores.makeFindingsHandler);
+  app.get("/api/traces-sample", requireAuth, traceStores.traceSampleHandler);
   // The last hours of every deployment, for the start page (server/last-hours.ts).
   app.get("/api/assurance/last-hours", lastHoursHandler);
   // Where data may go, and the laws this deployment is bound by (server/where-data-goes.ts).
