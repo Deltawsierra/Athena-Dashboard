@@ -199,6 +199,12 @@ and the gateway's blocking, turned off. It is drawn from this server's memory (`
 when the database or Athena-Backend cannot be read. The same list is on the page
 of an emergency code, and on the page that asks for a new password.
 
+Above its button stands whether the kill switch is engaged now, since when, by whom and how it is turned off, whoever
+engaged it and wherever (`GET /api/stopped`, which every other page's line reads too). Where that cannot be read it
+says "Not known", and the button sends all the same; so it does on the page of an emergency code and of a session that
+holds only its stops, which may not read it. Of a customer of Achilles that this console has sent no stop
+since it started, it says that whether the customer is stopped is not known here.
+
 For the Pauses, the console keeps the id, name and environment of each deployment
 somebody has read here in the last 90 days, and says when that was. It keeps
 nothing else of one. A deployment nobody has read here is paused by its id.
@@ -253,6 +259,8 @@ address held, past an engaged kill switch, by whoever may stop a scan, an emerge
 The Stop of one scan or retest, and the kill switch's stop of either, is owed in the same way when nobody
 answers it: it is sent again, by its own run id alone and after a restart too, until the engine answers or
 the run's record has an end. One the engine refuses, or with no engine to send it to, is said and not repeated.
+For as long as it is owed the page of that scan says so too, in the words of the Stops page and from the same answer
+(`GET /api/stop-list`): after a reload, and for whoever else opens it.
 
 So is the stop of a run whose record here goes, or never was: its test is deleted, its site is taken out, its
 testing window is closed, or its start could not be recorded. What is needed to send it is kept with it

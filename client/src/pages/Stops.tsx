@@ -19,7 +19,7 @@ export default function Stops({ admin }: { admin: boolean }) {
           Everything this console can stop, in one place. It is drawn from this server&apos;s memory, so it is here when other pages cannot be read.
         </p>
       </div>
-      <ProductStops admin={admin} about="It is released on the AI Control page." />
+      <ProductStops admin={admin} about="It is released on the AI Control page." reads />
       <StopList admin={admin} />
       <GlassCard>
         <h2 className="text-lg font-semibold">The engine itself</h2>

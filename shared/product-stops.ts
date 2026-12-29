@@ -67,7 +67,7 @@ export interface StopTarget {
   engine?: number;
   /** Why no stop can be sent from here; null when one can. */
   notSetUp: string | null;
-  /** Null: not pressed since this server started. */
+  /** Null: not pressed since this server started. Whether an earlier one is in force is not known then. */
   last: StopPressed | null;
 }
 
@@ -78,6 +78,8 @@ export interface RunStop {
   atBackend?: boolean;
   target: string | null;
   retest: boolean;
+  /** The test that records it, where one does: the page of that scan says this too. */
+  testId?: string | null;
   /** Why it was sent, where the run's record here goes or never was. `gone`: this console holds no record of it any more. */
   because?: { why: AboutRun["why"]; gone: boolean };
   last: StopPressed;
@@ -137,7 +139,7 @@ export function productStopsIn(body: unknown): ProductStops | null {
 /** What came of the last press for every scan, before each scan's own line. */
 export function saidOfScans(scans: ScanStops | undefined, time: (iso: string) => string): string {
   if (scans === undefined) return "Whether it was pressed is not known here.";
-  if (scans.pressedAt === null) return "Not pressed since this console started.";
+  if (scans.pressedAt === null) return "“Stop every scan” was not pressed since this console started.";
   const sent = scans.sent === 0 ? "No scan was on this console's list as running, so no stop was sent" : `${scans.sent} ${scans.sent === 1 ? "stop was" : "stops were"} sent, and what came of each is said below`;
   return [`Pressed at ${time(scans.pressedAt)}. ${sent}.`, ...scans.left].join(" ");
 }
@@ -172,7 +174,11 @@ function saidOfItsAnswer({ last, atBackend }: RunStop, time: (iso: string) => st
 /** What came of the last press on `target`, in words. `time` writes a time for whoever reads it. */
 export function saidOfStop({ customer, notSetUp, last }: StopTarget, time: (iso: string) => string): string {
   if (notSetUp !== null) return `Not set up here: ${notSetUp}. Nothing was sent and nothing was stopped.`;
-  if (last === null) return "Not pressed since this console started.";
+  if (last === null) {
+    // A stop of Achilles stands until it is lifted there, whatever this console knows of it. A stop of Minotaur holds nothing back.
+    return customer === null ? "Not pressed since this console started."
+      : "Whether it is stopped is not known here: this console has sent it no stop since it started.";
+  }
   const before = last.takenBefore === null ? "" : ` An earlier press was taken at ${time(last.takenBefore)}.`;
   switch (last.state) {
     case "sent": return `Sent at ${time(last.pressedAt)}, no answer yet.${before}`;

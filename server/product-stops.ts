@@ -228,7 +228,7 @@ function runStops(owed: Map<string, OwedPauseView>): RunStop[] {
   return Array.from(keys, (key): RunStop | null => {
     const run = presses.get(key)?.run ?? (ownRuns === null ? undefined : runOf(key, ownRuns, owed.get(key)?.about));
     const last = lastOf(key, owed.get(key));
-    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last, ...(run.backendScanId !== undefined ? { atBackend: true } : {}),
+    return run === undefined || last === null ? null : { runId: run.runId, testId: run.testId, target: run.target, retest: run.retest, last, ...(run.backendScanId !== undefined ? { atBackend: true } : {}),
       ...(run.about === undefined ? {} : { because: { why: run.about.why, gone: ownRuns?.gone(run) ?? false } }) };
   }).filter((one): one is RunStop => one !== null)
     .sort((a, b) => Number(a.last.state === "taken") - Number(b.last.state === "taken") || a.runId.localeCompare(b.runId) || Number(a.atBackend ?? false) - Number(b.atBackend ?? false));
