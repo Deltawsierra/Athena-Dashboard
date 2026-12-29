@@ -175,10 +175,11 @@ describe("a retest whose answer was not read, and whose run's stop was refused",
     await waitFor(() => expect(screen.getByTestId(`text-retest-phase-${twinId}`).textContent).toBe("Running"));
     expect(screen.getByTestId(`text-retest-status-${twinId}`).textContent).toContain("may still be running");
     expect(screen.queryByTestId(`verdict-${twinId}`)).toBeNull();
+    // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+    (await import("../server/product-stops"))._haltForTests();
     const before = calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length;
     fireEvent.click(screen.getByTestId(`button-stop-retest-${twinId}`));
-    // By the press, and then by the server, which owes it.
-    await waitFor(() => expect(calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length).toBeGreaterThan(before));
+    await waitFor(() => expect(calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length).toBe(before + 1));
     // The engine refused that stop. The press is not over when the engine has
     // it: the dashboard's 502 is still on its way to the page, which says it in
     // a toast. This waits for that answer, as the page does. Ended at the line

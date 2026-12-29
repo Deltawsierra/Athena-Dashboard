@@ -1546,16 +1546,8 @@ describe("round 3 #7: an answer's runs are capped, keyed per test, and a quoted 
 });
 
 describe("round 3 #9: a stop the engine refuses lets its answer go", () => {
-  /** Such a stop is owed and sent again: until the engine takes it, so that no later test here sees it arrive. */
-  const taken = async (runId: string) => {
-    engineState.custom = (_req, res, url) => {
-      if (!url.endsWith(`/${runId}/abort`)) return false;
-      json(res, 200, { state: "aborting" });
-      return true;
-    };
-    await vi.waitFor(async () => expect((await agent.get("/api/stop-list")).body.products.scans.runs)
-      .toContainEqual(expect.objectContaining({ runId, last: expect.objectContaining({ state: "taken" }) })), { timeout: 10_000 });
-  };
+  // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+  beforeAll(async () => { (await import("../server/product-stops"))._haltForTests(); });
 
   it("(derived: a 503 to a stop whose body never ends) the connection is closed from this side, not left holding a socket", async () => {
     let closed = false;
@@ -1569,7 +1561,6 @@ describe("round 3 #9: a stop the engine refuses lets its answer go", () => {
     const stop = await agent.post("/api/retests/r3-refused/abort");
     expect(stop.status, JSON.stringify(stop.body)).toBe(502);
     expect(await until(async () => closed, (done) => done)).toBe(true);
-    await taken("r3-refused");
   });
 
   it("(derived: a 404 to a stop whose body never ends) read no longer than a stop's answer is, refused, and let go", async () => {
@@ -1591,7 +1582,6 @@ describe("round 3 #9: a stop the engine refuses lets its answer go", () => {
     } finally {
       eng.engineTimeouts.abortBodyMs = was;
     }
-    await taken("r3-proxy");
   });
 });
 
