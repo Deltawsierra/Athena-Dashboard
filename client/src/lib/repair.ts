@@ -16,6 +16,7 @@
  *     picked.
  */
 import type { FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
+import { NOT_SAID, SCAN_WORD_LABEL, causesInWords } from "@shared/scan-verdict";
 import type { DisagreeingSide } from "@/components/Disagreement";
 
 /** The six states and `not_applicable`, each in plain words. */
@@ -123,7 +124,9 @@ export function repairRetestWords(retest: RepairRetest): string {
     : retest.closes === null
       ? "Whether it closes anything is not served."
       : "Served as closing something; this console draws no closure from a retest check.";
-  return `Latest engine retest check${where ? ` (${where})` : ""}: ${result}. ${closes}`;
+  const causes = retest.scanVerdict ? causesInWords(retest.scanVerdict) : null;
+  const cameTo = retest.scanVerdict ? `${SCAN_WORD_LABEL[retest.scanVerdict.word]}${causes === null ? "" : `, ${causes}`}` : NOT_SAID;
+  return `Latest engine retest check${where ? ` (${where})` : ""}: ${result}. What it came to: ${cameTo}. ${closes}`;
 }
 
 /** Whether the backend says the finding is verified within scope: its state AND its own `verified`. */

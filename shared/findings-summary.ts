@@ -21,7 +21,8 @@ export type SummarySeverity = (typeof SUMMARY_SEVERITIES)[number];
  * open: "fixed", which only a retest the engine answered `closed` may set,
  * and "accepted", a named person's recorded decision to carry the risk (a
  * rescan leaves it accepted; a retest that finds it again reopens it). The
- * screens that give an all-clear say that accepted risks and verified fixes
+ * screens that give an all-clear say that accepted risks, and findings a retest
+ * did not report again (which is not the same as closed: shared/scan-verdict.ts),
  * are not counted in it.
  */
 export const OPEN_FINDING_STATUSES = ["open", "acknowledged"] as const;

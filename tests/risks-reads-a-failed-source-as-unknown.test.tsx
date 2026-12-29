@@ -70,7 +70,7 @@ describe("Risks when its sources are not in hand", () => {
     expect(text).not.toMatch(/No findings recorded for this engagement yet/);
     expect(text).not.toMatch(/No open (risks|tracked findings)/);
     expect(text).toMatch(/Could not load findings: source failed/);
-    for (const label of ["Total Open Risks", "Critical Risks", "High Risks", "Acknowledged", "Fixed"]) {
+    for (const label of ["Total Open Risks", "Critical Risks", "High Risks", "Acknowledged", "Closed on retest", "Not reported again"]) {
       expect(tile(label), `${label} tile`).toBe("—");
     }
     expect(text).not.toMatch(/(^|[^0-9])0%/);

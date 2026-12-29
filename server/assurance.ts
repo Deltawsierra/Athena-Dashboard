@@ -25,6 +25,7 @@ import {
 import { currentPersonState } from "./person-credential";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { NOT_A_LIST, readEach, rowsOf, textsOf, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
+import { retestVerdictOf } from "@shared/scan-verdict";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
 import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
@@ -1640,6 +1641,7 @@ function repairRetest(raw: unknown): RepairRetest | null {
     engineRunId: idOrNull(r.engine_run_id),
     verdict: strOrNull(r.verdict),
     result: strOrNull(r.result),
+    scanVerdict: retestVerdictOf(r.scan_verdict, strOrNull(r.verdict)),
     closes: boolOrNull(r.closes),
     collectedAt: strOrNull(r.collected_at),
   };

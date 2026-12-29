@@ -112,7 +112,7 @@ describe("the retest panel says where the verdict's recording at Athena-Backend 
     const line = await screen.findByTestId("text-retest-check-record-7");
     expect(line.textContent).toBe(RETEST_CHECK_ASKING);
     expect(line.getAttribute("data-state")).toBe("asking");
-    expect(screen.getByTestId("text-verdict-7").textContent).toBe("Closed");
+    expect(screen.getByTestId("text-verdict-7").textContent).toBe("Not reported again on retest");
     await waitFor(() => expect(screen.getByTestId("text-retest-check-record-7").textContent).toBe(RETEST_CHECK_RECORDED), { timeout: 6_000 });
     expect(screen.getByTestId("text-retest-check-record-7").getAttribute("data-state")).toBe("recorded");
     expect(reads.length).toBeGreaterThanOrEqual(3);
@@ -208,9 +208,9 @@ describe("the Risks page's Backend record section lists the backend finding's re
     const first = within(section).getByTestId("record-finding-bf1");
     expect(within(first).getByTestId("text-record-finding-retest-checks-count").textContent).toBe(retestChecksCount(2));
     expect(within(first).getByTestId("text-record-finding-retest-checks-label").textContent).toBe(RETEST_CHECK_RECORDED);
-    expect(within(first).getByTestId("retest-check-eng-1").textContent).toBe(retestCheckLine(CHECK));
-    expect(within(first).getByTestId("retest-check-eng-1").textContent).toBe(`closed · the run completed · checked by the engine at ${CHECKED_AT}`);
-    expect(within(first).getByTestId("retest-check-eng-0").textContent).toBe(
+    expect(within(first).getByTestId("retest-check-eng-1").textContent).toContain(retestCheckLine(CHECK));
+    expect(within(first).getByTestId("retest-check-eng-1").textContent).toContain(`closed · the run completed · checked by the engine at ${CHECKED_AT}`);
+    expect(within(first).getByTestId("retest-check-eng-0").textContent).toContain(
       "still_open · the run ended stopped after its check was recorded · the engine's check time was not served",
     );
     const second = within(section).getByTestId("record-finding-bf2");

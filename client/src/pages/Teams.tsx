@@ -113,7 +113,7 @@ function approvalWorkflow(
     title: "Evidence Approval",
     detail: total === 0
       ? "No findings to approve."
-      : `${closed} of ${total} closed (resolved or accepted as won't-fix).`,
+      : `${closed} of ${total} closed (marked resolved, or accepted as won't-fix).`,
     state: total > 0 && closed === total ? "done" : closed > 0 ? "active" : "todo",
   };
   return [identify, review, approve];

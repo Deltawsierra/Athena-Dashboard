@@ -88,7 +88,7 @@ async function risksPage(rows: unknown[] = ROWS) {
 const byId = (rows: string[][]) => new Map(rows.slice(1).map((row) => [row[1], row]));
 const COLUMNS = [
   "Engagement", "Finding id", "Type", "Severity", "Message", "Target", "Endpoint", "Header", "Status", "Owner", "Note", "Times seen", "First seen", "Last seen",
-  "Fixed at", "Run that proved it fixed", "Last retest verdict", "Last retest at", "Text marks added",
+  "Not reported again at", "Run of that retest", "Last retest, the engine's verdict", "Last retest came to", "Last retest at", "Text marks added",
 ];
 
 describe("Export these findings (CSV)", () => {
@@ -103,12 +103,12 @@ describe("Export these findings (CSV)", () => {
     expect(rows.slice(1).map((row) => row[1])).toEqual(["f-1", "f-3", "f-2"]);
     expect(byId(rows).get("f-1")).toEqual([
       "Acme / North", "f-1", "sql_injection", "High", "a quoted parameter reached the query", "https://acme.example/login", "/login", "not recorded", "open", "alex",
-      "with the platform team", "3", "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "not recorded", "not recorded", "not recorded", "not recorded", "0",
+      "with the platform team", "3", "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "not recorded", "not recorded", "not recorded", "not recorded", "not recorded", "0",
     ]);
-    // The last retest is the latest by its own time, and the run that proved it fixed is beside when.
+    // The last retest is the latest by its own time, and its run is beside when.
     expect(byId(rows).get("f-2")).toEqual([
-      "Acme / North", "f-2", "xss", "not recorded", "not recorded", "not recorded", "not recorded", "not recorded", "fixed", "not recorded", "not recorded", "1",
-      "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "2026-11-05T09:00:00.000Z", "run-77", "closed", "2026-11-05T09:00:00.000Z", "0",
+      "Acme / North", "f-2", "xss", "not recorded", "not recorded", "not recorded", "not recorded", "not recorded", "Not reported again on retest", "not recorded", "not recorded", "1",
+      "2026-10-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z", "2026-11-05T09:00:00.000Z", "run-77", "closed (the retest did not report it again)", "not said by the engine then", "2026-11-05T09:00:00.000Z", "0",
     ]);
   });
 
@@ -120,7 +120,7 @@ describe("Export these findings (CSV)", () => {
     expect(row[5]).toBe("x;'[text] =1+1;y");
     expect([row[7], row[10]].map(withoutMarks)).toEqual(["@SUM(1)", "-2+3"]);
     expect(row[9]).toBe("name not known (u-gone)");
-    expect(row[18]).toBe("4");
+    expect(row[19]).toBe("4");
     // The page holds the backend's findings too: which list this is of is said.
     expect(screen.getByTestId("text-export-findings").textContent).toBe(
       "The Risk Register below, as filtered. Values that a spreadsheet could read as a formula are marked as text. The last column counts the marks in each row.",
@@ -141,10 +141,10 @@ describe("Export these findings (CSV)", () => {
     const before = asked.length;
     fireEvent.click(button());
     expect(saved[0].name).toMatch(/^findings Acme _ North everything \d{4}-\d{2}-\d{2}\.csv$/);
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "fixed" } });
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "not_reported_again" } });
     fireEvent.change(screen.getByPlaceholderText("Search findings…"), { target: { value: "xss" } });
     fireEvent.click(button());
-    expect(saved[1].name).toMatch(/^findings Acme _ North status fixed, search xss \d{4}-\d{2}-\d{2}\.csv$/);
+    expect(saved[1].name).toMatch(/^findings Acme _ North status not reported again, search xss \d{4}-\d{2}-\d{2}\.csv$/);
     expect(strictRows(await saved[1].text()).slice(1).map((row) => row[1])).toEqual(["f-2"]);
     expect(asked.slice(before)).toEqual([]);
   });

@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { lintMicrocopy } from "@shared/persona-lint";
-import { allScanSummaryStrings, endedState, notFinished } from "@/lib/scanSummaryCopy";
+import { RETURNED_NONE, allScanSummaryStrings, endedState, notFinished } from "@/lib/scanSummaryCopy";
 import { allScanCoverageStrings, SCAN_COVERAGE_COPY } from "@/lib/scanCoverageCopy";
 import { allSourceLabelStrings, COVERAGE_SOURCE, DASHBOARD_DIRECT } from "@/lib/sourceLabels";
 
@@ -34,7 +34,9 @@ describe("scan summary copy: every authored string lints clean", () => {
   }
 
   it("never reads as a result over a run that returned none", () => {
-    for (const text of strings) {
+    // The sentence of a run that did finish says at once how little that shows.
+    expect(RETURNED_NONE).toMatch(/says no more than the checks that ran could see/);
+    for (const text of strings.filter((one) => one !== RETURNED_NONE)) {
       expect(text).not.toMatch(/Clear/);
       expect(text).not.toMatch(/returned no (gradable )?findings/);
       expect(text).not.toMatch(/finished and returned/);

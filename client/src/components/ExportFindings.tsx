@@ -12,6 +12,10 @@ import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/loaded";
 import { saveCsv } from "@/lib/csvFile";
 import { isSampleMode } from "@/sample";
+import {
+  NOT_REPORTED_AGAIN, NOT_REPORTED_AGAIN_SENTENCE, NOT_SAID, SCAN_WORD_LABEL, causesInWords, closedOnRetest, notReportedAgain, noteAsSaid,
+  retestVerdictOf,
+} from "@shared/scan-verdict";
 
 /**
  * A finding as the findings read gives it. The read gives every row whole; the page types
@@ -34,25 +38,36 @@ export interface ExportedFinding {
   lastSeenAt?: string | null;
   fixedAt?: string | null;
   fixedByRunId?: string | null;
-  checks?: ReadonlyArray<{ verdict: string; checkedAt: string }>;
+  fixedScanWord?: string | null;
+  checks?: ReadonlyArray<{ verdict: string; checkedAt: string; scanVerdict?: unknown }>;
 }
 
 const NOT_RECORDED = "not recorded";
 
 const COLUMNS = [
   "Engagement", "Finding id", "Type", "Severity", "Message", "Target", "Endpoint", "Header", "Status", "Owner", "Note", "Times seen", "First seen", "Last seen",
-  "Fixed at", "Run that proved it fixed", "Last retest verdict", "Last retest at",
+  "Not reported again at", "Run of that retest", "Last retest, the engine's verdict", "Last retest came to", "Last retest at",
 ] as const;
+
+/** The stored status in words: `fixed` says no more than that a retest did not report it again, unless the engine said that it is closed. */
+const statusSaid = (finding: ExportedFinding): string =>
+  closedOnRetest(finding) ? SCAN_WORD_LABEL.finding_closed_on_retest : notReportedAgain(finding) ? NOT_REPORTED_AGAIN : finding.status;
+const VERDICT_SAID: Record<string, string> = {
+  closed: `closed (${NOT_REPORTED_AGAIN_SENTENCE})`, still_open: "still_open (it was reported again)", inconclusive: "inconclusive (it could not tell)",
+};
 
 /** One finding's cells, each as recorded: nothing is worked out but which retest was the last. */
 function cells(finding: ExportedFinding, engagement: string): string[] {
   const said = (value: string | number | null | undefined) => (value === null || value === undefined || value === "" ? NOT_RECORDED : String(value));
   const last = [...(finding.checks ?? [])].sort((a, b) => Date.parse(b.checkedAt) - Date.parse(a.checkedAt))[0];
+  const cameTo = last === undefined ? null : retestVerdictOf(last.scanVerdict, last.verdict), causes = cameTo === null ? null : causesInWords(cameTo);
+  const lastSaid = cameTo === null ? (last === undefined ? null : NOT_SAID) : `${SCAN_WORD_LABEL[cameTo.word]}${causes === null ? "" : `: ${causes}`}`;
   // An owner whose account is gone still owns it: the id is what is on record.
   const owner = finding.ownerName ?? (finding.ownerId ? `name not known (${finding.ownerId})` : null);
   return [
-    engagement, finding.id, finding.type, finding.severity, finding.message, finding.target, finding.endpoint, finding.header, finding.status, owner,
-    finding.statusNote, finding.timesSeen, finding.firstSeenAt, finding.lastSeenAt, finding.fixedAt, finding.fixedByRunId, last?.verdict, last?.checkedAt,
+    engagement, finding.id, finding.type, finding.severity, finding.message, finding.target, finding.endpoint, finding.header, statusSaid(finding), owner,
+    noteAsSaid(finding.statusNote), finding.timesSeen, finding.firstSeenAt, finding.lastSeenAt, finding.fixedAt, finding.fixedByRunId,
+    last && (Object.hasOwn(VERDICT_SAID, last.verdict) ? VERDICT_SAID[last.verdict] : last.verdict), lastSaid, last?.checkedAt,
   ].map(said);
 }
 

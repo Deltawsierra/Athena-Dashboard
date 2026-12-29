@@ -129,7 +129,7 @@ describe("a completed scan that reported critical findings is not answered with 
     mount(<Overview />, [CLEAN]);
     const attention = screen.getByTestId("overview-panel-attention").textContent ?? "";
     expect(attention).toContain(
-      "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks and verified fixes are not counted as open.",
+      "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks, and findings that a retest did not report again, are not counted as open.",
     );
     expect(screen.getByTestId("overview-panel-issues").textContent).toMatch(/^.*No open tracked findings on record\.$/);
   });

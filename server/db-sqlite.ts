@@ -967,6 +967,9 @@ function addMissingColumns(handle: DatabaseType): void {
     ["finding_checks", "engine_run_id", "TEXT"],
     ["finding_checks", "filed_via", "TEXT"],
     ["finding_checks", "requested_at", "INTEGER"],
+    // What the engine said a retest came to (shared/scan-verdict.ts): a row from before has none.
+    ["finding_checks", "scan_verdict", "TEXT"],
+    ["findings", "fixed_scan_word", "TEXT"],
     ["retest_watches", "stop_unread_at", "INTEGER"],
     ["users", "must_change_password", "INTEGER NOT NULL DEFAULT 0"],
     // The Option 1 hybrid: the client's backend engagement and testing window.

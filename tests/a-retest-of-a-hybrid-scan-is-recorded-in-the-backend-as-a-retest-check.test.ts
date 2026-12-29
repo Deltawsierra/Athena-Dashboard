@@ -289,7 +289,7 @@ describe("a retest of a scan started through Athena-Backend", () => {
     expect(record.status).toBe(200);
     const inRecord = record.body.findings.find((one: { uuid: string }) => one.uuid === "f-a");
     expect(inRecord.retestChecks).toEqual([{
-      engineRunId: "rt-a", scanRecordId: "702", twinId: 7, twinRunId: scan.runId, verdict: "closed", verdictKnown: true,
+      engineRunId: "rt-a", scanRecordId: "702", twinId: 7, twinRunId: scan.runId, verdict: "closed", verdictKnown: true, scanVerdict: null,
       detail: expect.stringMatching(/^sql_injection was not reported/), state: "completed", stoppedAfterRecording: false,
       engineCheckedAt: CHECKED_AT, collectedAt: expect.any(String), collectedBy: "admin",
     }]);
