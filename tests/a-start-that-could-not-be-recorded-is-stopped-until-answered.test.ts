@@ -57,6 +57,7 @@ it("SAFETY: is sent its stop again until the engine answers, is shown with why, 
   const { storage } = await import("../server/storage-unified");
   const clientId = (await admin.post("/api/clients").send({ name: "N", company: "N", email: "n@x.test" })).body.id;
   await admin.post("/api/sites").send({ clientId, name: "N", url: "https://acme.example" });
+  hybrid.holdStops();
   vi.spyOn(storage, "createTest").mockRejectedValue(new Error("disk full"));
   const started = await admin.post("/api/scans").send({ consent: true, clientId, target: "https://acme.example/" });
   vi.restoreAllMocks();
@@ -67,7 +68,11 @@ it("SAFETY: is sent its stop again until the engine answers, is shown with why, 
   await vi.waitFor(() => expect(aborted.filter((one) => one === runId).length).toBeGreaterThan(2), { timeout: 10_000 });
   const direct = (await runs()).find((one) => !one.atBackend)!;
   expect(saidOfRun(direct, () => "then")).toMatch(/^This console could not record the start of this scan, and sent it a stop; the scan was not confirmed stopped\. Sent, no answer/);
-  expect(hybrid.seen.filter((one) => one.path.endsWith("/stop/")).length).toBeGreaterThan(0);
+  // The backend's own Stop has no answer either, and is owed beside it.
+  const theirs = async () => ((await admin.get("/api/stop-list")).body.products.scans.runs as Array<Parameters<typeof saidOfRun>[0]>).find((one) => one.atBackend);
+  await vi.waitFor(async () => expect((await theirs())?.last.state).toBe("sending_again"), { timeout: 10_000 });
+  hybrid.releaseStops();
+  await vi.waitFor(async () => expect((await theirs())?.last.state).toBe("taken"), { timeout: 10_000 });
 
   answer = { status: 200, body: { state: "aborting" } };
   await vi.waitFor(async () => expect((await runs()).find((one) => !one.atBackend)?.last.state).toBe("taken"), { timeout: 10_000 });
