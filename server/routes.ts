@@ -55,6 +55,7 @@ import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecove
 import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssistantHandler, stateAssistantHandler, withdrawFileHandler, agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
+import * as ownOrders from "./own-orders";
 import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
@@ -9343,6 +9344,12 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
   app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
   app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
+  app.post("/api/assurance/deployments/:uuid/outages", requireAdmin, ownOrders.writeOutageHandler);
+  // An outage in the customer's own counted orders, and the defenses figure by figure (server/own-orders.ts).
+  app.get("/api/assurance/deployments/:uuid/outages/:outage/orders", ownOrders.ordersHandler);
+  app.post("/api/assurance/deployments/:uuid/outages/:outage/orders", requireAdmin, ownOrders.handInOrdersHandler);
+  app.get("/api/assurance/deployments/:uuid/defense-numbers", ownOrders.defenseNumbersHandler);
+  app.get("/api/orders-sample", requireAuth, ownOrders.ordersSampleHandler);
   // The last hours of every deployment, for the start page (server/last-hours.ts).
   app.get("/api/assurance/last-hours", lastHoursHandler);
   // Where data may go, and the laws this deployment is bound by (server/where-data-goes.ts).

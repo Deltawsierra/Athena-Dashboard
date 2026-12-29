@@ -5,7 +5,7 @@
  * and what a tool's export says in order (Logs that came in). They are read only, or keep nothing of what is handed
  * in. No Stop is on them or waits for them.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Layers } from "lucide-react";
 import { OnDemand } from "@/components/authority/history";
 import { Fact, Moment, Section } from "@/components/authority/parts";
@@ -13,7 +13,10 @@ import { NOTE, Say, lines } from "@/components/records/parts";
 import { sentence, whole } from "@/lib/assuranceRecords";
 import { EXAMPLES } from "@/lib/askExamples";
 import { list, obj, text, type Doc } from "@/lib/economics";
+import { SamplePanelLabel } from "@/sample";
 import { FromBackend, useStored } from "./FromTheBackend";
+import NewOutage, { CorrectOutage } from "./NewOutage";
+import OwnOrders, { type Fresh } from "./OwnOrders";
 import Question, { Card, Points, Verdict, many, n, names } from "./Question";
 import { DecoysView, FleetView, TimelineView } from "./views";
 
@@ -68,19 +71,25 @@ export function AdvisoryUpdates({ answer }: { answer: Doc }) {
   );
 }
 
-export function Outages({ answer }: { answer: Doc }) {
-  const outages = list(answer.outages).map(obj);
+export function Outages({ answer, deployment = null }: { answer: Doc; deployment?: string | null }) {
+  const outages = list(answer.outages).map(obj), [fresh, setFresh] = useState<Fresh | null>(null);
+  // An older Athena-Backend serves no `from_orders` at all: said once, and nothing of the orders is offered.
+  const old = outages.length > 0 && outages.every((one) => one === null || !("from_orders" in one));
   return (
     <div className="space-y-2">
       <Verdict tone="neutral">{!Array.isArray(answer.outages) ? "The outages could not be read." : outages.length === 0 ? "No outage is on record. That does not say that there was none." : `${many(answer.total, "outage")} on record, with what was done meanwhile.`}</Verdict>
-      <ul className="grid gap-2 md:grid-cols-2">{outages.map((one, i) => {
+      {deployment !== null && <NewOutage deployment={deployment} onRecorded={setFresh} />}
+      {old && <p className={NOTE} data-testid="no-own-orders-here">Not known: this Athena-Backend does not measure an outage from the customer's own orders yet. A newer version does.</p>}
+      <ul className="grid gap-2">{outages.map((one, i) => {
         const document = obj(one?.document);
         return (
-          <Card key={i} title={text(document?.system) ?? "A system that is not named"} chip={one?.counted_within === true ? null : one?.counted_within === false ? "counted outside the outage" : "whether it was counted within is not known"} tone="warning">
+          <Card key={text(one?.outage) ?? i} title={text(document?.system) ?? "A system that is not named"} chip={one?.counted_within === true ? null : one?.counted_within === false ? "counted outside the outage" : "whether it was counted within is not known"} tone="warning">
             <Fact label="From">{<Moment iso={text(document?.began_at)} absent="not known" />} to <Moment iso={text(document?.ended_at)} absent="not known" /></Fact>
+            {deployment !== null && one !== null && <CorrectOutage deployment={deployment} outage={one} />}
             <Points title="What was done meanwhile" items={list(one?.figures).map(obj).map((figure) => text(figure?.reads) ?? "a count that could not be read")} none="Nothing was counted." />
             <Points title="Left out" items={list(one?.left_out).map(obj).map((left) => text(left?.says) ?? "a count that could not be read")} />
             {text(one?.says) !== null && <p className={NOTE}>{sentence(text(one?.says)!)}</p>}
+            {!old && one !== null && <OwnOrders deployment={deployment} outage={one} fresh={fresh} />}
           </Card>
         );
       })}</ul>
@@ -96,7 +105,7 @@ const AdvisoryUpdatesRead = ({ deployment }: { deployment: string }) => (
   <FromBackend read={useStored([`/api/assurance/deployments/${encodeURIComponent(deployment)}/advisory-updates`])} what="what the updates closed">{(answer) => <AdvisoryUpdates answer={answer} />}</FromBackend>
 );
 const OutagesRead = ({ deployment }: { deployment: string }) => (
-  <FromBackend read={useStored([`/api/assurance/deployments/${encodeURIComponent(deployment)}/outages`])} what="the outages">{(answer) => <Outages answer={answer} />}</FromBackend>
+  <FromBackend read={useStored([`/api/assurance/deployments/${encodeURIComponent(deployment)}/outages`])} what="the outages">{(answer) => <Outages answer={answer} deployment={deployment} />}</FromBackend>
 );
 export const RepairParts = ({ deployment }: { deployment: string }) => (
   <>
@@ -106,6 +115,14 @@ export const RepairParts = ({ deployment }: { deployment: string }) => (
 );
 export const OutagePart = ({ deployment }: { deployment: string }) => (
   <Closed title="What was done by hand while it was down?" label="the outages" testId="outages">{() => <OutagesRead deployment={deployment} />}</Closed>
+);
+
+/** The made-up outage of sample mode: drawn by the same code, with nothing to hand in. */
+export const OutageSample = ({ answer }: { answer: unknown }) => (
+  <Section title="An outage, in the customer's own orders" icon={<Layers className="h-4 w-4 text-primary" />} testId="outage-sample">
+    <SamplePanelLabel />
+    <Outages answer={obj(answer) ?? {}} />
+  </Section>
 );
 
 export const FleetPart = () => (

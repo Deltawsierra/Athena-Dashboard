@@ -76,7 +76,7 @@ function Rests({ basis }: { basis: string | null }) {
 }
 
 /** The bound beside a rate: whole, with all it is read by, or not at all. */
-function Bound({ row }: { row: Doc }) {
+export function Bound({ row }: { row: Doc }) {
   const { upper_95: bound } = row;
   if (bound === undefined) return null;
   const conditions = obj(row.conditions), scope = text(row.bound_scope), assumes = text(row.assumptions);

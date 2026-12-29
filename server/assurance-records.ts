@@ -121,9 +121,10 @@ const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).st
  * its own words. `same`: the backend answers 200 where the very same is on record already.
  * `withinMs`: how long its answer may take to begin, where it works something out before it records.
  * `numbered`: the field that holds its number, where that is not `uuid`. `action` null: what is the
- * person's own and nobody else's, of which this console keeps no line.
+ * person's own and nobody else's, of which this console keeps no line. `sent`: a body that is not
+ * JSON, already written, with its own content type.
  */
-export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number }
+export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round" | "outage"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; withinMs?: number; sent?: { type: string; text: string } }
 
 /** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
 const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
@@ -142,7 +143,8 @@ async function refusalWords(upstream: globalThis.Response): Promise<{ code: stri
 export async function write(req: Request, res: Response, path: string, body: object, done: Done): Promise<void> {
   let upstream: globalThis.Response;
   try {
-    upstream = await call(path, { method: "POST", body: JSON.stringify(body), ...(done.withinMs === undefined ? {} : { timeoutMs: done.withinMs }) });
+    const sent = done.sent === undefined ? { body: JSON.stringify(body) } : { body: done.sent.text, headers: { "Content-Type": done.sent.type } };
+    upstream = await call(path, { method: "POST", ...sent, ...(done.withinMs === undefined ? {} : { timeoutMs: done.withinMs }) });
   } catch (cause) {
     if (cause instanceof ControlPlaneSignInRequired) return void res.status(503).json({ error: cause.message, code: cause.code });
     // Sent, and no answer came back: it may have been recorded.
@@ -153,14 +155,14 @@ export async function write(req: Request, res: Response, path: string, body: obj
   const { status } = upstream;
   if (status === 201 || (status === 200 && done.same === true)) {
     // Its number, where the second person has to be told it: every answer names it first. Not found: not said.
-    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
+    const number = done.quote ? ((done.numbered === "round" ? /"round":\s*"([0-9a-f-]{36})"/ : done.numbered === "outage" ? /"outage":\s*"([0-9a-f-]{36})"/ : /"uuid":\s*"([0-9a-f-]{36})"/).exec(await quoted(upstream))?.[1] ?? null) : undefined;
     if (!done.quote) void upstream.body?.cancel().catch(() => undefined);
     // It is recorded there whatever becomes of the line here, so that line is not waited for.
     if (status === 201 && done.action !== null) storage.createActivityLog({ action: done.action, entityType: done.entity?.type ?? "assurance_deployment", entityId: done.entity?.id ?? req.params.uuid, details: done.details, ...actor(req) })
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }) });
   }
-  if (done.quote && (status === 400 || status === 403 || status === 404 || status === 409 || status === 503)) {
+  if (done.quote && (status === 400 || status === 403 || status === 404 || status === 409 || status === 413 || status === 503)) {
     const { code, said } = await refusalWords(upstream);
     // A 503 says nothing was recorded only by a code this console knows for it.
     if (status === 503 && (code === null || !NOTHING_RECORDED.has(code))) return notKnown(res, status);

@@ -97,7 +97,8 @@ import LearnedScreen, { LearnedSampleScreen } from "@/components/handovers/Learn
 import HandoversScreen, { HandoversSampleScreen } from "@/components/handovers/Handovers";
 import BackToServiceScreen from "@/components/authority/BackToService";
 import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
-import { FleetPart, OutagePart, RepairParts } from "@/components/asked/Parts";
+import { FleetPart, OutagePart, OutageSample, RepairParts } from "@/components/asked/Parts";
+import { DefenseNumbersSample } from "@/components/authority/DefenseNumbers";
 import WasItABreakIn from "@/components/asked/WasItABreakIn";
 import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
@@ -105,7 +106,7 @@ import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
+import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -292,7 +293,8 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   reach: () => <ReachMapSampleScreen figures={reachSample()} />,
   chains: () => <AuthorityChainsSampleScreen figures={effectsSample()} />,
   runs: () => <MeasuredRunsSampleScreen answer={measuredRunsSample()} />,
-  outcomes: () => <OutcomesSampleScreen answer={outcomesSample()} />,
+  outcomes: () => <div className="space-y-4"><OutcomesSampleScreen answer={outcomesSample()} /><DefenseNumbersSample answer={defenseNumbersSample()} /></div>,
+  back: () => <OutageSample answer={ownOrdersSample()} />,
   watched: () => <WatchedSampleScreen answer={watchedSample()} />,
   outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
   repairs: () => <RepairPlansSampleScreen answer={repairPlansSample()} />,
