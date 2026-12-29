@@ -143,7 +143,7 @@ export default function Watch({ model, tag }: {
               <li key={one.key}>
                 <State kind={one.kind}>{null}</State>
                 <div className="min-w-0 flex-1"><b className="block break-words text-[15px] font-semibold">{one.title}</b><p className="text-[14px] text-muted-foreground">{one.why}</p></div>
-                <Link href={one.href} className="inline-flex h-9 shrink-0 items-center rounded-lg border border-input px-3.5 text-sm font-medium hover:bg-surface-2">{one.go}</Link>
+                <Link href={one.href} className="no-print inline-flex h-9 shrink-0 items-center rounded-lg border border-input px-3.5 text-sm font-medium hover:bg-surface-2">{one.go}</Link>
               </li>
             ))}
           </ul>

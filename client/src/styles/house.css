@@ -365,7 +365,7 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 .gate-side { grid-column: 2; position: relative; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 0 32px 0 24px; }
 .gate-in { width: min(400px, 100%); margin: auto; padding: 32px 0; display: grid; gap: 16px; }
 .gate-lead { font: 500 45px/49px var(--font-myth); letter-spacing: 0.015em; text-transform: uppercase; }
-.gate-lead em { font-style: normal; color: hsl(var(--text-gold)); }
+.gate-lead em { display: block; font-style: normal; color: hsl(var(--text-gold)); }
 .gate .brand { gap: 14px; }
 .gate .brand b { font-size: 24px; }
 .gate :is(input, .gate-field) { height: 44px; font-size: 15px; background: hsl(var(--card)); }

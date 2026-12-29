@@ -669,7 +669,7 @@ function Figure({ metric, testId, tag }: { metric: OverviewMetric; testId: strin
     <div data-testid={testId}>
       {tag && <div className="mb-2">{tag}</div>}
       <h3 className="text-[13px] font-medium leading-[18px] text-muted-foreground">{metric.label}</h3>
-      <p className="flex items-baseline gap-2"><span className="athena-figure text-[28px] font-medium leading-10">{metric.value}</span>{metric.delta && <Delta {...metric.delta} />}</p>
+      <p className="flex flex-wrap items-baseline gap-x-2"><span className="athena-figure text-[28px] font-medium leading-10">{metric.value}</span>{metric.delta && <Delta {...metric.delta} />}</p>
       {metric.sublabel && <p className="break-words text-[13px] leading-[18px] text-muted-foreground">{metric.sublabel}</p>}
     </div>
   );

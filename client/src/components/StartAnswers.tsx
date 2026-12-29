@@ -26,7 +26,7 @@ export default function StartAnswers({ stopped, waiting, tag }: { stopped: Answe
           </li>
         ))}
       </ul>
-      <Link href="/stops" className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-input px-3.5 text-sm font-medium hover:bg-surface-2 max-[899px]:h-11" data-testid="link-start-stops">
+      <Link href="/stops" className="no-print inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-input px-3.5 text-sm font-medium hover:bg-surface-2 max-[899px]:h-11" data-testid="link-start-stops">
         <OctagonX className="h-4 w-4" aria-hidden="true" />
         Stop something
       </Link>
