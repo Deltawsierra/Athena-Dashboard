@@ -31,7 +31,7 @@ function verdictOf(record: Doc | null): [string, Tone] {
 export function IncidentRecord({ incident, deployment, forms, admin }: { incident: Doc; deployment: string; forms: Forms; admin: boolean }) {
   const record = obj(incident.record), beside = obj(incident.beside), subject = obj(incident.subject), times = obj(incident.times), exposure = obj(times?.exposure), word = obj(record?.word);
   const [said, tone] = verdictOf(record), unknown = lines(record?.not_known), ref = text(subject?.ref), kind = text(subject?.kind);
-  const steps: Step[] = ["happened", "access", "action", "who"].filter((one) => unknown.includes(one)).map((one) => ({ what: NEXT[one], who: "whoever holds the logs" }));
+  const steps: Step[] = ["happened", "access", "action", "who"].filter((one) => unknown.includes(one)).map((one) => ({ what: NEXT[one] }));
   const document = obj(record?.document), start = document ?? { happened: obj(record?.unanswered)?.happened, who: obj(record?.unanswered)?.who, effect: { access: obj(record?.unanswered)?.access, action: obj(record?.unanswered)?.action } };
   const key = `${kind} ${ref}`, query = kind === "finding" ? "finding" : "own_incident";
   return (

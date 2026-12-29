@@ -12,10 +12,12 @@ import { LOGS_MOST } from "@shared/engine-lists";
 import { BUTTON, FIELD, NOTE, Say, WARN, lines } from "@/components/records/parts";
 import { useQuestion } from "@/components/alerts/Asked";
 import { Chip, Moment, Section, type Tone } from "@/components/authority/parts";
-import { sentence, whole } from "@/lib/assuranceRecords";
+import { sentence as ended, whole } from "@/lib/assuranceRecords";
 import { obj, text, type Doc } from "@/lib/economics";
 
 const HEAD = "text-[13px] font-semibold text-foreground", TEXT = "text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]";
+/** As a sentence. A line that begins with a name, such as report-job or anna.k, keeps it as it is written. */
+export const sentence = (words: string): string => (/^[a-z]+(?:[\s,:;]|$)/.test(words) ? ended(words) : /[.!?]$/.test(words) ? words : `${words}.`);
 export const HEADING = HEAD, WORDS = TEXT;
 /** A count as served, or that it is not known: never a zero nobody counted. */
 export const n = (value: unknown): string => whole(value)?.toLocaleString("en-US") ?? "not known";
@@ -43,13 +45,14 @@ export function Looked({ at, not }: { at: string[]; not: string[] }) {
   return <div className="grid gap-3 md:grid-cols-2"><Points title="What was looked at" items={at} testId="looked-at" none="Nothing was said of it." /><Points title="What was not, or is not known" items={not} testId="not-looked-at" none="The answer names nothing. That does not say there is nothing." /></div>;
 }
 
+/** `who`: null where nobody is named; left out where the record has no place for it. */
 export interface Step { who?: string | null; what: ReactNode; because?: string | null }
 export function Steps({ steps, none }: { steps: Step[]; none: string }) {
   return (
     <section className="space-y-1" data-testid="asked-steps">
       <h4 className={HEAD}>What to do next, in this order</h4>
       {steps.length === 0 ? <p className={NOTE}>{none}</p> : <ol className={`list-decimal space-y-1.5 pl-5 ${TEXT}`}>{steps.map((one, i) => (
-        <li key={i}>{one.what} <span className="text-muted-foreground">{one.who ? `Who: ${one.who}. ` : "Who does it: nobody is named. "}{one.because ? sentence(one.because) : ""}</span></li>
+        <li key={i}>{one.what} <span className="text-muted-foreground">{one.who ? `Who: ${one.who}. ` : one.who === null ? "Who does it: nobody is named. " : ""}{one.because ? sentence(one.because) : ""}</span></li>
       ))}</ol>}
     </section>
   );

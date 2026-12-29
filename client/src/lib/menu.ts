@@ -119,7 +119,7 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/findings", label: "Findings and risks", icon: AlertTriangle, img: navRisks, words: "vulnerabilities issues severity" },
       screens(ListTodo, ["records"]),
       screens(Wrench, ["repairs", "outcomes"]),
-      screens(KeyRound, ["keys"]),
+      screens(KeyRound, ["keys"], "Before a key goes off"),
       { path: "/classify-cve", label: "CVE lookup", icon: Bug, words: "cve classifier vulnerability loaded models" },
     ],
   },
@@ -152,7 +152,7 @@ export const GROUPS: readonly MenuGroup[] = [
     key: "incident", label: "After an incident", entries: [
       { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
       { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
-      { path: "/ask/loaded", label: "What did this program load?", icon: FileSearch, words: "dll library signature signed files endpoint" },
+      { path: "/ask/loaded", label: "What did it load?", icon: FileSearch, words: "program dll library signature signed files endpoint" },
       screens(LifeBuoy, ["recovery", "back"], "Recovery"),
       { path: "/economics", label: "What an incident costs", icon: Landmark, words: "economics economic exposure loss insurance money" },
       screens(AlertTriangle, ["own"]),

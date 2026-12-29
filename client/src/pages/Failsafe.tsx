@@ -1416,7 +1416,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
       {!canOperate && (
         <GlassCard className="mt-5" bodyClassName="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-sev-high" />
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
             <div className="font-medium">
               {statusFailed
                 ? "The failsafe status could not be read"

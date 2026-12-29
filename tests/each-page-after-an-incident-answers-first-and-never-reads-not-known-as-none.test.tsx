@@ -53,6 +53,11 @@ it.each([
   expect(answer.textContent).toContain("The box has changed since.");
 });
 
+it("a right that somebody looked at is not said to be one nobody looked at", () => {
+  show(<AuthorityView made={answers.authority.answer} />);
+  expect(screen.getAllByTestId("authority-line").map((one) => /Last looked at(never|[A-Z][a-z]{2} \d+, 2026)/.exec(one.textContent ?? "")?.[1])).toEqual(["never", "Feb 11, 2026", "Nov 30, 2026"]);
+});
+
 it("no answer without its counts is read as none, held or closed", () => {
   for (const [View, says] of [[AuthorityView, "not known of not known access rights need a look first."], [LoadedView, "No part that was loaded is on this record. That does not show that nothing was loaded."],
     [ProtectionView, "On how many ways in it works is not known."], [StillOpenView, "Not closed: not known still open"], [SupplierView, "No contract was sent, so whether access outlived one is not known."]] as const) {

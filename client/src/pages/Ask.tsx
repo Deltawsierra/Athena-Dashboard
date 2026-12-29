@@ -17,6 +17,8 @@ import PageHeader from "@/components/PageHeader";
 import Question, { type QuestionProps } from "@/components/asked/Question";
 import { AuthorityView, FirewallView, LoadedView, ProtectionView, StillOpenView, SupplierView } from "@/components/asked/views";
 import { EXAMPLES } from "@/lib/askExamples";
+import { tabsAt } from "@/lib/menu";
+import { cn } from "@/lib/utils";
 import NotFound from "./not-found";
 
 const LINK = ["links", "who may do what on what: who, may, on, and origin, which is observed, configured or owner_asserted. Where known: owner, looked, take_back"] as const;
@@ -73,9 +75,18 @@ const PAGES: Record<string, { title: string; about: string; asks: QuestionProps[
 export default function Ask({ params }: { params?: { question?: string } }) {
   const key = params?.question ?? "", page = Object.hasOwn(PAGES, key) ? PAGES[key] : null;
   if (page === null) return <NotFound />;
+  const together = tabsAt(`/ask/${key}`);
   return (
     <div className="space-y-6 p-6" data-ask-page={key} key={key}>
       <PageHeader title={page.title} icon={<FileQuestion className="h-8 w-8" />} description={page.about} />
+      {together.length > 0 && (
+        <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="Pages that belong together">
+          {together.map((tab) => (
+            <Link key={tab.path} href={tab.path} aria-current={tab.path === `/ask/${key}` ? "page" : undefined}
+              className={cn("px-3 py-1.5 text-[12px] font-medium transition-colors", tab.path === `/ask/${key}` ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground")}>{tab.label}</Link>
+          ))}
+        </nav>
+      )}
       <p className="text-[13px] text-foreground">If harm is being done now, stop it first: <Link href="/stops" className="font-medium text-primary underline-offset-2 hover:underline">Stops</Link>. No stop waits for this page.</p>
       {page.asks.map((one) => <Question key={one.url} {...one} />)}
     </div>

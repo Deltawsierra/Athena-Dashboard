@@ -26,20 +26,23 @@ const DOCUMENTS: Record<string, { says: string; label: string; start: object }> 
 
 export function Subject({ subject, deployment, forms, admin }: { subject: Doc; deployment: string; forms: Forms; admin: boolean }) {
   const uses = obj(subject.uses), rows = list(uses?.uses).map(obj), still = rows.filter((row) => row?.moved !== "moved"), revoked = text(obj(subject.revoked)?.reads), isKey = subject.kind === "key", ref = text(subject.ref);
+  /** Each part by the backend's own words for it. */
+  const unknown = new Map([...list(subject.states), ...list(subject.layers)].map(obj).map((state) => [text(state?.part), text(state?.is)]));
+  unknown.set("uses", "What uses it");
   const recorded = uses !== null && uses.word !== null && uses.word !== undefined, count = whole(uses?.still_use_it), name = text(subject.name) ?? "This key", complete = uses?.whole === "yes";
   const verdict = isKey && revoked === "yes" ? `${name} is off already: somebody tried it and it was refused.`
     : !recorded || count === null ? `Not known: nobody has written down what uses ${name}.`
       : count === 0 ? `Nothing on record still uses ${name}${complete ? "." : ", and the list is not said to be whole."}` : `${count} on record still ${count === 1 ? "uses" : "use"} ${name}${complete ? "." : ", and there may be more: the list is not said to be whole."}`;
   const steps: Step[] = [
-    ...still.map((row) => ({ who: null, what: <>Move {text(row?.what) ?? "a use without a name"} to the new one.</>, because: row?.recovery_needs_it === "yes" ? "recovery needs it, so move it first" : null, first: row?.recovery_needs_it === "yes" })).sort((a, b) => Number(b.first) - Number(a.first)),
-    ...(complete ? [] : [{ what: "Look for uses that are on no list: the supplier's page of last uses, schedules, and backups.", who: null }]),
-    ...(isKey && revoked !== "yes" ? [{ what: "Turn it off where it was made, then try it and write down that it is refused.", who: null }] : []),
+    ...still.map((row) => ({ what: <>Move {text(row?.what) ?? "a use without a name"} to the new one.</>, because: row?.recovery_needs_it === "yes" ? "recovery needs it, so move it first" : null, first: row?.recovery_needs_it === "yes" })).sort((a, b) => Number(b.first) - Number(a.first)),
+    ...(complete ? [] : [{ what: "Look for uses that are on no list: the supplier's page of last uses, schedules, and backups."}]),
+    ...(isKey && revoked !== "yes" ? [{ what: "Turn it off where it was made, then try it and write down that it is refused."}] : []),
   ];
   return (
     <li className="space-y-3 rounded-lg border border-border/60 bg-surface-1/30 p-4" data-testid="key-subject">
       <h3 className="text-[14px] font-semibold text-foreground [overflow-wrap:anywhere]">{name} <span className={NOTE}>{text(subject.is) ?? ""}, used at <Say value={subject.used_at} /></span></h3>
       <Verdict tone={isKey && revoked === "yes" ? "neutral" : "warning"}>{verdict}</Verdict>
-      <Looked at={rows.map((row) => `${text(row?.what) ?? "a use"}, by ${text(row?.how_known) ?? "a record that is not named"}`)} not={[...list(subject.not_known).map((one) => (text(one) ?? "a part that could not be read").replace(/_/g, " ")), ...(text(uses?.says) === null ? [] : [text(uses?.says)!])]} />
+      <Looked at={rows.map((row) => `${text(row?.what) ?? "a use"}, by ${text(row?.how_known) ?? "a record that is not named"}`)} not={[...list(subject.not_known).map((one) => `${unknown.get(text(one)) ?? (text(one) ?? "a part that could not be read").replace(/_/g, " ")}: not known`), ...(text(uses?.says) === null ? [] : [text(uses?.says)!])]} />
       <Steps steps={steps} none="Nothing is left to do by this record." />
       {rows.length > 0 && <ul className="grid gap-2 md:grid-cols-2">{rows.map((row, i) => (
         <Card key={i} title={text(row?.what) ?? "a use without a name"} chip={MOVED[text(row?.moved) ?? "not_known"] ?? "not known"} tone={row?.moved === "moved" ? "positive" : "warning"} testId="key-use">

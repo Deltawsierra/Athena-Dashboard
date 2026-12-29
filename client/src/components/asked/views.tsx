@@ -5,9 +5,9 @@
  */
 import { Fact, Moment, type Tone } from "@/components/authority/parts";
 import { NOTE, Say, lines } from "@/components/records/parts";
-import { sentence, whole } from "@/lib/assuranceRecords";
+import { whole } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
-import { Card, HEADING, Looked, Points, Steps, Verdict, countsOf, many, n, names } from "./Question";
+import { Card, HEADING, Looked, Points, Steps, Verdict, countsOf, many, n, names, sentence } from "./Question";
 
 const GRID = "grid gap-2 md:grid-cols-2";
 const one = (value: unknown): string[] => (text(value) === null ? [] : [text(value)!]);
@@ -16,6 +16,12 @@ const none = (value: unknown): boolean => whole(value) === 0;
 const word = (value: unknown, absent = "not named"): string => text(value) ?? absent;
 const at = (iso: unknown) => <Moment iso={text(iso)} absent="a time that is not known" />;
 
+/** When somebody last looked, and who: the engine gives both, or null where nobody is on record. */
+function looked(value: unknown) {
+  if (value === null) return "never, on this record";
+  const last = obj(value);
+  return last === null ? at(value) : <>{at(last.at)}{text(last.by) === null ? "" : `, by ${text(last.by)}`}</>;
+}
 const MAY: Record<string, string> = {
   can_prepare: "can prepare", can_execute: "can carry out", can_assume: "can act as", can_administer: "can administer", can_delegate: "can hand on", can_replenish: "can renew", depends_on: "depends on",
 };
@@ -32,7 +38,7 @@ export function AuthorityView({ made }: { made: Doc }) {
         <Card key={i} title={<>{word(row?.who)} {MAY[word(row?.may)] ?? word(row?.may)} {word(row?.on)}</>} chip={row?.first === true ? "look first" : null} tone="warning" testId="authority-line">
           <Fact label="Reads"><span className="text-foreground">{names(row?.reads) || "nothing on record against it"}</span></Fact>
           <Fact label="Answers for it"><Say value={row?.owner} absent="nobody" /></Fact>
-          <Fact label="Last looked at">{text(row?.last_looked_at) === null ? "never, on this record" : at(row?.last_looked_at)}</Fact>
+          <Fact label="Last looked at">{looked(row?.last_looked_at)}</Fact>
         </Card>
       ))}</ul>
     </>
@@ -81,7 +87,7 @@ export function StillOpenView({ made }: { made: Doc }) {
       {text(made.where_harm_is_done_now) !== null && <p className={NOTE}>{text(made.where_harm_is_done_now)}</p>}
       <Looked at={[`${things.length} things that ${word(made.taken_over, "the account")} could reach, by this record`, text(made.since) === null ? "since when is not known" : `since ${word(made.since).slice(0, 16).replace("T", " ")} UTC`]} not={[...lines(made.not_closed_because), ...one(made.cannot_tell)]} />
       <Steps none="No step is left on this record." steps={list(made.order).map(obj).map((step) => ({
-        who: text(step?.who), what: <><span className="capitalize">{word(step?.do)}</span>: {label.get(text(step?.thing)) ?? word(step?.thing)}{text(step?.how) === null ? "" : `, ${text(step?.how)}`}.</>, because: text(step?.because),
+        who: text(step?.who), what: <>{word(step?.do).replace(/^./, (first) => first.toUpperCase())}: {label.get(text(step?.thing)) ?? word(step?.thing)}{text(step?.how) === null ? "" : `, ${text(step?.how)}`}.</>, because: text(step?.because),
       }))} />
       <ul className={GRID}>{things.map((thing, i) => (
         <Card key={i} title={word(thing?.label ?? thing?.thing)} chip={text(thing?.reads) ?? "not known"} tone={OPEN[word(thing?.reads)] ?? "warning"} testId="open-thing">
@@ -104,7 +110,7 @@ export function LoadedView({ made }: { made: Doc }) {
         {parts.length === 0 ? "No part that was loaded is on this record. That does not show that nothing was loaded." : none(look) && none(unknown) ? `${many(parts.length, "loaded part")} on this record, and nothing on record against any of them.` : `Of ${many(parts.length, "loaded part")}, ${n(look)} to look at and ${n(unknown)} not known.`}
       </Verdict>
       <p className={NOTE}><Say value={made.signed_is_not_harmless} absent="Signed says who put a name to a file, not that it is harmless." /> <Say value={made.after_is_not_because} absent="" /></p>
-      <Looked at={list(made.programs).map(obj).map((program) => `${word(program?.id)}: ${word(program?.signature, "signature not known")}, ${n(program?.parts)} parts, started by ${word(program?.started_by, "somebody not known")}`)} not={[...lines(made.not_known), ...one(made.cannot_tell)]} />
+      <Looked at={list(made.programs).map(obj).map((program) => `${word(program?.id)}: ${word(program?.signature, "signature not known")}, ${many(program?.parts, "part")} on this record, started by ${word(program?.started_by, "somebody not known")}`)} not={[...lines(made.not_known), ...one(made.cannot_tell)]} />
       <Steps none="No part on this record has to be looked at." steps={list(made.steps).map(obj).map((step) => ({ who: text(step?.who), what: <>{word(step?.path)}: {lines(step?.do).join("; then ")}.</> }))} />
       <ul className={GRID}>{parts.map((part, i) => {
         const did = obj(part?.did_after);
@@ -126,6 +132,8 @@ export function LoadedView({ made }: { made: Doc }) {
 
 const HOLDS: Record<string, Tone> = { "does not hold": "critical", "not looked at": "warning", "not known": "warning", "looked at only": "warning", holds: "positive" };
 const SESSION: Record<string, string> = { new: "a new session", existing: "a session that was there", none: "no session" };
+/** One side of a difference: an address family, a session, or a region by its name. */
+const side = (value: unknown): string => ({ ipv4: "IPv4", ipv6: "IPv6", ...SESSION }[word(value)] ?? word(value));
 const way = (line: Doc | null) => [text(line?.family) === "ipv6" ? "IPv6" : text(line?.family) === "ipv4" ? "IPv4" : "address family not said", SESSION[word(line?.session)] ?? "session not said", text(line?.region) ?? ""].filter((part) => part !== "").join(", ");
 export function ProtectionView({ made }: { made: Doc }) {
   const counts = obj(made.counts) ?? {}, all = Object.values(counts).reduce<number | null>((sum, count) => (sum === null || whole(count) === null ? null : sum + whole(count)!), 0), holds = whole(counts.holds);
@@ -136,7 +144,7 @@ export function ProtectionView({ made }: { made: Doc }) {
         {all === null || holds === null ? "On how many ways in it works is not known." : all === 0 ? "No way in is on this record, so whether it works is not known." : !none(counts["does not hold"]) ? `No: it does not work on ${n(counts["does not hold"])} of ${many(all, "way")} in.`
           : holds === all ? `It was verified on each of the ${many(all, "way")} in on this record, and it worked.` : `Not known for all: it was verified on ${holds} of ${many(all, "way")} in.`}
       </Verdict>
-      <Points title="Where one way in differs from another" testId="protection-differs" items={list(made.differs).map(obj).map((gap) => `${word(gap?.route)}: it works for ${word(gap?.holds_for)}, and for ${word(gap?.and_for)} it reads “${word(gap?.it_reads, "not known")}”`)} />
+      <Points title="Where one way in differs from another" testId="protection-differs" items={list(made.differs).map(obj).map((gap) => `${word(gap?.route)}: it works for ${side(gap?.holds_for)}, and for ${side(gap?.and_for)} it reads “${word(gap?.it_reads, "not known")}”`)} />
       <Looked at={countsOf(counts)} not={[...lines(made.not_known), ...lines(made.looks_at_no_route), ...one(made.cannot_tell)]} />
       <Steps none="Each way in on this record was verified." steps={[...open.filter(({ line }) => line?.reads === "does not hold"), ...open.filter(({ line }) => line?.reads !== "does not hold")].map(({ route, line }) => ({
         who: text(line?.verified_by), because: text(line?.because), what: line?.reads === "does not hold" ? <>Close {word(route?.route)} over {way(line)}, then try it again.</> : <>Try {word(route?.route)} over {way(line)}.</>,
@@ -165,7 +173,7 @@ export function FirewallView({ made }: { made: Doc }) {
     <>
       <Verdict tone={each === null ? "neutral" : none(counts?.["not stopped"]) ? "neutral" : "warning"}>{each === null ? "No request of its log is in the export, so what was stopped is not known." : `Of the requests in its log: ${n(counts?.stopped)} stopped, ${n(counts?.["not stopped"])} not stopped, ${n(counts?.["not known"])} not known.`}</Verdict>
       <Looked at={[`${many(got?.received, "line")} of its log came, ${n(got?.not_read)} could not be read, ${n(got?.of_another_policy)} of another policy`, ...lines(made.says)]} not={lines(made.not_known)} />
-      <ul className={GRID}>{list(made.rules).map(obj).map((rule, i) => <Card key={i} title={word(rule?.name)} chip={DOES[word(rule?.does, "not_known")] ?? "not known"} tone={rule?.does === "blocks" ? "positive" : "warning"} testId="firewall-rule"><Fact label="Never asked because of"><Say value={rule?.never_asked_because_of} absent="nothing on record" /></Fact></Card>)}</ul>
+      <ul className={GRID}>{list(made.rules).map(obj).map((rule, i) => <Card key={i} title={word(rule?.name)} chip={DOES[word(rule?.does, "not_known")] ?? "not known"} tone={rule?.does === "blocks" ? "positive" : "warning"} testId="firewall-rule">{text(rule?.never_asked_because_of) !== null && <Fact label="Never asked because of"><Say value={rule?.never_asked_because_of} /></Fact>}{list(rule?.goes_past_it).length > 0 && <Fact label="Some requests go past it by">{names(rule?.goes_past_it)}</Fact>}</Card>)}</ul>
       <Points title="Each request" items={list(each?.requests).map(obj).map((row) => `${word(row?.request)}: ${word(row?.reads, "not known")}, ${word(row?.because, "why was not said")}`)} />
       {whole(each?.left_out) !== null && whole(each?.left_out)! > 0 && <p className={NOTE}>{many(each?.left_out, "more request")} not listed here.</p>}
     </>

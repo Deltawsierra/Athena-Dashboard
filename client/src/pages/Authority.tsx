@@ -135,14 +135,18 @@ function hrefFor(screen: ScreenKey, deployment: string): string {
 
 /** The screens that share this one's place in the menu; no strip where it stands alone. */
 function ScreenTabs({ current, deployment }: { current: ScreenKey; deployment: string }) {
-  const together = tabsAt(`/authority/${current}`).map((tab) => tab.path.slice("/authority/".length)).filter(isScreen).map((key) => ({ key }));
+  // A question that is asked with a record of its own (pages/Ask.tsx) may stand beside a screen of the deployment.
+  const together = tabsAt(`/authority/${current}`).map(({ path, label }) => {
+    const name = path.slice("/authority/".length), key = path.startsWith("/authority/") && isScreen(name) ? name : null;
+    return key === null ? { key: path.slice(1).replace("/", "-"), label, href: path } : { key, label: screenLabel(key), href: hrefFor(key, deployment) };
+  });
   if (together.length === 0) return null;
   return (
     <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="Screens that belong together">
       {together.map((screen) => (
         <Link
           key={screen.key}
-          href={hrefFor(screen.key, deployment)}
+          href={screen.href}
           data-testid={`authority-tab-${screen.key}`}
           aria-current={current === screen.key ? "page" : undefined}
           className={cn(
@@ -152,7 +156,7 @@ function ScreenTabs({ current, deployment }: { current: ScreenKey; deployment: s
               : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground",
           )}
         >
-          {screenLabel(screen.key)}
+          {screen.label}
         </Link>
       ))}
     </nav>

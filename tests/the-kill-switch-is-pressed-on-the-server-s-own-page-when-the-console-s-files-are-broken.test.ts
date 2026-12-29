@@ -56,7 +56,7 @@ describe("the server's own page for the kill switch", () => {
     expect([res.status, res.headers["content-type"], res.headers["cache-control"]]).toEqual([200, "text/html; charset=utf-8", "no-store"]);
     expect(res.headers["content-security-policy"]).toBe("default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     expect(res.text).not.toMatch(/<script|src=|<link|stylesheet|style=/i);
-    expect(Array.from(res.text.matchAll(/<form method="post" action="([^"]+)"/g), (one) => one[1])).toEqual(["/stop/all", "/stop", "/stop/achilles", "/stop/minotaur", "/stop/sign-in"]);
+    expect(Array.from(res.text.matchAll(/<form method="post" action="([^"]+)"/g), (one) => one[1])).toEqual(["/stop/all", "/stop", "/stop/scans", "/stop/achilles", "/stop/minotaur", "/stop/sign-in"]);
     expect(said(res.text), "nothing is said before a press").toBeUndefined();
     // The console's own page leads there, on its own, when none of its files start it.
     const page = await request(app).get("/dashboard");
