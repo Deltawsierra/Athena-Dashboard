@@ -458,8 +458,8 @@ export function isStopRequest(req: Request): boolean {
     return action === "pause" || action === "stand_down" || action === "terminate";
   }
   if (req.method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(path)) return true;
-  // The Stop of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
-  if (req.method === "POST" && /^\/api\/(replicas\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(path)) return true;
+  // The Stop of every scan, and of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
+  if (req.method === "POST" && /^\/api\/((scans|replicas)\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(path)) return true;
   return false;
 }
 

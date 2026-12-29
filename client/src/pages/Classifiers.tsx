@@ -164,7 +164,7 @@ export default function Classifiers() {
     <div className="min-h-screen">
       <div className="container mx-auto p-6 space-y-8">
         <AnimatedContainer direction="up" delay={0}>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-2">
               <motion.h1
                 className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"

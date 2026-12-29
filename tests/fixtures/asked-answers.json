@@ -1,0 +1,991 @@
+{
+ "authority": {
+  "question": "authority",
+  "answer": {
+   "links": 3,
+   "shown_first": 2,
+   "in_order": 0,
+   "counts": {
+    "nobody answers for it": 1,
+    "nobody looked at it": 2,
+    "no way to take it back": 1,
+    "taking it back was never tried": 2,
+    "configured and never seen": 1,
+    "looked at only by its holder": 0
+   },
+   "look_again_after_days": 180,
+   "lines": [
+    {
+     "who": "old-importer",
+     "may": "can_administer",
+     "on": "stock",
+     "shown_by": "configured",
+     "reads": [
+      "nobody answers for it",
+      "nobody looked at it",
+      "no way to take it back",
+      "configured and never seen"
+     ],
+     "first": true,
+     "owner": null,
+     "last_looked_at": null,
+     "taken_back": null,
+     "rests_on": {
+      "configured": "user list",
+      "used": null
+     }
+    },
+    {
+     "who": "report-job",
+     "may": "can_replenish",
+     "on": "report-key",
+     "shown_by": "configured",
+     "reads": [
+      "nobody looked at it",
+      "taking it back was never tried"
+     ],
+     "first": true,
+     "owner": "Data team",
+     "last_looked_at": {
+      "at": "2026-02-11T09:00:00+00:00",
+      "by": "Internal audit",
+      "how": "observed",
+      "days_ago": 320
+     },
+     "taken_back": {
+      "how": "stop the schedule",
+      "by": "Data team",
+      "tried_at": null
+     },
+     "rests_on": {
+      "configured": "schedule 4",
+      "used": "run log"
+     }
+    },
+    {
+     "who": "till-robot",
+     "may": "can_execute",
+     "on": "refunds",
+     "shown_by": "configured",
+     "reads": [
+      "taking it back was never tried"
+     ],
+     "first": false,
+     "owner": "Head of payments",
+     "last_looked_at": {
+      "at": "2026-11-30T09:00:00+00:00",
+      "by": "Internal audit",
+      "how": "observed",
+      "days_ago": 28
+     },
+     "taken_back": {
+      "how": "remove the role",
+      "by": "Shop systems",
+      "tried_at": null
+     },
+     "rests_on": {
+      "configured": "role list 12",
+      "used": "payment log"
+     }
+    }
+   ],
+   "cannot_tell": "links nobody wrote down, and whether what a line says is still so. A line is what your records say, not what the system would answer."
+  },
+  "page": "Who can do what, and who answers for it\n\n3 links. 2 have no owner, or nobody looked at them in the last 180 days.\n\nLook at these first (2)\n  old-importer can administer stock\n    Answers for it: nobody is named\n    Last looked at: never\n    Taken back: nothing says how\n    Reads: nobody answers for it; nobody looked at it; no way to take it back; configured and never seen\n  report-job can replenish report-key\n    Answers for it: Data team\n    Last looked at: 2026-02-11 by Internal audit\n    Taken back: stop the schedule, by Data team\n    Reads: nobody looked at it; taking it back was never tried\n\nThe others (1)\n  till-robot can execute refunds\n    Answers for it: Head of payments\n    Last looked at: 2026-11-30 by Internal audit\n    Taken back: remove the role, by Shop systems\n    Reads: taking it back was never tried\n\nWhat this cannot tell: links nobody wrote down, and whether what a line says is still so. A line is what your records say, not what the system would answer."
+ },
+ "break-in": {
+  "question": "break-in",
+  "answer": {
+   "taken_over": "anna.k",
+   "since": "2026-12-26T22:00:00+00:00",
+   "closed": false,
+   "not_closed_because": [
+    "report-job is not known: nobody tried it",
+    "mail-app is not known: somebody asked for it to be taken back, and nobody tried it since",
+    "session-1 is still open: it still works at crm",
+    "report-key is not known: it may come back: report-job can hand it out again and is not taken back"
+   ],
+   "counts": {
+    "still open": 1,
+    "not known": 3,
+    "taken back": 1
+   },
+   "things": [
+    {
+     "thing": "anna.k",
+     "what": "account",
+     "label": "Anna K.'s account",
+     "is_the_identity": true,
+     "reads": "taken back",
+     "because": "it was tried and it fails",
+     "to_do": null,
+     "who_does_it": "IT desk",
+     "how": "switch the account off",
+     "accepted_by": [],
+     "path": [
+      "anna.k"
+     ],
+     "shown_by": [],
+     "trace": null,
+     "tried": [
+      {
+       "at": "2026-12-27T12:00:00+00:00",
+       "system": null,
+       "result": "fails now",
+       "record": "check"
+      }
+     ]
+    },
+    {
+     "thing": "report-job",
+     "what": "automation",
+     "label": "nightly report job",
+     "is_the_identity": false,
+     "reads": "not known",
+     "because": "nobody tried it",
+     "to_do": "take back",
+     "who_does_it": "Data team",
+     "how": "stop the schedule",
+     "accepted_by": [],
+     "path": [
+      "anna.k",
+      "report-job"
+     ],
+     "shown_by": [
+      "configured"
+     ],
+     "trace": null,
+     "tried": []
+    },
+    {
+     "thing": "mail-app",
+     "what": "app_permission",
+     "label": "mail app she allowed",
+     "is_the_identity": false,
+     "reads": "not known",
+     "because": "somebody asked for it to be taken back, and nobody tried it since",
+     "to_do": "try",
+     "who_does_it": null,
+     "how": "withdraw the permission",
+     "accepted_by": [
+      "mail"
+     ],
+     "path": [
+      "anna.k",
+      "mail-app"
+     ],
+     "shown_by": [
+      "configured"
+     ],
+     "trace": null,
+     "tried": [
+      {
+       "at": "2026-12-27T12:10:00+00:00",
+       "system": "mail",
+       "result": "asked for, not tried",
+       "record": "check"
+      }
+     ]
+    },
+    {
+     "thing": "session-1",
+     "what": "session",
+     "label": "signed-in browser",
+     "is_the_identity": false,
+     "reads": "still open",
+     "because": "it still works at crm",
+     "to_do": "take back",
+     "who_does_it": "IT desk",
+     "how": "end every session",
+     "accepted_by": [
+      "crm",
+      "mail"
+     ],
+     "path": [
+      "anna.k",
+      "session-1"
+     ],
+     "shown_by": [
+      "configured"
+     ],
+     "trace": null,
+     "tried": [
+      {
+       "at": "2026-12-27T12:05:00+00:00",
+       "system": "mail",
+       "result": "fails now",
+       "record": "check"
+      },
+      {
+       "at": "2026-12-27T12:06:00+00:00",
+       "system": "crm",
+       "result": "still works",
+       "record": "check"
+      }
+     ]
+    },
+    {
+     "thing": "report-key",
+     "what": "key",
+     "label": "key of the report job",
+     "is_the_identity": false,
+     "reads": "not known",
+     "because": "it may come back: report-job can hand it out again and is not taken back",
+     "to_do": "try",
+     "who_does_it": "Data team",
+     "how": "switch the key off",
+     "accepted_by": [],
+     "path": [
+      "anna.k",
+      "report-job",
+      "report-key"
+     ],
+     "shown_by": [
+      "configured"
+     ],
+     "trace": {
+      "where": "when the key was last used",
+      "kept_as": null
+     },
+     "tried": [
+      {
+       "at": "2026-12-27T12:20:00+00:00",
+       "system": null,
+       "result": "fails now",
+       "record": "check"
+      }
+     ]
+    }
+   ],
+   "order": [
+    {
+     "step": 1,
+     "who": "Data team",
+     "do": "take back",
+     "thing": "report-job",
+     "how": "stop the schedule; nothing says what is lost with it, so look at that first",
+     "because": "it can hand out more"
+    },
+    {
+     "step": 2,
+     "who": "IT desk",
+     "do": "take back",
+     "thing": "session-1",
+     "how": "end every session; nothing says what is lost with it, so look at that first",
+     "because": "it still works at crm"
+    },
+    {
+     "step": 3,
+     "who": "Data team",
+     "do": "try",
+     "thing": "report-key",
+     "how": "see whether it fails",
+     "because": "it may come back: report-job can hand it out again and is not taken back"
+    },
+    {
+     "step": 4,
+     "who": null,
+     "do": "try",
+     "thing": "mail-app",
+     "how": "see whether it fails at mail",
+     "because": "somebody asked for it to be taken back, and nobody tried it since"
+    }
+   ],
+   "only_with_an_approval": [],
+   "where_harm_is_done_now": "Where harm is being done now, take back first and copy the trace after it. A stop waits for nothing on this page.",
+   "cannot_tell": "what is on no record you sent: a second key, a rule that forwards mail, an account somebody added. Whether ordinary work still goes on is not asked here."
+  },
+  "page": "What is still open after anna.k was taken over\n\nNot closed. 1 still open, 3 not known, 1 taken back.\n\nStill open (1)\n  signed-in browser (session): it still works at crm\n\nNot known (3)\n  nightly report job (automation): nobody tried it\n  mail app she allowed (app permission): somebody asked for it to be taken back, and nobody tried it since\n  key of the report job (key): it may come back: report-job can hand it out again and is not taken back\n\nTaken back (1)\n  Anna K.'s account (account): it was tried and it fails\n\nIn this order\n  1. Take back: nightly report job. Stop the schedule; nothing says what is lost with it, so look at that first. Who: Data team.\n  2. Take back: signed-in browser. End every session; nothing says what is lost with it, so look at that first. Who: IT desk.\n  3. Try: key of the report job. See whether it fails. Who: Data team.\n  4. Try: mail app she allowed. See whether it fails at mail. Who: nobody is named.\n\nWhere harm is being done now, take back first and copy the trace after it. A stop waits for nothing on this page.\n\nWhat this cannot tell: what is on no record you sent: a second key, a rule that forwards mail, an account somebody added. Whether ordinary work still goes on is not asked here."
+ },
+ "supplier": {
+  "schema": "supplier_reach_v1",
+  "supplier": "northwind",
+  "reaches": [
+   {
+    "thing": "upload-key",
+    "kind": "credential",
+    "label": "upload key",
+    "by": [
+     "can_assume"
+    ],
+    "shown_by": [
+     "configured"
+    ],
+    "path": [
+     "northwind",
+     "upload-key"
+    ]
+   },
+   {
+    "thing": "vpn",
+    "kind": "credential",
+    "label": "remote access",
+    "by": [
+     "can_assume"
+    ],
+    "shown_by": [
+     "configured"
+    ],
+    "path": [
+     "northwind",
+     "vpn"
+    ]
+   },
+   {
+    "thing": "test-login",
+    "kind": "credential",
+    "label": "test login",
+    "by": [
+     "can_assume"
+    ],
+    "shown_by": [
+     "configured"
+    ],
+    "path": [
+     "northwind",
+     "test-login"
+    ]
+   }
+  ],
+  "said_and_not_recorded": [],
+  "after_the_end": {
+   "verdict": "the access outlived the contract",
+   "counts": {
+    "works after the end": 1,
+    "there after the end, not tried": 0,
+    "belongs to no contract on record": 1,
+    "end not known": 0,
+    "a contract still runs": 0,
+    "shown not to work": 1
+   },
+   "things": [
+    {
+     "thing": "upload-key",
+     "kind": "credential",
+     "label": "upload key",
+     "reads": "works after the end",
+     "contracts": [
+      "New shop front"
+     ],
+     "answers_for_it": [
+      "Purchasing"
+     ],
+     "days_since_the_end": 89,
+     "last_try": {
+      "at": "2026-12-20T10:00:00+00:00",
+      "worked": true,
+      "record": "check-1"
+     },
+     "its_own_end_is_later": true,
+     "shown_by": [
+      "configured"
+     ]
+    },
+    {
+     "thing": "test-login",
+     "kind": "credential",
+     "label": "test login",
+     "reads": "belongs to no contract on record",
+     "contracts": [],
+     "answers_for_it": [],
+     "days_since_the_end": null,
+     "last_try": null,
+     "its_own_end_is_later": false,
+     "shown_by": [
+      "configured"
+     ]
+    },
+    {
+     "thing": "vpn",
+     "kind": "credential",
+     "label": "remote access",
+     "reads": "shown not to work",
+     "contracts": [
+      "New shop front"
+     ],
+     "answers_for_it": [
+      "Purchasing"
+     ],
+     "days_since_the_end": 89,
+     "last_try": {
+      "at": "2026-12-20T10:05:00+00:00",
+      "worked": false,
+      "record": "check-2"
+     },
+     "its_own_end_is_later": false,
+     "shown_by": [
+      "configured"
+     ]
+    }
+   ],
+   "contracts": [
+    {
+     "contract": "New shop front",
+     "ended_at": "2026-09-30T00:00:00+00:00",
+     "state": "ended",
+     "answers_for_it": "Purchasing"
+    }
+   ],
+   "nobody_answers_for": [],
+   "page": "What northwind can still reach after the end\n\nThe access outlived the contract.\n\nWorks after the end (1)\n  upload key, for New shop front, 89 days after the end; it was made to last longer than the contract. Ask: Purchasing\n\nBelongs to no contract on record (1)\n  test login. Ask: nobody is named\n\nShown not to work (1)\n  remote access, for New shop front, 89 days after the end. Ask: Purchasing\n\nWhat stands on no record that was sent is not on this page.\n"
+  },
+  "keys": [
+   {
+    "thing": "upload-key",
+    "stated_end": "2027-06-30T00:00:00+00:00",
+    "reads": "its end has not come",
+    "tried_after_its_end": 0,
+    "worked_after_its_end": [],
+    "last_try": null
+   },
+   {
+    "thing": "vpn",
+    "stated_end": "2026-09-30T00:00:00+00:00",
+    "reads": "ended",
+    "tried_after_its_end": 1,
+    "worked_after_its_end": [],
+    "last_try": {
+     "at": "2026-12-20T10:05:00+00:00",
+     "worked": false,
+     "record": "check-2"
+    }
+   }
+  ],
+  "keys_not_reached": [],
+  "credentials_with_no_end_on_record": [
+   "test-login"
+  ],
+  "needs_an_approval": [],
+  "complete": true,
+  "not_complete_because": [],
+  "cannot_tell": "What was used, and what is on no record that was sent. This list is what the records reach."
+ },
+ "fleet": {
+  "question": "fleet",
+  "answer": {
+   "fleet": "the shop tills",
+   "expected": 4,
+   "as_expected": 0,
+   "counts": {
+    "somebody else's identity": 1,
+    "an identity on no list": 0,
+    "its identity is used twice": 1,
+    "silent": 1,
+    "old build": 1,
+    "another build": 0,
+    "identity said, not shown": 0,
+    "as expected": 0
+   },
+   "parts": [
+    {
+     "part": "till-3",
+     "reads": [
+      "somebody else's identity"
+     ],
+     "should_run": "4.2",
+     "should_be": "cert-3",
+     "identity_also_used_by": [],
+     "owner": "Shop systems",
+     "last_report": {
+      "build": "4.2",
+      "identity": "cert-1",
+      "identity_by": "checked",
+      "at": "2026-12-28T08:30:00+00:00"
+     },
+     "identity_belongs_to": "till-1"
+    },
+    {
+     "part": "till-1",
+     "reads": [
+      "its identity is used twice"
+     ],
+     "should_run": "4.2",
+     "should_be": "cert-1",
+     "identity_also_used_by": [
+      "till-3"
+     ],
+     "owner": "Shop systems",
+     "last_report": {
+      "build": "4.2",
+      "identity": "cert-1",
+      "identity_by": "checked",
+      "at": "2026-12-28T08:30:00+00:00"
+     },
+     "identity_belongs_to": null
+    },
+    {
+     "part": "till-4",
+     "reads": [
+      "silent"
+     ],
+     "should_run": "4.2",
+     "should_be": "cert-4",
+     "identity_also_used_by": [],
+     "owner": "Shop systems",
+     "last_report": {
+      "build": "4.2",
+      "identity": "cert-4",
+      "identity_by": "checked",
+      "at": "2026-12-24T18:00:00+00:00"
+     },
+     "identity_belongs_to": null
+    },
+    {
+     "part": "till-2",
+     "reads": [
+      "old build"
+     ],
+     "should_run": "4.2",
+     "should_be": "cert-2",
+     "identity_also_used_by": [],
+     "owner": "Shop systems",
+     "last_report": {
+      "build": "4.1",
+      "identity": "cert-2",
+      "identity_by": "checked",
+      "at": "2026-12-28T08:30:00+00:00"
+     },
+     "identity_belongs_to": null
+    }
+   ],
+   "not_on_the_list": [],
+   "reports_dated_ahead": 0,
+   "report_due_minutes": 120,
+   "cannot_tell": "a part that says the right things and is not what it says, unless your side checked its proof, and a part that nobody expected and that reports nothing."
+  },
+  "page": "The parts of the shop tills\n\n0 of 4 are as expected.\n\nSomebody else's identity (1)\n  till-3: reports the identity of till-1. Ask: Shop systems\n\nIts identity is used twice (1)\n  till-1: till-3 reports its identity too. Ask: Shop systems\n\nSilent (1)\n  till-4: last heard 2026-12-24T18:00, then with build 4.2. Ask: Shop systems\n\nOld build (1)\n  till-2: runs 4.1, should run 4.2. Ask: Shop systems\n\nWhat this cannot tell: a part that says the right things and is not what it says, unless your side checked its proof, and a part that nobody expected and that reports nothing."
+ },
+ "decoys": {
+  "question": "decoys",
+  "answer": {
+   "decoys": [
+    {
+     "name": "old backup",
+     "kind": "path",
+     "owner": "IT desk",
+     "alerts": 2,
+     "expected_touches": 1,
+     "expected_by": {
+      "the nightly copy": 1
+     }
+    }
+   ],
+   "alerts": [
+    {
+     "decoy": "old backup",
+     "kind": "answer_shows_it",
+     "shows": "its own content went out, counted to the byte",
+     "at": "2026-12-27T11:14:00+00:00",
+     "address": "198.51.100.7",
+     "account": null,
+     "record": "line 3",
+     "may_do_by_itself": [
+      "note",
+      "hold_address"
+     ]
+    },
+    {
+     "decoy": "old backup",
+     "kind": "word_in_request",
+     "shows": "somebody asked for it, and nothing shows what came of it",
+     "at": "2026-12-27T10:14:00+00:00",
+     "address": "198.51.100.7",
+     "account": null,
+     "record": "line 2",
+     "may_do_by_itself": [
+      "note"
+     ]
+    }
+   ],
+   "alerts_in_all": 2,
+   "more_than_a_request": 1,
+   "expected_touches": 1,
+   "log": {
+    "lines": 3,
+    "read": 3,
+    "not_read": 0
+   },
+   "events": 0,
+   "addresses": null,
+   "cannot_tell": "who sent a request, and a touch that no log you sent shows. A decoy that nobody touched does not show that nobody was there."
+  },
+  "page": "Who touched a decoy\n\nTouches by somebody who was not expected: 2. The record shows more than a request in 1 of them.\nTouches by somebody who was expected: 1.\n\n  2026-12-27T11:14:00+00:00  old backup: its own content went out, counted to the byte (from 198.51.100.7, line 3)\n  2026-12-27T10:14:00+00:00  old backup: somebody asked for it, and nothing shows what came of it (from 198.51.100.7, line 2)\n\nold backup: alerts 2, expected touches 1. Ask: IT desk\n\nWhat this cannot tell: who sent a request, and a touch that no log you sent shows. A decoy that nobody touched does not show that nobody was there."
+ },
+ "timeline": {
+  "question": "timeline",
+  "answer": {
+   "tool": "a disk reader",
+   "made_from": "disk 1",
+   "counts_as": "what the tool said",
+   "digest": "sha256:42903a29c672e1800a0fb76939116c069c89bf185e181c47a4e9334d289aba99",
+   "read": 2,
+   "not_read": 1,
+   "without_a_zone": 0,
+   "in_the_time_asked_for": 2,
+   "first": "2026-12-26T22:58:00+00:00",
+   "last": "2026-12-26T23:00:00+00:00",
+   "kinds_of_time": [
+    {
+     "kind": "written",
+     "events": 1
+    },
+    {
+     "kind": "started",
+     "events": 1
+    }
+   ],
+   "events": [
+    {
+     "at": "2026-12-26T22:58:00+00:00",
+     "place": "line 1",
+     "said": "help.dll was written",
+     "time_of": "written"
+    },
+    {
+     "at": "2026-12-26T23:00:00+00:00",
+     "place": "line 2",
+     "said": "viewer.exe was started",
+     "time_of": "started"
+    }
+   ],
+   "cannot_tell": "whether what the tool said is so, what it did not look at, and what was changed on the computer before it looked. A time on a disk can be written by whoever had the computer."
+  },
+  "page": "What a disk reader said about disk 1\n\nThis is what the tool said. It is not proof.\n\n2 events read, 1 lines not read, 0 with a time that names no zone.\n\n  2026-12-26T22:58:00Z  help.dll was written (written, line 1)\n  2026-12-26T23:00:00Z  viewer.exe was started (started, line 2)\n\nWhat this cannot tell: whether what the tool said is so, what it did not look at, and what was changed on the computer before it looked. A time on a disk can be written by whoever had the computer."
+ },
+ "loaded": {
+  "question": "loaded",
+  "answer": {
+   "counts": {
+    "look at it": 1,
+    "not known": 0,
+    "nothing on record against it": 1
+   },
+   "parts": [
+    {
+     "program": "report-viewer",
+     "path": "C:/Apps/Report/help.dll",
+     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "record": "load 2",
+     "signature": "not signed",
+     "file": "not known",
+     "folder": "others can write to the folder",
+     "age": "appeared after the date",
+     "reads": "look at it",
+     "because": [
+      "endpoint agent found no signature",
+      "Everybody can write to its folder",
+      "it was first seen on 2026-12-26T22:58:00+00:00"
+     ],
+     "not_known": [
+      "nobody said which file belongs at this path"
+     ],
+     "signed_by": null,
+     "others_who_can_write": [
+      "Everybody"
+     ],
+     "loaded_at": "2026-12-26T23:00:00+00:00",
+     "did_after": {
+      "known": true,
+      "count": 1,
+      "records": [
+       {
+        "at": "2026-12-27T03:00:00+00:00",
+        "did": "connected to",
+        "what": "files.example",
+        "record": "gateway line 4410"
+       }
+      ]
+     }
+    },
+    {
+     "program": "report-viewer",
+     "path": "C:/Apps/Report/core.dll",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record": "load 1",
+     "signature": "signed as expected",
+     "file": "the file that belongs there",
+     "folder": "only those who may can write to the folder",
+     "age": "was there before the date",
+     "reads": "nothing on record against it",
+     "because": [],
+     "not_known": [],
+     "signed_by": "Example Tools Ltd",
+     "others_who_can_write": [],
+     "loaded_at": "2026-12-26T23:00:00+00:00",
+     "did_after": {
+      "known": true,
+      "count": 1,
+      "records": [
+       {
+        "at": "2026-12-27T03:00:00+00:00",
+        "did": "connected to",
+        "what": "files.example",
+        "record": "gateway line 4410"
+       }
+      ]
+     }
+    }
+   ],
+   "programs": [
+    {
+     "id": "report-viewer",
+     "path": "C:/Apps/Report/viewer.exe",
+     "signature": "signed",
+     "because": "it is signed by Example Tools Ltd",
+     "answers_for_it": "IT desk",
+     "started_by": "the account front-desk-3",
+     "started_from": null,
+     "parts": 2,
+     "parts_to_look_at": 1,
+     "not_known": []
+    },
+    {
+     "id": "backup-job",
+     "path": "/opt/backup/run",
+     "signature": "not known",
+     "because": "nobody checked its signature",
+     "answers_for_it": null,
+     "started_by": null,
+     "started_from": null,
+     "parts": 0,
+     "parts_to_look_at": 0,
+     "not_known": [
+      "nobody checked its signature",
+      "nothing says who started it",
+      "no record of what it loaded, which does not show that it loaded nothing"
+     ]
+    }
+   ],
+   "appeared_after": "2026-11-28T00:00:00+00:00",
+   "steps": [
+    {
+     "step": 1,
+     "program": "report-viewer",
+     "path": "C:/Apps/Report/help.dll",
+     "who": "IT desk",
+     "do": [
+      "copy the file and see whether its digest is still the one on record",
+      "ask the maker of C:/Apps/Report/viewer.exe whether this file belongs to it, by its digest",
+      "see who last wrote it, and take the right to write there from Everybody",
+      "see what was installed or changed on the day it appeared",
+      "see whether the program should have done what it did after: 1 on record",
+      "ask the account front-desk-3 whether they started C:/Apps/Report/viewer.exe"
+     ]
+    }
+   ],
+   "not_known": [
+    "backup-job: nobody checked its signature",
+    "backup-job: nothing says who started it",
+    "backup-job: no record of what it loaded, which does not show that it loaded nothing"
+   ],
+   "signed_is_not_harmless": "Signed says who put a name to a file. It does not say that the file is harmless, and nothing here does.",
+   "after_is_not_because": "What came after a part was loaded came after it. That it came because of it is not shown.",
+   "where_harm_is_done_now": "Where harm is being done now, stop it first. A stop waits for nothing on this page.",
+   "cannot_tell": "a part that was never written down, one that lives only in memory, what a part does inside, and whether the check of a signature was made well."
+  },
+  "page": "What was loaded, by whom, and what it did\n\n2 loaded parts on record: 1 to look at, 0 not known, 1 with nothing on record against them.\nSigned says who put a name to a file. It does not say that the file is harmless, and nothing here does.\n\nPrograms\n  report-viewer (C:/Apps/Report/viewer.exe): it is signed by Example Tools Ltd; started by the account front-desk-3; 2 parts on record, 1 to look at\n  backup-job (/opt/backup/run): nobody checked its signature; nothing says who started it; 0 parts on record, 0 to look at\n\nLook at it (1)\n  C:/Apps/Report/help.dll, loaded by report-viewer: endpoint agent found no signature; Everybody can write to its folder; it was first seen on 2026-12-26T22:58:00+00:00; nobody said which file belongs at this path\n    after it: connected to files.example, 2026-12-27T03:00:00+00:00 (gateway line 4410)\n\nWhat somebody can look at\n  1. C:/Apps/Report/help.dll (who: IT desk)\n     - Copy the file and see whether its digest is still the one on record.\n     - Ask the maker of C:/Apps/Report/viewer.exe whether this file belongs to it, by its digest.\n     - See who last wrote it, and take the right to write there from Everybody.\n     - See what was installed or changed on the day it appeared.\n     - See whether the program should have done what it did after: 1 on record.\n     - Ask the account front-desk-3 whether they started C:/Apps/Report/viewer.exe.\n\nWhat came after a part was loaded came after it. That it came because of it is not shown.\nWhere harm is being done now, stop it first. A stop waits for nothing on this page.\n\nNot known\n  backup-job: nobody checked its signature\n  backup-job: nothing says who started it\n  backup-job: no record of what it loaded, which does not show that it loaded nothing\n\nWhat this cannot tell: a part that was never written down, one that lives only in memory, what a part does inside, and whether the check of a signature was made well."
+ },
+ "route-manifest": {
+  "question": "route-manifest",
+  "answer": {
+   "counts": {
+    "does not hold": 1,
+    "not looked at": 2,
+    "not known": 0,
+    "looked at only": 0,
+    "holds": 1
+   },
+   "routes": [
+    {
+     "route": "checkout",
+     "host": "shop.example",
+     "control": "orders from blocked countries are refused",
+     "lines": [
+      {
+       "family": "ipv4",
+       "session": "new",
+       "region": null,
+       "reads": "not looked at",
+       "because": "nobody verified it and no scan you sent looked there",
+       "verified_by": null,
+       "verified_at": null,
+       "looked_at_by": [],
+       "let_past_by_the_platform": [
+        "requests of the monitoring service"
+       ]
+      },
+      {
+       "family": "ipv4",
+       "session": "none",
+       "region": null,
+       "reads": "holds",
+       "because": "Operations verified it on 2026-12-22 (test 31)",
+       "verified_by": "Operations",
+       "verified_at": "2026-12-22T10:00:00+00:00",
+       "looked_at_by": [
+        "scan scan-1"
+       ],
+       "let_past_by_the_platform": [
+        "requests of the monitoring service"
+       ]
+      },
+      {
+       "family": "ipv6",
+       "session": "new",
+       "region": null,
+       "reads": "not looked at",
+       "because": "nobody verified it and no scan you sent looked there",
+       "verified_by": null,
+       "verified_at": null,
+       "looked_at_by": [],
+       "let_past_by_the_platform": [
+        "requests of the monitoring service"
+       ]
+      },
+      {
+       "family": "ipv6",
+       "session": "none",
+       "region": null,
+       "reads": "does not hold",
+       "because": "Operations verified it on 2026-12-22 (test 32)",
+       "verified_by": "Operations",
+       "verified_at": "2026-12-22T10:05:00+00:00",
+       "looked_at_by": [],
+       "let_past_by_the_platform": [
+        "requests of the monitoring service"
+       ]
+      }
+     ],
+     "differs": [
+      {
+       "in": "family",
+       "holds_for": "ipv4",
+       "and_for": "ipv6",
+       "it_reads": "does not hold",
+       "place": {
+        "session": "none",
+        "region": null
+       }
+      },
+      {
+       "in": "session",
+       "holds_for": "none",
+       "and_for": "new",
+       "it_reads": "not looked at",
+       "place": {
+        "family": "ipv4",
+        "region": null
+       }
+      }
+     ],
+     "not_known": [
+      "nobody wrote down which regions it has"
+     ]
+    }
+   ],
+   "differs": [
+    {
+     "route": "checkout",
+     "in": "family",
+     "holds_for": "ipv4",
+     "and_for": "ipv6",
+     "it_reads": "does not hold",
+     "place": {
+      "session": "none",
+      "region": null
+     }
+    },
+    {
+     "route": "checkout",
+     "in": "session",
+     "holds_for": "none",
+     "and_for": "new",
+     "it_reads": "not looked at",
+     "place": {
+      "family": "ipv4",
+      "region": null
+     }
+    }
+   ],
+   "looks_at_no_route": [],
+   "not_known": [
+    "checkout: nobody wrote down which regions it has"
+   ],
+   "cannot_tell": "a route nobody wrote down, a family or a region the manifest leaves out, and whether a control that held then holds now."
+  },
+  "page": "What was looked at on each route, and what was not\n\n1 does not hold, 2 not looked at, 0 not known, 0 looked at only, 1 holds.\n\nWhere a control holds on one side and not, or not shown, on the other\n  checkout: it holds for IPv4. For IPv6: does not hold.\n  checkout: it holds for no session. For a new session: not looked at.\n\ncheckout (shop.example): orders from blocked countries are refused\n  not looked at: IPv4, a new session, region not written down. Nobody verified it and no scan you sent looked there; the platform lets past: requests of the monitoring service.\n  holds: IPv4, no session, region not written down. Operations verified it on 2026-12-22 (test 31); the platform lets past: requests of the monitoring service.\n  not looked at: IPv6, a new session, region not written down. Nobody verified it and no scan you sent looked there; the platform lets past: requests of the monitoring service.\n  does not hold: IPv6, no session, region not written down. Operations verified it on 2026-12-22 (test 32); the platform lets past: requests of the monitoring service.\n  Not known: nobody wrote down which regions it has.\n\nWhat this cannot tell: a route nobody wrote down, a family or a region the manifest leaves out, and whether a control that held then holds now."
+ },
+ "firewall": {
+  "schema": "firewall_coverage_v1",
+  "vendor": "cloudflare",
+  "rules": [
+   {
+    "name": "partner",
+    "place": "http_request_firewall_custom",
+    "does": "lets_past",
+    "goes_past_it": [],
+    "goes_past_it_count": 0,
+    "never_asked_because_of": null,
+    "id": "partner"
+   },
+   {
+    "name": "admin pages",
+    "place": "http_request_firewall_custom",
+    "does": "blocks",
+    "goes_past_it": [
+     "partner"
+    ],
+    "goes_past_it_count": 1,
+    "never_asked_because_of": null,
+    "id": "admin pages"
+   },
+   {
+    "name": "watch the search",
+    "place": "http_request_firewall_custom",
+    "does": "only_counts",
+    "goes_past_it": [
+     "partner"
+    ],
+    "goes_past_it_count": 1,
+    "never_asked_because_of": null,
+    "id": "watch the search"
+   }
+  ],
+  "requests": {
+   "received": 2,
+   "not_read": 0,
+   "of_another_policy": 0
+  },
+  "each_request": {
+   "counts": {
+    "stopped": 1,
+    "not stopped": 1,
+    "not known": 0
+   },
+   "requests": [
+    {
+     "request": "ray-1",
+     "reads": "stopped",
+     "because": "it was blocked",
+     "by": "admin pages",
+     "lines": 1
+    },
+    {
+     "request": "ray-2",
+     "reads": "not stopped",
+     "because": "the last rule that matched it did not end it",
+     "by": "watch the search",
+     "lines": 1
+    }
+   ],
+   "left_out": 0
+  },
+  "says": [
+   "3 rules are read: 1 blocks, 1 only counts, 1 lets requests past rules after it.",
+   "2 rules never see the requests that a rule in front lets go first."
+  ],
+  "not_known": [
+   "what runs in http_ratelimit, http_request_firewall_managed, http_request_sbfm: the export holds no ruleset that starts there"
+  ]
+ }
+}

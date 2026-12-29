@@ -30,6 +30,7 @@ import Evidence from "@/pages/Evidence";
 import AuditLogs from "@/pages/AuditLogs";
 import Kept from "@/pages/Kept";
 import Alerts from "@/pages/Alerts";
+import Ask from "@/pages/Ask";
 import RuleMapPage from "@/pages/RuleMapPage";
 import Tests from "@/pages/Tests";
 import Documents from "@/pages/Documents";
@@ -102,6 +103,8 @@ export function AppRoutes({ admin }: { admin: boolean }) {
       {admin && <Route path="/rule-map" component={RuleMapPage} />}
       <Route path="/kept/:screen?" component={Kept} />
       <Route path="/alerts/:screen?" component={Alerts} />
+      {/* Questions about a record a person hands in, once something has gone wrong. */}
+      <Route path="/ask/:question" component={Ask} />
       <Route path="/ai-chat" component={AIChat} />
       <Route path="/classifiers" component={Classifiers} />
       {admin && <Route path="/evidence" component={Evidence} />}

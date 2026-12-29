@@ -3,25 +3,26 @@
  * each, with what it stops, its own button and what came of the last press.
  *
  * SAFETY: no button waits for a read, is ever disabled, or holds another back. The common press sends
- * the three requests in one turn, the other products' first: each is answered within seconds, and
- * Athena's own may take as long as its engine does. What came of each is said in its own part, in its
+ * every request in one turn, the other products' first: each is answered within seconds, and
+ * the kill switch may take as long as its engine does. Of Athena it sends the stop of every scan, which
+ * whoever may stop one may press, and for an administrator the kill switch as well. What came of each is said in its own part, in its
  * product's own words, and there is no sentence here for all three. A product that is known not to be
  * set up here says so and has no button of its own; the common press asks for it all the same.
  */
 import { useState, type ReactNode } from "react";
 import { OctagonX } from "lucide-react";
 import type { Pressed } from "@shared/kill-switch-said";
-import { saidOfStop, WHAT_IT_STOPS, type StopTarget } from "@shared/product-stops";
+import { saidOfRun, saidOfScans, saidOfStop, WHAT_IT_STOPS, type StopTarget } from "@shared/product-stops";
 
 import GlassCard from "@/components/GlassCard";
 import { timeOf } from "@/components/OwedPauses";
 import { Button } from "@/components/ui/button";
 import { pressKillSwitch } from "@/lib/killSwitchPress";
-import { stopAllReplicas, stopCustomer, stopEveryCustomer, useProductStops } from "@/lib/productStops";
+import { stopAllReplicas, stopCustomer, stopEveryCustomer, stopEveryScan, useProductStops } from "@/lib/productStops";
 import { cn } from "@/lib/utils";
 
 /** What a press is kept under. */
-const REPLICAS = "replicas", EVERY = "every customer", of = (customer: string) => `customer ${customer}`;
+const SCANS = "scans", REPLICAS = "replicas", EVERY = "every customer", of = (customer: string) => `customer ${customer}`;
 
 /** Whether somebody still has to do something about it, or watch it. */
 const unsettled = ({ last }: StopTarget) => last !== null && last.state !== "taken";
@@ -60,11 +61,16 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
   const all = () => {
     follow(REPLICAS, stopAllReplicas());
     follow(EVERY, stopEveryCustomer());
+    follow(SCANS, stopEveryScan());
     if (admin) engage();
     setReached(true);
   };
 
-  const customers = stops?.achilles.customers ?? [];
+  const scans = stops?.scans;
+  // One line for each customer, and under it one for each engine where there are several.
+  const customers = Array.from(new Set((stops?.achilles.customers ?? []).map((one) => one.customer)), (customer) => ({
+    customer, at: (stops?.achilles.customers ?? []).filter((one) => one.customer === customer),
+  }));
   const noAchilles = stops?.achilles.notSetUp ?? null;
   const noMinotaur = stops?.minotaur.notSetUp ?? null;
   const notReached = [noAchilles !== null && "Achilles", noMinotaur !== null && "Minotaur"].filter((one) => one !== false);
@@ -72,19 +78,20 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
   return (
     <section className="space-y-4" aria-label="The stops of all three products" data-testid="product-stops">
       <GlassCard hover={false}>
-        <h2 className="text-lg font-semibold">{admin ? "Stop all three" : "Stop Achilles and Minotaur"}</h2>
+        <h2 className="text-lg font-semibold">Stop all three</h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
-          {admin ? "One press sends a stop to Athena, Achilles and Minotaur at the same moment. None waits for another." : "One press sends a stop to both at the same moment. Neither waits for the other."}
+          One press sends a stop to Athena, Achilles and Minotaur at the same moment. None waits for another.
+          {!admin && " Of Athena it stops every scan; the kill switch is an administrator's."}
           {" "}What came of each is said in its own part below.
           {notReached.length > 0 && <span data-testid="text-not-reached"> {notReached.join(" and ")} {notReached.length === 1 ? "is" : "are"} not set up here, so this press does not reach {notReached.length === 1 ? "it" : "them"}.</span>}
         </p>
         <Button type="button" variant="destructive" size="lg" className="h-auto min-h-12 w-full whitespace-normal py-3 text-base" onClick={all} data-testid="button-stop-all-three">
-          <OctagonX aria-hidden="true" />{admin ? "Stop Athena, Achilles and Minotaur" : "Stop Achilles and Minotaur"}
+          <OctagonX aria-hidden="true" />Stop Athena, Achilles and Minotaur
         </Button>
         {reached && <p className="mt-3 text-sm" data-testid="text-pressed-all">Pressed. Read each part below for what came of it.</p>}
       </GlassCard>
       <div className="grid gap-4 md:grid-cols-3">
-        <Part name="Athena" what={WHAT_IT_STOPS.athena} testId="stop-part-athena">
+        <Part name="Athena" what={admin ? WHAT_IT_STOPS.athena : WHAT_IT_STOPS.scans} testId="stop-part-athena">
           {admin ? (
             <>
               <p className="text-sm text-muted-foreground">{about}</p>
@@ -93,7 +100,21 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
                 : athena === "sent" ? <Said alarm={false} testId="text-athena-stop">Sent, no answer yet.</Said>
                   : <Said alarm={!athena.took} testId="text-change-password-kill-switch">{athena.said}</Said>}
             </>
-          ) : <p className="text-sm" data-testid="text-athena-needs-admin">Only an administrator can stop all of it with one press. You can stop each scan in the list below.</p>}
+          ) : <p className="text-sm" data-testid="text-athena-needs-admin">Only an administrator can engage the kill switch. Every scan is yours to stop, all at once here or one by one in the list below.</p>}
+          <Button type="button" variant="destructive" className="w-full" onClick={() => follow(SCANS, stopEveryScan())} data-testid="button-stop-every-scan">Stop every scan</Button>
+          {admin && <p className="text-xs text-muted-foreground">{WHAT_IT_STOPS.scans}</p>}
+          {lost[SCANS] != null ? <Said alarm testId="text-scans-stop">{lost[SCANS]}</Said>
+            : scans !== undefined && <Said alarm={scans.left.length > 0} testId="text-scans-stop">{saidOfScans(scans, timeOf)}</Said>}
+          {scans !== undefined && scans.runs.length > 0 && (
+            <ul className="space-y-2">
+              {scans.runs.map((one) => (
+                <li key={one.runId} className="border-t border-border/60 pt-2" data-testid={`stop-run-${one.runId}`} data-state={one.last.state}>
+                  <p className="break-all text-sm font-medium">{one.target ?? `${one.retest ? "Retest" : "Scan"}, run ${one.runId}`}</p>
+                  <Said alarm={one.last.state !== "taken"} testId={`text-stop-run-${one.runId}`}>{saidOfRun(one, timeOf)}</Said>
+                </li>
+              ))}
+            </ul>
+          )}
         </Part>
         <Part name="Achilles" what={WHAT_IT_STOPS.achilles} testId="stop-part-achilles">
           {noAchilles !== null
@@ -108,14 +129,20 @@ export default function ProductStops({ admin, about }: { admin: boolean; about: 
                   {customers.map((one) => {
                     const name = one.customer ?? "";
                     return (
-                      <li key={one.customer} className="space-y-2 border-t border-border/60 pt-3" data-testid={`stop-customer-${one.customer}`} data-state={one.notSetUp !== null ? "not_set_up" : one.last?.state ?? "none"}>
+                      <li key={one.customer} className="space-y-2 border-t border-border/60 pt-3" data-testid={`stop-customer-${one.customer}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="min-w-0 break-words font-medium">{one.customer}</span>
-                          {one.notSetUp === null && (
+                          {one.at.some(({ notSetUp }) => notSetUp === null) && (
                             <Button type="button" size="sm" variant="destructive" onClick={() => follow(of(name), stopCustomer(name))} aria-label={`Stop ${one.customer}`} data-testid={`button-stop-customer-${one.customer}`}>Stop</Button>
                           )}
                         </div>
-                        <Said alarm={one.notSetUp !== null || unsettled(one)} testId={`text-stop-customer-${one.customer}`}>{lost[of(name)] ?? saidOfStop(one, timeOf)}</Said>
+                        {lost[of(name)] != null ? <Said alarm testId={`text-stop-customer-${one.customer}`}>{lost[of(name)]!}</Said>
+                          : one.at.map((stop) => (
+                            <div key={stop.engine ?? 0} data-state={stop.notSetUp !== null ? "not_set_up" : stop.last?.state ?? "none"}>
+                              {stop.engine !== undefined && <p className="text-xs font-medium text-muted-foreground">Engine {stop.engine}</p>}
+                              <Said alarm={stop.notSetUp !== null || unsettled(stop)} testId={`text-stop-customer-${one.customer}${stop.engine === undefined ? "" : `-engine-${stop.engine}`}`}>{saidOfStop(stop, timeOf)}</Said>
+                            </div>
+                          ))}
                       </li>
                     );
                   })}

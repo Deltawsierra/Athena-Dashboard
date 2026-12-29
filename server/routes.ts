@@ -53,9 +53,11 @@ import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
 import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { askedHandler, isAsked } from "./asked";
+import * as incidentQuestions from "./incident-questions";
 import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
-import { isProductStopRow, presserOf, pressEveryOther, productStops, registerProductStops } from "./product-stops";
+import { isProductStopRow, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
 import { registerOtherConsoles } from "./other-consoles";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
@@ -2229,8 +2231,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A retest's Stop, by the engine run id it runs under: a scan's Stop by another route.
   if (method === "POST" && /^\/api\/retests\/[^/]+\/abort$/i.test(fullPath)) return { kind: "stop" };
   if (method === "DELETE" && /^\/api\/api-keys\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
-  // The Stop of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
-  if (method === "POST" && /^\/api\/(replicas\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(fullPath)) return { kind: "stop" };
+  // The Stop of every scan, and of all replicas; a customer's at Achilles, and every one's (server/product-stops.ts).
+  if (method === "POST" && /^\/api\/((scans|replicas)\/stop-all|achilles\/(stop-all|customers\/[^/]+\/stop))$/i.test(fullPath)) return { kind: "stop" };
   // So does letting go of somebody the identity provider knows.
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
@@ -2605,7 +2607,8 @@ export const enforceKillSwitch: RequestHandler = (req, res, next) => {
   // Comparing the full path silently exempted nothing, which would have left
   // no way to switch the kill switch back off.
   const fullPath = withoutTrailingSlashes(`${req.baseUrl}${req.path}`) || req.path;
-  if (killSwitchExempt.has(fullPath)) {
+  // A question about records handed in writes nothing and starts nothing (server/asked.ts), and is asked after an incident.
+  if (killSwitchExempt.has(fullPath) || isAsked(req.method, fullPath)) {
     next();
     return;
   }
@@ -3981,10 +3984,10 @@ export function registerRoutes(app: Express): void {
 
   app.use("/api", requireAuth);
 
-  // One press for all three on the server's own page (server/stop-page.ts): the other two products' stops leave now, before
+  // One press for all three on the server's own page (server/stop-page.ts): the other two products' stops and every scan's leave now, before
   // the kill switch's own handler asks who may engage it, and that handler goes on without waiting for either.
   app.patch("/api/ai-control", (req, res, next) => {
-    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(presserOf(req));
+    if (res.locals.stopEveryProduct === true) res.locals.others = pressEveryOther(req);
     next();
   });
 
@@ -6859,6 +6862,8 @@ export function registerRoutes(app: Express): void {
   app.post("/api/engine/alert-policy/waiting/:change", requireAdmin, agreePolicyHandler);
   app.post("/api/engine/ask/finding", askFindingHandler);
   app.post("/api/engine/ask/repair", askRepairHandler);
+  // Questions about records handed in after something went wrong (server/asked.ts): nothing of them is kept.
+  app.post("/api/engine/asked/:question", askedHandler);
   app.get("/api/engine/value-sources", peoplesLists, valueSourcesHandler);
   app.get("/api/engine/exposed-persons", peoplesLists, exposedPersonsHandler);
   app.get("/api/engine/assistant-reach", peoplesLists, assistantReachHandler);
@@ -8954,6 +8959,15 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/attributions", ownIncidents.writeAttributionHandler);
   app.post("/api/assurance/deployments/:uuid/attributions/yes", ownIncidents.sayYesHandler);
   app.get("/api/assurance/deployments/:uuid/connections", ownIncidents.connectionsHandler);
+  // What is read once something has happened (server/incident-questions.ts). No key is turned off here.
+  app.get("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.incidentRecordsHandler);
+  app.post("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.writeIncidentRecordHandler);
+  app.get("/api/assurance/deployments/:uuid/dependents", incidentQuestions.dependentsHandler);
+  app.get("/api/assurance/deployments/:uuid/dependents/:ref/text", incidentQuestions.dependentsTextHandler);
+  app.post("/api/assurance/deployments/:uuid/dependents", incidentQuestions.writeDependentsHandler);
+  app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
+  app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
+  app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //
@@ -8963,7 +8977,81 @@ export function registerRoutes(app: Express): void {
   registerBackendHealthRoutes(app);
 
   // ==== THE OTHER TWO PRODUCTS: their stops (server/product-stops.ts), and where their own consoles are ====
-  registerProductStops(app);
+  /**
+   * Every scan and retest this server knows of, for the one press that stops them all (POST /api/scans/stop-all).
+   *
+   * SAFETY: from memory alone, and each stop is the one its own Stop sends (sendAbort). Whoever is signed in may
+   * stop any scan, so each is theirs to stop here; a retest keeps the rule of its own Stop: an administrator, or
+   * its owner, and before the retests on record were read anybody signed in. What is not reached is said.
+   */
+  const recordedRun = (test: Test, runId: string): RunToStop => {
+    const target = (test.findings as { target?: unknown } | null)?.target;
+    return { runId, testId: test.id, target: typeof target === "string" ? target : null, retest: false };
+  };
+  /** What the engine last answered to a stop of each, until it is written down. */
+  const answeredRuns = new Map<string, StopOutcome>();
+  const backendAsked = new Set<string>();
+  const ownRuns: OwnRuns = {
+    running(req) {
+      const me = sessionUser(req) ?? req.apiKeyHolder ?? (req.currentUser ? { id: req.currentUser.id, role: req.currentUser.role } : null);
+      const mine = (one: { requestedBy: string | null; testId: string }) => me !== null &&
+        (me.role === "admin" || one.requestedBy === me.id || storage.peekTest(one.testId)?.executedBy === me.id || !watcher.resumeState().loaded);
+      const retestsKnown = [...watcher.running().map((one) => ({ runId: one.engineRunId, testId: one.testId, requestedBy: one.requestedBy })), ...sweptUnreadRunHandles()];
+      const theirs = retestsKnown.filter((one) => !mine(one)).length;
+      const tests = storage.peekAllTests();
+      const runs = [...runningScansOf(tests ?? []).map(({ test, runId }) => recordedRun(test, runId)),
+        ...retestsKnown.filter(mine).map(({ runId, testId }): RunToStop => ({ runId, testId, target: null, retest: true }))];
+      const starting = startsInFlight.size;
+      return {
+        runs: runs.filter((one, at) => runs.findIndex(({ runId }) => runId === one.runId) === at),
+        left: [
+          ...(tests === null ? ["This server has not read its recorded scans since it started. Each is sent its stop as soon as they are read."] : []),
+          ...(starting > 0 ? [`${starting} ${starting === 1 ? "is" : "are"} being started right now and cannot be stopped yet: press again in a moment.`] : []),
+          ...(theirs > 0 ? [`${theirs} ${theirs === 1 ? "retest" : "retests"} of other people ${theirs === 1 ? "was" : "were"} not stopped: only an administrator, or whoever started one, can.`] : []),
+        ],
+        later: tests !== null ? null : patiently(storage.getAllTests()).then((rows) => runningScansOf(rows).map(({ test, runId }) => recordedRun(test, runId))),
+      };
+    },
+    byId(runId) {
+      const test = storage.peekAllTests()?.find((one) => stopIdOf(one) === runId);
+      return test !== undefined ? recordedRun(test, runId) : { runId, testId: watcher.peek(runId)?.testId ?? null, target: null, retest: watcher.peek(runId) !== undefined };
+    },
+    async send(run) {
+      const sent = await sendAbort(run.runId);
+      const test = run.testId === null || run.retest ? undefined : storage.peekTest(run.testId);
+      const named = run.retest && watcher.peek(run.runId) === undefined;
+      const outcome = named ? namedByUnreadAnswer(sent) : test !== undefined ? scanStopOutcome(test.findings, sent) : sent;
+      answeredRuns.set(run.runId, outcome);
+      if (run.retest) noteHandleStop(run.runId, namedByUnreadAnswer(outcome));
+      const ended = (words: string) => ({ state: "taken" as const, since: null, count: null, notes: [words] });
+      if (acceptedStop(outcome)) return { state: "taken", since: outcome.acceptance?.engineAcceptedAt ?? new Date().toISOString(), count: null, notes: [] };
+      if (outcome.alreadyFinished) return ended("It had ended already, so there was nothing to stop.");
+      if (outcome.unknownRun && !outcome.namedOnly) return ended("The engine does not know this run: it has ended, or it never ran.");
+      if (outcome.namedOnly || (test !== undefined && stoppedOnlyAtBackend(test.findings) && sent.unknownRun)) return { state: "refused", status: 404, why: outcome.detail };
+      // Its end is on the record: nothing is left to stop, whatever the engine answers.
+      if (test !== undefined && sweptStopIdOf(test) === null) return ended(`Its record says that it has ended (${test.status}).`);
+      return { state: "not_known", why: outcome.detail };
+    },
+    pressed(runs, { userId, ipAddress }) {
+      const tests = runs.map((one) => (one.retest || one.testId === null ? undefined : storage.peekTest(one.testId))).filter((one): one is Test => one !== undefined);
+      for (const { id } of tests) backendAsked.delete(id);
+      askWhereOnlyTheBackendCan({ userId, ipAddress }, tests, backendAsked, "stop");
+    },
+    noted(run, { userId, ipAddress }) {
+      const outcome = answeredRuns.get(run.runId) ?? { stopped: false, detail: "no answer came in time, and it is sent again" };
+      answeredRuns.delete(run.runId);
+      const who = { userId, ipAddress };
+      void writeStopRecord(who, run, run.retest ? "retest_stop" : "stop", outcome, "with the stop of every scan")
+        .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
+      if (run.retest) {
+        if (outcome.stopped) void (outcome.answerUnread ? watcher.stopSentUnread(run.runId) : watcher.stopAccepted(run.runId)).then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });
+        return;
+      }
+      const test = run.testId === null ? undefined : storage.peekTest(run.testId);
+      if (test !== undefined && !backendAsked.has(test.id)) void mirrorStopToBackend(who, test, outcome, "stop");
+    },
+  };
+  registerProductStops(app, ownRuns);
   registerOtherConsoles(app);
 
   // ==== REMEDIATION WORKFLOW (Phase 2.3; admin-only writes) ====

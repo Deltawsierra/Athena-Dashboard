@@ -157,10 +157,10 @@ export default function Documents() {
     <div className="min-h-screen">
       <div className="container mx-auto p-6 space-y-8">
         <AnimatedContainer direction="up" delay={0}>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-2">
               <motion.h1
-                className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
+                className="text-3xl md:text-4xl font-bold tracking-tight flex flex-wrap items-center gap-3"
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1.2, delay: 0.3 }}

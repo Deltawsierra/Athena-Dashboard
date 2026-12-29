@@ -49,6 +49,11 @@ async function cameOf(sent: Promise<Response>): Promise<string | null> {
   }
 }
 
+/** Every scan and retest on the console's list, without the kill switch: whoever may stop one may stop them all. */
+export function stopEveryScan(): Promise<string | null> {
+  return cameOf(apiFetch("POST", "/api/scans/stop-all", undefined));
+}
+
 export function stopAllReplicas(): Promise<string | null> {
   return cameOf(apiFetch("POST", "/api/replicas/stop-all", undefined));
 }

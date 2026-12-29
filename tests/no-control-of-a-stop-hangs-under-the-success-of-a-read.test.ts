@@ -22,7 +22,7 @@ const CLIENT = path.resolve(__dirname, "../client/src");
 
 /** What sends a stop, by the request's own text. */
 const SENDS = [
-  /\/abort[`"']/, /\/backend-stop[`"']/, /["'`]\/api\/replicas\/stop-all["'`]/, /["'`]\/api\/achilles\/(stop-all|customers\/\$\{[^}]+\}\/stop)["'`]/, /paused: true/, /killSwitchEnabled: true/, /["'`]\/api\/failsafe\/commands["'`]/, /\/signatures[`"']/, /commands\/\$\{[^}]+\}\/cancel/,
+  /\/abort[`"']/, /\/backend-stop[`"']/, /["'`]\/api\/(scans|replicas)\/stop-all["'`]/, /["'`]\/api\/achilles\/(stop-all|customers\/\$\{[^}]+\}\/stop)["'`]/, /paused: true/, /killSwitchEnabled: true/, /["'`]\/api\/failsafe\/commands["'`]/, /\/signatures[`"']/, /commands\/\$\{[^}]+\}\/cancel/,
   /assurance\/claims\/\$\{[^}]+\}\/transition/, /["'`]DELETE["'`], `\/api\/api-keys\//,
 ];
 

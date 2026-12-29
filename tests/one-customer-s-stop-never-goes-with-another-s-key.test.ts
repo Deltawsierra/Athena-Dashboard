@@ -41,6 +41,26 @@ describe("the stop of one customer", () => {
     expect(keysSent()).toEqual([]);
   });
 
+  it("goes to every engine of a list, each with its own key, and each is an outcome of its own", async () => {
+    const second = await productStandIn(() => ({ status: 401, body: {} }));
+    const list = `${achilles.url}, ${second.url}, third.example`;
+    const at = achilles.url;
+    achilles.url = list;
+    try {
+      const agent = await agentWith("acme,Harbor Bank,Lakeside", { ACME: "key-1,key-2,key-3", HARBOR_BANK: "key-h", LAKESIDE: "a,b" });
+      const answer = await agent.post("/api/achilles/customers/acme/stop");
+      expect(answer.status).toBe(502);
+      expect([keysSent(), second.seen.map((one) => one.headers.authorization)]).toEqual([["Bearer key-1"], ["Bearer key-2"]]);
+      const rows = answer.body.products.achilles.customers as Array<{ customer: string; engine: number; notSetUp: string | null; last: { state: string } | null }>;
+      expect(rows.filter((one) => one.customer === "acme").map((one) => [one.engine, one.last?.state ?? null])).toEqual([[1, "taken"], [2, "refused"], [3, null]]);
+      expect(rows.filter((one) => one.engine === 3)[0].notSetUp).toContain("address 3");
+      expect(rows.filter((one) => one.customer === "Lakeside").every((one) => one.notSetUp?.includes("holds 2 keys for 3 addresses"))).toBe(true);
+      await agent.post("/api/achilles/customers/Harbor%20Bank/stop");
+      expect([keysSent()[1], second.seen[1].headers.authorization]).toEqual(["Bearer key-h", "Bearer key-h"]);
+      expect(answer.text).not.toContain(at);
+    } finally { achilles.url = at; await second.close(); }
+  });
+
   it("is in force only where the engine's own answer says so", () => {
     const body = (more: object) => JSON.stringify({ ok: true, record: "pending", answer: { stop: "s", since: 1767323045, ...more } });
     expect(readAnswer(202, body({ kept: false }))).toMatchObject({ state: "taken", since: "2026-01-02T03:04:05.000Z", notes: [expect.stringContaining("forgets the stop"), expect.stringContaining("still writing")] });
