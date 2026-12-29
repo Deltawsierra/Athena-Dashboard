@@ -86,7 +86,7 @@
 
 .find {
   display: none; align-items: center; gap: 10px; height: 36px; width: 300px; padding: 0 8px 0 12px; border: 1px solid hsl(var(--input));
-  border-radius: 10px; color: hsl(var(--muted-foreground)); font-size: 14px; transition: border-color 140ms, color 140ms;
+  border-radius: 10px; color: hsl(var(--muted-foreground)); font-size: 14px; white-space: nowrap; transition: border-color 140ms, color 140ms;
 }
 .find:hover { border-color: hsl(var(--muted-foreground)); color: hsl(var(--foreground)); }
 @media (min-width: 900px) { .find { display: flex; } }
@@ -104,7 +104,7 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 .stop {
   position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 40px; width: 96px; margin-left: 4px; border-radius: 4px; color: #fff; font: 600 16px/1 var(--font-sans);
-  view-transition-name: stop; pointer-events: auto;
+  pointer-events: auto;
 }
 @media (min-width: 900px) { .stop { width: 104px; margin-left: 14px; } }
 .stop svg { width: 18px; height: 18px; flex: none; }
@@ -138,7 +138,7 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 /* A strip of her city above the start page. It is gone before the first row, and no word stands on it. */
 .scene {
   position: absolute; z-index: -1; top: 0; right: 0; width: min(880px, 74%); height: 142px; pointer-events: none;
-  background: var(--scene) 50% 16% / cover no-repeat; view-transition-name: scene;
+  background: var(--scene) 50% 16% / cover no-repeat;
   -webkit-mask: linear-gradient(90deg, transparent 34%, #000 74%), linear-gradient(#000 45%, transparent 94%); -webkit-mask-composite: source-in;
   mask: linear-gradient(90deg, transparent 34%, #000 74%), linear-gradient(#000 45%, transparent 94%); mask-composite: intersect;
 }
@@ -358,7 +358,7 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 /* ---- the sign-in: the edge of the picture is the rim of her round shield ---- */
 
 .gate { position: relative; display: grid; grid-template-columns: 62vw minmax(0, 1fr); min-height: 100vh; overflow: hidden; background: hsl(var(--background)); }
-.gate-picture { position: absolute; left: 0; top: 0; height: 100vh; width: max(62vw, 99vh); overflow: hidden; clip-path: circle(88vh at calc(62vw - 88vh) 50%); view-transition-name: scene; }
+.gate-picture { position: absolute; left: 0; top: 0; height: 100vh; width: max(62vw, 99vh); overflow: hidden; clip-path: circle(88vh at calc(62vw - 88vh) 50%); }
 .gate-picture img { width: 100%; height: 100%; object-fit: cover; object-position: 0 20%; display: block; }
 .gate-line { position: absolute; top: 0; left: calc(62vw - 100vh); width: 104vh; height: 100vh; pointer-events: none; fill: none; stroke: hsl(var(--gold)); }
 .gate-line .band { stroke: hsl(var(--background)); stroke-width: 32; }
@@ -385,9 +385,8 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 
 /* ---- motion: one entrance, no loop, nothing near the stop ---- */
 
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
-::view-transition-group(stop), ::view-transition-old(stop), ::view-transition-new(stop) { animation: none; }
-::view-transition-old(stop) { display: none; }
+/* No view transitions, here or from the sign-in: while one runs, the browser shows a picture of the page and a
+   press goes nowhere, one on the stop too. Measured on 29 December 2026 in Chromium. */
 @media (prefers-reduced-motion: reduce) { .motes i { opacity: 0.55; } }
 @media (prefers-reduced-motion: no-preference) {
   .motes i { animation: mote 9s ease-in-out var(--late) 2 both; }
@@ -395,9 +394,6 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
   .sky .sweep { stroke-dasharray: 1 1; animation: sweep 900ms var(--ease) both; }
   .palette { animation: palette 140ms var(--ease); }
   .dt-side { animation: beside 200ms var(--ease); }
-  ::view-transition-old(scene) { animation-duration: 240ms; }
-  ::view-transition-group(scene) { animation-duration: 520ms; animation-timing-function: var(--ease); }
-  ::view-transition-old(scene), ::view-transition-new(scene) { width: 100%; height: 100%; object-fit: cover; object-position: 0 20%; overflow: hidden; }
 }
 @keyframes mote { 0% { opacity: 0; transform: none; } 25% { opacity: 0.9; } 70% { opacity: 0.6; } 100% { opacity: 0; transform: translate(var(--aside), -70px); } }
 @keyframes dawn { from { opacity: 0; } }

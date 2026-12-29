@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 export default function StartAnswers({ stopped, waiting, tag }: { stopped: AnswerLine[]; waiting: AnswerLine[]; tag?: ReactNode }) {
   return (
     <>
-    <section aria-label="Is anything stopped?" className="mt-5 grid items-center gap-x-7 gap-y-3 border-t border-border py-[18px] min-[900px]:grid-cols-[auto_minmax(0,1fr)_auto]" data-testid="start-stopped">
+    <section aria-label="Is anything stopped?" className="mt-1 grid items-center gap-x-7 gap-y-3 border-t border-border py-[18px] min-[900px]:grid-cols-[auto_minmax(0,1fr)_auto]" data-testid="start-stopped">
       <div><h2 className="section-title">Is anything stopped?</h2>{tag}</div>
       <ul className="text-[14px] leading-[21px]">
         {stopped.map((line) => (

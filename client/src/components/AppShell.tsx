@@ -97,6 +97,23 @@ function MainMenu({ isAdmin, onChosen }: { isAdmin: boolean; onChosen?: () => vo
 }
 
 /**
+ * What is open over the page goes away with a press or the keyboard anywhere else, and the press does its own work
+ * all the same. SAFETY: so neither the search nor the menu is still over the Stops page after the stop was pressed.
+ */
+function useGoneElsewhere(open: boolean, inside: string, gone: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const elsewhere = (event: Event) => { if (event.target instanceof Element && !event.target.closest(inside)) gone(); };
+    window.addEventListener("pointerdown", elsewhere, true);
+    window.addEventListener("focusin", elsewhere, true);
+    return () => {
+      window.removeEventListener("pointerdown", elsewhere, true);
+      window.removeEventListener("focusin", elsewhere, true);
+    };
+  }, [open, inside, gone]);
+}
+
+/**
  * The menu of a window too narrow for the rail: the same one, in a panel under the bar. It is no dialog that
  * holds the page: the bar and its stop go on working beside it. Escape, a page chosen or a press beside it closes it.
  */
@@ -106,7 +123,10 @@ function NarrowMenu({ isAdmin }: { isAdmin: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  useEffect(() => setOpen(false), [location]);
+  const gone = useCallback(() => setOpen(false), []);
+  useEffect(gone, [gone, location]);
+  // Its own button closes it by itself: without that, the press that closes it here would open it again.
+  useGoneElsewhere(open, ".drawer, [data-testid=button-menu]", gone);
   // On the panel, not in its field: that would bring up the keyboard of a phone over the menu.
   useEffect(() => { if (open) panel.current?.focus(); }, [open]);
   const close = () => { setOpen(false); button.current?.focus(); };
@@ -152,6 +172,11 @@ function Find({ isAdmin, onLogout }: { isAdmin: boolean; onLogout: () => void })
   const [Palette, setPalette] = useState<ComponentType<PaletteProps> | null>(null);
   const [failed, setFailed] = useState(false);
   const before = useRef<HTMLElement | null>(null);
+
+  const [location] = useLocation();
+  const gone = useCallback(() => setOpen(false), []);
+  useEffect(gone, [gone, location]);
+  useGoneElsewhere(open, ".palette", gone);
 
   const show = useCallback(() => {
     before.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;

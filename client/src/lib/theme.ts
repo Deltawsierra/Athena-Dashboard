@@ -26,15 +26,13 @@ export function setTheme(theme: Theme): void {
 /** Said on the page whenever the theme changes, so everything that shows which one is on shows the new one. */
 export const THEME_CHANGED = "athena-theme-changed";
 
-/** Change the theme with a short cross-fade, where the browser has one and motion is welcome. The stop has none (styles/house.css). */
+/**
+ * Change the theme, at once. No cross-fade: while a browser's view transition runs, a press goes to a picture of
+ * the page and is lost, one on the stop too.
+ */
 export function switchTheme(theme: Theme): void {
-  const change = () => {
-    setTheme(theme);
-    window.dispatchEvent(new Event(THEME_CHANGED));
-  };
-  const still = typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (still || typeof document.startViewTransition !== "function") change();
-  else document.startViewTransition(change);
+  setTheme(theme);
+  window.dispatchEvent(new Event(THEME_CHANGED));
 }
 
 /**

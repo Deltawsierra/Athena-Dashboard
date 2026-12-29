@@ -288,6 +288,7 @@ export function watchModel({ deployments, now, lastHours, lastChange, repaired }
     notes: lastHours === null ? [] : [
       "Solid: somebody was heard. Dots: nobody was heard who should have been, or nobody can say. Thin: nobody was expected to report.",
       ...(lastHours.note ? [lastHours.note] : []), ...(lastHours.cutSays ? [lastHours.cutSays] : []),
+      ...(lastHours.notLookedAt.length > 0 ? [`Not looked at for what waits: ${lastHours.notLookedAt.join("; ")}.`] : []),
     ],
   };
 }
