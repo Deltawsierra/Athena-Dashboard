@@ -629,6 +629,8 @@ describe("only a definite engine answer frees a retest's slot at once", () => {
 
 describe("a stop whose answer was not read is never an accepted one", () => {
   it("a retest's Stop whose answer body stalls is noted as sent, its answer unread; the verdict after it is filed as completed after a stop whose answer was not read", async () => {
+    // The run ends before this server's next send of the stop, which it owes, is taken.
+    (await import("../server/product-stops"))._haltForTests();
     timeouts().abortBodyMs = 200;
     const fx = load(PR71, "at-once-then-verdict");
     const { testId, finding } = await scanned(fx);

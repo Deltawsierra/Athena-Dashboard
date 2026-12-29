@@ -167,6 +167,8 @@ describe("a stop sent to the engine, whose answer is too large to read", () => {
   it("the kill switch counts it as a stop whose answer was not read, and still sends every other run its stop", async () => {
     await running("run-switch-a");
     await running("run-switch-b");
+    // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+    (await import("../server/product-stops"))._haltForTests();
     engine.answer = (line) => (line.includes("run-switch-a") ? { status: 200, large: 5 * MIB } : undefined);
     try {
       const pressed = await admin.patch("/api/ai-control").send({ killSwitchEnabled: true });
@@ -174,7 +176,7 @@ describe("a stop sent to the engine, whose answer is too large to read", () => {
       expect(engine.calls.filter((one) => one.includes("run-switch-a"))).toHaveLength(2);
       expect(engine.calls.filter((one) => one.includes("run-switch-b"))).toHaveLength(1);
       const of = (run: string) => (pressed.body.stops.scans as Array<{ runId: string; detail: string }>).find((one) => one.runId === run);
-      expect(of("run-switch-a")).toMatchObject({ answerUnread: true });
+      expect(of("run-switch-a")).toMatchObject({ answerUnread: true, sentAgain: true });
       expect(of("run-switch-a")!.detail).toMatch(/not known/);
       expect(of("run-switch-b")).toMatchObject({ stopped: true });
       expect(of("run-switch-b")).not.toHaveProperty("answerUnread");

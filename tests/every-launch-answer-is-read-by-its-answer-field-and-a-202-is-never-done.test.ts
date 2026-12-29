@@ -1546,6 +1546,9 @@ describe("round 3 #7: an answer's runs are capped, keyed per test, and a quoted 
 });
 
 describe("round 3 #9: a stop the engine refuses lets its answer go", () => {
+  // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+  beforeAll(async () => { (await import("../server/product-stops"))._haltForTests(); });
+
   it("(derived: a 503 to a stop whose body never ends) the connection is closed from this side, not left holding a socket", async () => {
     let closed = false;
     engineState.custom = (req, res, url) => {

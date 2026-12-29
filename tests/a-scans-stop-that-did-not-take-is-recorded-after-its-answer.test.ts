@@ -124,9 +124,12 @@ async function within<T>(pending: PromiseLike<T>, ms: number): Promise<T | "held
   }
 }
 
-const NOT_ACCEPTED = { error: "the engine did not accept the stop; the scan may still be running" };
+const NOT_ACCEPTED = { error: "the engine did not accept the stop; the scan may still be running. The stop is owed: this server sends it again until the engine answers", sentAgain: true };
 
 describe("a scan's own Stop that did not take", () => {
+  // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+  beforeAll(async () => { (await import("../server/product-stops"))._haltForTests(); });
+
   it("is recorded when the engine did not accept it (502), after the answer", async () => {
     const { testId, runId } = await aScanWhoseStop("refused");
     const answer = await stop(testId);
@@ -146,7 +149,9 @@ describe("a scan's own Stop that did not take", () => {
     expect(answer.status).toBe(503);
     expect(typeof answer.body.error).toBe("string");
     await vi.waitFor(async () => expect((await logsOf(testId)).map((one) => one.action)).toEqual(["abort_failed"]));
-    expect((await logsOf(testId))[0].details).toMatchObject({ runId, via: "stop", detail: answer.body.error });
+    const { detail } = (await logsOf(testId))[0].details;
+    expect((await logsOf(testId))[0].details).toMatchObject({ runId, via: "stop", detail: expect.stringMatching(/could not reach the engine/) });
+    expect(answer.body, "with the same words, and that it is owed").toMatchObject({ error: expect.stringContaining(detail as string), sentAgain: true });
   });
 
   for (const how of ["refused", "unreached"] as const) {

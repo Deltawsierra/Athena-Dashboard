@@ -28,8 +28,10 @@
  * EVERY SCAN. Each scan is a stop like the others, with its own outcome and its own row while it is
  * owed. Which there are, and how one is sent, is the server's own (OwnRuns, server/routes.ts). One that
  * nobody answered is sent again until the engine answers, or until the scan's record says it has ended.
- * One scan's own Stop, and Athena-Backend's own Stop of a scan, are kept here too once nobody has
- * answered them (keepUntilAnswered): their routes send them, and what did not arrive is sent again.
+ * One scan's or retest's own Stop, the kill switch's stop of either, and Athena-Backend's own Stop of a
+ * scan are kept here too once nobody has answered them (keepUntilAnswered): what sends them sends them
+ * first, and what did not arrive is sent again, by the run's own id alone. One that the engine refuses,
+ * or that has no engine to go to, is said and not repeated.
  * It starts nothing and refuses no start: that is the kill switch's, which asks the engine for its list
  * as well. What a press did not reach is said with it.
  *
@@ -95,6 +97,8 @@ export interface OwnRuns {
   byId(runId: string): RunToStop;
   /** The same for Athena-Backend's own stop, by the id of its scan. */
   byBackendScan(backendScanId: string): RunToStop;
+  /** Why a stop of it has nowhere to go from here; null when it can be sent. */
+  whyNot(run: RunToStop): string | null;
   send(run: RunToStop, who: Presser): Promise<Outcome>;
   /** Called once the stops of a press are on their way. */
   pressed(runs: RunToStop[], who: Presser): void;
@@ -110,7 +114,7 @@ const isRun = (key: string): boolean => key.startsWith(RUN) || key.startsWith(AT
 const runOf = (key: string, own: OwnRuns): RunToStop =>
   (key.startsWith(RUN) ? own.byId(key.slice(RUN.length)) : own.byBackendScan(key.slice(AT_BACKEND.length)));
 const runTarget = (run: RunToStop): Target => ({
-  key: run.backendScanId !== undefined ? `${AT_BACKEND}${run.backendScanId}` : `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : null, send: (who) => ownRuns!.send(run, who),
+  key: run.backendScanId !== undefined ? `${AT_BACKEND}${run.backendScanId}` : `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : ownRuns.whyNot(run), send: (who) => ownRuns!.send(run, who),
 });
 
 const MINOTAUR = `${ROW}minotaur`;
@@ -264,25 +268,40 @@ function begun({ key, run }: Target, at: Date): void {
  * within `answerMs`, or one that does not say, it is owed and sent again as every stop
  * here is, until it is answered. An answer in time leaves nothing here, and ends what an
  * earlier press still owed. The route says and records its own answer; nothing waits for this.
+ *
+ * `mayWrite`: what is owed is put on the record once it has settled, and after `answerMs`
+ * whether or not it has.
+ *
+ * SAFETY: called once the stop is on its way, and it throws nothing: whatever fails in here
+ * costs the sending again, and never the stop or its answer.
  */
-export function keepUntilAnswered(run: RunToStop, who: Presser, sent: Promise<Outcome>): void {
-  const target = runTarget(run);
-  const at = new Date();
-  let owed = false;
-  const owe = (why: string) => {
-    if (owed) return;
-    owed = true;
-    begun(target, at);
-    const answer = forKeeper({ state: "not_known", why });
-    if ("owed" in answer) keeper?.owe(target.key, at, who, answer);
-  };
-  const late = setTimeout(() => owe(`no answer came within ${productStopTiming.answerMs / 1000} s`), productStopTiming.answerMs);
-  void sent.catch((cause: unknown): Outcome => ({ state: "not_known", why: whyNoAnswer(cause) })).then((outcome) => {
-    clearTimeout(late);
-    if (outcome.state === "not_known") return owe(outcome.why);
-    if (owed || presses.has(target.key)) arrived(target.key, outcome);
-    if (owed) keeper?.cameIn(target.key, forKeeper(outcome));
-    else keeper?.answered(target.key, at, forKeeper(outcome));
+export function keepUntilAnswered(run: RunToStop, who: Presser, sent: Promise<Outcome>, mayWrite?: Promise<unknown>): void {
+  const lost = (cause: unknown) => console.error(`[product stops] a stop of run ${run.runId} was sent, and is NOT sent again if nobody answers it: ${
+    cause instanceof Error ? cause.message : String(cause)}`);
+  const guarded = (what: () => void) => { try { what(); } catch (cause) { lost(cause); } };
+  guarded(() => {
+    const target = runTarget(run);
+    const at = new Date();
+    let owed = false;
+    const owe = (why: string) => guarded(() => {
+      if (owed) return;
+      owed = true;
+      begun(target, at);
+      const answer = forKeeper({ state: "not_known", why });
+      if ("owed" in answer) keeper?.owe(target.key, at, who, answer);
+    });
+    const inTime = new Promise<void>((over) => { setTimeout(over, productStopTiming.answerMs).unref?.(); });
+    const late = setTimeout(() => owe(`no answer came within ${productStopTiming.answerMs / 1000} s`), productStopTiming.answerMs);
+    sent.catch((cause: unknown): Outcome => ({ state: "not_known", why: whyNoAnswer(cause) })).then(async (outcome) => {
+      clearTimeout(late);
+      if (outcome.state === "not_known") {
+        await Promise.race([mayWrite, inTime]);
+        return owe(outcome.why);
+      }
+      if (owed || presses.has(target.key)) arrived(target.key, outcome);
+      if (owed) keeper?.cameIn(target.key, forKeeper(outcome));
+      else keeper?.answered(target.key, at, forKeeper(outcome));
+    }).catch(lost);
   });
 }
 

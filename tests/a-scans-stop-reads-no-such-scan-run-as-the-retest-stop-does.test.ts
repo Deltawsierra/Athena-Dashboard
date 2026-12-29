@@ -20,7 +20,7 @@ import { makeApp, signIn } from "./helpers";
  *     recorded (`abort_run_unknown`) after the answer;
  *   - for a row whose run this key could never read (`stop: "backend"`), it is
  *     no end: answered 502 as a stop that did not take, as before;
- *   - any other 404 is a stop the engine did not accept, as before;
+ *   - any other 404 is a stop the engine did not accept, and is owed;
  *   - a delete goes through where the 404 is an end, and is refused where it
  *     is not.
  * None of it waits on the record: its write is after the answer.
@@ -163,12 +163,12 @@ describe("a scan's own Stop, answered 404 \"No such scan run\"", () => {
     expect(answer.body).toEqual({ error: "the engine did not accept the stop; the scan may still be running" });
   });
 
-  it("any other 404 is a stop the engine did not accept, as before", async () => {
+  it("any other 404 is a stop the engine did not accept, and is owed", async () => {
     const { testId, runId } = await aForgottenScan();
     engine.notFoundOther.add(runId);
     const answer = await stop(testId);
     expect(answer.status).toBe(502);
-    expect(answer.body).toEqual({ error: "the engine did not accept the stop; the scan may still be running" });
+    expect(answer.body).toEqual({ error: "the engine did not accept the stop; the scan may still be running. The stop is owed: this server sends it again until the engine answers", sentAgain: true });
   });
 });
 

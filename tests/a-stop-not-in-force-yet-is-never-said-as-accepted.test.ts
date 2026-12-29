@@ -122,6 +122,8 @@ describe("a scan's Stop the engine has and does not have in force yet", () => {
       stopped: false, notInForce: true, mayStillBeRunning: true, runId,
       detail: `the engine has the stop and says it is not in force yet: ${NOT_IN_FORCE}`,
       acceptance: { engineAcceptedAt: null, signature: "unavailable", keyId: null, attested: null, why: NOT_IN_FORCE },
+      // The engine has not said that it took it: owed, and sent again.
+      sentAgain: true,
       readAt: expect.any(String),
     });
   });

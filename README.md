@@ -206,6 +206,10 @@ product's own console.
 The three leave at the same moment, none waits for another, and each outcome is said by itself. The
 stops of the other two go as this console's own do: from memory, on a connection of their own, by an
 address held, past an engaged kill switch, by whoever may stop a scan, an emergency code among them.
+The Stop of one scan or retest, and the kill switch's stop of either, is owed in the same way when nobody
+answers it: it is sent again, by its own run id alone and after a restart too, until the engine answers or
+the run's record has an end. One the engine refuses, or with no engine to send it to, is said and not repeated.
+
 After 3 seconds without an answer the page says so, and the stop is sent again until the product
 answers, also after a restart of this console. Once taken it is not sent again. Nothing here lifts one.
 A product that is not set up says so and is not counted as stopped.

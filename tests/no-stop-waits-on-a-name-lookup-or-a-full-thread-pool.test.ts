@@ -412,6 +412,8 @@ describe("the address a stop is sent to", () => {
 
   it("is looked up again when what answers at the one held is not the backend's https: nothing of the stop was said to it", async () => {
     await boot();
+    // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+    (await import("../server/product-stops"))._haltForTests();
     // Something else has the old address: it takes the connection and hangs up on the handshake.
     const heard: Buffer[] = [];
     const stranger = net.createServer((socket) => { socket.on("error", () => undefined); socket.once("data", (some) => { heard.push(some); socket.destroy(); }); });
@@ -435,6 +437,8 @@ describe("the address a stop is sent to", () => {
 
   it("is not looked up again once a connection was made: a stop that may have been read is not sent twice", async () => {
     await boot();
+    // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+    (await import("../server/product-stops"))._haltForTests();
     let read = 0;
     const cut = http.createServer((req) => { read += 1; req.socket.destroy(); });
     await new Promise<void>((ready) => cut.listen(0, "127.0.0.1", ready));

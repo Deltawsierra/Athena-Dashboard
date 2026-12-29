@@ -332,6 +332,8 @@ describe("a stop the engine refused, or could not be reached for, is reported --
     const accepted = await startScan(admin, clientId);
     const refused = await startScan(admin, clientId);
     const unreachable = await startScan(admin, clientId);
+    // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
+    (await import("../server/product-stops"))._haltForTests();
     engine.refuse.add(refused.runId);
     engine.drop.add(unreachable.runId);
 

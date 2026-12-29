@@ -259,13 +259,20 @@ describe("the kill switch stops every run the engine lists as live, not only the
   it("a run the engine lists that would not stop is reported as not stopped", async () => {
     engine.running.set("run-stuck", null as unknown as string);
     engine.refuse.add("run-stuck");
+    const { productStopTiming } = await import("../server/product-stops");
+    const { againMs } = productStopTiming;
+    productStopTiming.againMs = 100;
     const kill = await admin.patch("/api/ai-control").send(KILL);
+    productStopTiming.againMs = againMs;
     engine.refuse.clear();
-    engine.running.delete("run-stuck");
     expect(kill.body.engineRuns).toEqual({
       listed: true,
-      runs: [{ runId: "run-stuck", target: null, testId: null, stopped: false, detail: "the engine did not accept the stop; the scan may still be running" }],
+      runs: [{ runId: "run-stuck", target: null, testId: null, stopped: false, sentAgain: true, detail: "the engine did not accept the stop; the scan may still be running" }],
     });
+    // It is owed: sent again until the engine takes it, and then no more.
+    await until(async () => (await admin.get("/api/stop-list")).body.products.scans.runs as Array<{ runId: string; last: { state: string } }>,
+      (runs) => runs.some((one) => one.runId === "run-stuck" && one.last.state === "taken"), 4_000);
+    engine.running.delete("run-stuck");
     await admin.patch("/api/ai-control").send(REACTIVATE);
   });
 
