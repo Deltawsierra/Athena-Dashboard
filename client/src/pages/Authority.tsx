@@ -148,19 +148,13 @@ function ScreenTabs({ current, deployment }: { current: ScreenKey; deployment: s
   });
   if (together.length === 0) return null;
   return (
-    <nav className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border/60" aria-label="Screens that belong together">
+    <nav className="tabs" aria-label="Screens that belong together">
       {together.map((screen) => (
         <Link
           key={screen.key}
           href={screen.href}
           data-testid={`authority-tab-${screen.key}`}
           aria-current={current === screen.key ? "page" : undefined}
-          className={cn(
-            "px-3 py-1.5 text-[12px] font-medium transition-colors",
-            current === screen.key
-              ? "bg-primary/15 text-primary"
-              : "text-muted-foreground hover:bg-surface-1/50 hover:text-foreground",
-          )}
         >
           {screen.label}
         </Link>
@@ -306,7 +300,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
 function GatewayPage() {
   const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
   return (
-    <div className="space-y-6 p-6" data-authority-screen="gateway">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-authority-screen="gateway">
       <PageHeader
         title={screenLabel("gateway")}
         icon={<Waypoints className="h-8 w-8" />}
@@ -322,7 +316,7 @@ function GatewayPage() {
 function UnansweredPage() {
   const asked = new URLSearchParams(useSearch()).get("deployment") ?? "";
   return (
-    <div className="space-y-6 p-6" data-authority-screen="unanswered">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-authority-screen="unanswered">
       <PageHeader
         title={screenLabel("unanswered")}
         icon={<Waypoints className="h-8 w-8" />}
@@ -367,7 +361,7 @@ function BackendScreens({ screen }: { screen: keyof typeof ABOUT }) {
   // on each panel.
   if (SAMPLED[screen] !== undefined && isSampleMode()) {
     return (
-      <div className="space-y-6 p-6" data-authority-screen={screen}>
+      <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-authority-screen={screen}>
         {header}
         <SampleModeBanner />
         {SAMPLED[screen]!()}
@@ -376,7 +370,7 @@ function BackendScreens({ screen }: { screen: keyof typeof ABOUT }) {
   }
 
   return (
-    <div className="space-y-6 p-6" data-authority-screen={screen}>
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-authority-screen={screen}>
       {header}
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" data-testid="text-authority-source">
         {BACKEND_RECORD}

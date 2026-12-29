@@ -20,9 +20,9 @@ import type { Said } from "@/lib/recordWrites";
 
 export const NOTE = "text-[12px] leading-relaxed text-muted-foreground";
 export const WARN = "text-[12px] leading-relaxed text-amber-400";
-export const CARD = "space-y-2 rounded-lg border border-border/60 bg-surface-1/30 p-3";
-export const BUTTON = "rounded-md border border-border px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted disabled:opacity-60";
-export const FIELD = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px] text-foreground";
+export const CARD = "space-y-2 rounded-lg border border-border bg-surface-0/50 p-4";
+export const BUTTON = "inline-flex min-h-9 items-center gap-2 rounded-lg border border-input px-3.5 py-1.5 text-[13px] font-medium text-foreground hover:bg-surface-2 disabled:opacity-60";
+export const FIELD = "min-h-9 w-full rounded-lg border border-input bg-card px-3 py-1.5 text-[13px] text-foreground";
 export const NOT_KNOWN = "not known";
 
 export const RECORDS = [

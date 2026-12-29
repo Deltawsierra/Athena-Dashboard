@@ -43,7 +43,7 @@ interface StatCardProps {
 
 function Ring({ icon: Icon, accent }: { icon: LucideIcon; accent?: Accent }) {
   return (
-    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full border", accent ? RING[accent] : "border-input text-primary")}>
+    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full border max-[599px]:hidden", accent ? RING[accent] : "border-input text-primary")}>
       <Icon className="h-5 w-5" />
     </span>
   );

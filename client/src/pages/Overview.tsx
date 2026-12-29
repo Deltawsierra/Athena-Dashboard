@@ -316,6 +316,7 @@ function useWatch(deployments: Loaded<ApiDeployment[]>, readAt: number, someUnre
           (notKept ? "when somebody was watching is not recorded on this Athena-Backend." : `when somebody was watching could not be read${hours.isError ? ` (${hours.error.message})` : ""}.`),
       ] : []),
       ...model.notes,
+      `Read at ${new Date(readAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.`,
       ...(someUnread ? ["Some deployments could not be read, and are not drawn."] : []),
     ],
   };
@@ -590,7 +591,7 @@ function useLiveOverview(): OverviewModel {
   return {
     watch,
     lead: `Your AI assurance program at a glance${deployments.state === "ready" && deployments.data.length > 0
-      ? `: ${plural(deployments.data.length, "deployment")}, the last 24 hours. Read at ${new Date(deploymentsRead.dataUpdatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.` : "."}`,
+      ? `: ${plural(deployments.data.length, "deployment")}, the last 24 hours.` : "."}`,
     held: killSwitch.state === "ready" && (killSwitch.data as { killSwitchEnabled?: unknown } | null)?.killSwitchEnabled === true,
     start: startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat: untrackedCaveat }),
     record: { backendFindings, ownFindings, engineLive },

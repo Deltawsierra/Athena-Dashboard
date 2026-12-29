@@ -8720,7 +8720,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader
         title="Assurance"
         description="The system of record: decisions, evidence, and the gaps we have not closed."

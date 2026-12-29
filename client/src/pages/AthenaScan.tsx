@@ -384,7 +384,7 @@ export default function AthenaScan() {
   const clientName = clients.find((c) => c.id === clientId)?.name ?? "—";
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
+    <div className="mx-auto max-w-[1240px] px-4 pb-14 pt-6 md:px-8">
       <PageHeader title="Scan an AI system" description="See the system. Understand the risks." />
 
       {/* The deployment and site pickers list seeded demo rows like any other. */}
@@ -394,7 +394,7 @@ export default function AthenaScan() {
       {engine$.state === "error" && (
         <GlassCard ruling className="mt-6">
           <div className="flex items-start gap-3">
-            <Plug className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
+            <Plug className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div className="space-y-1">
               <p className="athena-label">Could not check the engine</p>
               <p className="text-[13px] text-muted-foreground" data-testid="text-engine-unread">
@@ -413,7 +413,7 @@ export default function AthenaScan() {
       {engine && !engineReady && (
         <GlassCard ruling className="mt-6">
           <div className="flex items-start gap-3">
-            <Plug className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
+            <Plug className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div className="space-y-1">
               <p className="athena-label">
                 {engine.reachable ? "The engine will not accept this key" : "No engine connected"}

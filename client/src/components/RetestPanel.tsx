@@ -206,7 +206,7 @@ function verdictStyle(verdict: string): {
     default:
       return {
         label: verdict === "inconclusive" ? "Inconclusive" : verdict,
-        tone: "text-gold",
+        tone: "text-look",
         icon: AlertTriangle,
         meaning:
           "Not proof of a fix. The finding's absence is explainable by something " +
@@ -248,13 +248,13 @@ function VerdictView({ twinId, result }: { twinId: number; result: RetestResult 
   return (
     <div className="mt-3 flex items-start gap-2 border-t border-border/60 pt-3" data-testid={`verdict-${twinId}`}>
       {opposed ? (
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-look" />
       ) : (
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.tone}`} />
       )}
       <div className="min-w-0 space-y-1">
         <div
-          className={`athena-label ${opposed ? "text-gold" : style.tone}`}
+          className={`athena-label ${opposed ? "text-look" : style.tone}`}
           data-testid={`text-verdict-${twinId}`}
           data-disagree={opposed ? "" : undefined}
         >
@@ -403,7 +403,7 @@ function RetestStatusPanel({ twinId, initial, onVerdict, onStopAnswered }: {
   const unnamed = runId === null && isOpen(view);
   const clearable = stoppable && view.unreadAnswer === true && isAdmin(session?.user ?? null);
   const ended = ["stopped", "already_finished", "not_known", "cleared"].includes(view.phase);
-  const tone = view.phase === "running" ? "text-primary" : ended ? "text-muted-foreground" : "text-gold";
+  const tone = view.phase === "running" ? "text-primary" : ended ? "text-muted-foreground" : "text-look";
 
   return (
     <div

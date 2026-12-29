@@ -211,7 +211,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                     </td>
                     <td className="px-3 py-2.5 text-[12px]">
                       {one.test !== null ? (
-                        <Link href={`/athena?test=${encodeURIComponent(one.test.id)}`} className="text-gold underline-offset-2 hover:underline" data-testid="link-record-finding-scan">{OPEN_SCAN}</Link>
+                        <Link href={`/athena?test=${encodeURIComponent(one.test.id)}`} className="text-primary underline-offset-2 hover:underline" data-testid="link-record-finding-scan">{OPEN_SCAN}</Link>
                       ) : one.scanUuid !== null ? (
                         <span className="text-muted-foreground" data-testid="text-record-finding-scan">{SCAN_NOT_YET_ADOPTED}</span>
                       ) : "—"}
@@ -239,7 +239,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                             />
                           )}
                         <details data-testid={`record-finding-retest-checks-${one.uuid}`}>
-                          <summary className="cursor-pointer text-gold" data-testid="text-record-finding-retest-checks-count">
+                          <summary className="cursor-pointer text-primary" data-testid="text-record-finding-retest-checks-count">
                             {retestChecksCount(one.retestChecks.length)}
                           </summary>
                           <p className="mt-1 text-[11px] text-muted-foreground" data-testid="text-record-finding-retest-checks-label">{RETEST_CHECK_RECORDED}</p>
@@ -460,7 +460,7 @@ export default function Risks() {
           />
         </label>
         {filtersActive && (
-          <button onClick={clearFilters} className="flex items-center gap-1.5 pb-2 text-[12px] font-medium text-gold hover:text-primary"><X className="h-3.5 w-3.5" /> Clear filters</button>
+          <button onClick={clearFilters} className="flex items-center gap-1.5 pb-2 text-[12px] font-medium text-primary hover:text-primary"><X className="h-3.5 w-3.5" /> Clear filters</button>
         )}
       </GlassCard>
 
@@ -583,7 +583,7 @@ export default function Risks() {
               <Owl size={34} />
               {/* The all-clear is said only about an answer that came back
                   empty -- never about one that failed or has not arrived. */}
-              <p className="min-w-0 break-words font-serif text-[13px] italic text-foreground">
+              <p className="min-w-0 break-words text-[13px] italic text-foreground">
                 {!ready
                   ? unavailable
                   : sharpest
@@ -624,7 +624,7 @@ export default function Risks() {
                 const Icon = r.icon;
                 return (
                   <li key={r.text} className="flex items-start gap-2.5">
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span className="text-[12px] leading-snug text-muted-foreground">{r.text}</span>
                   </li>
                 );

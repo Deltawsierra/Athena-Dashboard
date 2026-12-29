@@ -454,7 +454,7 @@ function NewClient() {
   const text = (key: keyof typeof form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }), "data-testid": `input-client-${key}` });
   return (
     <GlassCard hover={false}>
-      <h1 className="text-2xl font-bold">Add a client</h1>
+      <h1 className="page-title">Add a client</h1>
       <p className="mt-1 text-sm text-muted-foreground">This records who the client is. It authorizes no test: sites and the testing window come next, on the client&apos;s own page.</p>
       {!mayChange && <ReadsOnly>Administrators and operators add clients. Ask one of them.</ReadsOnly>}
       {mayChange && <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!add.isPending) add.mutate(); }} data-testid="form-add-client">

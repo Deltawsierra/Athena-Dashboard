@@ -30,6 +30,8 @@ import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, R
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import EmptyPage, { OLIVE_TREE } from "@/components/look/EmptyPage";
+import { Button } from "@/components/ui/button";
 import { UnreadableLists, notAListIn, unreadableIn } from "@/components/authority/parts";
 import AppFileLink from "@/components/AppFileLink";
 import { DecisionPill, Label, StatusPill, type Decision, type StatusTone } from "@/components/mythos/atoms";
@@ -176,7 +178,7 @@ function ScanRow({ scan }: { scan: RecordScan }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill tone={scanTone(scan.status)}>{scan.status}</StatusPill>
         {scan.test !== null ? (
-          <Link href={`/athena?test=${encodeURIComponent(scan.test.id)}`} className="text-[12px] text-gold underline-offset-2 hover:underline" data-testid="link-open-scan">
+          <Link href={`/athena?test=${encodeURIComponent(scan.test.id)}`} className="text-[12px] text-primary underline-offset-2 hover:underline" data-testid="link-open-scan">
             {OPEN_SCAN}
           </Link>
         ) : null}
@@ -185,7 +187,7 @@ function ScanRow({ scan }: { scan: RecordScan }) {
           <AppFileLink
             path={`/api/scans/${encodeURIComponent(scan.test.id)}/backend-pdf`}
             fileName={`scan-${scan.test.id}-report.pdf`}
-            className="inline-flex items-center gap-1 text-[12px] text-gold underline-offset-2 hover:underline"
+            className="inline-flex items-center gap-1 text-[12px] text-primary underline-offset-2 hover:underline"
             testId="link-record-pdf"
           >
             <FileDown className="h-3 w-3" />
@@ -218,7 +220,7 @@ function DeploymentRow({ deployment }: { deployment: RecordDeployment }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <DecisionPill decision={deployment.decision as Decision} label={deployment.decisionLabel} />
-        <Link href={`/assurance?deployment=${encodeURIComponent(deployment.uuid)}`} className="text-[12px] text-gold underline-offset-2 hover:underline" data-testid="link-open-deployment">
+        <Link href={`/assurance?deployment=${encodeURIComponent(deployment.uuid)}`} className="text-[12px] text-primary underline-offset-2 hover:underline" data-testid="link-open-deployment">
           {OPEN_DEPLOYMENT}
         </Link>
       </div>
@@ -260,7 +262,7 @@ function EngagementCard({
             {engagement.client !== null ? (
               <>
                 <span className="text-muted-foreground">{LINKED_CLIENT}: </span>
-                <Link href="/clients" className="text-gold underline-offset-2 hover:underline">{engagement.client.name} · {engagement.client.company}</Link>
+                <Link href="/clients" className="text-primary underline-offset-2 hover:underline">{engagement.client.name} · {engagement.client.company}</Link>
               </>
             ) : (
               <span className="text-muted-foreground">{NOT_LINKED_TO_CLIENT}</span>
@@ -314,7 +316,7 @@ function EngagementCard({
       <button
         type="button"
         onClick={() => setExpanded((cur) => !cur)}
-        className="mt-4 text-[12px] text-gold underline-offset-2 hover:underline"
+        className="mt-4 text-[12px] text-primary underline-offset-2 hover:underline"
         data-testid="button-engagement-detail"
         aria-expanded={expanded}
       >
@@ -387,13 +389,13 @@ export default function Engagements() {
   const noDeployments = unreadOf("deployments") > 0 ? NO_DEPLOYMENT_THAT_COULD_BE_READ : NO_DEPLOYMENTS;
 
   return (
-    <div className="space-y-6 p-6" data-testid="page-engagements">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8" data-testid="page-engagements">
       <PageHeader
         title={ENGAGEMENTS_PAGE_TITLE}
         description={ENGAGEMENTS_PAGE_SUBTITLE}
       >
         <p className="mt-3 text-[12px] text-muted-foreground" data-testid="text-engagements-source">
-          <span className="text-gold">{BACKEND_RECORD}.</span> {ENGAGEMENTS_PAGE_SOURCE}
+          <span className="text-primary">{BACKEND_RECORD}.</span> {ENGAGEMENTS_PAGE_SOURCE}
         </p>
         <p className="mt-1 text-[12px] text-muted-foreground" data-testid="text-adoption-outcome">
           {adoption.state === "syncing"
@@ -439,15 +441,23 @@ export default function Engagements() {
           </div>
 
           {view.engagements.length === 0 ? (
-            <GlassCard hover={false} glow={false} data-testid="panel-no-engagements">
-              <p className="text-sm text-muted-foreground">{unreadOf("engagements") > 0 ? NO_ENGAGEMENT_THAT_COULD_BE_READ : NO_ENGAGEMENTS}</p>
-            </GlassCard>
+            unreadOf("engagements") > 0 ? (
+              <GlassCard data-testid="panel-no-engagements"><p className="text-sm text-muted-foreground">{NO_ENGAGEMENT_THAT_COULD_BE_READ}</p></GlassCard>
+            ) : (
+              <EmptyPage
+                title="No engagement yet" myth={OLIVE_TREE} testId="panel-no-engagements"
+                action={<Button asChild><Link href="/clients">Go to the clients</Link></Button>}
+                steps={[["Name one system", "one client is enough to begin"], ["Say what is allowed", "the hosts, and the window for testing"], ["Start the first scan", "its result stands here"]]}
+              >
+                {NO_ENGAGEMENTS} An engagement starts with one client: which of its systems may be tested and until when, so every later result has a place to stand.
+              </EmptyPage>
+            )
           ) : null}
 
           {linked.length > 0 ? (
             <section className="space-y-4" data-testid="section-linked">
               <div className="flex items-center gap-3">
-                <ClipboardList className="h-4 w-4 text-gold" />
+                <ClipboardList className="h-4 w-4 text-primary" />
                 <h2 className="athena-label">{LINKED_SECTION}</h2>
               </div>
               {linked.map((one, index) => (

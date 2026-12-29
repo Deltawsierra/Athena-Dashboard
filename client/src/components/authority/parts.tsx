@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import GlassCard from "@/components/GlassCard";
+import { Sign, type StateKind } from "@/components/look/marks";
 import { errorMessage, type Loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
 import { NOT_A_LIST } from "./types";
@@ -27,14 +28,16 @@ const TONE_CLASS: Record<Tone, string> = {
   neutral: "text-muted-foreground border-border/60 bg-surface-1/50",
 };
 
+const TONE_SIGN: Partial<Record<Tone, StateKind>> = { positive: "ok", caution: "look", warning: "look", critical: "bad" };
+
 export function Chip({ tone, children, testId }: { tone: Tone; children: ReactNode; testId?: string }) {
   return (
     <span
       data-tone={tone}
       data-testid={testId}
-      className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[tone])}
+      className={cn("inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-1.5 pr-2.5 text-[12px] font-medium", TONE_CLASS[tone])}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+      {TONE_SIGN[tone] ? <Sign kind={TONE_SIGN[tone]} className="h-3.5 w-3.5" /> : <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
     </span>
   );
@@ -197,7 +200,7 @@ export function UnreadableLists({ from }: { from: unknown }) {
 /** A labelled fact on one line. */
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+    <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
       <span className="text-muted-foreground">{label}</span>
       <span>{children}</span>
     </div>
@@ -219,10 +222,10 @@ export function Section({
   ruling?: boolean;
 }) {
   return (
-    <GlassCard hover={false} glow={false} ruling={ruling} bodyClassName="p-4 space-y-3" data-testid={testId}>
+    <GlassCard hover={false} glow={false} ruling={ruling} bodyClassName="p-5 space-y-3" data-testid={testId}>
       <div className="flex items-center gap-2">
         {icon}
-        <h2 className="text-[14px] font-semibold text-foreground">{title}</h2>
+        <h2 className="text-[16px] font-semibold leading-[22px] text-foreground">{title}</h2>
       </div>
       {children}
     </GlassCard>

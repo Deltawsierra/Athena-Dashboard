@@ -78,7 +78,7 @@ export default function EmergencyNotices({ admin }: { admin: boolean }) {
             {admin && (
               <button
                 type="button"
-                className="font-medium text-gold underline-offset-2 hover:underline"
+                className="font-medium text-primary underline-offset-2 hover:underline"
                 onClick={() => void acknowledge(one.id)}
                 data-testid={`button-acknowledge-${one.id}`}
               >

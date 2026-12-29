@@ -229,7 +229,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="flex h-9 items-center gap-2 rounded-lg border border-input px-3 text-left text-[13px] hover:bg-surface-2"
+                    className="flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-input px-3 text-left text-[13px] hover:bg-surface-2 max-[899px]:hidden"
                     data-testid="button-org-switcher"
                     title={SAMPLE_LABEL}
                   >

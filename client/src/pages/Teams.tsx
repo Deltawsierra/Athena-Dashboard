@@ -259,13 +259,13 @@ function ApiKeysPanel({
   return (
     <div className="p-4">
       <div className="mb-3 flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-gold" />
+        <KeyRound className="h-4 w-4 text-primary" />
         <p className="text-[13px] font-semibold text-foreground">API Keys</p>
         <span className="text-[11px] text-muted-foreground">programmatic access to this dashboard</span>
       </div>
 
       {fresh && (
-        <div className="mb-3 rounded-xl border border-gold-dim/50 bg-gold/5 p-3">
+        <div className="mb-3 rounded-xl border border-input bg-surface-2/40 p-3">
           <div className="mb-1 flex items-center justify-between">
             <p className="text-[12px] font-semibold text-foreground">New key “{fresh.name}” — copy it now</p>
             <button className="text-muted-foreground hover:text-foreground" onClick={onDismissFresh} title="Dismiss">
@@ -527,7 +527,7 @@ export default function Teams() {
                           <tr className="border-t border-border/40 bg-surface-1/30">
                             <td colSpan={6} className="px-4 py-2.5">
                               <div className="flex items-center gap-2">
-                                <Icon className="h-4 w-4 text-gold" />
+                                <Icon className="h-4 w-4 text-primary" />
                                 <span className="text-[13px] font-semibold text-foreground">{g.meta.label}</span>
                                 <span className="text-[11px] text-muted-foreground">({g.members.length})</span>
                                 <span className="ml-2 text-[11px] text-muted-foreground">{g.meta.blurb}</span>
@@ -564,7 +564,7 @@ export default function Teams() {
                   return (
                     <div key={role} className="rounded-xl border border-border/50 bg-surface-1/40 p-4">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold-dim/40 bg-gold/5 text-gold"><Icon className="h-4 w-4" /></span>
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-input bg-surface-2/40 text-primary"><Icon className="h-4 w-4" /></span>
                         <div>
                           <p className="text-[13px] font-semibold text-foreground">{meta.label}</p>
                           <p className="text-[11px] text-muted-foreground">{members.length} member{members.length === 1 ? "" : "s"} · {meta.authority}</p>
@@ -632,17 +632,17 @@ export default function Teams() {
           <GlassCard hover={false} ruling>
             <div className="mb-4 flex items-center justify-between">
               <p className="athena-label">Approval Workflow</p>
-              <span className="flex items-center gap-1 text-[11px] text-gold">View workflow <ChevronRight className="h-3 w-3" /></span>
+              <span className="flex items-center gap-1 text-[11px] text-primary">View workflow <ChevronRight className="h-3 w-3" /></span>
             </div>
             <UnreadableReads reads={[["findings, so not in these counts", ["/api/assurance/findings"]]]} />
             <Timeline steps={workflow} />
-            <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-gold">Human judgment turns insight into impact.</p>
+            <p className="mt-4 border-t border-border/40 pt-3 text-center text-[10px] uppercase tracking-[0.2em] text-primary">Human judgment turns insight into impact.</p>
           </GlassCard>
 
           <GlassCard hover={false}>
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Role &amp; Access Matrix</p>
-              <ChevronRight className="h-3.5 w-3.5 text-gold" />
+              <ChevronRight className="h-3.5 w-3.5 text-primary" />
             </div>
             <ul className="space-y-2.5">
               {roleMatrix.length === 0 ? (

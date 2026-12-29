@@ -855,7 +855,7 @@ function CommandConsole({
         <div className="flex items-center gap-3">
           {spec && (
             <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-surface-1/60">
-              <spec.icon className="h-5 w-5 text-gold" />
+              <spec.icon className="h-5 w-5 text-primary" />
             </span>
           )}
           <div>
@@ -886,7 +886,7 @@ function CommandConsole({
             ? `${signed} signed; how many operator signatures it needs is not known (the control plane did not say)`
             : `${signed} of ${need} operator ${need === 1 ? "signature" : "signatures"}`}
           {command.signers.length > 0 && (
-            <span className="athena-mono ml-2 text-xs text-gold">({command.signers.join(", ")})</span>
+            <span className="athena-mono ml-2 text-xs text-primary">({command.signers.join(", ")})</span>
           )}
         </span>
       </div>
@@ -907,7 +907,7 @@ function CommandConsole({
       <div className={cn("flex-1 space-y-5 overflow-y-auto pr-1", open && "min-h-[8rem]")} data-testid="command-console-steps">
       {fullySigned && (
         <GlassCard ruling bodyClassName="flex items-start gap-3">
-          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
+          <Radio className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <p className="text-sm text-foreground">
             Fully signed. The engine will verify the signatures itself and apply this on its next poll.
             Nothing on this server can make it act sooner.
@@ -948,7 +948,7 @@ function CommandConsole({
               </pre>
               <p className="mt-1 text-xs text-muted-foreground">
                 Signing bytes (for cross-checking):{" "}
-                <span className="athena-mono break-all text-gold">{signingBytes}</span>
+                <span className="athena-mono break-all text-primary">{signingBytes}</span>
               </p>
             </div>
 
@@ -1127,7 +1127,7 @@ function UnopenedDraft({
         {drafted.signingBytes && (
           <p className="mt-1 text-xs text-muted-foreground">
             Signing bytes (for cross-checking):{" "}
-            <span className="athena-mono break-all text-gold">{drafted.signingBytes}</span>
+            <span className="athena-mono break-all text-primary">{drafted.signingBytes}</span>
           </p>
         )}
       </div>
@@ -1492,7 +1492,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                   <spec.icon className="h-5 w-5" />
                 </span>
                 <div>
-                  <div className="font-serif text-lg leading-tight">{spec.label}</div>
+                  <div className="font-serif text-xl leading-tight">{spec.label}</div>
                   <div className="text-xs text-muted-foreground">
                     {spec.signatures === 1 ? "One operator" : "Two operators"}
                   </div>
@@ -1651,7 +1651,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-surface-1/60">
                   {(() => {
                     const Icon = ACTION_BY_KEY[cmd.action]?.icon ?? ShieldAlert;
-                    return <Icon className="h-4 w-4 text-gold" />;
+                    return <Icon className="h-4 w-4 text-primary" />;
                   })()}
                 </span>
                 <div>

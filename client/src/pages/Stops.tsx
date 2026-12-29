@@ -14,7 +14,7 @@ export default function Stops({ admin }: { admin: boolean }) {
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-6 md:px-8" data-testid="stops-page">
       <div>
-        <h1 className="text-2xl font-bold">Stops</h1>
+        <h1 className="page-title">Stops</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Everything this console can stop, in one place. It is drawn from this server&apos;s memory, so it is here when other pages cannot be read.
         </p>

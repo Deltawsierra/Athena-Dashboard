@@ -338,8 +338,8 @@ export default function AIHealth() {
     }));
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto space-y-6 p-6">
+    <div>
+      <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
         <PageHeader
           title="Health"
           icon={<Activity className="h-8 w-8 text-primary" />}

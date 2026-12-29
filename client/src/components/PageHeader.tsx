@@ -28,7 +28,7 @@ export default function PageHeader({ title, description, icon, actions, classNam
   const Icon = placeOf(location)?.entry.icon;
   const drawn = Icon !== undefined ? <Icon /> : icon;
   return (
-    <header className={cn("flex flex-wrap items-start gap-x-5 gap-y-4", className)}>
+    <header className={cn("page-head flex flex-wrap items-start gap-x-5 gap-y-4", className)}>
       <div className="flex min-w-0 flex-1 basis-[20rem] items-start gap-3 md:gap-5">
         {drawn && <Medal>{drawn}</Medal>}
         <div className="min-w-0 flex-1">

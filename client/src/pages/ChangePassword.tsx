@@ -63,7 +63,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
       <div className="w-full max-w-md relative z-10 space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
-          <h1 className="text-2xl font-bold mb-2">Set a new password</h1>
+          <h1 className="page-title">Set a new password</h1>
           <p className="text-sm text-muted-foreground mb-6" data-testid="text-change-password-reason">
             The account <strong>{user.username}</strong> must set a new password before anything else. Its
             current password was set at installation, or is a default an earlier release shipped with.

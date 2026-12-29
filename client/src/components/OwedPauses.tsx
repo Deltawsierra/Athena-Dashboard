@@ -67,7 +67,7 @@ export default function OwedPauses() {
                 {open && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />}
                 {title}:
               </span>{" "}
-              <Link href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`} className="text-gold underline-offset-2 hover:underline">
+              <Link href={`/assurance?deployment=${encodeURIComponent(one.deploymentUuid)}`} className="text-primary underline-offset-2 hover:underline">
                 {nameOf(one.deploymentUuid)}
               </Link>
               . <span data-testid="text-owed-pause-sent">{sentLine(one)}</span>

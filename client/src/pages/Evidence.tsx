@@ -188,7 +188,7 @@ export default function Evidence() {
                         <tr key={d.id} className="border-t border-border/40 hover:bg-surface-1/40">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-dim/40 bg-gold/5 text-gold"><Icon className="h-4 w-4" /></span>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-input bg-surface-2/40 text-primary"><Icon className="h-4 w-4" /></span>
                               <span className="leading-tight">
                                 <span className="block text-[13px] font-medium text-foreground">{d.title}</span>
                                 {d.description && <span className="block text-[11px] text-muted-foreground">{d.description}</span>}
@@ -232,13 +232,13 @@ export default function Evidence() {
 
           <GlassCard hover={false} ruling bodyClassName="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-dim/40 text-gold"><Landmark className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-input text-primary"><Landmark className="h-5 w-5" /></span>
               <div>
-                <p className="font-serif text-[18px] text-foreground">Documents on record.</p>
+                <p className="font-serif text-[20px] text-foreground">Documents on record.</p>
                 <p className="text-[13px] text-muted-foreground">Each entry&apos;s title, type, owner and date are read from the record.</p>
               </div>
             </div>
-            <button className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-gold">Turn evidence into opportunity <ChevronRight className="h-4 w-4" /></button>
+            <button className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-primary">Turn evidence into opportunity <ChevronRight className="h-4 w-4" /></button>
           </GlassCard>
         </div>
 
@@ -289,7 +289,7 @@ export default function Evidence() {
               <ul className="mt-2 space-y-3">
                 {docs.slice(0, 5).map((d) => (
                   <li key={d.id} className="flex items-start gap-2.5">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-trail" />
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-[12px] text-foreground">{d.title}</span>
                       <span className="block break-words text-[11px] text-muted-foreground">{d.documentType} · {userName(d.createdBy)}</span>

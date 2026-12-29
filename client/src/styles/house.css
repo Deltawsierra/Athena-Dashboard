@@ -23,10 +23,12 @@
 .athena-label { font-size: 13px; line-height: 18px; font-weight: 500; color: hsl(var(--muted-foreground)); }
 .athena-figure { font-variant-numeric: tabular-nums; }
 .athena-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.athena-gold { color: hsl(var(--text-gold)); }
+.athena-gold { color: hsl(var(--look)); }
 .athena-meander { display: none; }
 
 /* ---- grounds ---- */
+
+@media (max-width: 599px) { .card-body.p-6 { padding: 18px 16px; } }
 
 .athena-panel { position: relative; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--shield); }
 .athena-panel--critical { border-color: hsl(var(--bad) / 0.6); }
@@ -73,6 +75,9 @@
   position: sticky; top: 0; z-index: 60; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 12px;
   background: linear-gradient(90deg, hsl(var(--gold-dim)), hsl(var(--border)) 62%) 0 100% / 100% 1px no-repeat, hsl(var(--background));
 }
+/* Whatever else has to stand in the bar gives way before the stop does. */
+.bar > * { min-width: 0; }
+.bar > .stop { min-width: 96px; }
 @media (min-width: 900px) { .bar { gap: 10px; padding: 0 24px 0 32px; } }
 .bar .brand { gap: 9px; }
 .bar .brand b { font-size: 15px; }
@@ -160,6 +165,8 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 /* ---- strips of tabs ---- */
 
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid hsl(var(--border)); }
+.page-head > :has(> .tabs) { flex: 1 0 100%; }
+.page-head .tabs { width: 100%; }
 .tabs > * { position: relative; flex: none; padding: 8px 14px 10px; font-size: 14px; line-height: 20px; color: hsl(var(--muted-foreground)); transition: color 140ms; }
 .tabs > :hover { color: hsl(var(--foreground)); }
 .tabs > :is([aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) { color: hsl(var(--foreground)); font-weight: 500; }
@@ -326,7 +333,7 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 .figures > :first-child { padding-left: 0; border: 0; }
 .figures[data-of="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 899px) {
-  .figures, .figures[data-of="3"] { grid-template-columns: 1fr 1fr; gap: 18px 0; }
+  .figures, .figures[data-of="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; }
   .figures > :nth-child(odd) { padding-left: 0; border: 0; }
 }
 
@@ -419,3 +426,8 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
   .dt th button { display: inline !important; }
   tr, .athena-panel { break-inside: avoid; }
 }
+
+/* ---- fields, on every page ---- */
+
+main :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) { border-color: hsl(var(--input)); background-color: hsl(var(--card)); }
+main :is(input[type="checkbox"], input[type="radio"]) { accent-color: hsl(var(--text-primary)); }

@@ -31,8 +31,8 @@ interface GlassCardProps {
 
 export default function GlassCard({ children, className = "", bodyClassName = "", ruling = false, "data-testid": testId }: GlassCardProps) {
   return (
-    <div className={cn("relative rounded-xl border border-card-border bg-card", ruling && "border-gold", className)} data-testid={testId}>
-      <div className={cn("p-5 md:p-6", bodyClassName)}>{children}</div>
+    <div className={cn("relative min-w-0 rounded-xl border border-card-border bg-card", ruling && "border-gold", className)} data-testid={testId}>
+      <div className={cn("card-body p-6", bodyClassName)}>{children}</div>
     </div>
   );
 }

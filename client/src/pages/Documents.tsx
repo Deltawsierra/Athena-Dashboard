@@ -5,6 +5,7 @@ import { DOCUMENT_TYPES, documentTypeKey, documentTypeOptions, documentTypesOf }
 import { Plus, Search, Filter, FileText, Download, Trash2, Calendar, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import GlassCard from "@/components/GlassCard";
+import EmptyPage, { OLIVE_TREE } from "@/components/look/EmptyPage";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,7 +154,7 @@ export default function Documents() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -294,17 +295,16 @@ export default function Documents() {
           {!documentsFailed && filteredDocuments.length === 0 && (
             <div className="col-span-full">
               <div>
-                <GlassCard>
-                  <div className="text-center py-12">
-                    <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold mb-2">No Documents Found</h3>
-                    <p className="text-muted-foreground">
-                      {searchQuery || clientFilter !== "all" || typeFilter !== "all"
-                        ? "Try adjusting your filters"
-                        : "Create your first document to get started"}
-                    </p>
-                  </div>
-                </GlassCard>
+                {searchQuery || clientFilter !== "all" || typeFilter !== "all" ? (
+                  <GlassCard>
+                    <h3 className="text-base font-semibold">No Documents Found</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
+                  </GlassCard>
+                ) : (
+                  <EmptyPage title="No document on record yet" myth={OLIVE_TREE} action={<Button onClick={() => setIsCreateDialogOpen(true)}>Write down the first document</Button>}>
+                    A report, a contract or a security paper of a client is kept here with who it is about and when it came.
+                  </EmptyPage>
+                )}
               </div>
             </div>
           )}

@@ -66,9 +66,13 @@ it("reads from each use, not from the state, whether a file may be used, and off
   inClient(<CameInView answer={{ ...FILES_SAMPLE, lines_not_read: 1 }} write={{ became: null, pending: false, send: vi.fn() }} />);
   expect(screen.getByTestId("came-in-verdict").textContent).toBe("3 files on record: 1 may be used now, 1 waits for a decision.");
   expect(page()).toContain("admitted once, not usable now");
-  expect(page()).toContain("its end has come");
   expect(page()).toContain("a decision may be missing here");
-  expect(screen.getAllByTestId("withdraw")).toHaveLength(1);
+  // Each file's record opens beside the table: one after another, and only the one that may be used offers it.
+  const files = screen.getAllByTestId("file").map((one) => one.closest("tr")!);
+  expect(files).toHaveLength(3);
+  const opened = files.map((row) => { fireEvent.click(row); return { said: screen.getByTestId("one-file").textContent ?? "", withdraws: screen.queryAllByTestId("withdraw").length }; });
+  expect(opened.some(({ said }) => said.includes("its end has come"))).toBe(true);
+  expect(opened.map(({ withdraws }) => withdraws).sort()).toEqual([0, 0, 1]);
 });
 
 it("shows each row of a CSV that was not read, with why, before any of it goes into the record", async () => {

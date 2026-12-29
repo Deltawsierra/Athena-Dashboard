@@ -282,7 +282,7 @@ export function ReachMapView(props: ReachMapViewProps) {
         {sample && (
           <div className="flex flex-wrap items-center gap-2">
             <SamplePanelLabel />
-            <p className="text-[12px] font-semibold text-gold" data-testid="reach-simulated">
+            <p className="text-[12px] font-semibold text-primary" data-testid="reach-simulated">
               {SIMULATED}
             </p>
           </div>

@@ -153,7 +153,7 @@ function TheMap({ map }: { map: RuleMapOn }) {
 export default function RuleMapPage() {
   const map$ = loaded(useQuery<RuleMap>({ queryKey: ["/api/assurance/rule-map"] }));
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader
         title="Evidence beside the rules"
         icon={<ScrollText className="h-8 w-8" />}

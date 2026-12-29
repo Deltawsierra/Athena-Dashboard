@@ -3,7 +3,9 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
 import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square } from "lucide-react";
 import { format } from "date-fns";
+import { Link } from "wouter";
 import GlassCard from "@/components/GlassCard";
+import EmptyPage, { NEW_SHOOT } from "@/components/look/EmptyPage";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -383,7 +385,7 @@ export default function Tests() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -897,18 +899,17 @@ export default function Tests() {
                   </p>
                 </div>
               </GlassCard>
-            ) : (
+            ) : searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all" ? (
               <GlassCard>
-                <div className="text-center py-12">
-                  <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Tests Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all"
-                      ? "Try adjusting your filters"
-                      : "Create your first security test to get started"}
-                  </p>
-                </div>
+                <h3 className="text-base font-semibold">No Tests Found</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
               </GlassCard>
+            ) : (
+              <EmptyPage title="No test on record yet" myth={NEW_SHOOT}
+                action={<Button asChild><Link href="/athena">Scan an AI system</Link></Button>}
+                steps={[["Choose a system", "of a client on record"], ["Run a scan", "it can be stopped at any time"], ["Read what it found", "and test each repair again"]]}>
+                Every scan stands here with what it found, the ones started here and the ones written down by hand.
+              </EmptyPage>
             )}
           </div>
         </div>

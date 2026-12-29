@@ -27,7 +27,7 @@ export default function StopsOnly({ why, username, admin, onLogout }: {
       <div className="mx-auto w-full max-w-6xl space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
-          <h1 className="text-2xl font-bold">Sign in again to go on</h1>
+          <h1 className="page-title">Sign in again to go on</h1>
           <p className="mt-1 text-sm text-muted-foreground" data-testid="text-why-stops-only">
             {WHY[why]} This session, of <strong>{username}</strong>, can still stop things, and nothing else.
           </p>

@@ -246,7 +246,7 @@ export default function DeletionManagement() {
   ];
 
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
         <div>
           <PageHeader

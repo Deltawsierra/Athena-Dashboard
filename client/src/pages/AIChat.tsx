@@ -129,7 +129,7 @@ export default function AIChat() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-6 max-w-5xl">
         <div>
           <PageHeader

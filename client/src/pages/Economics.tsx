@@ -176,7 +176,7 @@ export default function Economics() {
   const view = viewOf(search.get("view"), scenario !== "");
   const target = { deployment: UUID.test(deployment) ? deployment : "", scenario: chosen ? scenario : null, simulation: chosen ? simulation ?? null : null };
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader
         title="Economic Exposure"
         icon={<Landmark className="h-8 w-8" />}

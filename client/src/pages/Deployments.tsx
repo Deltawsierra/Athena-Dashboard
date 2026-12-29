@@ -37,6 +37,8 @@ import { Link, useLocation } from "wouter";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import EmptyPage, { OLIVE_TREE } from "@/components/look/EmptyPage";
+import { Button } from "@/components/ui/button";
 import BackendEngagementBlock from "@/components/BackendEngagementBlock";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { Owl } from "@/components/look/marks";
@@ -353,7 +355,7 @@ export default function Deployments() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deployments…" className="w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none" />
           </span>
         </label>
-        {filtersActive && <button onClick={clearFilters} className="pb-2 text-[12px] font-medium text-gold hover:text-primary">Clear filters</button>}
+        {filtersActive && <button onClick={clearFilters} className="pb-2 text-[12px] font-medium text-primary hover:text-primary">Clear filters</button>}
       </GlassCard>
 
       <div className="mt-5 grid grid-cols-1 gap-5 min-[1504px]:grid-cols-[minmax(0,1fr)_340px]">
@@ -370,7 +372,13 @@ export default function Deployments() {
             </span>
           </div>
           {empty ? (
-            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">No systems on record yet. Add a client and run a scan to populate this list.</p>
+            <div className="px-5 pb-10">
+              <EmptyPage title="No systems on record yet" myth={OLIVE_TREE}
+                steps={[["Add a client", "and the systems it runs"], ["Say what may be tested", "and until when"], ["Run a scan", "its findings appear beside the system"]]}
+                action={mayChangeClients ? <Button asChild><Link href="/clients/new">Add the first client</Link></Button> : undefined}>
+                Add a client and run a scan to populate this list.
+              </EmptyPage>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left">
@@ -436,12 +444,12 @@ export default function Deployments() {
           <GlassCard hover={false}>
             <div className="mb-4 flex items-center justify-between">
               <p className="athena-label">Release Readiness</p>
-              <span className="flex items-center gap-1 text-[11px] text-gold">View pipeline <ChevronRight className="h-3 w-3" /></span>
+              <span className="flex items-center gap-1 text-[11px] text-primary">View pipeline <ChevronRight className="h-3 w-3" /></span>
             </div>
             <Timeline steps={readiness} />
-            <p className="mt-4 border-t border-border/40 pt-3 font-serif text-[13px] italic text-muted-foreground">
+            <p className="mt-4 border-t border-border/40 pt-3 text-[13px] italic text-muted-foreground">
               "Trust is earned in the details before it reaches the world."
-              <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-gold">— Mythos</span>
+              <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-primary">— Mythos</span>
             </p>
           </GlassCard>
 
@@ -485,7 +493,7 @@ export default function Deployments() {
           <GlassCard hover={false}>
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Recent Activity</p>
-              <span className="flex items-center gap-1 text-[11px] text-gold">View all <ChevronRight className="h-3 w-3" /></span>
+              <span className="flex items-center gap-1 text-[11px] text-primary">View all <ChevronRight className="h-3 w-3" /></span>
             </div>
             {testsQ.state !== "ready" ? (
               <p className="text-[12px] text-muted-foreground">{notInHand(testsQ, "scans")}</p>
@@ -495,7 +503,7 @@ export default function Deployments() {
               <ul className="space-y-3">
                 {recent.map((a, i) => (
                   <li key={i} className="flex items-start gap-2.5">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-trail" />
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-[12px] capitalize text-foreground">{a.title}</span>
                       <span className="block break-words text-[11px] text-muted-foreground">{a.note}</span>
