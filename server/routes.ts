@@ -1867,17 +1867,18 @@ function owedSentence(stops: ScanStop[]): string {
 
 /**
  * Refuse a delete while a stop of one of its runs was refused, or could not be sent: such a stop is not sent again, so
- * the row is what the run is stopped by. One that nobody answered is owed, and holds up nothing. Nothing is deleted, and
- * the stops are reported.
+ * the row is what the run is stopped by. One that nobody answered is owed, and holds up no test's delete; a client's it
+ * does, as a client goes only once each of its runs has ended. Nothing is deleted, and the stops are reported.
  */
 function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): boolean {
-  const failed = stops.filter((one) => !endedForDelete(one) && !unanswered(one));
+  const failed = stops.filter((one) => !endedForDelete(one) && !(what === "the test" && unanswered(one)));
   if (failed.length === 0) return false;
   const accepted = stops.filter(acceptedStop).length;
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
         `may still be running${one.notInForce || one.outcomeUnknown ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
+      (failed.some((one) => one.sentAgain === true) ? `${what === "the test" ? "The test" : "The client"} stays until the end of its runs is known. ${SENT_AGAIN}. ` : "") +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
@@ -1889,11 +1890,10 @@ function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): 
 
 /**
  * Refuse a client's delete while a run of it was sent its stop and is not known to have ended: the engine took the stop,
- * or its answer was not read. What is left after refuseUnstoppedDelete, so each run here has its stop. One whose stop
- * nobody answered holds nothing up: that could last, and its stop goes on without the client.
+ * or its answer was not read. What is left after refuseUnstoppedDelete, so each run here has its stop.
  */
 function refuseWhileEnding(res: Response, stops: ScanStop[]): boolean {
-  const ending = stops.filter((one) => one.alreadyFinished !== true && one.unknownRun !== true && !unanswered(one));
+  const ending = stops.filter((one) => one.alreadyFinished !== true && one.unknownRun !== true);
   if (ending.length === 0) return false;
   const one = ending.length === 1;
   const unread = ending.filter((each) => each.answerUnread === true).length;
@@ -1912,10 +1912,10 @@ function refuseWhileEnding(res: Response, stops: ScanStop[]): boolean {
 
 /** Stop a retest of a client about to be deleted, and note what came of it where its own Stop does. */
 async function stopRetestBeforeDeleting(
-  req: Request, watcher: retests.RetestWatcher, { runId, testId, watched }: { runId: string; testId: string; watched: boolean },
+  req: Request, watcher: retests.RetestWatcher, { runId, testId, watched, at }: { runId: string; testId: string; watched: boolean; at?: string | null },
   why: "delete" | "authority_taken" = "delete",
 ): Promise<ScanStop> {
-  const outcome = await sendStop(req, runId, { why, at: engine.addressMark(), testId, target: null, retest: true, unknown: watched ? "ended" : "named_only" });
+  const outcome = await sendStop(req, runId, { why, at: at ?? engine.addressMark(), testId, target: null, retest: true, unknown: watched ? "ended" : "named_only" });
   noteHandleStop(runId, namedByUnreadAnswer(outcome));
   if (watched && outcome.stopped) {
     void (outcome.answerUnread ? watcher.stopSentUnread(runId) : watcher.stopAccepted(runId))
@@ -4579,14 +4579,14 @@ export function registerRoutes(app: Express): void {
   }));
 
   /** The retests of a client that may still be running, as this process holds them: read from memory, waited for by nothing. */
-  const retestsHere = (clientId: string, testIds: ReadonlySet<string>): Array<{ runId: string; testId: string; watched: boolean }> => [
-    ...watcher.running().filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true })),
+  const retestsHere = (clientId: string, testIds: ReadonlySet<string>): Array<{ runId: string; testId: string; watched: boolean; at?: string | null }> => [
+    ...watcher.running().filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true, at: one.engineMark })),
     ...openUnreadRunHandles().filter((one) => testIds.has(one.testId)).map((one) => ({ runId: one.runId, testId: one.testId, watched: false })),
   ];
   /** Those another dashboard on this database watches too. */
   const retestsOnRecord = async (clientId: string) =>
     (await storage.getOpenRetestWatches(new Date(Date.now() - retests.retestWatch.keepUnwatchedMs)))
-      .filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true }));
+      .filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true, at: one.engineMark }));
   /** The retests of these tests that are being asked of the engine, or that it never answered for: no stop can name them yet. */
   const retestsStarting = (testIds: ReadonlySet<string>): number => {
     const unanswered = Array.from(retestsHeld.entries()).filter(([, held]) => held.runs === undefined).map(([key]) => key);
@@ -4740,7 +4740,7 @@ export function registerRoutes(app: Express): void {
       return {
         run,
         answer: run.runId === null ? Promise.resolve(null)
-          : run.kind === "retest" ? stopRetestBeforeDeleting(req, watcher, { runId: run.runId, testId: run.testId, watched: watched.has(run.runId) }, "authority_taken")
+          : run.kind === "retest" ? stopRetestBeforeDeleting(req, watcher, { runId: run.runId, testId: run.testId, watched: watched.has(run.runId), at: watcher.peek(run.runId)?.engineMark }, "authority_taken")
             : row ? stopScan(req, row, run.runId, "authority_taken") : Promise.resolve(null),
       };
     });
@@ -4968,8 +4968,8 @@ export function registerRoutes(app: Express): void {
     } catch (cause) {
       if (stops.length === 0) throw cause;
       return void res.status(500).json({
-        message: (owedSentence(stops) !== "" ? `${owedSentence(stops)} The client could not be deleted: `
-          : `Every run of this client has ended (the engine answered "not running", or that it does not know the run), but the client could not be deleted: `) + causeOf(cause),
+        message: `Every run of this client has ended (the engine answered "not running", or that it does not know the run), ` +
+          `but the client could not be deleted: ${causeOf(cause)}`,
         stops,
       });
     }
@@ -4985,7 +4985,6 @@ export function registerRoutes(app: Express): void {
 
     const answer: ClientRemoved = {
       success: true, removed: outcome.removed, activityLines: outcome.activityLines, backendEngagementId: client.backendEngagementId,
-      ...(owedSentence(stops) !== "" ? { stillOwed: owedSentence(stops) } : {}),
     };
     try {
       await storage.createActivityLog({

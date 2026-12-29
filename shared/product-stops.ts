@@ -149,7 +149,7 @@ function becauseOf({ because, retest, last }: RunStop): string {
   // Whatever a stop came to, only the engine's word that the run is over or being stopped takes this off.
   const open = last.state === "taken" ? "" : `; its ${what} was not confirmed stopped`;
   switch (because.why) {
-    case "delete": return because.gone ? `The test was deleted${open}.` : `Its stop was sent to delete the test, which is still on record${open}.`;
+    case "delete": return because.gone ? `The test was deleted${open}.` : `Its stop was sent for a delete, and its test is still on record${open}.`;
     case "authority_taken": return `Its stop was sent because its site was taken out or its testing window was closed${open}.`;
     case "start_not_recorded": return `This console could not record the start of this ${what}, and sent it a stop${open.replace("its", "the")}.`;
     case "kill_switch_start": return `The kill switch was pressed while this ${what} was starting${open}.`;

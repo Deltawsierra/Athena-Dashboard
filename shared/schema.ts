@@ -337,6 +337,8 @@ export const retestWatches = sqliteTable("retest_watches", {
    * not read: "stop sent, answer unread". Never taken as accepted.
    */
   stopUnreadAt: timestamp("stop_unread_at"),
+  /** A mark of the engine it was started at: another one that does not know the run says nothing of it. Null on a row from before. */
+  engineMark: text("engine_mark"),
   endedAt: timestamp("ended_at"),
   /** The verdict the watch collected, with what filing it came to. */
   result: json<Record<string, unknown>>("result"),

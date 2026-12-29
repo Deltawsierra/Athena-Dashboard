@@ -27,8 +27,8 @@ import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybri
  *     (a-client-goes-only-once-each-of-its-runs-has-ended.test.ts);
  *   - when a stop is refused, the delete is refused (409) naming the run,
  *     nothing is deleted, and the scan's Stop is still there;
- *   - when nobody answers a stop, the delete goes on and the stop is owed: sent
- *     again without the row, and never said to have been taken;
+ *   - when nobody answers a stop, a test's delete goes on, a client's does
+ *     not, and the stop is owed: sent again without the row, and never said to have been taken;
  *   - the kill switch also stops every run the ENGINE lists as live that no
  *     running row covers, and reports each (with no test when no row records
  *     it), or says the engine's list could not be read.
@@ -208,9 +208,9 @@ describe("deleting a client cascades to its running scans the same way", () => {
     const clientId = await engagement("Held");
     const stops = await runningScan(clientId);
     const holds = await runningScan(clientId);
-    engine.forbid.add(holds.runId);
+    engine.refuse.add(holds.runId);
     const del = await admin.delete(`/api/clients/${clientId}`);
-    engine.forbid.clear();
+    engine.refuse.clear();
     expect(del.status).toBe(409);
     expect(del.body.message).toContain(`Engine run ${holds.runId}`);
     expect(del.body.message).toMatch(/then delete the client\. 1 other run was stopped: the engine accepted the stop\.$/);

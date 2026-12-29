@@ -86,7 +86,7 @@ function BeforeAClientGoes({ holdings }: { holdings: ReturnType<typeof useQuery<
         <p className="text-destructive" data-testid="still-running">
           {[...(running.scans > 0 ? [`${running.scans} scan${running.scans === 1 ? "" : "s"}`] : []),
             ...(running.retests > 0 ? [`${running.retests} retest${running.retests === 1 ? "" : "s"}`] : [])].join(" and ")} of this client may still be running.
-          Pressing Delete sends each its stop, and nothing is deleted until every one has ended. Where the engine gives a stop no answer, the client goes all the same, and the stop is sent again until it is answered.
+          Pressing Delete sends each its stop, and nothing is deleted until every one has ended.
         </p>
       )}
     </div>
@@ -194,7 +194,7 @@ export default function DeletionManagement() {
       // and findings, the findings summary first among them.
       void invalidateTestsAndFindings();
       // A run whose stop nobody has answered is said with it: deleted here is not stopped there.
-      const owed = "removed" in did ? did.stillOwed : did.stops?.some((one) => one.sentAgain === true) ? did.detail : undefined;
+      const owed = !("removed" in did) && did.stops?.some((one) => one.sentAgain === true) ? did.detail : undefined;
       toast({
         title: owed === undefined ? "Deleted" : "Deleted, and not confirmed stopped",
         description: `The ${variables.type.slice(0, -1)} is deleted from this console.${owed === undefined ? "" : ` ${owed}`}`,

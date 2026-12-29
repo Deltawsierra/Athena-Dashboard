@@ -38,8 +38,6 @@ export interface ClientRemoved {
   backendEngagementId: number | null;
   /** The delete is done and its line in the activity log could not be written. */
   notRecorded?: true;
-  /** The stops of its runs that nobody has answered, in words: they go on being sent. */
-  stillOwed?: string;
 }
 
 /** Rows whose client, finding or test is no longer on record: left by deletes that did not take them. */

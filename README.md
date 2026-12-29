@@ -254,11 +254,11 @@ The Stop of one scan or retest, and the kill switch's stop of either, is owed in
 answers it: it is sent again, by its own run id alone and after a restart too, until the engine answers or
 the run's record has an end. One the engine refuses, or with no engine to send it to, is said and not repeated.
 
-So is the stop of a run whose record here goes, or never was: its test or its client is deleted, its site is taken
-out, its testing window is closed, or its start could not be recorded. What is needed to send it is kept with it
+So is the stop of a run whose record here goes, or never was: its test is deleted, its site is taken out, its
+testing window is closed, or its start could not be recorded. What is needed to send it is kept with it
 (`owed_pauses.about`), and the Stops page says why it was sent and that the run was not confirmed stopped. It goes to
 the engine the run was at and to no other: while another address is set it is held, and says so, and what another
-engine does not know is no end of it. A delete waits 3 seconds at most for the answer and then goes on; it stays
+engine does not know is no end of it. A test's delete waits 3 seconds at most for the answer and then goes on; it stays
 undone where the engine refuses the stop, as that one is not sent again. The withdrawal of a deleted client's
 engagement at Athena-Backend is owed in the same way.
 
@@ -2063,11 +2063,10 @@ read from Athena-Backend. The Deletion page counts them first
 (`GET /api/clients/:id/holdings`), and says afterwards what went.
 
 - **Every run has to have ended.** Each running scan and retest of the client is sent its stop
-  first. Nothing is deleted until the engine has said that each has ended, or has given a stop no answer,
-  which is then owed and sent again without the client: a stop it accepted is
+  first. Nothing is deleted until the engine has said that each has ended: a stop it accepted is
   not an end, and until there is one the run's row is what it is stopped by. The first press is
   then answered 409 (`still_ending`), and one made once they have ended deletes. No stop waits for
-  a delete.
+  a delete. Where the engine gives a stop no answer the client stays as well, and the stop is sent again.
 - **What stays.** The activity log's lines about it, every stop in force or still owed, and its
   engagement at Athena-Backend, which is marked `completed`. Athena-Backend, the scan engine and
   Achilles keep their own records: this console asks none of them to remove any. A copy of this

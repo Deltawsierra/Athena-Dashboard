@@ -972,6 +972,7 @@ function addMissingColumns(handle: DatabaseType): void {
     ["finding_checks", "scan_verdict", "TEXT"],
     ["findings", "fixed_scan_word", "TEXT"],
     ["retest_watches", "stop_unread_at", "INTEGER"],
+    ["retest_watches", "engine_mark", "TEXT"],
     ["users", "must_change_password", "INTEGER NOT NULL DEFAULT 0"],
     // The Option 1 hybrid: the client's backend engagement and testing window.
     ["clients", "backend_engagement_id", "INTEGER"],
