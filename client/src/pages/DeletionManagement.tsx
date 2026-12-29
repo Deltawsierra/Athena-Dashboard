@@ -323,8 +323,9 @@ export default function DeletionManagement() {
                           No {category.title.toLowerCase()} to delete
                         </p>
                       ) : (
-                        category.items.map((item) => {
-                          const one = which.get(item.id)!;
+                        category.items.map((item, at) => {
+                          const one = which.get(item.id);
+                          if (one === undefined) return <p key={`unread-${at}`} className="p-3 text-sm text-muted-foreground">One whose id could not be read: it cannot be deleted from here.</p>;
                           return (
                           <div
                             key={item.id}

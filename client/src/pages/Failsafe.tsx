@@ -1504,7 +1504,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                 variant={spec.weight === "recover" ? "outline" : "default"}
                 className={cn(
                   "w-full gap-2",
-                  spec.weight === "critical" && "bg-sev-critical text-background hover:bg-sev-critical hover:brightness-110",
+                  spec.weight === "critical" && "bg-destructive text-destructive-foreground hover:bg-destructive hover:brightness-110",
                 )}
                 disabled={!operable(spec.key)}
                 onClick={() => {
@@ -1665,7 +1665,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                     <span className="athena-mono text-xs text-muted-foreground">· {cmd.engineId}</span>
                   </div>
                   <div className="athena-mono text-xs text-muted-foreground">
-                    {cmd.signers.length}/{needOf(cmd)} signed · {cmd.inForce === undefined ? timeLeft(cmd.expiresAt) : "in force whatever its window"}
+                    {Array.isArray(cmd.signers) ? cmd.signers.length : "not said"}/{needOf(cmd)} signed · {cmd.inForce === undefined ? timeLeft(cmd.expiresAt) : "in force whatever its window"}
                   </div>
                 </div>
               </div>
@@ -1778,7 +1778,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-draft">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className={cn(pending?.weight === "critical" && "bg-sev-critical text-background hover:bg-sev-critical hover:brightness-110")}
+              className={cn(pending?.weight === "critical" && "bg-destructive text-destructive-foreground hover:bg-destructive hover:brightness-110")}
               disabled={!pending || !operable(pending.key) || !terminateArmed || (draft.isPending && !isStop(pending.key))}
               onClick={(e) => {
                 // Keep the dialog logic ours; only fire when armed. A stop is

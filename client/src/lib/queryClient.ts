@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-query";
+import { lackingIn } from "@/lib/answerShape";
 import { noteUnreadableRows } from "@/lib/unreadableReads";
 import { signedOutFrom, type SignedOut } from "@shared/signed-out";
 import { OWN_PAGE } from "@shared/own-page";
@@ -231,6 +232,9 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     if (res.status === 401 && on401 === "returnNull") return null as never;
     await throwIfResNotOk(res);
     const body = (await res.json()) as unknown;
+    // Half an answer is a failed read, said as one (lib/answerShape.ts).
+    const lacks = lackingIn(String(queryKey[0]), body);
+    if (lacks !== null) throw new Error(lacks);
     // A bare-list read that counts its unreadable rows in a header (meta.unreadableRows names its list):
     // the rows, and the count, together.
     const list = context.meta?.unreadableRows;

@@ -1,9 +1,12 @@
 /**
  * The surface everything in this console sits on: flat at the top and round at the bottom, as her shield is,
  * with one quiet line around it. It does not move when the pointer crosses it, it shines for nobody, and no
- * colour on its edge means anything but for a caller that says so.
+ * colour on its edge means anything but for a caller that says so. What stands in it is held apart, each by itself
+ * (components/Part.tsx): one that an answer leaves without something it is drawn from says so, and the others stay.
  */
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
+
+import Part from "@/components/Part";
 import { cn } from "@/lib/utils";
 
 interface GlassCardProps {
@@ -32,7 +35,7 @@ interface GlassCardProps {
 export default function GlassCard({ children, className = "", bodyClassName = "", ruling = false, "data-testid": testId }: GlassCardProps) {
   return (
     <div className={cn("relative min-w-0 rounded-xl border border-card-border bg-card", ruling && "border-gold", className)} data-testid={testId}>
-      <div className={cn("card-body p-6", bodyClassName)}>{children}</div>
+      <div className={cn("card-body p-6", bodyClassName)}>{Children.map(children, (one) => (typeof one === "object" ? <Part>{one}</Part> : one))}</div>
     </div>
   );
 }

@@ -97,7 +97,8 @@ const CAT_COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--cha
 function normSev(s: string | null): Severity {
   return severityFrom(s);
 }
-function humanize(t: string): string {
+function humanize(t: string | undefined): string {
+  if (typeof t !== "string") return "Not said";
   return t.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 /** The impact a severity implies; none is invented for a finding no severity rates. */

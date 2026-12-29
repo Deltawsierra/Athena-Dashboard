@@ -124,6 +124,19 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 .strip { border-bottom: 1px solid hsl(var(--border)); padding: 8px 16px; font-size: 13px; line-height: 20px; }
 @media (min-width: 900px) { .strip { padding: 8px 24px 8px 32px; } }
 
+/* What stands stopped: one line, 37px high whatever it says, under the bar and never in it. Its words are cut, not wrapped; the title has them all. */
+.held-line { display: flex; align-items: center; gap: 8px; height: 37px; overflow: hidden; }
+.held-line > svg { flex: none; }
+.held-line > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--muted-foreground)); }
+.held-line b { font-weight: 600; color: hsl(var(--foreground)); margin-right: 4px; }
+.held-line a, .health-row > a { flex: none; color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; }
+/* Room beside the health of the backend, on every page and always, for what is learned after a page arrived. */
+.health-row { position: relative; }
+.health-row > .strip { padding-right: 48px; }
+.health-row > a { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; font-size: 13px; }
+@media (max-width: 899px) { .health-row > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (min-width: 900px) { .health-row > .strip { padding-right: 200px; } .health-row > a { padding: 0 24px; } }
+
 /* ---- the head of a page ---- */
 
 .medal { position: relative; flex: none; width: 58px; height: 58px; display: grid; place-items: center; color: hsl(var(--text-gold)); }
@@ -169,8 +182,8 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 .page-head .tabs { width: 100%; }
 .tabs > * { position: relative; flex: none; padding: 8px 14px 10px; font-size: 14px; line-height: 20px; color: hsl(var(--muted-foreground)); transition: color 140ms; }
 .tabs > :hover { color: hsl(var(--foreground)); }
-.tabs > :is([aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) { color: hsl(var(--foreground)); font-weight: 500; }
-.tabs > :is([aria-current="page"], [aria-selected="true"], [aria-pressed="true"])::after {
+.tabs > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], [aria-pressed="true"]) { color: hsl(var(--foreground)); font-weight: 500; }
+.tabs > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], [aria-pressed="true"])::after {
   content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 8px; border-bottom: 2px solid hsl(var(--gold)); border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 
@@ -427,3 +440,13 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 
 main :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) { border-color: hsl(var(--input)); background-color: hsl(var(--card)); }
 main :is(input[type="checkbox"], input[type="radio"]) { accent-color: hsl(var(--text-primary)); }
+
+/* A search field drawn as a frame round its input: the frame is the field, with a field's edge and its focus. */
+main :is(label, span):has(> input.bg-transparent) { border-color: hsl(var(--input)); background-color: hsl(var(--card)); }
+main :is(label, span):has(> input.bg-transparent:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+main :is(label, span) > input.bg-transparent { border-color: transparent; background-color: transparent; }
+
+/* A card's own parts inside the console's surface, which has its padding already. */
+.card-body:not(.p-0) > .card-part { padding-inline: 0; }
+.card-body:not(.p-0) > .card-part:first-child { padding-top: 0; }
+.card-body:not(.p-0) > .card-part:last-child { padding-bottom: 0; }

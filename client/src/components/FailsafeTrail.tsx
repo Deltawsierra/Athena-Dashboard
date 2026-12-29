@@ -88,7 +88,7 @@ function Row({ event }: { event: FailsafeAuditEvent }) {
   return (
     <div className="flex items-center justify-between gap-3 px-5 py-3" data-testid="trail-event" data-event={event.uuid}>
       <div className="min-w-0">
-        <span className="font-medium">{event.event.replace(/_/g, " ")}</span>
+        <span className="font-medium">{typeof event.event === "string" ? event.event.replace(/_/g, " ") : "an event with no name"}</span>
         {event.actor && <span className="ml-2 text-sm text-muted-foreground">by {event.actor}</span>}
         {/* A start the engine's poll will never deliver: why, in the control plane's own words. */}
         {why !== undefined && (

@@ -294,7 +294,7 @@ export function Meter({ percent, tone = "gold" }: { percent: number; tone?: "gol
 
 /* --- initials avatar ---------------------------------------------------- */
 export function Avatar({ name, sub, size = 32 }: { name: string; sub?: string; size?: number }) {
-  const initials = name
+  const initials = (name ?? "")
     .split(/\s+/)
     .map((p) => p[0])
     .filter(Boolean)

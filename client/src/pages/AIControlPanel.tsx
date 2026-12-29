@@ -65,6 +65,16 @@ export default function AIControlPanel() {
   // in a state nobody read: not the kill switch as off, not a system as
   // offline, not a limit at a default the record may not hold.
   const known = settings !== undefined && settings !== null;
+  // An answer that lacks a part is not that part at a default: each is read by itself, and what is not there is said
+  // as not read. None of it is asked by the kill switch, which is sent the same whatever could be read.
+  const served = (settings ?? {}) as { systemStatus?: unknown; killSwitchEnabled?: unknown; activeSystems?: unknown; maxConcurrentTests?: unknown };
+  const status = typeof served.systemStatus === "string" ? served.systemStatus : null;
+  const switchRead = known && typeof served.killSwitchEnabled === "boolean";
+  /** The systems switched on; null where the answer does not say. A list on record as null is an empty one. */
+  const systems: string[] | null = !known ? null
+    : served.activeSystems === null ? []
+      : Array.isArray(served.activeSystems) ? served.activeSystems.filter((one): one is string => typeof one === "string") : null;
+  const limitRead = known && typeof served.maxConcurrentTests === "number";
 
   const updateMutation = useMutation({
     mutationFn: async (data: Partial<AIControlSetting>) => {
@@ -190,11 +200,9 @@ export default function AIControlPanel() {
   };
 
   const handleToggleSystem = (system: string) => {
-    if (!settings) return;
-    const currentSystems = settings.activeSystems || [];
-    const newSystems = currentSystems.includes(system)
-      ? currentSystems.filter((s) => s !== system)
-      : [...currentSystems, system];
+    // A list that could not be read is not changed: what is written replaces it whole.
+    if (systems === null) return;
+    const newSystems = systems.includes(system) ? systems.filter((s) => s !== system) : [...systems, system];
     
     updateMutation.mutate({ activeSystems: newSystems });
   };
@@ -214,15 +222,13 @@ export default function AIControlPanel() {
   const systemOptions = AI_SYSTEMS.map((one) => ({ ...one, icon: ICONS[one.id] ?? Shield, effect: EFFECT[one.id] ?? "" }));
   // Ids on record that are not a system this build switches (the installer's
   // old ids, or anything written through the API): shown, not guessed at.
-  const unknownSystems = known
-    ? (settings.activeSystems ?? []).filter((id) => !systemOptions.some((one) => one.id === id))
-    : [];
+  const unknownSystems = (systems ?? []).filter((id) => !systemOptions.some((one) => one.id === id));
 
   // No full-page spinner while the settings load: it hid the kill switch
   // until they answered, so a read that hung held the stop out of reach. The
   // switch is drawn at once, in no state, and sends the shutdown either way.
 
-  const isEmergency = settings?.killSwitchEnabled || settings?.systemStatus === "shutdown";
+  const isEmergency = Boolean(served.killSwitchEnabled) || status === "shutdown";
   // The server holds the switch engaged in its memory only: its flag could not
   // be stored (GET /api/ai-control's killSwitchNotStored says why). Engaged
   // here -- every write but a stop is refused -- but not on the record.
@@ -239,9 +245,10 @@ export default function AIControlPanel() {
     ? "—"
     : isEmergency
       ? "Shut down"
-      : settings.systemStatus === "active" || settings.systemStatus === "operational"
+      : status === null ? "Could not be read"
+      : status === "active" || status === "operational"
         ? "Operational"
-        : settings.systemStatus.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        : status.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
     <div>
@@ -262,7 +269,7 @@ export default function AIControlPanel() {
                 className="text-lg px-4 py-2"
                 data-testid="badge-system-status"
               >
-                {isEmergency ? "SHUTDOWN" : settings?.systemStatus?.toUpperCase() || "UNKNOWN"}
+                {isEmergency ? "SHUTDOWN" : status?.toUpperCase() || "UNKNOWN"}
               </Badge>
             </div>
           </div>
@@ -386,11 +393,12 @@ export default function AIControlPanel() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {!known && (
+                  {!switchRead && (
                     <p className="text-sm text-muted-foreground" data-testid="text-kill-switch-unknown">
                       {isLoading
                         ? "Kill switch state not read yet: the settings are still loading."
-                        : "Kill switch state unknown: the settings could not be read."}{" "}
+                        : known ? "Kill switch state unknown: this server's answer does not say whether it is engaged."
+                          : "Kill switch state unknown: the settings could not be read."}{" "}
                       Activating it still sends the shutdown.
                     </p>
                   )}
@@ -464,7 +472,7 @@ export default function AIControlPanel() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {systemOptions.map((system, index) => {
-                  const isActive = settings?.activeSystems?.includes(system.id) ?? false;
+                  const isActive = systems?.includes(system.id) ?? false;
                   const Icon = system.icon;
                   
                   return (
@@ -486,12 +494,17 @@ export default function AIControlPanel() {
                         id={`system-${system.id}`}
                         checked={isActive}
                         onCheckedChange={() => handleToggleSystem(system.id)}
-                        disabled={!known || isEmergency || updateMutation.isPending}
+                        disabled={systems === null || isEmergency || updateMutation.isPending}
                         data-testid={`switch-${system.id}`}
                       />
                     </div>
                   );
                 })}
+                {known && systems === null && (
+                  <p className="text-sm text-muted-foreground" data-testid="text-systems-not-read">
+                    Which systems are switched on could not be read, so no switch here is drawn in a state that is known, and none can be changed.
+                  </p>
+                )}
                 {unknownSystems.length > 0 && (
                   <p className="text-sm text-muted-foreground" data-testid="text-unknown-systems">
                     Also on record, and not a system this build switches, so it governs nothing:{" "}
@@ -523,13 +536,14 @@ export default function AIControlPanel() {
                       type="number"
                       min={MIN_CONCURRENT_TESTS}
                       max={MAX_CONCURRENT_TESTS}
-                      value={settings?.maxConcurrentTests ?? ""}
+                      value={limitRead ? settings.maxConcurrentTests : ""}
                       onChange={(e) => handleUpdateMaxTests(parseInt(e.target.value))}
-                      disabled={!known || isEmergency || updateMutation.isPending}
+                      disabled={!limitRead || isEmergency || updateMutation.isPending}
                       data-testid="input-max-tests"
                     />
                     <span className="text-sm text-muted-foreground whitespace-nowrap">tests</span>
                   </div>
+                  {known && !limitRead && <p className="text-sm text-muted-foreground" data-testid="text-limit-not-read">The limit could not be read.</p>}
                   <p className="text-sm text-muted-foreground" data-testid="text-max-tests-effect">
                     A scan is refused while this many engine scans are running (as the engine lists them; as recorded here when it cannot be asked).
                   </p>
@@ -553,9 +567,9 @@ export default function AIControlPanel() {
                     {/* Only the systems this page lists, so the count agrees
                         with the switches above; an id it does not know is
                         not an active system it can show. */}
-                    {known
-                      ? `${systemOptions.filter((o) => settings.activeSystems?.includes(o.id)).length} / ${systemOptions.length}`
-                      : "—"}
+                    {systems !== null
+                      ? `${systemOptions.filter((o) => systems.includes(o.id)).length} / ${systemOptions.length}`
+                      : known ? "Could not be read" : "—"}
                   </p>
                 </div>
                 <div className="space-y-1">

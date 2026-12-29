@@ -306,7 +306,10 @@ function App() {
       <AppShell onLogout={handleLogout} isAdmin={isAdmin(user)} username={user.username}>
         <RecordAdoptionOnSignIn />
         <RouteTransition>
-          <AccountRole.Provider value={user.role}><AppRoutes admin={isAdmin(user)} /></AccountRole.Provider>
+          {/* A page that crashed leaves the bar with its stop, and the menu, where they are; the next page is drawn anew. */}
+          <ErrorBoundary failsafe={failsafeAlone}>
+            <AccountRole.Provider value={user.role}><AppRoutes admin={isAdmin(user)} /></AccountRole.Provider>
+          </ErrorBoundary>
         </RouteTransition>
       </AppShell>
     );

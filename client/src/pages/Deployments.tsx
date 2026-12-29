@@ -111,7 +111,8 @@ const READINESS_TONE: Record<string, StatusTone> = {
   completed: "complete", running: "progress", pending: "progress", "in-progress": "progress",
   queued: "review", failed: "neutral", aborted: "neutral",
 };
-function readinessLabel(status: string): string {
+function readinessLabel(status: string | undefined): string {
+  if (typeof status !== "string") return "Status not said";
   const words = status.replace(/[-_]+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -308,7 +309,7 @@ export default function Deployments() {
     .slice(0, 5)
     .map((t) => {
       const c = clients.find((x) => x.id === t.clientId);
-      return { title: `${readinessLabel(t.status)} — ${t.testType.replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
+      return { title: `${readinessLabel(t.status)} — ${(t.testType ?? "type not said").replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
     });
 
   const table = both(clientsQ, testsQ);

@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Waypoints } from "lucide-react";
 import { RECONCILIATION_CANNOT_COMPARE } from "@shared/observed-effect";
+import Part from "@/components/Part";
 import { Absent, Chip, Count, Digest, Fact, NotInHand, Section, ToolName, UnreadableRows, VerdictChip, When, served, unreadableIn, type Tone } from "./parts";
 import type { AuthorityChain, AuthorityChains, ChainHop, ChainNode, ConsequentialEffect } from "./types";
 import { CitingChainsControl } from "./CitingChains";
@@ -362,7 +363,7 @@ export function AuthorityChainsView({ data }: { data: AuthorityChains }) {
         ) : (
           <ul className="space-y-3">
             {data.chains.map((chain) => (
-              <ChainCard key={chain.uuid || chain.digest} chain={chain} />
+              <Part key={chain.uuid || chain.digest}><ChainCard chain={chain} /></Part>
             ))}
           </ul>
         )}

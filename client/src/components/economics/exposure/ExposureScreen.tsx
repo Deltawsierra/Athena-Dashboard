@@ -54,10 +54,9 @@ export function ExposureTabs({ view, at }: { view: View; at: At }) {
         </select>
       </label>
       <nav className="hidden space-y-3 md:block" aria-label="Economic exposure of this deployment">
-        <div role="group" aria-label="What the pages are about" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border">
+        <div role="group" aria-label="What the pages are about" className="tabs">
           {GROUPS.map((label) => ({ label, key: shown.find((one) => one.group === label)!.key })).map((one) => (
-            <Link key={one.key} href={viewHref(one.key, at)} aria-current={one.label === group ? "true" : undefined} data-testid={`exposure-group-${one.key}`}
-              className={cn("-mb-px border-b-2 px-1 py-2 text-[13px] font-medium transition-colors", one.label === group ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            <Link key={one.key} href={viewHref(one.key, at)} aria-current={one.label === group ? "true" : undefined} data-testid={`exposure-group-${one.key}`}>
               {one.label}
             </Link>
           ))}
