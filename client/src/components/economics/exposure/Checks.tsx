@@ -28,7 +28,8 @@ function Entry({ row, url, forms, at }: { row: Doc; url: string; forms: Forms; a
         {text(row.corrected_by) !== null && <Chip tone="neutral">corrected by a later entry</Chip>}
       </p>
       {!near && <div className="grid gap-2 text-[12px] text-foreground md:grid-cols-2"><div><span className="text-muted-foreground">Cost</span>{costs === null ? <span className="block">not known</span> : amounts(costs, "for")}</div>
-        <div><span className="text-muted-foreground">Came back</span>{back !== null ? amounts(back, "from") : <span className="block">{row.recovered === "none" ? "nothing" : "not known"}</span>}</div></div>}
+        <div><span className="text-muted-foreground">Came back</span>{back !== null ? amounts(back, "from") : <span className="block">{row.recovered === "none" ? "nothing" : "not known"}</span>}</div>
+        {Array.isArray(row.planned) && <div><span className="text-muted-foreground">Planned, and in no sum of what was spent</span>{amounts(rowsOf(row.planned), "for")}</div>}</div>}
       <p className={NOTE}>Entered by <Known value={text(row.entered_by)} />; {text(row.confirmed_by) !== null ? `confirmed by ${text(row.confirmed_by)}` : "not confirmed by a second person, so in no sum"}.</p>
       {at !== null && text(row.confirmed_by) === null && <ToWaiting at={at} />}
       {at === null && uuid !== null && row.verified === true && text(row.confirmed_by) === null && (
@@ -40,6 +41,33 @@ function Entry({ row, url, forms, at }: { row: Doc; url: string; forms: Forms; a
   );
 }
 
+/** What was planned beside what was spent, over the entries for which both are known. It is in no sum of the ledger. */
+export function PlannedBesideSpent({ ledger }: { ledger: Doc }) {
+  // An older Athena-Backend serves no `planned`, which says nothing of what was planned.
+  if (!Array.isArray(ledger.planned)) return <p className={NOTE} data-testid="planned-not-served">What was planned beside what was spent is not known: this Athena-Backend does not keep it yet. A newer version does.</p>;
+  const rows = rowsOf(ledger.planned);
+  return (
+    <div className="space-y-1" data-testid="planned-beside-spent">
+      <h3 className="text-[13px] font-semibold text-foreground">Planned, beside what was spent</h3>
+      {rows.length === 0 ? <p className={NOTE}>No confirmed entry says what was planned.</p> : (
+        <Table testId="planned-table" caption={text(ledger.planned_rule) ?? "What is planned is in no sum of what was spent"} columns={["Year and kind", "Planned in all", "Where both are known: planned", "Spent", "Spent less planned"]}
+          rows={rows.map((one, index) => { const code = text(one.currency), both = obj(one.both_known), why = <Known key="why" value={null} absent={`not known${text(one.not_known) === null ? "" : `: ${text(one.not_known)}`}`} />; return { key: String(index), cells: [
+            <span key="of" className="inline-block min-w-[6.5rem]"><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></span>,
+            <><Between value={one.planned} currency={code} /><span className="block text-[12px] text-muted-foreground">{whole(one.entries) === null ? "over a number of entries that is not known" : counted(whole(one.entries)!, "entry", "entries")}</span></>,
+            both === null ? why : <><Between value={both.planned} currency={code} /><span className="block text-[12px] text-muted-foreground">{whole(both.entries) ?? "not known"} of {whole(one.entries) ?? "not known"} entries</span></>,
+            both === null ? <Known key="spent" value={null} /> : <Between value={both.spent} currency={code} />,
+            both === null ? <Known key="less" value={null} /> : <LessPlanned value={both.difference} currency={code} />,
+          ] }; })} />
+      )}
+    </div>
+  );
+}
+/** Spent less planned, its direction in words: a range may reach from under what was planned to over it. */
+function LessPlanned({ value, currency }: { value: unknown; currency: string | null }) {
+  const both = obj(value), edge = (one: unknown) => (typeof one !== "string" ? <Known value={null} /> : /^-?[0.]+$/.test(one) ? <>as planned</> : <><Amount value={one.replace(/^-/, "")} currency={currency} /> {one.startsWith("-") ? "under" : "over"}</>);
+  return both === null ? <Known value={null} /> : both.exact === true ? edge(both.least) : <>{edge(both.least)} to {edge(both.most)}</>;
+}
+
 /** `at`: where what waits is shown in full and confirmed; null with an Athena-Backend that does not list it yet. */
 function Ledger({ ledger, url, forms, at }: { ledger: Doc; url: string; forms: Forms; at: At | null }) {
   const sums = rowsOf(ledger.sums), left = rowsOf(ledger.left_out), near = rowsOf(ledger.near_misses), entries = rowsOf(ledger.entries), more = whole(ledger.entries_not_listed);
@@ -48,7 +76,7 @@ function Ledger({ ledger, url, forms, at }: { ledger: Doc; url: string; forms: F
       {sums.length === 0 ? <p className={TEXT} data-testid="no-sums">No entry is confirmed and final, so there is no sum. That is not a sum of nothing.</p> : (
         <Table testId="sums-table" caption={text(ledger.rule) ?? "The sums of the ledger"} columns={["Year and kind", "Entries", "Cost", "Came back", "After what came back"]}
           rows={sums.map((one, index) => { const code = text(one.currency); return { key: String(index), cells: [
-            <><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></>, whole(one.entries) ?? "not known",
+            <span key="of" className="inline-block min-w-[6.5rem]"><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></span>, whole(one.entries) ?? "not known",
             <><Between value={one.cost} currency={code} />{(whole(one.amounts_that_are_estimates) ?? 0) > 0 && <span className="block text-[12px] text-muted-foreground">{counted(whole(one.amounts_that_are_estimates)!, "amount is an estimate", "amounts are estimates")}</span>}</>,
             <><Between value={one.recovered} currency={code} />{text(one.in_other_currencies) !== null && <span className="block text-[12px] text-muted-foreground">{text(one.in_other_currencies)}</span>}</>, <Between key="after" value={one.after_recovery} currency={code} />,
           ] }; })} />
@@ -59,6 +87,7 @@ function Ledger({ ledger, url, forms, at }: { ledger: Doc; url: string; forms: F
           : <Notes of={left.map((one) => `${text(one.year) ?? "year not known"}: ${counted(whole(one.entries) ?? 0, "entry", "entries")}, ${text(one.why) ?? "why is not known"}`)} />}
         {near.length > 0 && <Notes of={near.map((one) => `${text(one.year) ?? "year not known"}: ${counted(whole(one.entries) ?? 0, "near miss", "near misses")} (${(text(one.kind) ?? "kind not known").replace(/_/g, " ")}), which cost nothing`)} />}
       </div>
+      <PlannedBesideSpent ledger={ledger} />
       {entries.length > 0 && <OnDemand label={`every entry (${entries.length})`} testId="loss-entries">{() => <ul className="space-y-3">{entries.map((one, index) => <Entry key={text(one.uuid) ?? index} row={one} url={url} forms={forms} at={at} />)}</ul>}</OnDemand>}
       {more !== null && more > 0 && <p className={NOTE}>{counted(more, "older entry is", "older entries are")} not listed here.</p>}
     </>

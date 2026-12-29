@@ -55,9 +55,9 @@ afterAll(async () => {
 it("asks each question once as it was handed in, for anybody signed in, and writes nothing of it down", async () => {
   const { storage } = await import("../server/storage-unified");
   const noted = vi.spyOn(storage, "createActivityLog");
-  for (const [name, { path }] of Object.entries(QUESTIONS)) {
+  for (const [name, { path, keeps }] of Object.entries(QUESTIONS)) {
     const held = (answers as Record<string, object>)[name], record = name === "firewall" ? { export: "line one\nline two" } : { a: "of the record" };
-    say = (line) => (line === `POST ${path}` ? [200, held] : [404, {}]);
+    say = (line) => (line === `POST ${path}` ? [keeps ? 201 : 200, held] : [404, {}]);
     const got = await member.post(`/api/engine/asked/${name}`).send(record);
     expect([got.status, seen.at(-1)], name).toEqual([200, { line: `POST ${path}`, body: name === "firewall" ? "line one\nline two" : JSON.stringify(record) }]);
     expect(got.body.answer.answer, name).toEqual("question" in held ? (held as { answer: unknown }).answer : held);

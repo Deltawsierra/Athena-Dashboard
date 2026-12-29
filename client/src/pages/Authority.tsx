@@ -96,7 +96,9 @@ import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
 import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
-import { SampleModeBanner, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
+import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
+import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
+import { SampleModeBanner, destinationsSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -183,6 +185,8 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   recovery: "Each incident's recovery steps, every one with what supports it. An administrator may declare an incident's scope.",
   back: "Whether service may be called back after an incident, and what is missing: eight gates, each with who said so and what it rests on, and beside them whether remote control can be trusted.",
   incident: "Whether somebody got in, judged apart from what happened and who did it, with what nobody has answered yet.",
+  destinations: "Which outside systems and addresses may take data of this deployment, what is taken out first, and what is held.",
+  obligations: "The laws and rules on record for this deployment, each with its versions and why one was replaced.",
   keys: "What still uses a key or a DNS name, what recovery needs of it, and whether somebody saw it refused.",
   own: "What happened in a product of ours, in eight stages, each said by itself, with what did not report and who was behind it.",
 };
@@ -249,6 +253,10 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <WasItABreakIn key={deployment} deployment={deployment} />;
     case "keys":
       return <BeforeAKeyIsOff key={deployment} deployment={deployment} />;
+    case "destinations":
+      return <DataDestinationsScreen key={deployment} deployment={deployment} />;
+    case "obligations":
+      return <ObligationsScreen key={deployment} deployment={deployment} />;
     case "own":
       return <OwnIncidentsScreen key={deployment} deployment={deployment} />;
     case "connections":
@@ -282,6 +290,8 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
   repairs: () => <RepairPlansSampleScreen answer={repairPlansSample()} />,
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
+  destinations: () => <DestinationsSample answer={destinationsSample()} />,
+  obligations: () => <ObligationsSample answer={obligationsSample()} />,
 };
 
 /** Whether the gateway refuses, and the press that turns that off: with no deployment, and with the press there whatever is read. */

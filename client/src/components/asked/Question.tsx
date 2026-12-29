@@ -14,6 +14,7 @@ import { useQuestion } from "@/components/alerts/Asked";
 import { Chip, Moment, Section, type Tone } from "@/components/authority/parts";
 import { sentence as ended, whole } from "@/lib/assuranceRecords";
 import { obj, text, type Doc } from "@/lib/economics";
+import FromCsv, { type CsvInto } from "./FromCsv";
 
 const HEAD = "text-[13px] font-semibold text-foreground", TEXT = "text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]";
 /** As a sentence. A line that begins with a name, such as report-job or anna.k, keeps it as it is written. */
@@ -80,9 +81,11 @@ export interface QuestionProps {
   kept?: string;
   view: (made: Doc) => ReactNode;
   testId: string;
+  /** The lists of the record that a CSV export can be read into. */
+  csv?: CsvInto;
 }
 
-export default function Question({ title, about, url, example, wants, kept, view, testId }: QuestionProps) {
+export default function Question({ title, about, url, example, wants, kept, view, testId, csv }: QuestionProps) {
   const { pending, error, answer, ask } = useQuestion(url), box = useId();
   const [record, setRecord] = useState(""), [problem, setProblem] = useState<string | null>(null), [askedWith, setAskedWith] = useState("");
   const asLines = typeof example === "string", made = asLines ? example : JSON.stringify(example, null, 2);
@@ -93,6 +96,14 @@ export default function Question({ title, about, url, example, wants, kept, view
     if (file === undefined) return;
     if (file.size > LOGS_MOST) return setProblem(`This file is larger than one question takes: at most ${LOGS_MOST.toLocaleString("en-US")} bytes.`);
     file.text().then(put, () => setProblem("This file could not be read."));
+  };
+  /** Rows of a CSV in place of one list of the record in the box; why not, where the box holds something else. */
+  const takeRows = (name: string, rows: unknown[]): string | null => {
+    let now: Doc | null = {};
+    if (record.trim() !== "") try { now = obj(JSON.parse(record)); } catch { now = null; }
+    if (now === null) return "The box holds something that is no record yet: empty it, or mend it first.";
+    put(JSON.stringify({ ...now, [name]: rows }, null, 2));
+    return null;
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -120,6 +131,7 @@ export default function Question({ title, about, url, example, wants, kept, view
         </div>
         {problem !== null && <p role="alert" className={WARN} data-testid={`${testId}-problem`}>{problem}</p>}
         {error !== null && <p role="alert" className={WARN} data-testid={`${testId}-error`}>{error}</p>}
+        {csv !== undefined && <FromCsv takes={csv} onRead={takeRows} />}
         <details className={NOTE}>
           <summary className="cursor-pointer font-medium text-foreground">What goes in</summary>
           <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">{wants.map(([part, says]) => <div key={part} className="contents"><dt className="font-mono text-foreground">{part}</dt><dd>{says}</dd></div>)}</dl>

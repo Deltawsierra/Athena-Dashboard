@@ -27,6 +27,7 @@ import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { withoutBlanksAround, withoutTrailingSlashes } from "@shared/trim";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from "@shared/idempotency";
 import { coverageOf } from "@shared/scan-coverage";
+import { familyAnswers, lookedFrom, type FamilyAnswer, type LookedFrom } from "@shared/looked-from";
 import type { LoadedModel } from "@shared/schema";
 
 /**
@@ -862,6 +863,8 @@ async function errorBody(response: EngineAnswer): Promise<{ whole: string; shown
 
 /** How long one of the engine's own lists may take to begin its answer, and then to end it: together less than the read deadline of a page's read (server/read-deadline.ts). */
 export const OWN_LIST_MS = 8_000;
+/** In place of a record handed to `ownList`: the record the address names is taken out. */
+export const TAKE_OUT = Symbol("take out");
 export interface OwnListAnswer { status: number; answer: Record<string, unknown> | null }
 
 /**
@@ -869,8 +872,8 @@ export interface OwnListAnswer { status: number; answer: Record<string, unknown>
  * once. The answer's status and its JSON object; null for a body that is not one. A body that is for the
  * engine is never sent on to another address; one that is text goes as it is. Never for a stop, which waits for none of these.
  */
-export async function ownList(path: string, what: string, write?: object | string): Promise<OwnListAnswer> {
-  const response = await call(path, write === undefined ? undefined : { method: "POST", body: typeof write === "string" ? write : JSON.stringify(write), bodyStays: "this record" }, OWN_LIST_MS);
+export async function ownList(path: string, what: string, write?: object | string | typeof TAKE_OUT): Promise<OwnListAnswer> {
+  const response = await call(path, write === undefined ? undefined : write === TAKE_OUT ? { method: "DELETE", bodyStays: "this record" } : { method: "POST", body: typeof write === "string" ? write : JSON.stringify(write), bodyStays: "this record" }, OWN_LIST_MS);
   const raw = await bodyWithin(response, OWN_LIST_MS);
   if (raw === null) throw new EngineTimedOut(`the engine began its answer of ${what} and did not end it in time`);
   if (raw.cut) throw new EngineAnswerTooLarge(what);
@@ -1899,6 +1902,8 @@ export interface DecisionTwin {
   endpoint: string | null;
   detail: string | null;
   capturedAt: string | null;
+  /** From where the scan that found it looked (shared/looked-from.ts); null where that was not written down. */
+  lookedFrom: LookedFrom | null;
 }
 
 function decisionTwin(raw: Record<string, unknown>): DecisionTwin {
@@ -1915,6 +1920,7 @@ function decisionTwin(raw: Record<string, unknown>): DecisionTwin {
     endpoint: typeof inputs.endpoint === "string" ? inputs.endpoint : null,
     detail: typeof inputs.details === "string" ? inputs.details : null,
     capturedAt: typeof raw.captured_at === "string" ? raw.captured_at : null,
+    lookedFrom: lookedFrom(raw.looked_from),
   };
 }
 
@@ -1985,6 +1991,10 @@ export interface RetestResult {
    */
   engineRunId: string | null;
   checkedAt: string | null;
+  /** The answer over each address family by itself; null for a retest that was one ordinary scan. */
+  byFamily: FamilyAnswer[] | null;
+  /** From where the retest looked; null when no scan came back. */
+  lookedFrom: LookedFrom | null;
   /**
    * athena-engine #71 (f4610ae): a stop landed while the retest's remediation
    * check was being filed, after the last point that could prevent it. The
@@ -2120,6 +2130,8 @@ function verdictOf(
     engineRunId,
     checkedAt: typeof check.checked_at === "string" ? check.checked_at : null,
     stoppedAfterRecording: text(payload.stopped_after_recording),
+    byFamily: familyAnswers(payload.by_family),
+    lookedFrom: lookedFrom(payload.looked_from),
   };
 }
 

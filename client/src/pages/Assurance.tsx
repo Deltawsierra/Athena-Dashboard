@@ -94,6 +94,8 @@ import { ComesFrom, PlacesMeant } from "@/components/authority/ComesFrom";
 import { repairHref } from "@/lib/repairPlan";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
+import PostureReading, { READ_AGAIN, WholePosture, readWhole, type CatalogReading, type ReadingRow } from "@/components/PostureReading";
+import DataRuleSaid, { type DataRuleAnswer } from "@/components/DataRuleSaid";
 import { HoldingStandingMark, PlanWithdrawnNotCounted, SupportingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
 interface AssuranceStatus {
@@ -860,6 +862,7 @@ interface PostureDomainRef {
   name: string;
   label: string;
   configured: boolean;
+  reading?: CatalogReading | null;
 }
 interface PostureCatalog {
   domains: PostureDomainRef[];
@@ -884,6 +887,8 @@ interface PostureFinding {
   detail: string;
   resource: string;
   category: string;
+  /** What became of the field the check reads, in the backend's words. */
+  fieldStateWords?: string | null;
 }
 interface PostureDomain {
   domain: string;
@@ -892,6 +897,8 @@ interface PostureDomain {
   detail: string | null;
   checks: PostureCheckCatalog[];
   findings: PostureFinding[];
+  /** How much of each part was read; null where the backend did not say. */
+  reading?: ReadingRow[] | null;
   summary: {
     connected: boolean;
     planned: number;
@@ -5358,7 +5365,9 @@ function PostureStatusChip({ status }: { status: string }) {
   const look =
     status === "gap"
       ? { cls: "border-sev-high/40 bg-sev-high/10 text-sev-high", label: "Gap", title: "A gap was observed in the data read" }
-      : status === "unknown"
+      : status === "not_read"
+        ? { cls: "border-amber-500/40 bg-amber-500/10 text-amber-400", label: READ_AGAIN, title: "What this check reads was not read whole, so that it found no gap says nothing" }
+      : status !== "pass"
         ? { cls: "border-amber-500/40 bg-amber-500/10 text-amber-400", label: "Unknown", title: "No data to judge — never read as the absence of a gap" }
         : {
             cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
@@ -5450,8 +5459,12 @@ export function PostureDomainCard({
     );
   }
 
-  // Connected: the checks evaluated against read data, most-actionable first.
+  // Connected: the checks evaluated against read data, most-actionable first. A pass over a part that was not
+  // read whole is no pass (components/PostureReading.tsx), and is counted with what is not known.
   const s = data.summary;
+  const stands = (f: PostureFinding) => (f.status === "pass" && !readWhole(data.reading, f.resource) ? "not_read" : f.status);
+  const passed = data.findings.filter((f) => stands(f) === "pass").length;
+  const again = data.findings.filter((f) => stands(f) === "not_read").length;
   return shell(
     <>
       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -5463,12 +5476,12 @@ export function PostureDomainCard({
             {s.gap} gap{s.gap === 1 ? "" : "s"}
           </span>
         )}
-        {s.unknown > 0 && (
+        {s.unknown + again > 0 && (
           <span className="rounded-md border border-amber-500/30 bg-amber-500/5 px-1.5 py-0.5 text-amber-400">
-            {s.unknown} unknown
+            {s.unknown + again} not known
           </span>
         )}
-        <span className="text-muted-foreground">{s.pass} no-gap</span>
+        <span className="text-muted-foreground">{passed} no-gap</span>
         {s.weakestEvidence && (
           <span className="inline-flex items-center gap-1">
             <span className="text-muted-foreground">weakest:</span>
@@ -5476,14 +5489,16 @@ export function PostureDomainCard({
           </span>
         )}
       </div>
+      <PostureReading reading={data.reading} />
       {data.findings.length > 0 && (
         <ul className="mt-2 space-y-1 border-l border-border/40 pl-2.5">
           {data.findings.map((f) => (
             <li key={f.check} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
-              <PostureStatusChip status={f.status} />
+              <PostureStatusChip status={stands(f)} />
               <CapabilityRiskChip risk={f.severity} />
               <span className="text-foreground/90">{f.title}</span>
               <EvidenceClassChip value={f.evidenceClass} />
+              {stands(f) !== "pass" && f.status !== "gap" && f.fieldStateWords && <span className="basis-full text-[12px] text-muted-foreground">{f.fieldStateWords}</span>}
             </li>
           ))}
         </ul>
@@ -5545,6 +5560,7 @@ export function PosturePanel({ deploymentUuid }: { deploymentUuid: string }) {
         <span className="text-foreground">Not connected is never &quot;all clear&quot;.</span>{" "}
         {configured} of {data.domains.length} configured.
       </p>
+      <WholePosture domains={data.domains} />
       <div className="grid gap-2.5 sm:grid-cols-2">
         <PostureDomainCard icon={Cpu} deploymentUuid={deploymentUuid} domain="Cloud" query="cloud-posture" />
         <PostureDomainCard
@@ -6195,6 +6211,8 @@ interface Claim {
   // Where its evidence comes from, in one word with why (components/authority/ComesFrom.tsx):
   // absent from an older backend, null when served in a shape the server could not read.
   comesFrom?: { word: string; because: string | null } | null;
+  // Why a newer one replaced it: null where nothing did, absent from an older backend.
+  replacedBecause?: { reasonWords: string; why: string | null } | null;
 }
 
 /** A claim's standing, drawn on its row with why (lib/claimStanding.ts). */
@@ -6712,6 +6730,11 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{c.statement}</p>
                 <ClaimStandingLine standing={c.standing} />
+                {c.replacedBecause && (
+                  <p className="mt-0.5 text-[12px] text-muted-foreground [overflow-wrap:anywhere]" data-testid="claim-replaced-because">
+                    Replaced: {c.replacedBecause.reasonWords}{c.replacedBecause.why !== null ? `. Why: ${c.replacedBecause.why}` : ""}
+                  </p>
+                )}
                 <ComesFrom served={c.comesFrom} />
                 {c.contradictingSummary && (
                   <p className="mt-1 text-[11px] text-sev-high">{c.contradictingSummary}</p>
@@ -7450,7 +7473,7 @@ const COVERAGE_VERDICT: Record<string, { cls: string; label: string }> = {
 const CHECK_REASON: Record<string, string> = {
   disabled: "switched off in configuration",
   failed: "the check errored",
-  not_selected: "chaining did not select it",
+  not_selected: "a rule held it back, or nothing the scan saw called for it",
   not_reached: "the scan ended first",
   interrupted: "the scan was stopped during it",
   precondition: "a precondition was not met",
@@ -7981,12 +8004,12 @@ export function ConnectorsPanel({
           finding,
         }, press.headersFor({ deploymentUuid, connector, finding }))
       ).json(),
-    onSuccess: (result: { ok: boolean; detail: string; externalRef: string | null; replayed?: boolean }) => {
+    onSuccess: (result: { ok: boolean; detail: string; externalRef: string | null; replayed?: boolean; dataRule?: DataRuleAnswer | null }) => {
       press.answered();
       // The answer your earlier press got: nothing was pushed again.
       const earlier = result.replayed ? " (your earlier press: nothing was pushed again)" : "";
       toast({
-        title: (result.ok ? "Pushed to connector" : "Connector did not accept") + earlier,
+        title: (result.ok ? "Pushed to connector" : result.dataRule?.goes === false ? "Held by a data rule: nothing was sent" : "Connector did not accept") + earlier,
         description: result.ok ? (result.externalRef ? `Reference: ${result.externalRef}` : undefined) : result.detail,
         variant: result.ok ? undefined : "destructive",
       });
@@ -8087,6 +8110,7 @@ export function ConnectorsPanel({
           </select>
         </div>
       )}
+      <DataRuleSaid deployment={deploymentUuid} sent={push.data?.ok === true} rule={push.data?.dataRule} />
     </section>
   );
 }

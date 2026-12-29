@@ -133,10 +133,13 @@ const lineBody = z.object({
 }).strict();
 const source = z.object({ kind: z.enum(["invoice", "accounts", "bank_statement", "settlement", "decision_of_an_authority", "estimate", "other"]), said: words }).strict();
 const amount = { currency, source, exact: decimal.optional(), low: decimal.optional(), high: decimal.optional() };
+/** What was planned to be spent: beside what was, and never in it. An estimate is a range. */
+const plannedSource = z.object({ kind: z.enum(["budget", "offer", "order", "estimate", "other"]), said: words }).strict();
 const lossBody = z.object({
   kind: z.string().regex(/^[a-z_]{1,40}$/), what: words, happened_on: day, state: z.enum(["open", "final"]), near_miss: z.boolean().optional(),
   costs: z.union([z.literal("unknown"), z.array(z.object({ for: words, ...amount }).strict()).min(1).max(50)]).optional(),
   recovered: z.union([z.enum(["unknown", "none"]), z.array(z.object({ from: z.enum(["insurer", "supplier", "tax", "other"]), ...amount }).strict()).min(1).max(50)]).optional(),
+  planned: z.array(z.object({ for: words, ...amount, source: plannedSource }).strict()).min(1).max(50).optional(),
   scenario: uuid.optional(), corrects: uuid.optional(),
 }).strict();
 const forecastBody = z.object({

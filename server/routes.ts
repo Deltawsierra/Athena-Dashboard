@@ -52,10 +52,11 @@ import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
-import { agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
+import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssistantHandler, stateAssistantHandler, withdrawFileHandler, agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
-import { PEOPLE_READ_REFUSED } from "@shared/engine-lists";
+import * as whereDataGoes from "./where-data-goes";
+import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { isProductStopRow, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
 import { registerOtherConsoles } from "./other-consoles";
@@ -2210,7 +2211,8 @@ const FAILSAFE_RECOVER_ACTIONS = new Set(["resume", "release"]);
  * someone reaches for them is worse than none.
  *
  *   "stop"    -- a scan's Stop, a failsafe draft whose action is a stop, and
- *                revoking an API key (it only takes access away). Never
+ *                revoking an API key or a file's admission (it only takes
+ *                access away). Never
  *                refused, and decided without reading anything, so no failed
  *                read can stand in its way either.
  *   "command" -- a signature for, or the withdrawal of, a failsafe command.
@@ -2237,6 +2239,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   if (method === "DELETE" && /^\/api\/provider-identities\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // An emergency account withdrawn only takes access away, as a key revoked does; its route reads the administrator's account.
   if (method === "DELETE" && /^\/api\/emergency-accounts\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
+  // A file's admission taken back, and an assistant's entry taken out, only take away as well: neither waits for the switch.
+  if (method === "POST" && /^\/api\/engine\/(admissions\/withdraw|known-assistants\/remove)$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
@@ -3540,6 +3544,9 @@ export const ENGINE_RELAY_READS = [
   "/api/engine/assistant-reach",
   "/api/engine/alert-policy",
   "/api/engine/log-batches",
+  "/api/engine/admissions",
+  "/api/engine/known-assistants",
+  "/api/engine/looked-for",
   "/api/scans/:testId",
   "/api/tests/:testId/decisions",
   "/api/compliance/:clientId",
@@ -6856,6 +6863,14 @@ export function registerRoutes(app: Express): void {
   // What an alert may do by itself, and what came in of a log; and two questions about records a person hands in.
   app.get("/api/engine/alert-policy", alertPolicyHandler);
   app.get("/api/engine/log-batches", logBatchesHandler);
+  // The files that came in, with who brought them: read, and an admission taken back, by an administrator or an operator.
+  const filesThatCameIn = requireAdminOrOperator(FILES_REFUSED, "role_reads_no_files");
+  app.get("/api/engine/admissions", filesThatCameIn, admissionsHandler);
+  app.post("/api/engine/admissions/withdraw", filesThatCameIn, withdrawFileHandler);
+  app.get("/api/engine/known-assistants", knownAssistantsHandler);
+  app.post("/api/engine/known-assistants", requireAdmin, stateAssistantHandler);
+  app.post("/api/engine/known-assistants/remove", requireAdmin, removeAssistantHandler);
+  app.get("/api/engine/looked-for", lookedForHandler);
   app.post("/api/engine/alert-policy", requireAdmin, changePolicyHandler);
   app.post("/api/engine/alert-policy/take", requireAdmin, takePolicyHandler);
   app.post("/api/engine/alert-policy/leave", requireAdmin, leavePolicyHandler);
@@ -8968,6 +8983,12 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
   app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
   app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
+  // Where data may go, and the laws this deployment is bound by (server/where-data-goes.ts).
+  app.get("/api/assurance/deployments/:uuid/data-destinations", whereDataGoes.destinationsHandler);
+  app.post("/api/assurance/deployments/:uuid/data-destinations", requireAdmin, whereDataGoes.writeDestinationsHandler);
+  app.get("/api/assurance/deployments/:uuid/legal-obligations", whereDataGoes.obligationsHandler);
+  app.get("/api/assurance/deployments/:uuid/legal-obligations/:obligation", whereDataGoes.obligationHandler);
+  app.post("/api/assurance/deployments/:uuid/legal-obligations/:obligation/supersede", requireAdmin, whereDataGoes.supersedeObligationHandler);
 
   // ==== ATHENA-BACKEND'S HEALTH (read-only; athena-backend #217, #226) ====
   //

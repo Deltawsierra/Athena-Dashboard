@@ -14,7 +14,7 @@
  */
 import {
   Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
-  KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, ScanLine, ScrollText, SearchCheck, Settings as SettingsIcon, ShieldAlert,
+  KeyRound, Landmark, LayoutDashboard, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
   ShieldHalf, ShieldQuestion, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
 import navAthena from "@assets/mythos/nav/athena.webp";
@@ -78,6 +78,8 @@ const SCREENS = {
   back: { label: "Back to service", words: "way back gates retests owed" },
   own: { label: "Incidents in our products", words: "our own incidents" },
   incident: { label: "Was this a break-in?", words: "incident judgments what happened who did it breach" },
+  destinations: { label: "Where data may go", words: "data rules held classes fields tickets e-mail outside connectors" },
+  obligations: { label: "Laws it is bound by", words: "legal obligations law regulation version replaced superseded why" },
   keys: { label: "What stops working if I turn this key off?", words: "keys revoke rotate dependents dns name uses" },
 } as const;
 
@@ -131,7 +133,9 @@ export const GROUPS: readonly MenuGroup[] = [
           { path: "/alerts", label: "The table" },
           { path: "/alerts/finding", label: "A finding", words: "how far a finding went" },
           { path: "/alerts/repair", label: "A repair", words: "whether a repair held" },
-          { path: "/alerts/logs", label: "Logs that came in" },
+          { path: "/alerts/logs", label: "Logs that came in", words: "batches decoys timeline paths looked for" },
+          { path: "/alerts/files", label: "Files that came in", words: "admissions admitted withdraw models signatures packages supplier" },
+          { path: "/alerts/visitors", label: "AI assistants that visit", words: "known assistants limit crawler shopping agent" },
         ],
       },
       screens(GitBranch, ["chains", "reach"], "Actions and reach"),
@@ -161,6 +165,7 @@ export const GROUPS: readonly MenuGroup[] = [
   {
     key: "audit", label: "Show an auditor", entries: [
       { path: "/assurance", label: "Assurance record", icon: ShieldQuestion, words: "decisions evidence gaps claims receipt aibom" },
+      screens(Scale, ["obligations"]),
       { path: "/compliance", label: "Compliance", icon: ScrollText, img: navCompliance, words: "controls asvs framework" },
       { path: "/evidence", label: "Evidence", icon: FileCheck2, img: navEvidence, admin: true, words: "evidence pack proof" },
       { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true, words: "rule map regulation law" },
@@ -173,6 +178,7 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/admin", label: "Teams", icon: Users, img: navTeams, admin: true, words: "people users accounts roles" },
       { path: "/settings", label: "Settings", icon: SettingsIcon, img: navSettings, admin: true, words: "configuration keys" },
       { path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long" },
+      screens(Send, ["destinations"]),
       { path: "/deletion", label: "Deletion", icon: Trash2, admin: true, words: "delete client erase" },
       { path: "/ai-chat", label: "AI Chat", icon: MessageSquare, words: "assistant ask" },
     ],

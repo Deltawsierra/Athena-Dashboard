@@ -1236,6 +1236,19 @@ export interface PostureDomainRef {
   name: string;
   label: string;
   configured: boolean;
+  /** How much of it was read the last time; null where the backend did not say. No source is asked for it. */
+  reading: { standing: string; standingWords: string; lastReadAt: string | null; resources: PostureReadingRow[] } | null;
+}
+/** How much of one part of a source was read, in the backend's words. */
+export interface PostureReadingRow {
+  resource: string;
+  /** "whole" | "must_be_read_anew" | "not_known". */
+  standing: string;
+  standingWords: string;
+  readAnewSince: string | null;
+  /** Why the reading ended where it did; null where it was not said. */
+  why: string | null;
+  pages: number | null;
 }
 export interface AssurancePostureCatalog {
   domains: PostureDomainRef[];
@@ -1265,6 +1278,8 @@ export interface PostureFinding {
   detail: string;
   resource: string;
   category: string;
+  /** What became of the field the check reads, in the backend's words; null where it did not say. */
+  fieldStateWords: string | null;
 }
 export interface AssurancePostureDomain {
   domain: string;
@@ -1274,6 +1289,8 @@ export interface AssurancePostureDomain {
   detail: string | null;
   checks: PostureCheckCatalog[];
   findings: PostureFinding[];
+  /** How much of each part was read; null where the backend did not say, as in a report stored before it did. */
+  reading: PostureReadingRow[] | null;
   summary: {
     connected: boolean;
     planned: number;
@@ -3035,6 +3052,26 @@ function mapRippleEffect(raw: Record<string, unknown>): AssuranceRippleEffect {
   };
 }
 
+function postureReadingRow(raw: Record<string, unknown>): PostureReadingRow {
+  return {
+    resource: str(raw.resource),
+    standing: str(raw.standing),
+    standingWords: str(raw.standing_words),
+    readAnewSince: strOrNull(raw.read_anew_since),
+    why: strOrNull(raw.why) ?? strOrNull(raw.ended_words),
+    pages: numOrNull(raw.pages),
+  };
+}
+
+function postureReading(raw: unknown, unreadable: UnreadableRows): PostureDomainRef["reading"] {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const read = raw as Record<string, unknown>;
+  return {
+    standing: str(read.standing), standingWords: str(read.standing_words), lastReadAt: strOrNull(read.last_read_at),
+    resources: rowsOf(read.resources, unreadable, "domains.resources").map(postureReadingRow),
+  };
+}
+
 function mapPostureCatalog(raw: Record<string, unknown>): AssurancePostureCatalog {
   const unreadable: UnreadableRows = {};
   return {
@@ -3042,6 +3079,7 @@ function mapPostureCatalog(raw: Record<string, unknown>): AssurancePostureCatalo
       name: str(d.name),
       label: str(d.label),
       configured: bool(d.configured),
+      reading: postureReading(d.reading, unreadable),
     })),
     ...withUnreadable(unreadable),
   };
@@ -3069,6 +3107,7 @@ function postureFinding(raw: Record<string, unknown>): PostureFinding {
     detail: str(raw.detail),
     resource: str(raw.resource),
     category: str(raw.category),
+    fieldStateWords: strOrNull(raw.field_state_words),
   };
 }
 
@@ -3089,6 +3128,7 @@ function mapPostureDomain(raw: Record<string, unknown>): AssurancePostureDomain 
     detail: strOrNull(raw.detail),
     checks: rowsOf(raw.checks, unreadable, "checks").map(postureCheckCatalog),
     findings: rowsOf(raw.findings, unreadable, "findings").map(postureFinding),
+    reading: Array.isArray(raw.reading) ? rowsOf(raw.reading, unreadable, "reading").map(postureReadingRow) : null,
     summary: {
       connected: bool(summary.connected),
       planned: num(summary.planned, 0),
@@ -4270,6 +4310,8 @@ export interface AssuranceClaim {
    * served a shape this server cannot read.
    */
   comesFrom?: { word: string; because: string | null } | null;
+  /** Why a newer one replaced it (assurance/replaced_why.py): null where nothing did, left out where the backend does not say. */
+  replacedBecause?: { reasonWords: string; why: string | null } | null;
 }
 
 /** One attributed step in a claim's lifecycle (backend ClaimEventSerializer). */
@@ -4357,7 +4399,14 @@ function claim(raw: Record<string, unknown>): AssuranceClaim {
     updatedAt: strOrNull(raw.updated_at),
     ...(Object.hasOwn(raw, "standing") ? { standing: claimStanding(raw.standing) } : {}),
     ...(Object.hasOwn(raw, "comes_from") ? { comesFrom: claimPlace(raw.comes_from) } : {}),
+    ...(Object.hasOwn(raw, "replaced_because") ? { replacedBecause: replacedBecause(raw.replaced_because) } : {}),
   };
+}
+
+function replacedBecause(raw: unknown): { reasonWords: string; why: string | null } | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { reason_words: words, why } = raw as Record<string, unknown>;
+  return { reasonWords: strOrNull(words) ?? "why was not said", why: strOrNull(why) };
 }
 
 /** Where a claim's evidence comes from, as served; null for a shape that has no word. */
@@ -5647,6 +5696,21 @@ export interface ConnectorPushResult {
   externalRef: string | null;
   detail: string;
   connector: string;
+  /** What the rule about where data may go said of it (assurance/records/destinations.py); null where the backend did not say. */
+  dataRule: DataRuleAnswer | null;
+}
+export interface DataRuleAnswer {
+  /** null where it was not said: that is not a yes. */
+  goes: boolean | null;
+  said: string | null;
+  destination: string | null;
+  reasons: string[];
+  fieldsTakenOut: string[];
+}
+function dataRule(raw: unknown): DataRuleAnswer | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rule = raw as Record<string, unknown>;
+  return { goes: boolOrNull(rule.goes), said: strOrNull(rule.said), destination: strOrNull(rule.destination), reasons: strList(rule.reasons), fieldsTakenOut: strList(rule.fields_taken_out) };
 }
 
 function mapConnectors(raw: Record<string, unknown>): ConnectorsView {
@@ -5766,6 +5830,7 @@ export async function pushConnector(
       externalRef: strOrNull(payload.external_ref),
       detail: str(payload.detail),
       connector: str(payload.connector),
+      dataRule: dataRule(payload.data_rule),
     },
     // The answer the first push with this key got: nothing was filed by this one.
     replayed: key !== undefined && response.headers.get(REPLAYED_HEADER) === "true",
