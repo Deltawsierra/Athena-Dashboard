@@ -337,6 +337,8 @@ export const retestWatches = sqliteTable("retest_watches", {
    * not read: "stop sent, answer unread". Never taken as accepted.
    */
   stopUnreadAt: timestamp("stop_unread_at"),
+  /** A mark of the engine it was started at: another one that does not know the run says nothing of it. Null on a row from before. */
+  engineMark: text("engine_mark"),
   endedAt: timestamp("ended_at"),
   /** The verdict the watch collected, with what filing it came to. */
   result: json<Record<string, unknown>>("result"),
@@ -399,6 +401,8 @@ export const owedPauses = sqliteTable("owed_pauses", {
   endedAt: timestamp("ended_at"),
   /** Their name as it goes with a stop sent again to another product; null where none was in memory, and for a deployment's pause. */
   pressedBy: text("pressed_by"),
+  /** For a stop whose run has no row here to read it from: what is needed to send it and to say what it is (shared/product-stops.ts AboutRun). */
+  about: text("about"),
 });
 
 /**

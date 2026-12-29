@@ -184,7 +184,7 @@ export default function DeletionManagement() {
   const deleteMutation = useMutation({
     // `force` only when the person was told, in the dialog, that no stop can be sent for a scan this takes with it.
     mutationFn: async ({ type, id, force }: { type: string; id: string; name: string; force?: boolean }) => {
-      return (await (await apiRequest("DELETE", `/api/${type}/${id}${force ? "?force=1" : ""}`)).json()) as { success: true } | ClientRemoved;
+      return (await (await apiRequest("DELETE", `/api/${type}/${id}${force ? "?force=1" : ""}`)).json()) as { success: true; stops?: Array<{ sentAgain?: boolean }>; detail?: string } | ClientRemoved;
     },
     onSuccess: (did, variables) => {
       if ("removed" in did) setDeleted({ name: variables.name, did });
@@ -193,9 +193,12 @@ export default function DeletionManagement() {
       // A deleted client or test changes every answer computed from tests
       // and findings, the findings summary first among them.
       void invalidateTestsAndFindings();
+      // A run whose stop nobody has answered is said with it: deleted here is not stopped there.
+      const owed = !("removed" in did) && did.stops?.some((one) => one.sentAgain === true) ? did.detail : undefined;
       toast({
-        title: "Deleted",
-        description: `The ${variables.type.slice(0, -1)} is deleted from this console.`,
+        title: owed === undefined ? "Deleted" : "Deleted, and not confirmed stopped",
+        description: `The ${variables.type.slice(0, -1)} is deleted from this console.${owed === undefined ? "" : ` ${owed}`}`,
+        ...(owed === undefined ? {} : { variant: "destructive" as const }),
       });
       setDeleteTarget(null);
     },

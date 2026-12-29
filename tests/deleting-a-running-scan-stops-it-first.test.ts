@@ -25,9 +25,10 @@ import { hybridBackendStandIn, type HybridBackendStandIn } from "./helpers/hybri
  *     and deletes only once the engine accepted it (and says so);
  *   - a client's delete does the same, and deletes only once each run has ended
  *     (a-client-goes-only-once-each-of-its-runs-has-ended.test.ts);
- *   - when a stop is not accepted -- refused, or the engine unreachable --
- *     the delete is refused (409) naming the run, nothing is deleted, and the
- *     scan's Stop is still there;
+ *   - when a stop is refused, the delete is refused (409) naming the run,
+ *     nothing is deleted, and the scan's Stop is still there;
+ *   - when nobody answers a stop, a test's delete goes on, a client's does
+ *     not, and the stop is owed: sent again without the row, and never said to have been taken;
  *   - the kill switch also stops every run the ENGINE lists as live that no
  *     running row covers, and reports each (with no test when no row records
  *     it), or says the engine's list could not be read.
@@ -45,6 +46,7 @@ function stubEngine() {
   const running = new Map<string, string>(); // run id -> target
   const refuse = new Set<string>();
   const drop = new Set<string>();
+  const forbid = new Set<string>();
   const state = { listFails: false };
   let next = 0;
   const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -61,6 +63,7 @@ function stubEngine() {
       const abort = /^\/api\/scans\/([^/]+)\/abort$/.exec(url);
       if (abort) {
         if (drop.has(abort[1])) return void req.socket.destroy();
+        if (forbid.has(abort[1])) return json(res, 403, { detail: "no" });
         if (refuse.has(abort[1])) return json(res, 500, { detail: "no" });
         running.delete(abort[1]);
         return json(res, 200, { run_id: abort[1], state: "aborting" });
@@ -74,7 +77,7 @@ function stubEngine() {
       return json(res, 202, { run_id: `run-${next}`, state: "running" });
     });
   });
-  return { server, calls, running, refuse, drop, state };
+  return { server, calls, running, refuse, drop, forbid, state };
 }
 
 let engine: ReturnType<typeof stubEngine>;
@@ -135,9 +138,18 @@ describe("deleting a test whose engine run is running", () => {
     expect((await admin.get(`/api/tests/${scan.testId}`)).status).toBe(404);
   });
 
+  it("is deleted when the engine cannot be reached, its stop owed and never said as taken", async () => {
+    const scan = await runningScan(await engagement("Unreached"));
+    engine.drop.add(scan.runId);
+    const del = await admin.delete(`/api/tests/${scan.testId}`);
+    expect(del.body).toMatchObject({ success: true, stops: [{ runId: scan.runId, stopped: false, sentAgain: true }] });
+    expect(del.body.detail).toContain(`Scan run ${scan.runId} (https://acme.example/) was not confirmed stopped and may still be running`);
+    engine.drop.clear();
+    await until(async () => engine.running.has(scan.runId), (going) => !going, 8_000);
+  });
+
   for (const [how, arrange, said] of [
-    ["refuses the stop", (runId: string) => engine.refuse.add(runId), /did not accept the stop/],
-    ["cannot be reached", (runId: string) => engine.drop.add(runId), /could not reach the engine/],
+    ["refuses the stop", (runId: string) => engine.forbid.add(runId), /did not accept the stop/],
   ] as const) {
     it(`is refused, naming the run, when the engine ${how} -- and the scan keeps its Stop`, async () => {
       const scan = await runningScan(await engagement(`Kept-${how.split(" ")[0]}`));
@@ -150,8 +162,7 @@ describe("deleting a test whose engine run is running", () => {
       expect(del.body.message).toMatch(/Stop it first/);
       expect(del.body.stops).toMatchObject([{ runId: scan.runId, stopped: false }]);
       expect((await admin.get(`/api/tests/${scan.testId}`)).status).toBe(200);
-      engine.refuse.clear();
-      engine.drop.clear();
+      engine.forbid.clear();
       expect((await admin.post(`/api/scans/${scan.testId}/abort`)).status).toBe(200);
       // Once stopped, it can be deleted, and no second stop is sent.
       await recordState(scan.testId);
