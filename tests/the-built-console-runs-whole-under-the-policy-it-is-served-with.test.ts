@@ -270,7 +270,7 @@ describe.skipIf(executable === null)("the built console, in a browser", () => {
       const [right, top, width, height, on] = await page.evaluate<[number, number, number, number, boolean]>(`(() => {
         const one = document.querySelector('[data-testid="link-top-stops"]'), at = one.getBoundingClientRect();
         const over = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-        return [innerWidth - at.right, at.top, at.width, at.height, one.contains(over)];
+        return [document.documentElement.clientWidth - at.right, at.top, at.width, at.height, one.contains(over)];
       })()`);
       expect([Math.round(right), Math.round(top), width, height, on]).toEqual([24, 12, 104, 40, true]);
       await pressed("link-top-stops");

@@ -20,12 +20,12 @@ The platform transitioned from a web application to a desktop application using 
 - **Desktop Framework**: Electron for cross-platform compatibility.
 - **Frontend**: React 18 with TypeScript, Vite, Wouter for routing, Shadcn/UI for components, Tailwind CSS for styling, Recharts for data visualization, and React Query for state management.
 - **Backend**: An embedded Express server handles API requests and interacts with the SQLite database.
-- **Animation System**: Utilizes Framer Motion for advanced spring animations, Lenis for smooth scrolling, and custom CSS utilities for GPU-accelerated effects, focusing on performance, accessibility, and natural motion.
+- **Look and motion**: `client/src/styles/athena.css` and `house.css`; one short entrance a page in CSS, no loops, none where the system asks for less (`design_guidelines.md`).
 - **Admin Features**: Expanded with dedicated pages for AI Control Panel (emergency kill switch, override), AI Chat Interface, Deletion Management, and ML Classifier management.
 - **Database Schema** (`shared/schema.ts`, twenty-one tables): `users`, `providerIdentities`, `emergencyAccounts`, `clients`, `sites`, `tests`, `findings`, `findingSightings`, `findingChecks`, `retestWatches`, `collectWatches`, `owedPauses`, `knownDeployments`, `documents`, `activityLogs`, `aiHealthMetrics`, `aiControlSettings`, `connectionSettings`, `aiChatMessages`, `classifiers`, and `apiKeys`.
 
 ### Key Features
-- **Dashboard**: Real-time threat monitoring with animated ticker tape, metric cards, and interactive charts.
+- **Dashboard**: The last 24 hours of each deployment as rings, what waits for a person, and what is stopped.
 - **CVE Classifier**: Automated analysis and severity classification of CVEs.
 - **Pentest Scanner**: Automated penetration testing with configurable scans and real-time progress.
 - **Admin Panel**: User management, role assignment, system configuration, AI health monitoring, and centralized deletion.
@@ -40,8 +40,6 @@ The platform transitioned from a web application to a desktop application using 
 - **React 18**: Frontend JavaScript library.
 - **Vite**: Frontend build tool.
 - **Wouter**: Lightweight routing library for React.
-- **Framer Motion**: Animation library for React.
-- **Lenis**: Smooth scrolling utility.
 - **Shadcn/UI**: Component library.
 - **Tailwind CSS**: Utility-first CSS framework.
 - **Recharts**: Charting library for React.

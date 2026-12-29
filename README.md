@@ -239,19 +239,38 @@ entries each: **Check before release**, **Fix what was found**, **Watch in opera
 incident**, **Show an auditor** and **Administration**. Pages that belong together share an entry and
 have a strip of at most seven tabs. No address changed: only where a page is listed did.
 
-- **In a window too narrow for the menu** a button in the top bar opens the same one, and Stops stands
-  beside it.
-- **The search field** (Ctrl+K or Cmd+K) finds a page by its name, by the name it had before, or by a
-  word for what is on it. It asks the server nothing and finds no client, scan or finding.
-- **The start page** answers three questions first: is anything stopped, what waits for a person, may
-  this go live. Each source is said by itself, one that could not be read is said as that, and the
-  release decision is Athena-Backend's own. Its reads are let go of when the page is left, so none of
-  them holds back a stop.
+- **The stop** is a red octagon in the corner of the bar, on every page and at every width: a plain link to
+  the Stops page. Nothing lies over it. The search, the menu of a narrow window and the ground of a dialog begin
+  under the bar, and what is open there closes when the stop is pressed.
+- **In a window too narrow for the menu** a button in the top bar opens the same one, under the bar.
+- **The search** (Ctrl+K or Cmd+K) finds a page by its name, by the name it had before, or by a word for
+  what is on it, and offers what can be done from anywhere. It asks the server nothing and finds no client,
+  scan or finding. It is loaded when it is first opened; when it cannot be, a plain field finds the pages.
+- **The start page** draws the last 24 hours of up to eight deployments as rings, the ones that need somebody
+  first; with more, seven are drawn, one ring stands for the rest, and a table below lists them all. Where
+  Athena-Backend records when somebody was watching (`GET /api/assurance/last-hours`), the rings show it. Where it
+  does not, a ring shows the last change of the release decision and dots, because nobody can say whether it was
+  watched. An olive shoot stands beside a ready system for seven days after the backend verified a repair of it.
+  Below stands whether anything is stopped. Each source is said by itself, one that could not be read is said
+  as that, and the release decision is Athena-Backend's own. The page's reads are let go of when it is left,
+  so none of them holds back a stop.
 
 Code: `client/src/lib/menu.ts` (every page and its place), `client/src/components/AppShell.tsx`,
-`client/src/components/PageFinder.tsx`, `client/src/lib/startAnswers.ts`. Tests:
-`tests/the-menu-has-a-place-for-every-page.test.tsx` and
+`client/src/components/Palette.tsx`, `client/src/components/look/StopLink.tsx`, `client/src/lib/watch.ts`,
+`client/src/lib/startAnswers.ts`, `server/last-hours.ts`. Tests:
+`tests/the-menu-has-a-place-for-every-page.test.tsx`,
+`tests/the-stop-is-never-under-what-is-open-over-a-page.test.tsx`,
+`tests/the-watch-draws-only-what-the-server-answered.test.ts` and
 `tests/a-stop-goes-from-the-start-page-while-every-read-hangs.test.tsx`.
+
+### The look
+
+Colours, faces and shapes, dark and light, are in `client/src/styles/athena.css` (the values) and
+`client/src/styles/house.css` (the frame and the shared parts); `design_guidelines.md` says how to use them. The
+faces are files stored with the console and served by it: IBM Plex Sans and Mono, Marcellus and Cormorant Garamond,
+each under the SIL Open Font License 1.1, from the `@fontsource` packages, whose `LICENSE` files hold the terms. The
+search uses `cmdk` and the table `@tanstack/react-table`, both under the MIT License. The pictures of the sign-in,
+the start page and the empty pages are the company's own artwork.
 
 ### Where the pages of the other two products are
 
