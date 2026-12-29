@@ -42,7 +42,7 @@ export function whichOnes(kind: Deletable, items: ReadonlyArray<Client | Test | 
     if (kind === "tests") {
       const test = item as Test;
       return {
-        id: test.id, name: test.testType,
+        id: said(test.id), name: said(test.testType),
         lines: [
           ["Target", said((test.findings as { target?: unknown } | null)?.target)], ["Client", client(test.clientId)],
           ["Started", added(test.startedAt)], ["Status", said(test.status)],
@@ -51,10 +51,10 @@ export function whichOnes(kind: Deletable, items: ReadonlyArray<Client | Test | 
     }
     if (kind === "documents") {
       const document = item as Document;
-      return { id: document.id, name: document.title, lines: [["Type", said(document.documentType)], ["Client", client(document.clientId)], ["Added", added(document.createdAt)]] };
+      return { id: said(document.id), name: said(document.title), lines: [["Type", said(document.documentType)], ["Client", client(document.clientId)], ["Added", added(document.createdAt)]] };
     }
     const one = item as Client;
-    return { id: one.id, name: one.name, lines: [["Company", said(one.company)], ["Email", said(one.email)], ["Added", added(one.createdAt)]] };
+    return { id: said(one.id), name: said(one.name), lines: [["Company", said(one.company)], ["Email", said(one.email)], ["Added", added(one.createdAt)]] };
   });
 
   // As drawn: runs of space draw as one, so they do not tell two apart.

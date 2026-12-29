@@ -194,7 +194,9 @@ function Page({ id }: { id: string }) {
       </GlassCard>
     );
   }
-  const { client, sites, runs, starting } = here.data;
+  const { client, runs, starting } = here.data;
+  // A host the answer does not name is one that could not be read, as null says.
+  const sites = here.data.sites.map((one) => ({ ...one, host: one.host ?? null }));
   const engagementId = client.backendEngagementId;
   const engagement = there.data?.engagement ?? null;
   /** Null: not known, or not read yet. */
@@ -253,7 +255,7 @@ function Page({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="break-words text-2xl font-bold">{client.name}</h1>
+        <h1 className="page-title break-words">{client.name}</h1>
         <p className="mt-1 break-words text-sm text-muted-foreground">{client.company} · {client.email}{client.phone ? ` · ${client.phone}` : ""}</p>
         <p className={`mt-1 flex flex-wrap items-center gap-2 ${small}`}>
           As read at {new Date(here.dataUpdatedAt).toLocaleTimeString()}.

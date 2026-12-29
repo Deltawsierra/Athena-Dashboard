@@ -222,7 +222,7 @@ export function Section({
   ruling?: boolean;
 }) {
   return (
-    <GlassCard hover={false} glow={false} ruling={ruling} bodyClassName="p-5 space-y-3" data-testid={testId}>
+    <GlassCard hover={false} glow={false} ruling={ruling} bodyClassName="p-5 space-y-3 text-[13px]" data-testid={testId}>
       <div className="flex items-center gap-2">
         {icon}
         <h2 className="text-[16px] font-semibold leading-[22px] text-foreground">{title}</h2>

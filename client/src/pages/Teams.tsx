@@ -54,7 +54,7 @@ const ROLE_META: Record<string, { label: string; icon: typeof ShieldHalf; blurb:
   user: { label: "Members", icon: Users, blurb: "Run scans, review findings, and manage evidence.", authority: "Recommend" },
 };
 function roleMeta(role: string) {
-  return ROLE_META[role] ?? { label: role.charAt(0).toUpperCase() + role.slice(1), icon: UserCog, blurb: "Team member.", authority: "Recommend" };
+  return ROLE_META[role] ?? { label: role ? role.charAt(0).toUpperCase() + role.slice(1) : "Role not said", icon: UserCog, blurb: "Team member.", authority: "Recommend" };
 }
 
 /**
@@ -473,9 +473,9 @@ export default function Teams() {
         <div className="min-w-0 space-y-5">
           <GlassCard hover={false} bodyClassName="p-0">
             <div className="flex flex-wrap items-center gap-3 border-b border-border/50 px-4 py-3">
-              <div className="flex gap-1">
+              <div className="tabs border-b-0">
                 {TABS.map((t) => (
-                  <button key={t} onClick={() => setTab(t)} className={cn("border-b-2 px-2 py-1 text-[13px] font-medium transition-colors", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
+                  <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
                 ))}
               </div>
               {tab === "Team Members" && (

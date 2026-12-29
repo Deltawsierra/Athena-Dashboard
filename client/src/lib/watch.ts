@@ -216,7 +216,7 @@ export function verifiedRepairs(findings: ReadonlyArray<{ deploymentUuid: string
   const found = new Map<string, { times: number; at: string }>();
   for (const { deploymentUuid, repair } of findings) {
     if (deploymentUuid === null || !repair || !backendSaysVerified(repair)) continue;
-    const times = repair.properties.filter((one) => one.state === "verified_within_scope" && !isCompensating(one)).map((one) => one.recordedAt)
+    const times = (Array.isArray(repair.properties) ? repair.properties : []).filter((one) => one.state === "verified_within_scope" && !isCompensating(one)).map((one) => one.recordedAt)
       .filter((at): at is string => at !== null && !Number.isNaN(Date.parse(at))).sort();
     const at = times[times.length - 1];
     if (at === undefined || now - Date.parse(at) > OLIVE_DAYS * 24 * HOUR_MS || Date.parse(at) > now) continue;

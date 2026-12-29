@@ -42,7 +42,7 @@ export default function Money({ value, currency, minorUnit, reason }: MoneyProps
   }
   const off = typeof minorUnit === "number" && placesOf(amount.text) !== minorUnit;
   return (
-    <span className="font-mono tabular-nums" data-money="" data-amount={amount.text} data-currency={currency}>
+    <span className="tabular-nums" data-money="" data-amount={amount.text} data-currency={currency}>
       {currency} {amount.text}
       {off && (
         <span className="ml-1 text-[10px] text-sev-high" data-minor-unit-mismatch="">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
-import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square } from "lucide-react";
+import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { Link } from "wouter";
 import GlassCard from "@/components/GlassCard";
@@ -318,7 +318,7 @@ export default function Tests() {
 
   const filteredTests = tests.filter((test) => {
     const matchesSearch = test.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         test.testType.toLowerCase().includes(searchQuery.toLowerCase());
+                         (test.testType ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     // "Not known to the engine": a scan a person recorded so, or one whose reading stands
     // while it may still be running (lib/engineRuns.ts notKnownToEngine) -- by its own rule, not its status word.
     const matchesStatus = statusFilter === "all"
@@ -661,11 +661,11 @@ export default function Tests() {
                   >
                     <GlassCard className="hover-elevate">
                       <div className="space-y-4">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1 space-y-2">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="min-w-0 flex-1 basis-56 space-y-2">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-xl font-semibold" data-testid={`text-test-type-${test.id}`}>
-                                {test.testType.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
+                                {(test.testType ?? "type not said").replace(/[-_]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
                               </h3>
                               <Badge variant={getStatusColor(test.status)} data-testid={`badge-status-${test.id}`}>
                                 {getStatusIcon(test.status)}
@@ -734,14 +734,15 @@ export default function Tests() {
                                 setEditingTest(test);
                                 setIsEditDialogOpen(true);
                               }}
+                              aria-label="Change this test"
                               data-testid={`button-edit-${test.id}`}
                             >
                               <Pencil className="w-4 h-4" />
                             </Button>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="ghost" data-testid={`button-delete-${test.id}`}>
-                                  <XCircle className="w-4 h-4" />
+                                <Button size="icon" variant="ghost" aria-label="Delete this test" data-testid={`button-delete-${test.id}`}>
+                                  <Trash2 className="w-4 h-4" />
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
@@ -804,7 +805,7 @@ export default function Tests() {
                             <Calendar className="w-4 h-4 text-muted-foreground" />
                             <span className="text-muted-foreground">Started:</span>
                             <span data-testid={`text-started-${test.id}`}>
-                              {format(new Date(test.startedAt), "MMM dd, yyyy")}
+                              {Number.isNaN(new Date(test.startedAt ?? Number.NaN).getTime()) ? "not said" : format(new Date(test.startedAt), "MMM dd, yyyy")}
                             </span>
                           </div>
                           {client ? (

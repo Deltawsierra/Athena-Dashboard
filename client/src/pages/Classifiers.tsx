@@ -139,7 +139,7 @@ export default function Classifiers() {
   };
 
   const getTypeColor = (type: string) => {
-    switch (type.toLowerCase()) {
+    switch (type?.toLowerCase()) {
       case "threat":
         return "destructive";
       case "vulnerability":
@@ -316,7 +316,7 @@ export default function Classifiers() {
                         Training Data
                       </span>
                       <span className="font-semibold" data-testid={`text-training-${classifier.id}`}>
-                        {classifier.trainingDataSize.toLocaleString()} samples
+                        {classifier.trainingDataSize?.toLocaleString() ?? "size not said:"} samples
                       </span>
                     </div>
 

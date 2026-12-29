@@ -193,7 +193,8 @@ function normSev(value: string | null): Severity {
   return severityFrom(value);
 }
 
-function humanize(value: string): string {
+function humanize(value: string | undefined): string {
+  if (typeof value !== "string") return "Not said";
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -223,7 +224,8 @@ function ago(iso: string | null | undefined, now = Date.now()): string | null {
  * latest twelve; this only labels them.
  */
 export function trendFromSummary(months: FindingsSummary["byMonth"]): TrendRow[] {
-  return months.map(({ month, critical, high, medium, low, unrated }) => {
+  // A row that names no month has no place on the line.
+  return months.filter((one) => typeof one?.month === "string").map(({ month, critical, high, medium, low, unrated }) => {
     const [year, mon] = month.split("-").map(Number);
     const m = new Date(Date.UTC(year, mon - 1, 1)).toLocaleString("en-US", {
       month: "short", year: "2-digit", timeZone: "UTC",

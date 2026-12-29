@@ -56,6 +56,7 @@ import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssi
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
 import { lastHoursHandler } from "./last-hours";
+import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
 import * as handovers from "./handovers";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
@@ -2360,6 +2361,8 @@ const STOPS_LEAVE_WAIT_MS = 1_000;
 const killSwitchMemory: { engaged: boolean; seq: number; notStored: string | null; at: Date; who: Who } = {
   engaged: false, seq: 0, notStored: null, at: new Date(0), who: { userId: null, ipAddress: null },
 };
+/** The first press since the switch was last off, as far as this process saw it: for the line that says since when (server/stopped.ts). */
+let killSwitchFirstPress: FirstPress | null = null;
 /** The last engage stored after its press could not be: when each was, while the stored row is still the one it wrote. */
 let killSwitchStoredLate: { pressedAt: Date; storedAt: Date } | null = null;
 /** Tests shorten these: how long until the flag is first written again, and the most between two tries (each doubles it). */
@@ -2368,6 +2371,7 @@ export const killSwitchStoreTiming = { retryMs: 1_000, retryMostMs: 5_000 };
 /** The switch is engaged in this process's memory, and its flag not stored: said as the process ends, if it still is then. */
 function heldEngaged(seq: number, at: Date, who: Who, notStored: string | null): void {
   Object.assign(killSwitchMemory, { engaged: true, seq, at, who, notStored });
+  killSwitchFirstPress ??= { at, userId: who.userId };
   killSwitchStoredLate = null;
   heldInMemory("kill switch", () => `the kill switch, engaged at ${killSwitchMemory.at.toISOString()}: its flag was never stored` +
     `${killSwitchMemory.notStored === null ? "" : ` (${killSwitchMemory.notStored})`}; engage it again on the server that starts next`);
@@ -7306,6 +7310,7 @@ export function registerRoutes(app: Express): void {
       for (const field of names) aiControlFieldWritten.set(field, Math.max(aiControlFieldWritten.get(field) ?? 0, seq));
       aiControlLatest = stored;
       if (names.includes("killSwitchEnabled")) killSwitchFlagStored(seq);
+      if (fields.killSwitchEnabled === false && !killSwitchMemory.engaged) killSwitchFirstPress = null;
       return stored;
     });
     aiControlWrites = written.catch(() => undefined);
@@ -8732,6 +8737,16 @@ export function registerRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     res.json(list);
   });
+
+  // What stands stopped, for the line under the bar of every page (server/stopped.ts). A read, and no stop waits for it.
+  app.get("/api/stopped", asyncHandler(async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const press = killSwitchFirstPress;
+    const said = await stoppedNow({ press, engagedInMemory: killSwitchMemory.engaged, products: productStops(), deployments: assurance.isConfigured() });
+    // Released by another dashboard on this store: the press this one saw is over.
+    if (said.killSwitch.state === "not_engaged" && !killSwitchMemory.engaged && killSwitchFirstPress === press) killSwitchFirstPress = null;
+    res.json(said);
+  }));
 
   app.get("/api/assurance/owed-pauses", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");

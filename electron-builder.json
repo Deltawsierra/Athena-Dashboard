@@ -11,15 +11,6 @@
     "electron-preload.cjs",
     "!dist/**/*.map"
   ],
-  "extraResources": [
-    {
-      "from": "attached_assets/generated_images",
-      "to": "attached_assets/generated_images",
-      "filter": [
-        "**/*"
-      ]
-    }
-  ],
   "mac": {
     "category": "public.app-category.developer-tools",
     "icon": "build/icon.icns",

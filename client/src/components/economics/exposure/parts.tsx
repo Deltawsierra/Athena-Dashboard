@@ -19,7 +19,7 @@ import { isRefused, list, obj, residualMarker, servedAmount, text, type Doc } fr
 import { directed, grouped, notKeptYet, viewHref, withCurrency, type At, type View } from "@/lib/exposure";
 
 export const economicsAt = (deployment: string, path: string) => `/api/assurance/deployments/${encodeURIComponent(deployment)}/economics/${path}`;
-export const FIGURE = "font-mono tabular-nums text-foreground";
+export const FIGURE = "tabular-nums text-foreground";
 export const TEXT = "text-[13px] leading-relaxed text-foreground";
 
 export function Panel({ title, id, says, children }: { title: string; id: string; says?: ReactNode; children: ReactNode }) {
@@ -38,7 +38,7 @@ export function Panel({ title, id, says, children }: { title: string; id: string
 export function Amount({ value, currency, why = null }: { value: unknown; currency: string | null; why?: string | null }) {
   const amount = servedAmount(value);
   if (amount.kind !== "amount") return <span className="text-muted-foreground" data-not-known="">not known{amount.kind === "unreadable" ? `: ${amount.why}` : why !== null ? `: ${why}` : ""}</span>;
-  return <span className="whitespace-nowrap font-mono tabular-nums" data-money="" data-amount={amount.text}>{currency ?? "currency not known"} {grouped(amount.text)}</span>;
+  return <span className="whitespace-nowrap tabular-nums" data-money="" data-amount={amount.text}>{currency ?? "currency not known"} {grouped(amount.text)}</span>;
 }
 /** An amount whose currency is in the same text, as some answers give it. */
 export function Priced({ value }: { value: unknown }) {

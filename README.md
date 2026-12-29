@@ -242,6 +242,14 @@ have a strip of at most seven tabs. No address changed: only where a page is lis
 - **The stop** is a red octagon in the corner of the bar, on every page and at every width: a plain link to
   the Stops page. Nothing lies over it. The search, the menu of a narrow window and the ground of a dialog begin
   under the bar, and what is open there closes when the stop is pressed.
+- **What stands stopped** is one line under the bar: the kill switch, a paused deployment, a stop of Achilles sent
+  from here, with since when and by whom where that is on record, and a link to where it is read. It takes its place
+  as a page arrives; what is learned later stands beside the backend's health, so nothing moves under a finger. It
+  says what it could not read, and never that nothing is stopped. The page of the stops reads nothing for it, and
+  shows there what an earlier page read (`GET /api/stopped`, `server/stopped.ts`).
+- **An answer that lacks something** a page is drawn from is a failed read, and said as one
+  (`client/src/lib/answerShape.ts`). A part that cannot be drawn says so and leaves the others; a page that cannot
+  be drawn leaves the bar, with its stop, and the menu.
 - **In a window too narrow for the menu** a button in the top bar opens the same one, under the bar.
 - **The search** (Ctrl+K or Cmd+K) finds a page by its name, by the name it had before, or by a word for
   what is on it, and offers what can be done from anywhere. It asks the server nothing and finds no client,

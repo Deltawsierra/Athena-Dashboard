@@ -501,7 +501,7 @@ export default function AIHealth() {
                   <Boxes className="h-3.5 w-3.5" />
                   Models loaded
                 </div>
-                {latest.modelsLoaded === null ? (
+                {latest.modelsLoaded == null ? (
                   // null, not []: the engine could not be asked. "Unavailable",
                   // never "none loaded", and never the operator's records.
                   <p className="text-sm text-muted-foreground" data-testid="text-models-unavailable">

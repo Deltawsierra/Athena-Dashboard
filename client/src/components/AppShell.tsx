@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ComponentType, ty
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
+import HeldLine from "./HeldLine";
 import OwedPauses from "./OwedPauses";
 import PageFinder from "./PageFinder";
 import type { PaletteProps } from "./Palette";
@@ -303,15 +304,11 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
           <StopLink />
         </header>
 
-        {/* This server can keep nothing, on every screen while it cannot (its own disk or database). */}
-        <StoreNotice signedIn />
-
-        {/* An emergency code was used, on every screen until an administrator acknowledges it. */}
-        <EmergencyNotices admin={isAdmin} />
-
-        {/* Athena-Backend's health, on every screen: its state and every count by
-            name, never "ok" unless the backend said so with every count zero. */}
-        <BackendHealthStrip />
+        {/* What stands stopped, in one line under the bar. Then, on every screen: this server can keep nothing while it
+            cannot (its own disk or database); an emergency code was used, until an administrator acknowledges it; and
+            Athena-Backend's health, its state and every count by name, never "ok" unless the backend said so with
+            every count zero. */}
+        <HeldLine between={<><StoreNotice signedIn /><EmergencyNotices admin={isAdmin} /></>} health={<BackendHealthStrip />} />
 
         {/* A deployment's pause the backend has not saved yet, on every screen until it is in force. */}
         <OwedPauses />

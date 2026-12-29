@@ -409,7 +409,7 @@ export default function CVEClassifier() {
                     <div>
                       <div className="athena-label">Trained on</div>
                       <div className="athena-figure text-2xl">
-                        {one.trainingDataSize.toLocaleString()}
+                        {one.trainingDataSize?.toLocaleString() ?? "not said"}
                       </div>
                     </div>
                   </div>

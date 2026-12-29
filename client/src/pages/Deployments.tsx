@@ -111,7 +111,8 @@ const READINESS_TONE: Record<string, StatusTone> = {
   completed: "complete", running: "progress", pending: "progress", "in-progress": "progress",
   queued: "review", failed: "neutral", aborted: "neutral",
 };
-function readinessLabel(status: string): string {
+function readinessLabel(status: string | undefined): string {
+  if (typeof status !== "string") return "Status not said";
   const words = status.replace(/[-_]+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -308,7 +309,7 @@ export default function Deployments() {
     .slice(0, 5)
     .map((t) => {
       const c = clients.find((x) => x.id === t.clientId);
-      return { title: `${readinessLabel(t.status)} — ${t.testType.replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
+      return { title: `${readinessLabel(t.status)} — ${(t.testType ?? "type not said").replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
     });
 
   const table = both(clientsQ, testsQ);
@@ -341,7 +342,7 @@ export default function Deployments() {
 
       {/* filters -- live */}
       <GlassCard hover={false} className="mt-5" bodyClassName="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
+        <label className="flex min-w-[150px] flex-1 flex-col gap-1">
           <span className="text-[11px] font-medium text-muted-foreground">Status</span>
           <select value={statusF} onChange={(e) => setStatusF(e.target.value)} className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] capitalize text-foreground">
             <option value="all">All statuses</option>

@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction, keepPreviousData } from "@tanstack/react-query";
+import { lackingIn } from "@/lib/answerShape";
 import { noteUnreadableRows } from "@/lib/unreadableReads";
 import { signedOutFrom, type SignedOut } from "@shared/signed-out";
 import { OWN_PAGE } from "@shared/own-page";
@@ -246,6 +247,15 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     return body as never;
   };
 
+/** Half an answer is a failed read, said as one (lib/answerShape.ts): what every page reads through. */
+const whole = (read: QueryFunction<unknown>): QueryFunction<unknown> => async (context) => {
+  const body = await read(context);
+  // A query that asked for its rows with their count (meta.unreadableRows) reads for itself what is not a list.
+  const lacks = context.meta?.unreadableRows === undefined ? lackingIn(String(context.queryKey[0]), body) : null;
+  if (lacks !== null) throw new Error(lacks);
+  return body;
+};
+
 /**
  * A bare-list read's rows, and how many of them the server could not read
  * (shared/unreadable-rows.ts; only when one could not be). A query with
@@ -277,7 +287,7 @@ export function rowsRead<T>(data: unknown, list: string): RowsRead<T> {
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      queryFn: getQueryFn({ on401: "throw" }),
+      queryFn: whole(getQueryFn({ on401: "throw" })),
       refetchInterval: false,
       refetchOnWindowFocus: false,
       // Data is refetched when a mutation invalidates it; 30s keeps navigation

@@ -259,7 +259,7 @@ function EngagementCard({
             {engagement.clientName ? ` · ${engagement.clientName}` : ""}
           </p>
           <p className="text-[12px]" data-testid="text-engagement-client">
-            {engagement.client !== null ? (
+            {engagement.client ? (
               <>
                 <span className="text-muted-foreground">{LINKED_CLIENT}: </span>
                 <Link href="/clients" className="text-primary underline-offset-2 hover:underline">{engagement.client.name} · {engagement.client.company}</Link>
@@ -285,7 +285,7 @@ function EngagementCard({
         <div>
           <dt className="athena-label">{SCOPE_LABEL}</dt>
           <dd className="mt-1 text-foreground" data-testid="text-engagement-scope">
-            {engagement.scopeHosts.length === 0 ? <span className="text-muted-foreground">{SCOPE_NONE}</span> : engagement.scopeHosts.join(", ")}
+            {!Array.isArray(engagement.scopeHosts) ? <span className="text-muted-foreground">could not be read</span> : engagement.scopeHosts.length === 0 ? <span className="text-muted-foreground">{SCOPE_NONE}</span> : engagement.scopeHosts.join(", ")}
           </dd>
         </div>
         <div>
