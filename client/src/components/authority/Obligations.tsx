@@ -79,12 +79,12 @@ export function ObligationsView({ answer, deployment, forms, url }: { answer: Do
   const all = list(answer.obligations).map(obj), now = all.filter((one) => one?.current === true).length, before = all.filter((one) => one?.current === false).length, unsaid = all.length - now - before;
   return (
     <div className="space-y-3">
-      <p className="text-[16px] font-semibold leading-snug text-foreground">{all.length === 0 ? "No law or rule is on record for this deployment. That does not say that none applies." : `${now} in force on record, ${before} replaced${unsaid > 0 ? `, ${unsaid} of which that is not known` : ""}.`}</p>
+      <p className="text-[16px] font-semibold leading-snug text-foreground">{all.length === 0 ? "No law or rule is on record for this deployment. That does not say that none applies." : `${now} current on record, ${before} replaced${unsaid > 0 ? `, ${unsaid} of which that is not known` : ""}.`}</p>
       <ul className="space-y-3">{all.map((one, i) => {
         const uuid = text(one?.uuid), key = `replace ${uuid}`, version = text(one?.source_version) ?? "a version that is not known";
         return (
           <li key={uuid ?? i} className={CARD} data-testid="obligation">
-            <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-foreground [overflow-wrap:anywhere]"><span>{text(one?.source) ?? "One that was not named"}</span><Chip tone={one?.current === true ? "info" : "neutral"}>{one?.current === true ? "in force" : one?.current === false ? "replaced" : "not known"}</Chip></p>
+            <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-foreground [overflow-wrap:anywhere]"><span>{text(one?.source) ?? "One that was not named"}</span><Chip tone={one?.current === true ? "info" : "neutral"}>{one?.current === true ? "current" : one?.current === false ? "replaced" : "not known"}</Chip></p>
             <div className="grid gap-1 sm:grid-cols-2"><Fact label="Where">{text(one?.jurisdiction) ?? "not known"}, {known(KINDS, text(one?.authority_tier)) ?? "of a kind that is not known"}</Fact><Fact label="Version">{version}, applies from {onDay(one?.operative_date)}</Fact></div>
             <ReplacedBecause of={one} />
             {deployment !== undefined && uuid !== null && <OnDemand label="every version, and why each was replaced" testId="obligation-versions">{() => <Versions deployment={deployment} uuid={uuid} />}</OnDemand>}

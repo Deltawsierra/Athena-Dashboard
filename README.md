@@ -1878,7 +1878,10 @@ console holds one key, so what was asked for here is agreed to elsewhere.
 
 `/alerts/finding` and `/alerts/repair` hand in a person's records, or two logs, and draw the engine's answer:
 how far a finding went and what each option could break, or whether a repair kept the attack out. This console
-does none of the options and keeps nothing of what was handed in. `/alerts/logs` lists what came in of a log
+does none of the options and keeps nothing of what was handed in. `/alerts/files` lists the files that came in, who brought each and for which one use it was admitted; an administrator
+or operator can take an admission back, which is no stop. `/alerts/visitors` holds the AI assistants with a limit of
+their own. `/authority/destinations` says where data may go and what is held, and `/authority/obligations` which laws a
+deployment is bound by and why one was replaced. `/alerts/logs` lists what came in of a log
 that was sent in parts.
 
 No Stop is on these pages, none polls, and each read has a time of its own. Tests:

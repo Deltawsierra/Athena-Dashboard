@@ -52,7 +52,7 @@ export function PlannedBesideSpent({ ledger }: { ledger: Doc }) {
       {rows.length === 0 ? <p className={NOTE}>No confirmed entry says what was planned.</p> : (
         <Table testId="planned-table" caption={text(ledger.planned_rule) ?? "What is planned is in no sum of what was spent"} columns={["Year and kind", "Planned in all", "Where both are known: planned", "Spent", "Spent less planned"]}
           rows={rows.map((one, index) => { const code = text(one.currency), both = obj(one.both_known), why = <Known key="why" value={null} absent={`not known${text(one.not_known) === null ? "" : `: ${text(one.not_known)}`}`} />; return { key: String(index), cells: [
-            <><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></>,
+            <span key="of" className="inline-block min-w-[6.5rem]"><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></span>,
             <><Between value={one.planned} currency={code} /><span className="block text-[12px] text-muted-foreground">{whole(one.entries) === null ? "over a number of entries that is not known" : counted(whole(one.entries)!, "entry", "entries")}</span></>,
             both === null ? why : <><Between value={both.planned} currency={code} /><span className="block text-[12px] text-muted-foreground">{whole(both.entries) ?? "not known"} of {whole(one.entries) ?? "not known"} entries</span></>,
             both === null ? <Known key="spent" value={null} /> : <Between value={both.spent} currency={code} />,
@@ -76,7 +76,7 @@ function Ledger({ ledger, url, forms, at }: { ledger: Doc; url: string; forms: F
       {sums.length === 0 ? <p className={TEXT} data-testid="no-sums">No entry is confirmed and final, so there is no sum. That is not a sum of nothing.</p> : (
         <Table testId="sums-table" caption={text(ledger.rule) ?? "The sums of the ledger"} columns={["Year and kind", "Entries", "Cost", "Came back", "After what came back"]}
           rows={sums.map((one, index) => { const code = text(one.currency); return { key: String(index), cells: [
-            <><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></>, whole(one.entries) ?? "not known",
+            <span key="of" className="inline-block min-w-[6.5rem]"><Known value={text(one.year)} />, <Known value={text(one.kind_label)} /></span>, whole(one.entries) ?? "not known",
             <><Between value={one.cost} currency={code} />{(whole(one.amounts_that_are_estimates) ?? 0) > 0 && <span className="block text-[12px] text-muted-foreground">{counted(whole(one.amounts_that_are_estimates)!, "amount is an estimate", "amounts are estimates")}</span>}</>,
             <><Between value={one.recovered} currency={code} />{text(one.in_other_currencies) !== null && <span className="block text-[12px] text-muted-foreground">{text(one.in_other_currencies)}</span>}</>, <Between key="after" value={one.after_recovery} currency={code} />,
           ] }; })} />
