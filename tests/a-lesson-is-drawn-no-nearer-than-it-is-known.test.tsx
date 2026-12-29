@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("lists the lessons by rank, in steps, and draws each share with an open end", async () => {
   open({ lessons: [200, { ...S.lessons, lessons: [...(S.lessons.lessons as object[])].reverse() }] });
   const all = await screen.findAllByTestId("lesson"), told = all.map((one) => within(one).getByTestId("share"));
-  expect(told.map((one) => [one.textContent, one.dataset.sure, one.dataset.upTo])).toEqual([["4 of 5 or more", "3.5", "5"], ["about 3 of 5", "2.5", "3.5"], ["1 of 5 or fewer", "0", "1.5"]]);
+  expect(told.map((one) => [one.textContent, one.dataset.sure, one.dataset.upTo])).toEqual([["about 4 of 5 or more", "3.5", "5"], ["about 3 of 5", "2.5", "3.5"], ["about 1 of 5 or fewer", "0", "1.5"]]);
   expect(within(all[0]).getByTestId("lesson-steps").textContent).toBe("at least 10 tries3 or more customers");
   expect(all.map((one) => within(one).queryByTestId("olive") !== null)).toEqual([true, true, false]);
   expect(page()).not.toMatch(/0\.75|0\.57|%/);
@@ -77,7 +77,7 @@ it("offers an analyst no write, and shows a person whom the lessons are refused 
   for (const name of [/aside/, /count again/, /take the yes back/]) expect(screen.queryByRole("button", { name })).toBeNull();
   cleanup();
   open({ role: "client", lessons: [403, { code: "backend_refused", error: "Athena-Backend refused the read of what was learned (This is for an administrator or an analyst.)" }] });
-  expect((await screen.findByTestId("own")).textContent).toContain("bore out in 1 of 3 tries");
+  expect((await screen.findByTestId("own")).textContent).toContain("held up in 1 of 3 tries");
   expect(page()).toContain("This is for an administrator or an analyst.");
   expect(screen.queryByTestId("orders-section")).toBeNull();
 });

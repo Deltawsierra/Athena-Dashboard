@@ -14,8 +14,8 @@ export const OLDER = "This Athena-Backend does not say yet what was learned. A n
 /** A share as the service tells it, and where on five the true one may lie: it rounds to the nearest fifth, and says 1 and 4 for all that is beyond them. */
 export interface Share { words: string; sure: number; upTo: number; told: number }
 const SHARES: Record<number, Share> = {
-  1: { words: "1 of 5 or fewer", sure: 0, upTo: 1.5, told: 1 }, 2: { words: "about 2 of 5", sure: 1.5, upTo: 2.5, told: 2 },
-  3: { words: "about 3 of 5", sure: 2.5, upTo: 3.5, told: 3 }, 4: { words: "4 of 5 or more", sure: 3.5, upTo: 5, told: 4 },
+  1: { words: "about 1 of 5 or fewer", sure: 0, upTo: 1.5, told: 1 }, 2: { words: "about 2 of 5", sure: 1.5, upTo: 2.5, told: 2 },
+  3: { words: "about 3 of 5", sure: 2.5, upTo: 3.5, told: 3 }, 4: { words: "about 4 of 5 or more", sure: 3.5, upTo: 5, told: 4 },
 };
 /** Null for what the service never says, 0 and 5 of 5 among it. */
 export const shareOf = (fifths: unknown): Share | null => (typeof fifths === "number" && Object.hasOwn(SHARES, fifths) ? SHARES[fifths] : null);

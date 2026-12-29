@@ -9,7 +9,7 @@ import { HANDOVERS_SAMPLE } from "./handovers";
 const KIND = "permission_not_checked", PLACE = "tool_call", ABOUT = "a permission is not checked, at a tool call";
 const added = {
   what: "repair_class", kind: KIND, place: PLACE, name: "tool_narrowed", tries_at_least: 10, borne_out_of_five: 4, customers_at_least: 3, rank: 0.75,
-  says: `${ABOUT}: the repair "the tool can do less" held at the second try in 4 of 5 tries or more, over at least 10 tries at 3 or more customers`,
+  says: `${ABOUT}: the repair "the tool can do less" held at the second try in about 4 of 5 tries or more, over at least 10 tries at 3 or more customers`,
 };
 const looked = {
   what: "check", kind: KIND, place: PLACE, name: "permission", tries_at_least: 5, borne_out_of_five: 3, customers_at_least: 3, rank: 0.57,
@@ -17,7 +17,7 @@ const looked = {
 };
 const changed = {
   what: "repair_class", kind: KIND, place: PLACE, name: "rules_changed", tries_at_least: 5, borne_out_of_five: 1, customers_at_least: 3, rank: 0.29,
-  says: `${ABOUT}: the repair "the rules of the AI were changed" held at the second try in 1 of 5 tries or fewer, over at least 5 tries at 3 or more customers`,
+  says: `${ABOUT}: the repair "the rules of the AI were changed" held at the second try in about 1 of 5 tries or fewer, over at least 5 tries at 3 or more customers`,
 };
 const REPAIRS = ["permission_check_added", "input_checked", "output_checked", "tool_narrowed", "tool_removed", "data_out_of_reach", "rules_changed", "route_closed", "source_pinned", "another_class"], CHECKS = ["scanner", "permission", "route"];
 const lessons = [added, looked, changed];

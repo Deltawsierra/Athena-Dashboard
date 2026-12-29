@@ -4,7 +4,7 @@
  *
  * THE RING is one ring of her shield in five parts. Solid is what the share surely reaches, and dotted is where it may
  * end: the service tells a share to the nearest fifth, so no drawing here has one sharp end. The olive shoot stands,
- * always with its word, on a lesson that bore out in about 3 of 5 tries or more.
+ * always with its word, on a lesson that held up in about 3 of 5 tries or more.
  */
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -53,7 +53,7 @@ function Lesson({ one, admin, steps }: { one: Doc; admin: boolean; steps: Learne
     <li className="space-y-3 rounded-lg border border-border/60 bg-surface-1/30 p-4" data-testid="lesson">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] text-muted-foreground">{one.what === "check" ? "A check" : one.what === "repair_class" ? "A repair" : "What it is about was not said"}</span>
-        {share !== null && share.told >= 3 && <Olive>bore out</Olive>}
+        {share !== null && share.told >= 3 && <Olive>held up</Olive>}
       </div>
       <p className="max-w-3xl text-[14px] font-semibold leading-relaxed text-foreground" data-testid="lesson-says">{sentence(text(one.says) ?? "what was learned could not be read")}</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -157,7 +157,7 @@ export function OfThisSystem({ answer, admin, lists, steps }: { answer: Doc; adm
           <ul className="divide-y divide-border/60" data-testid="own">{own.map((one, i) => {
             const tries = typeof one.tries === "number" ? one.tries : null, out = typeof one.borne_out === "number" ? one.borne_out : null;
             return <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2 text-[13px]"><span className="min-w-0 text-foreground">{sentence(`${kindWords(lists, one.kind)}, ${placeWords(lists, one.place)}: ${nameWords(lists, one.name)}`)}</span>
-              <span className="font-mono text-foreground">{tries === null || out === null ? "not known" : `bore out in ${out} of ${tries} ${tries === 1 ? "try" : "tries"}`}</span></li>;
+              <span className="font-mono text-foreground">{tries === null || out === null ? "not known" : `held up in ${out} of ${tries} ${tries === 1 ? "try" : "tries"}`}</span></li>;
           })}</ul>
         )}
         {says !== null && <p className={NOTE}>{sentence(says)}</p>}
@@ -208,7 +208,7 @@ export function Orders({ answer, instead, chosen, choose, lists }: { answer: Doc
         <>
           {why !== null && <p className="text-[13px] text-foreground" data-testid="order-why-none">{sentence(why)}</p>}
           <div className="space-y-6"><Order key={`${key} checks`} title="Which check comes first" value={answer.checks} lists={lists} /><Order key={`${key} repairs`} title="Which repair comes first" value={answer.repair_classes} lists={lists} /></div>
-          <p className={NOTE} data-testid="the-rule">A check or a repair without a lesson stands where one would that bore out in half of its tries. So one below about 3 of 5 goes behind what nobody has tried: a repair that failed more often than it held is not proposed first.</p>
+          <p className={NOTE} data-testid="the-rule">A check or a repair without a lesson stands where one would that held up in half of its tries. So one below about 3 of 5 goes behind what nobody has tried: a repair that failed more often than it held is not proposed first.</p>
           <p className="text-[13px] leading-relaxed text-foreground" data-testid="starts-nothing">Neither order starts anything. {says !== null && sentence(says)}{[answer.checks, answer.repair_classes].some((one) => orderOf(one)?.moved === true) && " The press changes what stands on this page, and nothing is written down."}</p>
         </>
       )}
