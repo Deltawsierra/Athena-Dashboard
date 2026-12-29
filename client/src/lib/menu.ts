@@ -72,6 +72,7 @@ const SCREENS = {
   incident: { label: "Was this a break-in?", words: "incident judgments what happened who did it breach" },
   destinations: { label: "Where data may go", words: "data rules held classes fields tickets e-mail outside connectors" },
   obligations: { label: "Laws it is bound by", words: "legal obligations law regulation version replaced superseded why" },
+  traces: { label: "Who can read what the AI was asked?", words: "logs trace store prompts answers keys links access" },
   keys: { label: "What stops working if I turn this key off?", words: "keys revoke rotate dependents dns name uses" },
 } as const;
 
@@ -149,6 +150,7 @@ export const GROUPS: readonly MenuGroup[] = [
     key: "incident", label: "After an incident", entries: [
       { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
       { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
+      screens(ScrollText, ["traces"], "Who reads the AI's log?"),
       { path: "/ask/loaded", label: "What did it load?", icon: FileSearch, words: "program dll library signature signed files endpoint" },
       screens(LifeBuoy, ["recovery", "back"], "Recovery"),
       { path: "/economics", label: "What an incident costs", icon: Coins, words: "economics economic exposure loss insurance money" },

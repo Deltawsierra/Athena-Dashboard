@@ -9,6 +9,7 @@
  * number.
  */
 import { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
+import { TRACE_STORES_SAMPLE } from "./traces";
 import { OVERVIEW_SAMPLE } from "./overview";
 import { SETTINGS_SAMPLE } from "./settings";
 import { SHELL_SAMPLE } from "./shell";
@@ -69,6 +70,10 @@ export function ownOrdersSample() {
 
 export function defenseNumbersSample() {
   return guarded("how well the defenses worked", DEFENSE_NUMBERS_SAMPLE);
+}
+
+export function traceStoresSample() {
+  return guarded("who can read what the AI was asked", TRACE_STORES_SAMPLE);
 }
 
 export function watchedSample() {

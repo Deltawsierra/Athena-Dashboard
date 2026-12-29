@@ -222,6 +222,12 @@ to do next. A count that is not known reads "not known", never zero.
 | `/ask/loaded` | What did this program load? | the engine |
 | `/ask/protection` | Does the protection work on every way in?, and what the firewall stopped | the engine |
 | `/authority/keys` | What stops working if I turn this key off? | Athena-Backend, for one deployment |
+| `/authority/traces` | Who can read what the AI was asked? (from lists you hand in) | Athena-Backend, for one deployment |
+
+The page of who can read what the AI was asked holds no list of its own: an administrator hands one in as CSV for
+each store, and may make findings of what it says, which count in the release decision. "Not known" is never drawn
+as "no". Where the backend takes something typed for a key, the form is emptied. Code: `server/trace-stores.ts`,
+`client/src/components/asked/AiLog.tsx`.
 
 For the engine's questions a person pastes or opens a record, at most 80,000 bytes; each has an example with
 made-up data, marked as such. Nothing of the record or the answer is kept here. Smaller parts stand on pages

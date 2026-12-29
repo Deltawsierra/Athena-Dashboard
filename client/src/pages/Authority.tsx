@@ -46,6 +46,8 @@
  *   /authority/own         Our own incidents: what happened in a product of ours, eight stages each said
  *                          by itself, what did not report, and who was behind it.
  *   /authority/incident    Was this a break-in: each incident in three judgments, none filled from another
+ *   /authority/traces      Who can read what the AI was asked: from the lists a customer handed in, over all stores
+ *                          and store by store; an administrator hands a list in and makes findings of it.
  *   /authority/keys        What stops working if I turn this key off: what hangs on each key and DNS name
  *   /authority/connections Connections: the ways into the deployment that people listed, and which were
  *                          looked at.
@@ -100,13 +102,14 @@ import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
 import { FleetPart, OutagePart, OutageSample, RepairParts } from "@/components/asked/Parts";
 import { DefenseNumbersSample } from "@/components/authority/DefenseNumbers";
 import WasItABreakIn from "@/components/asked/WasItABreakIn";
+import AiLog, { AiLogSample } from "@/components/asked/AiLog";
 import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
 import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
+import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, traceStoresSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -191,6 +194,7 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   incident: "Whether somebody got in, judged apart from what happened and who did it, with what nobody has answered yet.",
   destinations: "Which outside systems and addresses may take data of this deployment, what is taken out first, and what is held.",
   obligations: "The laws and rules on record for this deployment, each with its versions and why one was replaced.",
+  traces: "Who can read, change or delete the store that keeps what the AI was asked and answered, from the lists a customer handed in.",
   keys: "What still uses a key or a DNS name, what recovery needs of it, and whether somebody saw it refused.",
   own: "What happened in a product of ours, in eight stages, each said by itself, with what did not report and who was behind it.",
 };
@@ -259,6 +263,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <div key={`${deployment} ${finding}`} className="space-y-4"><BackToServiceScreen deployment={deployment} finding={finding} /><OutagePart deployment={deployment} /></div>;
     case "incident":
       return <WasItABreakIn key={deployment} deployment={deployment} />;
+    case "traces":
+      return <AiLog key={deployment} deployment={deployment} />;
     case "keys":
       return <BeforeAKeyIsOff key={deployment} deployment={deployment} />;
     case "destinations":
@@ -303,6 +309,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
   destinations: () => <DestinationsSample answer={destinationsSample()} />,
   obligations: () => <ObligationsSample answer={obligationsSample()} />,
+  traces: () => <AiLogSample answer={traceStoresSample()} />,
 };
 
 /** Whether the gateway refuses, and the press that turns that off: with no deployment, and with the press there whatever is read. */

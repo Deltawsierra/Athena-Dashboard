@@ -1,5 +1,6 @@
 import express, { type Express, type ErrorRequestHandler } from "express";
 import { ORDERS_PATH, ORDERS_READ_LIMIT } from "./own-orders";
+import { TRACES_PATH, TRACES_READ_LIMIT } from "@shared/trace-stores";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 import { ZodError } from "zod";
@@ -133,6 +134,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Counted orders are a file of up to 1 MiB (server/own-orders.ts): read larger for a signed-in caller, on that one path.
   const readOrders = express.json({ limit: ORDERS_READ_LIMIT });
   app.use(ORDERS_PATH, (req, res, next) => (sessionUser(req) ? readOrders(req, res, next) : next()));
+  // A list of who can read a store is a file of up to 512 KiB (server/trace-stores.ts), the same way.
+  const readTraces = express.json({ limit: TRACES_READ_LIMIT });
+  app.use(TRACES_PATH, (req, res, next) => (sessionUser(req) ? readTraces(req, res, next) : next()));
   app.use(express.json({ limit: "100kb" }));
   // A write the session's cookie carries is taken from this console's own pages alone, and a body is read as
   // JSON: a page on another port of this host can send the cookie with a form (server/own-page.ts).
