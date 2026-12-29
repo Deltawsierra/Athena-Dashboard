@@ -26,6 +26,7 @@ const ALLOWED: Record<string, { writes: string[]; why: string }> = {
     writes: ["createActivityLog", "linkProviderIdentity", "noteProviderSeen"],
     why: "an identity provider sends the browser back with a GET: it takes only the attempt this browser began, once, and links only for the session that asked",
   },
+  "/api/auth/saml/start": { writes: ["createActivityLog"], why: "records a sign-in that could not begin: one line for each reason in ten minutes" },
   "/api/ai-control": { writes: ["updateAIControlSettings"], why: "makes the settings' one row, as the defaults have it, where there is none yet" },
 };
 /** The store's methods that only read, by their first word; any other is taken for a write. */

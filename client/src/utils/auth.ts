@@ -33,6 +33,8 @@ export interface AuthState {
   emergency?: { holder: string };
   /** A session opened through the identity provider that holds only its stops now, and why (server/auth.ts whyStopsOnly). */
   stopsOnly?: "old" | "refused" | "silent";
+  /** That provider is a SAML one: signing in again begins there. */
+  through?: "saml";
 }
 
 /** The longest the session's check is waited for before the page goes on without it. */
@@ -48,13 +50,14 @@ export async function checkAuth(): Promise<AuthState> {
     const res = await Promise.race([fetch(apiUrl("/api/auth/check"), { credentials: "include", signal: cut.signal }), late]);
     // 401 is the server's own word that nobody is signed in.
     if (!res.ok) return { authenticated: false, user: null, ...(res.status === 401 ? {} : { unread: `this server answered HTTP ${res.status}` }) };
-    const data = (await Promise.race([res.json(), late])) as { authenticated?: boolean; user?: PublicUser; emergency?: { holder?: unknown }; stopsOnly?: unknown };
+    const data = (await Promise.race([res.json(), late])) as { authenticated?: boolean; user?: PublicUser; emergency?: { holder?: unknown }; stopsOnly?: unknown; through?: unknown };
     const holder = data.emergency?.holder;
     const why = (["old", "refused", "silent"] as const).find((one) => one === data.stopsOnly);
     return {
       authenticated: Boolean(data.authenticated), user: data.user ?? null, signedOut: signedOutFrom(data),
       ...(typeof holder === "string" ? { emergency: { holder } } : {}),
       ...(why !== undefined ? { stopsOnly: why } : {}),
+      ...(data.through === "saml" ? { through: "saml" as const } : {}),
     };
   } catch (cause) {
     // Server unreachable is treated as signed out rather than a crash, and said to be unread.

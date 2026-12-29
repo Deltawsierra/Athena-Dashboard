@@ -41,7 +41,9 @@ import * as client from "openid-client";
 
 /** What a person is told of a sign-in that did not go through: a word of this list, and nothing of why beyond it. */
 export type SignInReason =
-  | "off" | "unreachable" | "expired" | "cancelled" | "not_accepted" | "busy" | "no_role" | "not_active" | "already_linked" | "not_signed_in";
+  | "off" | "unreachable" | "expired" | "cancelled" | "not_accepted" | "busy" | "no_role" | "not_active" | "already_linked" | "not_signed_in"
+  // And of one through a SAML provider (server/saml.ts), which Athena-Backend checks.
+  | "backend_away" | "no_https" | "not_finished";
 
 export class SignInRefused extends Error {
   constructor(readonly reason: SignInReason, detail: string) {
@@ -87,10 +89,11 @@ const MOST_AT_ONCE = 4;
 export const CALLBACK_PATH = "/api/auth/oidc/callback";
 export const ATTEMPT_COOKIE = "athena.oidc";
 
-const loopback = (url: URL): boolean => ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+/** This machine itself. */
+export const loopback = (url: URL): boolean => ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
 
 /** An address from the configuration: https, or this machine's own. Why not, in words, else. */
-function address(name: string, raw: string): URL | string {
+export function address(name: string, raw: string): URL | string {
   let url: URL;
   try {
     url = new URL(raw);

@@ -143,9 +143,53 @@ this off.
   without that takes a password, as before ("Each person reaches Athena-Backend as
   themselves", below).
 
-What it does not do yet: SAML is not built. The desktop app opens no other site, so it
-signs in with a password. It has been tested against a provider of the tests' own, and
-not against any vendor's.
+What it does not do yet: the desktop app opens no other site, so it signs in with a
+password. It has been tested against a provider of the tests' own, and not against any
+vendor's.
+
+### Signing in through a SAML 2.0 provider
+
+The second kind of provider, beside the one above and under the same rules for who gets
+which account and role. Here Athena-Backend does the checking: it holds the provider's
+name, address and certificate (its README, "Signing in through a SAML 2.0 provider"), and
+this console carries the request and the answer between it and the browser. On this
+console set:
+
+| Variable | What it is |
+|---|---|
+| `ATHENA_SAML_LABEL` | What the sign-in button calls the provider. Setting it turns this on. |
+| `ATHENA_PUBLIC_URL` | This console's own address, as a browser reaches it. It must be https. |
+| `ATHENA_FAILSAFE_URL` | Athena-Backend's address, as for everything else read there. |
+
+**Which address belongs where.** With `https://console.example` as `ATHENA_PUBLIC_URL`:
+
+| Address or name | Where it goes |
+|---|---|
+| `https://console.example/api/auth/saml/callback` | At the provider: Reply URL (Entra ID), or Single sign-on URL (Okta), also called assertion consumer service. On Athena-Backend: `ATHENA_SAML_CALLBACK_URL`. The same in both, to the letter. |
+| The service's name, such as `https://console.example/saml` | At the provider: Identifier, Audience URI or entity id. On Athena-Backend: `ATHENA_SAML_ENTITY_ID`. A name, and no page answers there. |
+| `https://console.example/api/auth/saml/metadata` | Only for a provider that reads a service's description from an address. Athena-Backend writes it, and this console hands it on. |
+| The provider's own address, name and certificate | On Athena-Backend alone. |
+
+- **It needs https.** The provider has the browser send its answer from another site, and
+  a browser lets a cookie come along with that over https alone (`SameSite=None; Secure`).
+  Where `ATHENA_PUBLIC_URL` is not https this way in is off, and the start-up log and the
+  sign-in page say so. People have to open the console at that address. The session's own
+  cookie keeps its rule (`SameSite=Lax`). Set `COOKIE_SECURE=true` too.
+- **One route takes a form from another site**, the callback, and no other does. It takes
+  two fields of a bounded size, once, from the browser that began the sign-in, within ten
+  minutes. This console does not open what the provider says: it sends it to
+  Athena-Backend, once, and never logs or records it, but for its SHA-256.
+- **Somebody nobody has linked** gets no session. The sign-in page shows them the two values
+  an administrator needs: the provider's name, and its name for them. They wait on the
+  Teams page as above. Athena-Backend has its own list of who is which account there.
+- **The provider is not asked again**, as SAML has nothing to ask with. Eight hours after the
+  sign-in a session holds only its stops, until the person signs in again.
+- **No stop waits for any of it.** The sign-in page is drawn, with the password, the
+  emergency code and `/stop`, whether or not the provider or Athena-Backend answers.
+
+What it does not do: a sign-in the provider begins by itself (its tile for this
+application), single logout, and the desktop app. It has been tested against a stand-in,
+and not against any vendor's provider.
 
 ### The Stops page
 

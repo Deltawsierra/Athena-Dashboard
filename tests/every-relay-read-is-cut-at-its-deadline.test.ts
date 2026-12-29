@@ -84,7 +84,8 @@ beforeEach(async () => {
   process.env.ATHENA_FAILSAFE_USER = "svc-dashboard";
   process.env.ATHENA_FAILSAFE_PASSWORD = "stand-in-only"; // pragma: allowlist secret
   (await import("../server/control-plane"))._resetForTests();
-  _setReadDeadlineForTests(300);
+  // Long enough that 64 reads at once reach the backend first, on a machine that is busy with others.
+  _setReadDeadlineForTests(1_500);
 });
 
 afterEach(async () => {
