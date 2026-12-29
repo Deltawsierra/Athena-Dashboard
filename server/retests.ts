@@ -184,6 +184,7 @@ export class RetestWatcher {
     const now = new Date();
     const row: RetestWatch = {
       ...input,
+      engineMark: engine.addressMark(),
       findingId: null,
       startedAt: now,
       deadlineAt: new Date(now.getTime() + retestWatch.totalMs),

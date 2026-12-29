@@ -23,7 +23,7 @@ import type { OwedPauseRow } from "../shared/schema";
 const at = (seconds: number) => new Date(Date.UTC(2026, 11, 25, 10, 0, seconds));
 const pressed = (over: Partial<OwedPauseRow> = {}): OwedPauseRow => ({
   deploymentUuid: randomUUID(), state: "owed", firstPressedAt: at(0), presses: 1, timesSent: 2, lastSentAt: at(1),
-  lastAnswer: "Not paused. Send it again.", decision: "ready", userId: "user-1", ipAddress: "127.0.0.1", endedAt: null, pressedBy: "ana", ...over,
+  lastAnswer: "Not paused. Send it again.", decision: "ready", userId: "user-1", ipAddress: "127.0.0.1", endedAt: null, pressedBy: "ana", about: null, ...over,
 });
 
 const BACKENDS: Array<{ name: string; open: () => Promise<IStorage> }> = [

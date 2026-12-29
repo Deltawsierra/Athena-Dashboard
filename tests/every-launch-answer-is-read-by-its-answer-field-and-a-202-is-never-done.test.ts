@@ -177,6 +177,8 @@ beforeAll(async () => {
   const app = await makeApp();
   await retestsAreAuthorised();
   theApp = app;
+  // What a stop came to is read here from its first send: that an owed one is sent again has tests of its own.
+  (await import("../server/product-stops"))._haltForTests();
   watcher = app.locals.retestWatcher;
   locals = app.locals;
   agent = await signIn(app);

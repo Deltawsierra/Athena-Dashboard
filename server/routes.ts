@@ -63,7 +63,7 @@ import * as handovers from "./handovers";
 import * as learned from "./learned";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
-import { isProductStopRow, keepUntilAnswered, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
+import { isProductStopRow, keepUntilAnswered, pressEveryOther, engagementRun, presserOf, productStopTiming, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
 import type { Outcome as KeptOutcome } from "./stop-wire";
 import { registerOtherConsoles } from "./other-consoles";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
@@ -87,7 +87,8 @@ import {
   ADOPTION_KEYS, BACKEND_RECORD_KEYS, NOT_KNOWN_KEY, NOT_KNOWN_STATUS, backendEngagementIdOf, backendScanIdOf, engineRunIdOf, engineStopIdOf,
   isEngineRecord, notKnownRecordedOf, runIdFrom, stopIdFrom, stoppedAtBackendToo, stoppedOnlyAtBackend, type NotKnownMark, type NotKnownRecorded,
 } from "@shared/engine-record";
-import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
+import type { AboutRun } from "@shared/product-stops";
+import { baseUrl as controlPlaneAddress, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable } from "./control-plane";
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
@@ -653,6 +654,8 @@ interface ScanStop {
   namedOnly?: boolean;
   /** The engine has the stop and it is not in force yet (StopOutcome.notInForce). `stopped` is false. */
   notInForce?: boolean;
+  /** Nobody answered it, or not that it was taken: it is owed, and this server sends it again (sendStop). */
+  sentAgain?: boolean;
   /** Why not, in the engine's or the network's words; empty when stopped. */
   detail: string;
 }
@@ -913,6 +916,30 @@ function scanStopOutcome(findings: unknown, stop: StopOutcome): StopOutcome {
   return stop.unknownRun === true && stoppedOnlyAtBackend(findings) ? { stopped: false, detail: UNKNOWN_TO_THIS_KEY } : stop;
 }
 
+/** A 404 "No such scan run" from an engine that is not the one the run was started at: no end. */
+const UNKNOWN_AT_THIS_ADDRESS = "the engine at the address set now does not know this run, which was at another address, so that is no end";
+
+/** What the engine answered to the stop of a run whose record here goes or never was, by what is kept with it (AboutRun). */
+function readAs(about: AboutRun, stop: StopOutcome): StopOutcome {
+  if (stop.unknownRun !== true) return stop;
+  if (about.at !== null && about.at !== engine.addressMark()) return { stopped: false, detail: UNKNOWN_AT_THIS_ADDRESS };
+  return about.unknown === "ended" ? stop : about.unknown === "named_only" ? namedByUnreadAnswer(stop) : { stopped: false, detail: UNKNOWN_TO_THIS_KEY };
+}
+
+/** A mark of Athena-Backend's address as it is set now. */
+const backendMark = (): string | null => engine.markOf(controlPlaneAddress());
+
+/** What is kept with the stop of a scan whose row goes; `at` the backend for its own Stop. */
+function aboutScan(why: AboutRun["why"], test: { id: string; findings: unknown }, at = markOfRow(test.findings) ?? engine.addressMark()): AboutRun {
+  const target = (test.findings as { target?: unknown } | null)?.target;
+  return { why, at, testId: test.id, target: typeof target === "string" ? target : null, retest: false, unknown: stoppedOnlyAtBackend(test.findings) ? "not_this_key" : "ended" };
+}
+/** The mark of the engine a scan was started at, as its row keeps it; null for a row that keeps none. */
+const markOfRow = (findings: unknown): string | null => {
+  const mark = (findings as { engineMark?: unknown } | null)?.engineMark;
+  return typeof mark === "string" ? mark : null;
+};
+
 /**
  * Send one run the abort its own Stop sends. Reads and writes nothing here.
  * `written`: called once the stop's request has been written (engine.abortRun).
@@ -1003,26 +1030,40 @@ async function writeStopRecord(
  * beside it and never awaited here, so a slow or stalled write holds back no
  * delete's answer and no start's. A record that could not be written is said
  * in the log.
+ *
+ * Nobody answers it: it is owed, and sent again without any row of the run
+ * (keepUntilAnswered, `about`), and what waits for this waits no longer than
+ * productStopTiming.answerMs. It is on its way to the record before the row
+ * goes. A late answer is recorded as it comes, and ends what is owed.
  */
-async function sendStop(
-  req: Request,
-  run: { runId: string; target: string | null; testId: string | null },
-  via: "kill_switch" | "delete" | "start_not_recorded" | "authority_taken",
-  note?: string,
-  namedBy?: engine.RunNamedBy,
-  /**
-   * What the engine's answer comes to for this run, before it is recorded: for a
-   * run an answer this dashboard did not read named, a 404 to its stop is no end
-   * (namedByUnreadAnswer); for a scan, by its row (scanStopOutcome).
-   */
-  settle: (sent: StopOutcome) => StopOutcome = (sent) => sent,
-): Promise<StopOutcome> {
+async function sendStop(req: Request, runId: string, about: AboutRun, note?: string, namedBy?: engine.RunNamedBy): Promise<OwedStop> {
   const who = actor(req);
-  const sent = await sendAbort(run.runId);
-  const outcome = settle(sent);
-  void writeStopRecord(who, run, via, outcome, note, namedBy)
-    .then((failed) => { if (failed) console.error(logLine(`[stop] ${failed}`)); });
-  return outcome;
+  const run = { runId, target: about.target, testId: about.testId };
+  const sending = sendAbort(runId);
+  const kept = (said: StopOutcome) => keptOfStop(readAs(about, said), runId, about.testId === null || about.retest ? undefined : storage.peekTest(about.testId));
+  keepUntilAnswered({ ...run, retest: about.retest, about }, presserOf(req), sending.then(kept));
+  // The answer to a start that was not recorded says what the engine said in its own words.
+  const read = (said: StopOutcome) => (about.why === "start_not_recorded" && about.unknown === "not_this_key" ? said : readAs(about, said));
+  void sending.then((said) => {
+    if (about.retest) noteHandleStop(runId, namedByUnreadAnswer(said));
+    return writeStopRecord(who, run, about.why === "kill_switch_start" || about.why === "client_deleted" ? "kill_switch" : about.why, read(said), note, namedBy);
+  }).then((failed) => { if (failed) console.error(logLine(`[stop] ${failed}`)); });
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const said = await Promise.race([sending, new Promise<StopOutcome>((over) => {
+    late = setTimeout(() => over({ stopped: false, detail: `no answer came within ${productStopTiming.answerMs / 1_000} s` }), productStopTiming.answerMs);
+  })]);
+  clearTimeout(late);
+  return { ...read(said), ...(kept(said).state === "not_known" ? { sentAgain: true } : {}) };
+}
+
+/** A stop and whether it is owed: nobody answered it, or not that it was taken, and this server sends it again. */
+type OwedStop = StopOutcome & { sentAgain?: boolean };
+
+/** Keep a stop the kill switch sent to a run as it started, on no row yet or on none at all. */
+function keepStartStop(req: Request, runId: string, about: Omit<AboutRun, "why" | "at">, sent: Promise<StopOutcome>): void {
+  const kept: AboutRun = { ...about, why: "kill_switch_start", at: engine.addressMark() };
+  keepUntilAnswered({ runId, testId: about.testId, target: about.target, retest: about.retest, about: kept }, presserOf(req),
+    sent.then((said) => keptOfStop(readAs(kept, said), runId)));
 }
 
 /**
@@ -1106,7 +1147,8 @@ async function askBackendToStop(
 ): Promise<BackendMirrorReading> {
   const asking = backendScans.mirrorStop(backendScanId, reason);
   const keeps = assurance.isConfigured() && (via === "backend_stop" || stoppedAtBackendToo(test.findings) !== null);
-  if (keeps) keepUntilAnswered(backendRunOf(test, backendScanId), who, asking.then(keptOfMirror), mayRecord);
+  const goes = via === "delete" || via === "authority_taken" ? { about: aboutScan(via, test, backendMark()) } : {};
+  if (keeps) keepUntilAnswered({ ...backendRunOf(test, backendScanId), ...goes }, who, asking.then(keptOfMirror), mayRecord);
   const mirror = await asking;
   const reading: BackendMirrorReading = {
     ...readingOfMirror(mirror), ...(keeps && keptOfMirror(mirror).state === "not_known" ? { sentAgain: true } : {}),
@@ -1134,6 +1176,10 @@ function keptOfMirror(mirror: backendScans.MirrorOutcome): KeptOutcome {
   }
   return mirror.refused ? { state: "refused", status: mirror.status ?? 400, why: mirror.detail } : { state: "not_known", why: mirror.detail };
 }
+
+/** The same for the withdrawal of a deleted client's engagement. */
+const keptOfWithdrawal = (mirror: backendScans.MirrorOutcome): KeptOutcome => (mirror.mirrored
+  ? { state: "taken", since: null, count: null, notes: ["Athena-Backend marked its engagement completed, so it authorizes nothing any more."] } : keptOfMirror(mirror));
 
 /**
  * What this console's record says a run ended as, or null: the row or the watch of that
@@ -1457,13 +1503,9 @@ function unreadRunView(handle: UnreadRunHandle) {
 }
 
 /** Stop a test's engine run, reported against the test. */
-async function stopScan(req: Request, test: { id: string; findings: unknown }, runId: string, via: "kill_switch" | "delete" | "authority_taken"): Promise<ScanStop> {
-  const recorded = test.findings as Record<string, unknown>;
-  const target = typeof recorded.target === "string" ? recorded.target : null;
-  return {
-    testId: test.id, runId, target,
-    ...(await sendStop(req, { runId, target, testId: test.id }, via, undefined, undefined, (sent) => scanStopOutcome(test.findings, sent))),
-  };
+async function stopScan(req: Request, test: { id: string; findings: unknown }, runId: string, via: "delete" | "authority_taken"): Promise<ScanStop> {
+  const about = aboutScan(via, test);
+  return { testId: test.id, runId, target: about.target, ...(await sendStop(req, runId, about)) };
 }
 
 /** A run the engine listed as live that no running test here recorded, and what its stop came to. */
@@ -1788,7 +1830,8 @@ function stopEverythingRunning(
  * told the engine nothing. The run went on against the customer's system,
  * and with the row went its Stop (the abort route answered 404) and the kill
  * switch's view of it. So each run is sent a stop first, and a row is deleted
- * only once the engine has accepted its stop. `asked` takes those the backend was
+ * once the engine has accepted its stop, or once the stop is owed: nobody
+ * answered, and it is sent again without the row (sendStop). `asked` takes those the backend was
  * asked to stop itself as theirs were sent: what it says of them deletes nothing.
  */
 function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: unknown; status: string }>, asked: Set<string>): Promise<ScanStop[]> {
@@ -1812,15 +1855,31 @@ function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: u
 const endedForDelete = (stop: ScanStop): boolean => stop.outcomeUnknown !== true
   && (notRunningAfter(stop) || (stop.unknownRun === true && stop.namedOnly !== true));
 
-/** Refuse a delete while any of its runs could not be stopped: nothing is deleted, and the stops are reported. */
+/** A stop that nobody answered, and that is owed: not one the engine has and does not have in force yet, or whose answer was only in part read. */
+const unanswered = (stop: ScanStop): boolean => stop.sentAgain === true && !stop.stopped && stop.notInForce !== true;
+
+/** The stops of a delete that nobody answered, in words, for its answer; "" when there are none. */
+function owedSentence(stops: ScanStop[]): string {
+  const owed = stops.filter((one) => one.sentAgain === true);
+  return owed.length === 0 ? "" : `${owed.map((one) => `${one.retest ? "Retest run" : "Scan run"} ${one.runId}${one.target ? ` (${one.target})` : ""} was ` +
+    `not confirmed stopped and may still be running: ${one.detail || "the engine did not say that it took the stop"}.`).join(" ")} ` +
+    `${owed.length === 1 ? "Its stop is" : "Their stops are"} owed: this server sends ${owed.length === 1 ? "it" : "them"} again until the engine answers, and the Stops page shows how ${owed.length === 1 ? "it stands" : "they stand"}.`;
+}
+
+/**
+ * Refuse a delete while a stop of one of its runs was refused, or could not be sent: such a stop is not sent again, so
+ * the row is what the run is stopped by. One that nobody answered is owed, and holds up no test's delete; a client's it
+ * does, as a client goes only once each of its runs has ended. Nothing is deleted, and the stops are reported.
+ */
 function refuseUnstoppedDelete(res: Response, what: string, stops: ScanStop[]): boolean {
-  const failed = stops.filter((one) => !endedForDelete(one));
+  const failed = stops.filter((one) => !endedForDelete(one) && !(what === "the test" && unanswered(one)));
   if (failed.length === 0) return false;
   const accepted = stops.filter(acceptedStop).length;
   res.status(409).json({
     message:
       `Nothing was deleted. ${failed.map((one) => `Engine run ${one.runId}${one.target ? ` (${one.target})` : ""} ` +
         `may still be running${one.notInForce || one.outcomeUnknown ? "" : " and could not be stopped"}: ${one.detail}.`).join(" ")} ` +
+      (failed.some((one) => one.sentAgain === true) ? `${what === "the test" ? "The test" : "The client"} stays until the end of its runs is known. ${SENT_AGAIN}. ` : "") +
       `Stop ${failed.length === 1 ? "it" : "them"} first -- the scan's Stop on the Tests screen, the kill switch, ` +
       `or a failsafe pause -- then delete ${what}.` +
       (accepted > 0 ? ` ${accepted} other run${accepted === 1 ? " was" : "s were"} stopped: the engine accepted the stop.` : "") +
@@ -1854,9 +1913,10 @@ function refuseWhileEnding(res: Response, stops: ScanStop[]): boolean {
 
 /** Stop a retest of a client about to be deleted, and note what came of it where its own Stop does. */
 async function stopRetestBeforeDeleting(
-  req: Request, watcher: retests.RetestWatcher, { runId, testId, watched }: { runId: string; testId: string; watched: boolean },
+  req: Request, watcher: retests.RetestWatcher, { runId, testId, watched, at }: { runId: string; testId: string; watched: boolean; at?: string | null },
+  why: "delete" | "authority_taken" = "delete",
 ): Promise<ScanStop> {
-  const outcome = await sendStop(req, { runId, target: null, testId }, "delete", undefined, undefined, watched ? undefined : namedByUnreadAnswer);
+  const outcome = await sendStop(req, runId, { why, at: at ?? engine.addressMark(), testId, target: null, retest: true, unknown: watched ? "ended" : "named_only" });
   noteHandleStop(runId, namedByUnreadAnswer(outcome));
   if (watched && outcome.stopped) {
     void (outcome.answerUnread ? watcher.stopSentUnread(runId) : watcher.stopAccepted(runId))
@@ -2009,7 +2069,7 @@ const HUMAN_FINDINGS_KEY = "details";
  * engine does not know, and a person's act that recorded it, are the status
  * route's and the act's to write.
  */
-const ENGINE_FINDINGS_KEYS = ["runId", "target", "results", "coverage", "scanVerdict", ...BACKEND_RECORD_KEYS, ...ADOPTION_KEYS, NOT_KNOWN_KEY] as const;
+const ENGINE_FINDINGS_KEYS = ["runId", "engineMark", "target", "results", "coverage", "scanVerdict", ...BACKEND_RECORD_KEYS, ...ADOPTION_KEYS, NOT_KNOWN_KEY] as const;
 
 /**
  * Refuse a person's test whose findings carry a run's keys, on create as on
@@ -2615,13 +2675,18 @@ function stopForPress(press: KillPress, runId: string): Promise<StopOutcome> {
  */
 function stoppedByKillSwitch(
   ticket: StartTicket | null, started: { state: string; runId: string | null; stopId?: string | null },
+  /** Called once with a stop this sends: nobody answers it, and it is owed (keepStartStop). */
+  keep?: (runId: string, sent: Promise<StopOutcome>) => void,
 ): Promise<StopOutcome> | null {
   if (ticket === null) return null;
   if (ticket.stopped !== null) return ticket.stopped;
   if (ticket.press === null || started.state === "completed" || started.state === "refused") return null;
   const runId = started.stopId ?? started.runId;
   if (!runId) return null;
+  // One the press's own sweep sent first is kept there.
+  const first = !ticket.press.stops.has(runId);
   ticket.stopped = stopForPress(ticket.press, runId);
+  if (first) keep?.(runId, ticket.stopped);
   return ticket.stopped;
 }
 
@@ -4515,14 +4580,14 @@ export function registerRoutes(app: Express): void {
   }));
 
   /** The retests of a client that may still be running, as this process holds them: read from memory, waited for by nothing. */
-  const retestsHere = (clientId: string, testIds: ReadonlySet<string>): Array<{ runId: string; testId: string; watched: boolean }> => [
-    ...watcher.running().filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true })),
+  const retestsHere = (clientId: string, testIds: ReadonlySet<string>): Array<{ runId: string; testId: string; watched: boolean; at?: string | null }> => [
+    ...watcher.running().filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true, at: one.engineMark })),
     ...openUnreadRunHandles().filter((one) => testIds.has(one.testId)).map((one) => ({ runId: one.runId, testId: one.testId, watched: false })),
   ];
   /** Those another dashboard on this database watches too. */
   const retestsOnRecord = async (clientId: string) =>
     (await storage.getOpenRetestWatches(new Date(Date.now() - retests.retestWatch.keepUnwatchedMs)))
-      .filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true }));
+      .filter((one) => one.clientId === clientId).map((one) => ({ runId: one.engineRunId, testId: one.testId, watched: true, at: one.engineMark }));
   /** The retests of these tests that are being asked of the engine, or that it never answered for: no stop can name them yet. */
   const retestsStarting = (testIds: ReadonlySet<string>): number => {
     const unanswered = Array.from(retestsHeld.entries()).filter(([, held]) => held.runs === undefined).map(([key]) => key);
@@ -4676,7 +4741,7 @@ export function registerRoutes(app: Express): void {
       return {
         run,
         answer: run.runId === null ? Promise.resolve(null)
-          : run.kind === "retest" ? stopRetestBeforeDeleting(req, watcher, { runId: run.runId, testId: run.testId, watched: watched.has(run.runId) })
+          : run.kind === "retest" ? stopRetestBeforeDeleting(req, watcher, { runId: run.runId, testId: run.testId, watched: watched.has(run.runId), at: watcher.peek(run.runId)?.engineMark }, "authority_taken")
             : row ? stopScan(req, row, run.runId, "authority_taken") : Promise.resolve(null),
       };
     });
@@ -4695,10 +4760,10 @@ export function registerRoutes(app: Express): void {
     if (stop?.unknownRun && !stop.namedOnly) return as("stopped", "The engine knows no such run: it has ended, or never ran.");
     if (there === "stopped") return as("stopped", "Athena-Backend says that the engine confirmed its Stop.");
     if (stop?.stopped && !stop.answerUnread) return as("asked", "The engine took its Stop. That it has ended is not confirmed yet.");
-    if (stop?.stopped || stop?.notInForce) return as("asked", stop.detail || "Its Stop was sent. The engine's answer was not read.");
+    if (stop?.stopped || stop?.notInForce) return as("asked", `${stop.detail || "Its Stop was sent. The engine's answer was not read"}${stop.sentAgain ? `. ${SENT_AGAIN}.` : ""}`);
     if (there === "owed") return as("asked", "Athena-Backend sends its Stop again by itself until the engine confirms it.");
     if (run.runId === null) return as("not_known", "The engine gave this run no id, so no Stop can name it. The kill switch, or the Failsafe console, reaches it.");
-    return as("not_known", stop ? `Its Stop did not take: ${stop.detail}` : "The engine has not answered its Stop.");
+    return as("not_known", stop ? `Its Stop did not take: ${stop.detail}${stop.sentAgain ? `. ${SENT_AGAIN}.` : ""}` : "The engine has not answered its Stop.");
   }
 
   /** The runs and Athena-Backend's own words about them, put together as the page shows them. */
@@ -4945,7 +5010,15 @@ export function registerRoutes(app: Express): void {
     if (client.backendEngagementId !== null) {
       const engagementId = client.backendEngagementId;
       const who = actor(req);
-      void backendScans.withdrawEngagement(engagementId, "completed").then(async (outcome) => {
+      const withdrawing = backendScans.withdrawEngagement(engagementId, "completed");
+      // Nobody answers it: owed as a stop is, or the engagement went on authorizing a client that is gone.
+      if (assurance.isConfigured()) {
+        keepUntilAnswered({
+          ...engagementRun(engagementId),
+          about: { why: "client_deleted", at: backendMark(), testId: null, target: null, retest: false, unknown: "ended" },
+        }, presserOf(req), withdrawing.then(keptOfWithdrawal));
+      }
+      void withdrawing.then(async (outcome) => {
         try {
           await storage.createActivityLog({
             action: outcome.mirrored ? "backend_engagement_withdrawn" : "backend_engagement_not_withdrawn",
@@ -5169,7 +5242,8 @@ export function registerRoutes(app: Express): void {
       return void res.status(500).json({
         message: `Engine run ${stops[0].runId} ${stops[0].alreadyFinished ? "had already ended (the engine answered \"not running\")"
           : stops[0].unknownRun ? "was sent a stop, and the engine answered that it does not know the run (\"No such scan run\")"
-          : stops[0].answerUnread ? "was sent a stop whose answer was not read (stop sent, answer unread)" : "was stopped (the engine accepted the stop)"}, ` +
+          : stops[0].answerUnread ? "was sent a stop whose answer was not read (stop sent, answer unread)"
+          : stops[0].sentAgain ? "was sent a stop that nobody has confirmed, and it is sent again until the engine answers" : "was stopped (the engine accepted the stop)"}, ` +
           `but the test could not be deleted: ${causeOf(cause)}`,
         stops,
       });
@@ -5189,6 +5263,7 @@ export function registerRoutes(app: Express): void {
     res.json({
       success: true,
       ...(stops.length > 0 ? { stops } : {}),
+      ...(owedSentence(stops) !== "" ? { detail: owedSentence(stops) } : {}),
       ...(withoutStop ? { detail: "deleted with force: the engine gave this scan no run id a stop can name, so no stop was sent" } : {}),
     });
   }));
@@ -5577,7 +5652,9 @@ export function registerRoutes(app: Express): void {
     // accepted is stopped now, by its run id, before anything is written --
     // this press's sweep could not have named it (stoppedByKillSwitch).
     if (started.state !== "completed" && started.state !== "refused") await markIfEngagedElsewhere(ticket);
-    const pressedStop = stoppedByKillSwitch(ticket, started);
+    const keepIt = (runId: string, sent: Promise<StopOutcome>) =>
+      keepStartStop(req, runId, { testId: null, target: data.target, retest: false, unknown: "not_this_key" }, sent);
+    const pressedStop = stoppedByKillSwitch(ticket, started, keepIt);
     if (pressedStop !== null) await pressedStop;
 
     // A run the engine finished inline has its results now, and its row is
@@ -5611,6 +5688,8 @@ export function registerRoutes(app: Express): void {
           // The backend's record this row points at (shared/engine-record.ts
           // BACKEND_RECORD_KEYS): what is collected, mirrored to, and read by.
           backendScanId, backendEngagementId: engagement.id,
+          // Which engine it is at: another one that does not know the run says nothing of it (readAs).
+          engineMark: engine.addressMark(),
         },
         // Results the engine sent that could not be read (null) count as
         // nothing here; the status route answers them as unread, never as none.
@@ -5628,7 +5707,7 @@ export function registerRoutes(app: Express): void {
       // By any id a stop can address exactly, blank-looking ones included.
       const stopId = started.stopId ?? started.runId;
       if (!stopId || completedInline) throw cause;
-      const byKillSwitch = stoppedByKillSwitch(ticket, started);
+      const byKillSwitch = stoppedByKillSwitch(ticket, started, keepIt);
       if (byKillSwitch !== null) {
         // Already stopped by the kill switch pressed while it was starting.
         const stop = await byKillSwitch;
@@ -5641,7 +5720,12 @@ export function registerRoutes(app: Express): void {
         ...(stop.notInForce ? { notInForce: true } : {}),
         });
       }
-      const stop = await sendStop(req, { runId: stopId, target: data.target, testId: null }, "start_not_recorded");
+      const about: AboutRun = { why: "start_not_recorded", at: engine.addressMark(), testId: null, target: data.target, retest: false, unknown: "not_this_key" };
+      const stopping = sendStop(req, stopId, about);
+      // Athena-Backend started it, with its own key: its own Stop reaches a run this console's key may not, and waits for nothing.
+      const theirs = backendScans.mirrorStop(backendScanId, `the start of this scan could not be recorded on the Athena dashboard, which sent run ${stopId} its stop at the same moment`).then(keptOfMirror);
+      keepUntilAnswered({ runId: stopId, testId: null, target: data.target, retest: false, backendScanId, about: { ...about, at: backendMark() } }, presserOf(req), theirs);
+      const stop = await stopping;
       return void res.status(500).json({
         error: `the engine started run ${stopId} but it could not be recorded here (${causeOf(cause)}); ` +
           (stop.answerUnread
@@ -5654,16 +5738,16 @@ export function registerRoutes(app: Express): void {
               : stop.notInForce
               ? `the run was sent a stop, and ${stop.detail}; it may still be running -- stop it with the kill switch or a failsafe pause`
               : `the run was sent a stop and it did not take (${stop.detail}): it may still be running -- ` +
-                "stop it with the kill switch or a failsafe pause"),
+                "stop it with the kill switch or a failsafe pause") + (stop.sentAgain ? `. ${SENT_AGAIN}` : ""),
         runId: stopId,
-        stopped: stop.stopped,
+        stopped: stop.stopped, ...(stop.sentAgain ? { sentAgain: true } : {}),
         ...(stop.alreadyFinished ? { alreadyFinished: true } : {}), ...(stop.notInForce ? { notInForce: true } : {}),
       });
     }
 
     // Stopped by the kill switch pressed while it was starting -- before the
     // engine answered, or since, before its row was in: recorded, and said.
-    const killed = stoppedByKillSwitch(ticket, started);
+    const killed = stoppedByKillSwitch(ticket, started, keepIt);
     if (killed !== null) {
       const stop = await killed;
       const runId = started.stopId ?? started.runId!;
@@ -6723,12 +6807,12 @@ export function registerRoutes(app: Express): void {
         // stop is answered, and after, unless every stop was taken or found
         // the run ended.
         const ids = cause.stopIds;
-        let stops: StopOutcome[] = [];
+        let stops: OwedStop[] = [];
         try {
           const why = `sent because the engine answered a retest in a shape this dashboard does not read, naming this run: ${cause.message}`;
           stops = await Promise.all(ids.map((runId) =>
-            sendStop(req, { runId, target: null, testId: test.id }, "start_not_recorded",
-              `${why}${namedBySentence(cause.namedBy[runId])}`, cause.namedBy[runId], namedByUnreadAnswer)));
+            sendStop(req, runId, { why: "start_not_recorded", at: engine.addressMark(), testId: test.id, target: null, retest: true, unknown: "named_only" },
+              `${why}${namedBySentence(cause.namedBy[runId])}`, cause.namedBy[runId])));
         } finally {
           retestsInFlight.delete(key);
         }
@@ -6837,7 +6921,11 @@ export function registerRoutes(app: Express): void {
         requestedBy: who.userId, requestedFrom: who.actor.ipAddress, engineState: status.state,
       });
       checks.adopt(runId, who.sessionId);
-      ticket.stopped ??= stopForPress(ticket.press, runId);
+      if (ticket.stopped === null) {
+        const first = !ticket.press.stops.has(runId);
+        ticket.stopped = stopForPress(ticket.press, runId);
+        if (first) keepStartStop(req, runId, { testId: test.id, target: null, retest: true, unknown: "ended" }, ticket.stopped);
+      }
       const stop = await ticket.stopped;
       res.status(409).json({
         error: killSwitchStartSentence(runId, stop).replace(/^Engine run/, "Retest run"),
@@ -9005,11 +9093,18 @@ export function registerRoutes(app: Express): void {
     const pressedAt = new Date();
     const who = actor(req);
     let result;
+    let words = "The backend says: ";
     try {
       result = await assurance.recomputeDecision(req.params.uuid, paused);
     } catch (cause) {
-      if (assuranceUnavailable(res, cause)) return;
-      throw cause;
+      // A pause nobody answered is owed as one the backend could not save is: it may not be in force.
+      // An answer that says something else is one, and is the person's to see.
+      if (paused !== true || !(cause instanceof ControlPlaneUnanswered)) {
+        if (assuranceUnavailable(res, cause)) return;
+        throw cause;
+      }
+      result = { ok: false as const, owed: true as const, status: 503 as const, detail: cause.message, decision: null, retryAfterMs: null };
+      words = "";
     }
     if ("owed" in result) {
       // Not saved: sent again from here on, and said to be neither paused nor given up.
@@ -9017,7 +9112,7 @@ export function registerRoutes(app: Express): void {
       void recordPause("pause_owed", owed, who);
       if (result.retryAfterMs !== null) res.setHeader("Retry-After", String(Math.ceil(result.retryAfterMs / 1_000)));
       return void res.status(503).json({
-        error: `Not paused yet, sending again. The backend says: ${result.detail}`,
+        error: `Not paused yet, sending again. ${words}${result.detail}`,
         reason: "pause_owed", paused: false, owed: true, decision: result.decision,
         deploymentUuid: owed.deploymentUuid, firstPressedAt: owed.firstPressedAt, timesSent: owed.timesSent,
       });
@@ -9308,6 +9403,8 @@ export function registerRoutes(app: Express): void {
   const backendAsked = new Set<string>();
   /** What Athena-Backend answered to its own stop, sent again: until it is written down, by its scan. */
   const answeredAtBackend = new Map<string, backendScans.MirrorOutcome>();
+  /** The same of an engagement's withdrawal, by its id. */
+  const withdrawn = new Map<number, backendScans.MirrorOutcome>();
   const SENT_TO_IT_AGAIN = "Athena-Backend's own Stop, sent again by the Athena dashboard because no answer had come";
   const ownRuns: OwnRuns = {
     running(req) {
@@ -9337,7 +9434,16 @@ export function registerRoutes(app: Express): void {
     byBackendScan(backendScanId) {
       return backendRunOf(storage.peekAllTests()?.find((one) => backendScanIdOf(one.findings) === backendScanId), backendScanId);
     },
+    gone: (run) => {
+      const testId = run.about?.testId ?? null;
+      return testId !== null && storage.peekAllTests() !== null && storage.peekTest(testId) === undefined;
+    },
     async send(run) {
+      if (run.engagementId !== undefined) {
+        const mirror = await backendScans.withdrawEngagement(run.engagementId, "completed");
+        if (mirror.mirrored || mirror.refused) withdrawn.set(run.engagementId, mirror);
+        return keptOfWithdrawal(mirror);
+      }
       if (run.backendScanId !== undefined) {
         const mirror = await backendScans.mirrorStop(run.backendScanId, SENT_TO_IT_AGAIN);
         const kept = keptOfMirror(mirror);
@@ -9352,10 +9458,11 @@ export function registerRoutes(app: Express): void {
       const of = run.testId === null || run.retest ? undefined : storage.peekTest(run.testId);
       // The row of this very run: one that has another run by now says nothing of it.
       const test = of !== undefined && stopIdOf(of) === run.runId ? of : undefined;
-      const outcome = run.retest && watch === undefined ? namedByUnreadAnswer(sent) : test !== undefined ? scanStopOutcome(test.findings, sent) : sent;
+      const outcome = run.about !== undefined && test === undefined ? readAs(run.about, sent)
+        : run.retest && watch === undefined ? namedByUnreadAnswer(sent) : test !== undefined ? scanStopOutcome(test.findings, sent) : sent;
       if (run.retest) noteHandleStop(run.runId, namedByUnreadAnswer(outcome));
       const settled = (said: StopOutcome, kept: KeptOutcome): KeptOutcome => { answeredRuns.set(run.runId, { outcome: said, kept }); return kept; };
-      if (sent.unknownRun === true && run.testId === null && watch === undefined) {
+      if (sent.unknownRun === true && run.testId === null && watch === undefined && run.about === undefined) {
         // Whether that is an end depends on the record of the run, which a server that has just started has not read yet.
         if (storage.peekAllTests() === null || !watcher.resumeState().loaded) {
           void recordedTests().catch(() => undefined);
@@ -9367,8 +9474,13 @@ export function registerRoutes(app: Express): void {
       return settled(outcome, keptOfStop(outcome, run.runId, test, watch));
     },
     whyNot(run) {
-      if (run.backendScanId !== undefined) return assurance.isConfigured() ? null : "this console has no address of Athena-Backend";
-      return engine.isConfigured() ? null : "this console has no engine to send it to";
+      const there = run.backendScanId !== undefined || run.engagementId !== undefined;
+      if (there && !assurance.isConfigured()) return "this console has no address of Athena-Backend";
+      if (!there && !engine.isConfigured()) return "this console has no engine to send it to";
+      // SAFETY: with no row here to look at, it goes to the one it was meant for and to no other.
+      const at = run.about?.at ?? null;
+      if (at === null || at === (there ? backendMark() : engine.addressMark())) return null;
+      return `the address of ${there ? "Athena-Backend" : "the engine"} was changed since, and this stop goes only to the one ${there ? "it was sent to" : "the run was at"}`;
     },
     pressed(runs, { userId, ipAddress }) {
       const tests = runs.map((one) => (one.retest || one.testId === null ? undefined : storage.peekTest(one.testId))).filter((one): one is Test => one !== undefined);
@@ -9377,6 +9489,16 @@ export function registerRoutes(app: Express): void {
       askTheBackendToo({ userId, ipAddress }, tests, backendAsked, "stop");
     },
     async noted(run, { userId, ipAddress }, again) {
+      if (run.engagementId !== undefined) {
+        const mirror = withdrawn.get(run.engagementId);
+        withdrawn.delete(run.engagementId);
+        if (mirror === undefined) return;
+        await storage.createActivityLog({
+          action: mirror.mirrored ? "backend_engagement_withdrawn" : "backend_engagement_not_withdrawn", entityType: "engagement", entityId: String(run.engagementId),
+          details: { backendEngagementId: run.engagementId, via: mirror.via, note: "sent again until it was answered", ...(mirror.detail ? { detail: mirror.detail } : {}) }, userId, ipAddress,
+        }).catch((cause: unknown) => console.error(logLine(`[clients] the withdrawal of engagement #${run.engagementId} could not be logged: ${causeOf(cause)}`)));
+        return;
+      }
       if (run.backendScanId !== undefined) {
         const mirror = answeredAtBackend.get(run.backendScanId);
         answeredAtBackend.delete(run.backendScanId);

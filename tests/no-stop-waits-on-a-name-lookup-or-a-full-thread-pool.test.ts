@@ -90,6 +90,8 @@ let clientId = "";
 const ENV = ["ATHENA_FAILSAFE_URL", "ATHENA_FAILSAFE_USER", "ATHENA_FAILSAFE_PASSWORD", "ATHENA_FAILSAFE_SERVICE_TOKEN", "ATHENA_ENGINE_URL", "ATHENA_ENGINE_KEY"];
 
 /** The dashboard, its backend and its engine, both reached by name and both resolved at start-up as an entry point resolves them. */
+/** Ends the sending again of a pause nobody answered, where the press alone is counted. */
+let haltOwedPauses = () => {};
 async function boot({ serviceToken = true, backend = BACKEND_NAME, engineAt = ENGINE_NAME } = {}) {
   plane = await controlPlaneStandIn({ serviceToken: TOKEN });
   engine = await engineStandIn();
@@ -102,7 +104,9 @@ async function boot({ serviceToken = true, backend = BACKEND_NAME, engineAt = EN
   process.env.ATHENA_ENGINE_KEY = "ce_op_test";
   vi.resetModules();
   // One listening server for every request: a server opened for each would be the delay a flood is measured by.
-  dashboard = http.createServer(await makeApp());
+  const app = await makeApp();
+  haltOwedPauses = () => app.locals.owedPauses.halt();
+  dashboard = http.createServer(app);
   await new Promise<void>((ready) => dashboard.listen(0, "127.0.0.1", ready));
   admin = await signIn(dashboard as never);
   storage = (await import("../server/storage-unified")).storage;
@@ -414,6 +418,7 @@ describe("the address a stop is sent to", () => {
     await boot();
     // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
     (await import("../server/product-stops"))._haltForTests();
+    haltOwedPauses();
     // Something else has the old address: it takes the connection and hangs up on the handshake.
     const heard: Buffer[] = [];
     const stranger = net.createServer((socket) => { socket.on("error", () => undefined); socket.once("data", (some) => { heard.push(some); socket.destroy(); }); });
@@ -439,6 +444,7 @@ describe("the address a stop is sent to", () => {
     await boot();
     // Counted here is what the press itself sends: what the server sends again after it is another file's (every-stop-nobody-answered).
     (await import("../server/product-stops"))._haltForTests();
+    haltOwedPauses();
     let read = 0;
     const cut = http.createServer((req) => { read += 1; req.socket.destroy(); });
     await new Promise<void>((ready) => cut.listen(0, "127.0.0.1", ready));

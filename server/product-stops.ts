@@ -32,6 +32,13 @@
  * scan are kept here too once nobody has answered them (keepUntilAnswered): what sends them sends them
  * first, and what did not arrive is sent again, by the run's own id alone. One that the engine refuses,
  * or that has no engine to go to, is said and not repeated.
+ *
+ * WITH NO ROW. A stop sent because its test, its site or its client goes, or because the start of the run
+ * could not be recorded here, is kept with all that is needed to send it (AboutRun): it lives on without the
+ * row, a restart too. The delete waits `answerMs` for its answer at most and never says "stopped" for one that
+ * is only asked for. It goes to the address the run was at and to no other: while another is set it is held,
+ * and says so, and what another engine does not know is no end of it.
+ *
  * It starts nothing and refuses no start: that is the kill switch's, which asks the engine for its list
  * as well. What a press did not reach is said with it.
  *
@@ -46,7 +53,7 @@ import { OwedPauses, type OwedPauseView, type PauseAnswer, type Presser } from "
 import { loadReplicaService, stopAllReplicas, whyNoReplicaStop } from "./replicas";
 import { storage } from "./storage-unified";
 import { whyNoAnswer, type Outcome } from "./stop-wire";
-import { saidOfRun, saidOfStop, whoseStop, type ProductStops, type RunStop, type StopPressed, type StopTarget } from "@shared/product-stops";
+import { saidOfRun, saidOfStop, whoseStop, type AboutRun, type ProductStops, type RunStop, type StopPressed, type StopTarget } from "@shared/product-stops";
 
 /** Tests shorten these. */
 export const productStopTiming = {
@@ -84,6 +91,10 @@ export interface RunToStop {
   runId: string; testId: string | null; target: string | null; retest: boolean;
   /** The stop is Athena-Backend's own, of its scan of this id, and goes there and not to the engine. */
   backendScanId?: string;
+  /** Not a run: the engagement of a client that was deleted, to be withdrawn at Athena-Backend. */
+  engagementId?: number;
+  /** What is kept with it, where the run's record here goes or never was. */
+  about?: AboutRun;
 }
 
 /** Athena's own runs, as the server holds them in memory (server/routes.ts). */
@@ -97,6 +108,8 @@ export interface OwnRuns {
   byId(runId: string): RunToStop;
   /** The same for Athena-Backend's own stop, by the id of its scan. */
   byBackendScan(backendScanId: string): RunToStop;
+  /** Whether this console holds no record of it any more; false while that is not known. */
+  gone(run: RunToStop): boolean;
   /** Why a stop of it has nowhere to go from here; null when it can be sent. */
   whyNot(run: RunToStop): string | null;
   send(run: RunToStop, who: Presser): Promise<Outcome>;
@@ -110,11 +123,34 @@ let ownRuns: OwnRuns | null = null;
 let lastOfAll: { at: Date; sent: number; left: string[] } | null = null;
 const RUN = `${ROW}scan:`;
 const AT_BACKEND = `${ROW}backend-scan:`;
-const isRun = (key: string): boolean => key.startsWith(RUN) || key.startsWith(AT_BACKEND);
-const runOf = (key: string, own: OwnRuns): RunToStop =>
-  (key.startsWith(RUN) ? own.byId(key.slice(RUN.length)) : own.byBackendScan(key.slice(AT_BACKEND.length)));
+const ENGAGEMENT = `${ROW}engagement:`;
+const isRun = (key: string): boolean => key.startsWith(RUN) || key.startsWith(AT_BACKEND) || key.startsWith(ENGAGEMENT);
+/** The run of a key: from the record where there is one, and from what was kept with its stop. */
+function runOf(key: string, own: OwnRuns, kept?: string | null): RunToStop {
+  const about = aboutIn(kept);
+  if (key.startsWith(ENGAGEMENT)) {
+    const id = Number(key.slice(ENGAGEMENT.length));
+    return { ...engagementRun(id), ...(about === undefined ? {} : { about }) };
+  }
+  const run = key.startsWith(RUN) ? own.byId(key.slice(RUN.length)) : own.byBackendScan(key.slice(AT_BACKEND.length));
+  return about === undefined ? run : { ...run, testId: run.testId ?? about.testId, target: run.target ?? about.target, retest: about.retest, about };
+}
+/** What was kept with a stop; undefined where nothing was, or it cannot be read. */
+function aboutIn(kept: string | null | undefined): AboutRun | undefined {
+  if (kept == null) return undefined;
+  try {
+    const said = JSON.parse(kept) as AboutRun | null;
+    return typeof said?.why === "string" ? said : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** The engagement of a client that was deleted, as what its withdrawal is kept under. */
+export const engagementRun = (engagementId: number): RunToStop => ({
+  runId: `engagement ${engagementId}`, testId: null, target: `Engagement ${engagementId} at Athena-Backend`, retest: false, engagementId,
+});
 const runTarget = (run: RunToStop): Target => ({
-  key: run.backendScanId !== undefined ? `${AT_BACKEND}${run.backendScanId}` : `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : ownRuns.whyNot(run), send: (who) => ownRuns!.send(run, who),
+  key: run.engagementId !== undefined ? `${ENGAGEMENT}${run.engagementId}` : run.backendScanId !== undefined ? `${AT_BACKEND}${run.backendScanId}` : `${RUN}${run.runId}`, customer: null, run, why: ownRuns === null ? "this server is still starting" : ownRuns.whyNot(run), send: (who) => ownRuns!.send(run, who),
 });
 
 const MINOTAUR = `${ROW}minotaur`;
@@ -134,10 +170,10 @@ const customers = (): Target[] => achillesStops().map(({ name, engine, mark, why
   key: `${ROW}achilles:${name}${mark}`, customer: name, engine, why, send: (who, signal) => stopCustomer(name, who.name ?? null, signal, engine ?? 1),
 }));
 const targets = (): Target[] => [minotaur(), ...customers()];
-const targetOf = (key: string): Target | undefined =>
-  (isRun(key) ? (ownRuns === null ? undefined : runTarget(runOf(key, ownRuns))) : targets().find((one) => one.key === key));
+const targetOf = (key: string, about?: string | null): Target | undefined =>
+  (isRun(key) ? (ownRuns === null ? undefined : runTarget(runOf(key, ownRuns, about))) : targets().find((one) => one.key === key));
 const nameOf = ({ customer, run, engine }: Pick<Target, "customer" | "run" | "engine">) =>
-  (run?.backendScanId !== undefined ? `Athena-Backend's own stop of its scan ${run.backendScanId}` : run !== undefined ? `the stop of ${run.retest ? "retest" : "scan"} run ${run.runId}` : customer === null ? "the stop of all replicas" : `the stop of customer ${whoseStop({ customer, engine })}`);
+  (run?.engagementId !== undefined ? `the withdrawal of engagement ${run.engagementId} at Athena-Backend` : run?.backendScanId !== undefined ? `Athena-Backend's own stop of its scan ${run.backendScanId}` : run !== undefined ? `the stop of ${run.retest ? "retest" : "scan"} run ${run.runId}` : customer === null ? "the stop of all replicas" : `the stop of customer ${whoseStop({ customer, engine })}`);
 
 // ---- how each stands ----
 
@@ -162,7 +198,7 @@ function lastOf(key: string, kept: OwedPauseView | undefined): StopPressed | nul
     pressedAt: owed?.firstPressedAt ?? press!.at.toISOString(), since: null, count: null, timesSent: owed?.timesSent ?? 1, why: null, notes: [],
     takenBefore: press?.takenBefore ?? null, inMemoryOnly: false,
   };
-  if (owed?.state === "owed") return { ...said, state: "sending_again", why: owed.lastAnswer, inMemoryOnly: owed.notStored !== null };
+  if (owed?.state === "owed") return { ...said, state: "sending_again", why: owed.lastAnswer, inMemoryOnly: owed.notStored !== null, ...(owed.held === undefined ? {} : { held: owed.held }) };
   if (outcome?.state === "taken") return { ...said, state: "taken", since: outcome.since, count: outcome.count, notes: outcome.notes, takenBefore: null };
   // Ended by another console on this store, which alone read the answer.
   if (owed?.state === "paused") return { ...said, state: "taken", since: null, takenBefore: null, notes: ["Another console on this one's record was given the answer."] };
@@ -190,9 +226,10 @@ function runStops(owed: Map<string, OwedPauseView>): RunStop[] {
   }
   const keys = new Set([...Array.from(presses.keys()), ...Array.from(owed.keys())].filter(isRun));
   return Array.from(keys, (key): RunStop | null => {
-    const run = presses.get(key)?.run ?? (ownRuns === null ? undefined : runOf(key, ownRuns));
+    const run = presses.get(key)?.run ?? (ownRuns === null ? undefined : runOf(key, ownRuns, owed.get(key)?.about));
     const last = lastOf(key, owed.get(key));
-    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last, ...(run.backendScanId !== undefined ? { atBackend: true } : {}) };
+    return run === undefined || last === null ? null : { runId: run.runId, target: run.target, retest: run.retest, last, ...(run.backendScanId !== undefined ? { atBackend: true } : {}),
+      ...(run.about === undefined ? {} : { because: { why: run.about.why, gone: ownRuns?.gone(run) ?? false } }) };
   }).filter((one): one is RunStop => one !== null)
     .sort((a, b) => Number(a.last.state === "taken") - Number(b.last.state === "taken") || a.runId.localeCompare(b.runId) || Number(a.atBackend ?? false) - Number(b.atBackend ?? false));
 }
@@ -229,18 +266,20 @@ function startKeeper(): OwedPauses {
       saveOwedPause: (row) => storage.saveOwedPause(row),
       noteOwedPause: (key, note) => storage.noteOwedPause(key, note),
       endOwedPause: (key, state, at, late) => storage.endOwedPause(key, state, at, late),
-      getOwedPauses: async () => (await storage.getOwedPauses()).filter(({ deploymentUuid: key, firstPressedAt }) => {
+      getOwedPauses: async () => (await storage.getOwedPauses()).filter(({ deploymentUuid: key, firstPressedAt, about }) => {
         if (!isProductStopRow(key)) return false;
-        const target = targetOf(key);
-        if (target !== undefined && target.why === null) return true;
+        const target = targetOf(key, about);
+        // One with no row of its own is kept and shown, also while it cannot be sent (`held`): nothing else here says it.
+        if (target !== undefined && (target.why === null || target.run?.about !== undefined)) return true;
         // It stays on the record: a server that has its address and key again sends it.
         console.error(`[product stops] ${key.slice(ROW.length)}: a stop pressed at ${firstPressedAt.toISOString()} was never answered, and CANNOT BE SENT AGAIN: ` +
           `${target?.why ?? "it is not set up here any more"}`);
         return false;
       }),
     },
-    send: async (key, who) => {
-      const target = targetOf(key);
+    held: (key, about) => (about === undefined ? null : targetOf(key, about)?.why ?? null),
+    send: async (key, who, about) => {
+      const target = targetOf(key, about);
       if (target === undefined) throw new Error("it is not set up here any more");
       try {
         const outcome = await target.send(who, AbortSignal.timeout(productStopTiming.repeatMs));
@@ -251,7 +290,7 @@ function startKeeper(): OwedPauses {
       }
     },
     ended: (view, who) => {
-      const target = targetOf(view.deploymentUuid);
+      const target = targetOf(view.deploymentUuid, view.about);
       if (target === undefined || (view.state !== "paused" && view.state !== "refused")) return;
       noted(target, view.state === "paused" ? "taken" : "refused", who, { firstPressedAt: view.firstPressedAt, timesSent: view.timesSent, presses: view.presses, answer: view.lastAnswer }, true);
     },
@@ -288,7 +327,7 @@ export function keepUntilAnswered(run: RunToStop, who: Presser, sent: Promise<Ou
       owed = true;
       begun(target, at);
       const answer = forKeeper({ state: "not_known", why });
-      if ("owed" in answer) keeper?.owe(target.key, at, who, answer);
+      if ("owed" in answer) keeper?.owe(target.key, at, who, answer, run.about === undefined ? undefined : JSON.stringify(run.about));
     });
     const inTime = new Promise<void>((over) => { setTimeout(over, productStopTiming.answerMs).unref?.(); });
     const late = setTimeout(() => owe(`no answer came within ${productStopTiming.answerMs / 1000} s`), productStopTiming.answerMs);
@@ -405,7 +444,7 @@ const stopEveryScan: RequestHandler = asyncHandler(async (req: Request, res: Res
   const products = productStops();
   // Athena-Backend's own stop, beside one the engine took, is said in its own line and is no answer of this press.
   const { runs } = products.scans!;
-  const open = runs.filter((one) => one.last.state !== "taken" && !(one.atBackend && runs.some((other) => other.runId === one.runId && !other.atBackend && other.last.state === "taken")));
+  const open = runs.filter((one) => one.last.state !== "taken" && one.because?.why !== "client_deleted" && !(one.atBackend && runs.some((other) => other.runId === one.runId && !other.atBackend && other.last.state === "taken")));
   if (open.length === 0) return void res.json({ sent: products.scans!.sent, left: products.scans!.left, products });
   const refused = open.some((one) => one.last.state === "refused");
   res.status(refused ? 502 : 504).json({

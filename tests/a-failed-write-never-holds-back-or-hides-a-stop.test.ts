@@ -226,11 +226,13 @@ describe("a failed write never holds back or hides a stop", () => {
     vi.spyOn(storage, "createTest").mockRejectedValue(new Error("SQLITE_FULL: database or disk is full"));
     const nextRun = engine.nextRun();
     engine.refuse.add(nextRun);
+    // That it is sent again has tests of its own: here the kill switch finds the run still going.
+    (await import("../server/product-stops"))._haltForTests();
     const start = await admin.post("/api/scans").send({ consent: true, clientId, target: "https://acme.example/" });
     engine.refuse.clear();
     expect(start.status).toBe(500);
     expect(start.body).toMatchObject({ runId: nextRun, stopped: false });
-    expect(start.body.error).toMatch(/it may still be running -- stop it with the kill switch or a failsafe pause$/);
+    expect(start.body.error).toMatch(/it may still be running -- stop it with the kill switch or a failsafe pause\. The stop is owed: this server sends it again/);
     // The kill switch reaches it through the engine's own list, row or none.
     const kill = await admin.patch("/api/ai-control").send(KILL);
     expect(kill.body.engineRuns.runs).toContainEqual({ runId: nextRun, target: null, testId: null, stopped: true, detail: "" });
