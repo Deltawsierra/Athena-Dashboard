@@ -36,6 +36,8 @@
  *   /authority/repairs     Plans of repairs: whether each repair may be called done and what is
  *                          missing, its plan, the second person's yes, and the two tests;
  *                          ?finding=<uuid> is one finding's plan.
+ *   /authority/handovers   From Achilles: the weak spots that Athena and Achilles hand each other, from seen to
+ *                          closed on both sides, and a person's yes to each; ?thread=<uuid> is one of them.
  *   /authority/back        Back to service: whether service may be called back after an incident and
  *                          what is missing, its eight gates, and the order of the work;
  *                          ?finding=<uuid> is one incident's. Under it, the retests that are owed.
@@ -64,7 +66,8 @@
  * (components/authority/DeclareScope.tsx), and acceptance criteria and the agreement to them
  * (components/authority/Criteria.tsx); and the plan of a repair and what is said of it, which
  * Athena-Backend takes from whom it lets (components/authority/RepairPlans.tsx), as it does a word on the way back to
- * service and who does a retest (components/authority/BackToService.tsx, RetestsOwed.tsx). No Stop waits on any of them;
+ * service and who does a retest (components/authority/BackToService.tsx, RetestsOwed.tsx), and each step
+ * between Athena and Achilles (components/handovers/Yes.tsx). No Stop waits on any of them;
  * the live poll and every other Stop are elsewhere and untouched.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -88,6 +91,7 @@ import RecordsScreen from "@/components/records/RecordsScreen";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
+import HandoversScreen, { HandoversSampleScreen } from "@/components/handovers/Handovers";
 import BackToServiceScreen from "@/components/authority/BackToService";
 import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
 import { FleetPart, OutagePart, RepairParts } from "@/components/asked/Parts";
@@ -98,7 +102,7 @@ import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, destinationsSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
+import { SampleModeBanner, destinationsSample, handoversSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -178,6 +182,7 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   outside: "What scanners, test tools and traces you already use reported, each line beside what our own tests say.",
   records: "Promised fixes, what is in each copy, what devices are set to, who mends a failure, how many people are affected, and what suppliers have: first what needs somebody today, then each record in full.",
   repairs: "What a repair changes, who does it, who said yes, and the two tests it is held to: the attack again, and ordinary work. At the top: whether it may be called done, and what is missing.",
+  handovers: "What Achilles got through and what Athena found, handed from one to the other: where each weak spot stands, whose turn it is, and what a person has to say yes to.",
   outcomes: "How long it took to find a weakness and to answer it, how many alarms were wrong, and what a change did to a fixed list of cases.",
   chains: "Who stands behind each action this deployment took: every step from a person to the action, and the steps nobody could show.",
   reach: "What this deployment could reach at a time you choose, as recorded, with the path one recorded action took.",
@@ -247,6 +252,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <OutsideReportsScreen key={deployment} deployment={deployment} />;
     case "repairs":
       return <div key={`${deployment} ${finding}`} className="space-y-4"><RepairPlansScreen deployment={deployment} finding={finding} /><RepairParts deployment={deployment} /></div>;
+    case "handovers":
+      return <HandoversScreen key={deployment} deployment={deployment} />;
     case "back":
       return <div key={`${deployment} ${finding}`} className="space-y-4"><BackToServiceScreen deployment={deployment} finding={finding} /><OutagePart deployment={deployment} /></div>;
     case "incident":
@@ -289,6 +296,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   watched: () => <WatchedSampleScreen answer={watchedSample()} />,
   outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
   repairs: () => <RepairPlansSampleScreen answer={repairPlansSample()} />,
+  handovers: () => <HandoversSampleScreen sample={handoversSample()} />,
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
   destinations: () => <DestinationsSample answer={destinationsSample()} />,
   obligations: () => <ObligationsSample answer={obligationsSample()} />,

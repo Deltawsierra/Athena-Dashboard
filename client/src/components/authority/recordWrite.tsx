@@ -10,7 +10,7 @@ import { apiRequest, ApiError } from "@/lib/queryClient";
 import { saidOfWrite, type Said } from "@/lib/recordWrites";
 
 /** Every write of a record in flight, in the whole console: one at a time. */
-const RECORD_WRITE = ["assurance-record-write"] as const;
+export const RECORD_WRITE = ["assurance-record-write"] as const;
 
 export interface RecordWrite<T> {
   /** What is written, as "Whether Athena-Backend recorded ... is not known" says it. */

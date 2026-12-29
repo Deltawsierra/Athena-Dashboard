@@ -260,6 +260,10 @@ async function refusal(what: string, upstream: globalThis.Response): Promise<Ans
     if (status === 503 && /"code":\s*"time_over_budget"/.test(words)) {
       return { status: 503, error: `Athena-Backend stopped working out ${what}: it takes longer than it allows for one question`, code: "time_over_budget", upstream_status: status };
     }
+    // At most two read the handovers at a time (assurance/handovers/rooms.py): no fault, and it passes.
+    if (status === 503 && /others are reading handovers/.test(words)) {
+      return { status: 503, error: `Athena-Backend is reading handovers for others and did not begin ${what}: read again in a moment`, code: "busy", upstream_status: status };
+    }
     return {
       status: status === 503 ? 503 : 502,
       error: `Athena-Backend could not serve ${what} (a server error); the cause is in this server's log`,

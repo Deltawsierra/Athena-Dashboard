@@ -50,6 +50,7 @@ import {
   served,
   unreadableIn,
 } from "./parts";
+import GotThroughElsewhere from "@/components/handovers/GotThroughElsewhere";
 import type { DecisionHistory, DecisionSupport, DecisionTransitionRecord } from "./types";
 import { HoldingStandingMark, WithdrawnNotCounted } from "@/components/DecisionClaimStanding";
 
@@ -286,7 +287,8 @@ export function DecisionHistorySection({ deployment }: { deployment: string }) {
   );
 }
 
-export function ReleaseGateView({ data, history }: { data: DecisionSupport; history?: ReactNode }) {
+/** `beside`: what stands beside the decision and is no part of it (components/handovers/GotThroughElsewhere.tsx). */
+export function ReleaseGateView({ data, history, beside }: { data: DecisionSupport; history?: ReactNode; beside?: ReactNode }) {
   const claims = data.claims;
   const named =
     claims.contradicted.length + claims.stale.length + claims.unknown.length +
@@ -320,6 +322,8 @@ export function ReleaseGateView({ data, history }: { data: DecisionSupport; hist
           The decision is Athena-Backend&apos;s. It is evidence for a release a person decides, not that decision.
         </p>
       </Section>
+
+      {beside}
 
       <Section title="What the decision is made from" testId="inputs-section">
         <p className="text-[12px] text-muted-foreground">
@@ -444,5 +448,5 @@ export default function ReleaseGateScreen({ deployment }: { deployment: string }
     useQuery<DecisionSupport>({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(deployment)}/decision-support`] }),
   );
   if (source.state !== "ready") return <NotInHand source={source} what="the release decision" />;
-  return <ReleaseGateView data={source.data} history={<DecisionHistorySection deployment={deployment} />} />;
+  return <ReleaseGateView data={source.data} history={<DecisionHistorySection deployment={deployment} />} beside={<GotThroughElsewhere served={source.data.gotThroughElsewhere} deployment={deployment} />} />;
 }

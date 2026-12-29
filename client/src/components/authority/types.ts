@@ -212,6 +212,16 @@ export interface DecisionSupport {
     withdrawnNotCounted?: number | null;
   };
   note: string;
+  /** What Achilles got through and is not closed (server/assurance.ts); absent where Athena-Backend does not say. */
+  gotThroughElsewhere?: GotThroughElsewhere;
+}
+
+/** Beside the decision, and no part of it. `known` false: not known, and never "none"; `count` is then at least so many, or null. */
+export interface GotThroughElsewhere {
+  known: boolean;
+  why: string | null;
+  count: number | null;
+  threads: Array<{ handover: string; system: string | null; severity: string | null; says: string | null; state: string | null; gotThroughAt: string | null }>;
 }
 
 /** The fields of an asset the tool-contract screen reads (server/assurance.ts AssuranceAsset). */

@@ -118,9 +118,9 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
+    for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit|handovers)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
   const scans = fs.readFileSync(path.join(ROOT, "server/backend-scans.ts"), "utf8");
   for (const match of scans.matchAll(/[`"](\/api\/pentest\/[^`"\s]*)[`"]/g)) {
@@ -257,6 +257,12 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "POST /api/assurance/deployments/:uuid/repair-plans/:plan/acts": [{ params: { plan: deployment }, body: { act: "approve", plan: `sha256:${"a".repeat(64)}`, said: null } }],
     "GET /api/assurance/deployments/:uuid/recoveries/:finding/text": [{ params: { finding: deployment } }],
     "GET /api/assurance/deployments/:uuid/own-incidents/:incident/text": [{ params: { incident: deployment } }],
+    // A yes to a handover taken back goes through the kill switch here, and is still the person's own step there: it carries no token.
+    "GET /api/assurance/deployments/:uuid/handovers/:handover/words": [{ params: { handover: deployment } }],
+    "POST /api/assurance/deployments/:uuid/handovers/drafts": [{ body: { pair: deployment, finding: deployment } }],
+    "POST /api/assurance/deployments/:uuid/handovers/:handover/:step": [
+      { params: { handover: deployment, step: "hand-over" }, body: { draft: 1 } }, { params: { handover: deployment, step: "take-back" }, body: { document: `sha256:${"a".repeat(64)}` } },
+    ],
     "GET /api/assurance/deployments/:uuid/dependents/:ref/text": [{ params: { ref: deployment } }],
     "POST /api/assurance/deployments/:uuid/incident-records": [{ body: { subject: { kind: "finding", ref: deployment }, part: "record", document: { happened: {} } } }],
     "POST /api/assurance/deployments/:uuid/dependents": [{ body: { subject: deployment, part: "both_work", says: "not_known", why: "x" } }],

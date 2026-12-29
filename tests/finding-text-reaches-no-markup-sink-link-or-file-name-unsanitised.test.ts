@@ -142,6 +142,12 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/asked/BeforeAKeyIsOff.tsx", text: "href={recordsAt(deployment, `dependents/${encodeURIComponent(ref)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text" },
   { file: "client/src/components/asked/WasItABreakIn.tsx", text: "href={recordsAt(deployment, `incident-records?${query}=${encodeURIComponent(ref)}`)}", why: "this server's own route of the record as JSON: query is one of two words of this file, and the id is encoded" },
   { file: "client/src/components/own/OwnIncidents.tsx", text: "href={recordsAt(deployment, `${LIST}/${encodeURIComponent(id)}/text`)}", why: "this server's own route of a page to print, its ids encoded; it is passed on as plain text" },
+  { file: "client/src/components/handovers/GotThroughElsewhere.tsx", text: "href={hrefOf(deployment, one.handover)}", why: "this app's own page of one weak spot, both ids encoded (lib/handovers.ts hrefOf)" },
+  { file: "client/src/components/handovers/Handovers.tsx", text: "href={hrefOf(deployment, handover)}", why: "the same page, both ids encoded (hrefOf)" },
+  { file: "client/src/components/handovers/Handovers.tsx", text: "href={hrefOf(deployment)}", why: "the list of the same page, its id encoded (hrefOf)" },
+  { file: "client/src/components/handovers/Handovers.tsx", text: "href={repairHref(deployment, finding)}", why: "the page of the finding's plan, both ids encoded (repairHref)" },
+  { file: "client/src/components/handovers/Handovers.tsx", text: "href={achilles}", why: "the operator's own setting at Athena-Backend, shown only where it is a plain https address (shared/other-consoles.ts plainHttps)" },
+  { file: "client/src/components/handovers/Yes.tsx", text: "href={href}", why: "where a task is done: routes of this app, constants of that file, the ids encoded (repairHref)" },
   { file: "client/src/pages/Login.tsx", text: "href={PROVIDER_START}", why: "this server's own route that begins a sign-in, a constant" },
   { file: "client/src/pages/StopsOnly.tsx", text: "href={PROVIDER_START}", why: "the same route, for signing in again" },
   {

@@ -5027,6 +5027,33 @@ export interface DecisionSupport {
     withdrawnNotCounted?: number | null;
   };
   note: string;
+  /** What Achilles got through and is not closed: beside the decision, and no part of it. Absent where this backend does not say. */
+  gotThroughElsewhere?: GotThroughElsewhere;
+}
+/** One weak spot that Achilles got through and that is not closed on both sides (athena-backend assurance/handovers/beside.py). */
+export interface GotThrough {
+  handover: string;
+  system: string | null;
+  severity: string | null;
+  says: string | null;
+  state: string | null;
+  gotThroughAt: string | null;
+}
+export interface GotThroughElsewhere {
+  /** false: not known, and never "none". `count` is then at least so many, or null. */
+  known: boolean;
+  why: string | null;
+  count: number | null;
+  threads: GotThrough[];
+}
+/** Known only where the answer says so and holds together: a count, and every row of it that is served readable. */
+function gotThroughElsewhere(value: unknown): GotThroughElsewhere {
+  const raw = objOf(value), unreadable: UnreadableRows = {};
+  const threads = rowsOf(raw.threads, unreadable, "threads").map((one) => ({
+    handover: str(one.handover), system: strOrNull(one.system), severity: strOrNull(one.severity), says: strOrNull(one.says), state: strOrNull(one.state), gotThroughAt: strOrNull(one.got_through_at),
+  }));
+  const count = countOrNull(raw.count), whole = raw.known === true && count !== null && count >= threads.length && Object.keys(unreadable).length === 0;
+  return { known: whole, why: strOrNull(raw.why) ?? (whole ? null : "the answer could not be read whole"), count: count ?? (threads.length > 0 ? threads.length : null), threads };
 }
 
 function claimBrief(raw: Record<string, unknown>): ClaimBrief {
@@ -5081,6 +5108,8 @@ function mapDecisionSupport(raw: Record<string, unknown>): DecisionSupport {
       ...(Object.hasOwn(claims, "withdrawn_not_counted") ? { withdrawnNotCounted: countOrNull(claims.withdrawn_not_counted) } : {}),
     },
     note: str(raw.note),
+    // Only where served: an older backend says nothing of it, and the page says that.
+    ...(Object.hasOwn(raw, "got_through_elsewhere") ? { gotThroughElsewhere: gotThroughElsewhere(raw.got_through_elsewhere) } : {}),
   };
 }
 

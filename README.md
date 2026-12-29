@@ -1743,6 +1743,29 @@ console does not hold. Tests:
 `tests/one-press-turns-the-gateways-blocking-off-and-waits-for-no-read.test.tsx` and
 `tests/the-gateways-blocking-goes-off-with-the-sign-in-hung.test.ts`.
 
+## What Athena and Achilles hand each other
+
+`/authority/handovers`, **From Achilles** in the menu, lists the weak spots that the two products hand each
+other about one deployment: Athena finds and repairs, and Achilles tries whether an AI can be led through, with the
+customer's signed permission. What Achilles got through and is not closed stands first. One weak spot
+(`?thread=<uuid>`) is drawn from seen to closed, with whose word each step is and what was signed. Athena-Backend
+works out every state; this console words it, and what was not said reads "not known".
+
+**A person's yes** stands under the whole document in words, and sends the number of the draft that those very words
+came with: a newer draft is refused, never approved unread. A yes can be taken back until Achilles has fetched the
+document. Taking on opens two tasks, each with a link to where it is done, and starts nothing. A step is done, not
+done, or not known; one that was done and could not be read back says so, and is not to be sent again.
+
+**Beside the release decision** a box says what Achilles got through and is not closed. It holds nothing back.
+
+Who may see it is Athena-Backend's to say; everybody else reads that there is no such system for them.
+
+**SAFETY:** none of it is a stop, and no stop waits for it (`server/handovers.ts`). The page asks one thing after
+another. While the system is stopped, or that is not known, the steps are off and say why. An engaged kill switch
+refuses each step but taking a yes back, which only takes away. Tests:
+`tests/a-yes-to-a-handover-names-the-draft-that-was-read.test.ts` and
+`tests/what-achilles-got-through-stands-first-and-not-known-is-never-green.test.tsx`.
+
 ## A retest asks what a scan's launch asks
 
 A retest sends real requests to a customer's system, as a scan does. Before one goes to the
