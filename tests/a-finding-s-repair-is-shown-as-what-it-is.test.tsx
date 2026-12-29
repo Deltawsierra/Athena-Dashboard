@@ -127,7 +127,7 @@ describe("a finding's repair", () => {
     expect(text("repair-standing-property-0-record")).toMatch(/The attack's retest: inconclusive\./);
     expect(row.querySelector("svg")).toBeNull();
     expect(row.innerHTML).not.toMatch(/emerald/);
-    expect(text("repair-standing-retest")).toBe("Latest engine retest check (run run-9): inconclusive. It closes nothing.");
+    expect(text("repair-standing-retest")).toBe("Latest engine retest check (run run-9): inconclusive. What it came to: not said by the engine then. It closes nothing.");
     expect(screen.getByTestId("repair-standing").querySelector("svg")).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 /**
- * Prove it was fixed.
+ * Test a finding again.
  *
  * The engine keeps a decision twin for every real finding a scan produced --
  * the inputs that produced it and the verdict it produced -- so a retest can
@@ -15,13 +15,15 @@
  * connection error as its detail. A panel that collapsed this into fixed/not
  * fixed would tell a customer that a host going down was a vulnerability
  * remediated, so inconclusive is styled as a warning and says in words that it
- * is not proof of a fix.
+ * is not proof of a fix. Neither is `closed`: it says that the retest did not
+ * report the finding again. "Finding closed on retest" stands only where the
+ * engine said so in its shared word, beside the verdict (shared/scan-verdict.ts).
  */
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { loaded } from "@/lib/loaded";
-import { AlertTriangle, Loader2, RotateCcw, ShieldCheck, ShieldX, Square } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, ShieldX, Square, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import GlassCard from "@/components/GlassCard";
@@ -41,6 +43,8 @@ import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
 import { familySentence, type FamilyAnswer, type LookedFrom } from "@shared/looked-from";
 import SeenFrom from "@/components/SeenFrom";
+import CameTo from "@/components/CameTo";
+import { NOT_REPORTED_AGAIN, type ScanVerdict } from "@shared/scan-verdict";
 
 interface DecisionTwin {
   id: number;
@@ -62,6 +66,8 @@ interface RetestResult {
   answer?: "verdict";
   twinId: number | null;
   verdict: string;
+  /** What the engine said the retest came to; null when it did not say, absent from an older server. */
+  scanVerdict?: ScanVerdict | null;
   detail: string;
   target: string | null;
   findingType: string | null;
@@ -183,18 +189,18 @@ function verdictStyle(verdict: string): {
   label: string;
   /** The text class its icon and its word are drawn in. */
   tone: string;
-  icon: typeof ShieldCheck;
+  icon: LucideIcon;
   meaning: string;
 } {
   switch (verdict) {
     case "closed":
       return {
-        label: "Closed",
-        tone: "text-primary",
-        icon: ShieldCheck,
+        label: NOT_REPORTED_AGAIN,
+        tone: "text-foreground",
+        icon: RotateCcw,
         meaning:
-          "The engine went back to the target, did not find it, and the detector " +
-          "set it used is the approved one.",
+          "The engine went back to the target with the approved detector set, and did not report it again " +
+          "(its verdict is closed). By itself that does not show that the finding is closed.",
       };
     case "still_open":
       return {
@@ -260,6 +266,7 @@ function VerdictView({ twinId, result }: { twinId: number; result: RetestResult 
         >
           {opposed ? "The records disagree" : style.label}
         </div>
+        <CameTo verdict={result.scanVerdict} lead="What this retest came to" testId={`came-to-${twinId}`} />
         {opposed && (
           <Disagreement
             title="The engine's verdict and Athena-Backend's record of the same check disagree"
@@ -582,7 +589,7 @@ export default function RetestPanel({ testId }: { testId: string }) {
     <GlassCard>
       <div className="athena-label mb-1 flex items-center gap-2">
         <RotateCcw className="h-3.5 w-3.5" />
-        Prove it was fixed
+        Test a finding again
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         A retest sends real requests to the target again under this

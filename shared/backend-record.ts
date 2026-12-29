@@ -19,6 +19,7 @@
  * backend's words. `mirror` is what a Stop's mirror to the record came to.
  */
 import type { BackendMirrorReading } from "./schema";
+import type { ScanVerdict } from "./scan-verdict";
 
 export interface BackendRecordEngagement {
   id: number | null;
@@ -73,6 +74,8 @@ export interface RetestCheckView {
   verdict: string | null;
   /** Whether the verdict is one of the three the engine files; false for a word the record does not know. */
   verdictKnown: boolean | null;
+  /** What the engine said the retest came to (shared/scan-verdict.ts); null when none was served, absent on a check kept before. */
+  scanVerdict?: ScanVerdict | null;
   detail: string | null;
   /** completed | aborted (the run ended stopped after its check was recorded). */
   state: string | null;

@@ -50,6 +50,7 @@ import {
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf } from "@shared/idempotency";
 import { runIdFrom, stopIdFrom } from "@shared/engine-record";
 import { coverageOf } from "@shared/scan-coverage";
+import { retestVerdictOf, scanVerdictOf, type ScanVerdict } from "@shared/scan-verdict";
 import { readEach, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { RetestCheckView } from "@shared/backend-record";
 import { sameEntry, type EndedScans } from "@shared/client-authority";
@@ -643,6 +644,13 @@ export function recordCoverage(record: BackendScanRecord): Record<string, unknow
   return coverageOf(response.coverage) ?? coverageOf(objectOf(response.result)?.coverage);
 }
 
+/** What the engine said the scan came to (shared/scan-verdict.ts), as the record holds it, or null when the record holds none. */
+export function recordScanVerdict(record: BackendScanRecord): ScanVerdict | null {
+  const response = record.engineResponse;
+  if (response === null) return null;
+  return scanVerdictOf(response.scan_verdict ?? objectOf(response.result)?.scan_verdict, "scan");
+}
+
 /** One scan's record, as the person. A 404 is the backend's: not theirs to see, or no such scan (ControlPlaneRefused). */
 export async function readScan(uuid: string): Promise<BackendScanRecord> {
   const response = await call(`/api/pentest/scans/${encodeURIComponent(uuid)}/`);
@@ -839,6 +847,7 @@ export function readRetestCheck(raw: unknown): RetestCheckView | null {
     twinRunId: textOf(object.twin_run_id) ?? (typeof object.twin_run_id === "number" ? String(object.twin_run_id) : null),
     verdict: textOf(object.verdict),
     verdictKnown: typeof object.verdict_known === "boolean" ? object.verdict_known : null,
+    scanVerdict: retestVerdictOf(object.scan_verdict, textOf(object.verdict)),
     detail: typeof object.detail === "string" ? object.detail : null,
     state: textOf(object.state),
     stoppedAfterRecording: typeof object.stopped_after_recording === "boolean" ? object.stopped_after_recording : null,

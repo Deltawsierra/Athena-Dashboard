@@ -86,6 +86,7 @@ import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailabl
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
+import { closedOnRetest, notReportedAgain, scanVerdictOf } from "@shared/scan-verdict";
 import { NOT_A_LIST, UNREADABLE_ROWS_HEADER, unreadableHeaderValue, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import { rowEngaged } from "@shared/kill-switch-flag";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "@shared/password-rules";
@@ -2003,7 +2004,7 @@ const HUMAN_FINDINGS_KEY = "details";
  * engine does not know, and a person's act that recorded it, are the status
  * route's and the act's to write.
  */
-const ENGINE_FINDINGS_KEYS = ["runId", "target", "results", "coverage", ...BACKEND_RECORD_KEYS, ...ADOPTION_KEYS, NOT_KNOWN_KEY] as const;
+const ENGINE_FINDINGS_KEYS = ["runId", "target", "results", "coverage", "scanVerdict", ...BACKEND_RECORD_KEYS, ...ADOPTION_KEYS, NOT_KNOWN_KEY] as const;
 
 /**
  * Refuse a person's test whose findings carry a run's keys, on create as on
@@ -2965,8 +2966,11 @@ function retestFiling(
         // Only a `closed` verdict writes these, and they are what makes
         // the claim checkable afterwards.
         ...(decided.fixed
-          ? { fixedAt: new Date(), fixedByRunId: result.runId, fixedVerdict: result.verdict }
-          : { fixedAt: null, fixedByRunId: null, fixedVerdict: null }),
+          ? {
+            fixedAt: new Date(), fixedByRunId: result.runId, fixedVerdict: result.verdict,
+            fixedScanWord: result.scanVerdict?.word ?? null,
+          }
+          : { fixedAt: null, fixedByRunId: null, fixedVerdict: null, fixedScanWord: null }),
       },
       // Appended, never replaced. The answer given today does not erase
       // the answer given last month: a client asking whether March's
@@ -2974,6 +2978,7 @@ function retestFiling(
       check: {
         findingId: finding.id,
         verdict: result.verdict,
+        scanVerdict: result.scanVerdict ?? null,
         detail: (result.detail || decided.detail) + despite,
         runId: result.runId,
         inventoryDigest: result.inventoryDigest,
@@ -3246,6 +3251,7 @@ function snapshotOfRecord(record: backendScans.BackendScanRecord, direct: { resu
 async function fileRecordIntoRow(testId: string, record: backendScans.BackendScanRecord): Promise<{ status: string; completedAt: Date } | null> {
   const results = backendScans.recordResults(record);
   const coverage = backendScans.recordCoverage(record);
+  const scanVerdict = backendScans.recordScanVerdict(record);
   const wrote: { end: { status: string; completedAt: Date } | null } = { end: null };
   const test = await storage.updateTestWith(testId, (row) => {
     const recorded = (row.findings ?? {}) as Record<string, unknown>;
@@ -3258,6 +3264,7 @@ async function fileRecordIntoRow(testId: string, record: backendScans.BackendSca
         backend: snapshot,
         ...(results !== null ? { results } : {}),
         ...(coverage !== null ? { coverage } : {}),
+        ...(scanVerdict !== null ? { scanVerdict } : {}),
       },
       ...(results !== null ? countSeverities(results) : {}),
       ...(end !== null ? { status: end.status, completedAt: end.completedAt } : {}),
@@ -5394,6 +5401,7 @@ export function registerRoutes(app: Express): void {
         runId: launched.engineRunId, stopId: launched.stopId, state: "completed",
         findings: launched.result.results === undefined ? [] : Array.isArray(launched.result.results) ? launched.result.results : null,
         detail: "the backend's record holds the finished run", final: true, coverage: coverageOf(launched.result.coverage),
+        scanVerdict: scanVerdictOf(launched.result.scan_verdict, "scan"),
         ...(launched.replayed ? { replayed: true } : {}),
       }
       : launched.answer === "failed"
@@ -5472,6 +5480,7 @@ export function registerRoutes(app: Express): void {
           // (shared/scan-coverage.ts): none is recorded for a run still going,
           // and none is ever made up.
           ...(started.coverage ? { coverage: started.coverage } : {}),
+          ...(started.scanVerdict ? { scanVerdict: started.scanVerdict } : {}),
           // The backend's record this row points at (shared/engine-record.ts
           // BACKEND_RECORD_KEYS): what is collected, mirrored to, and read by.
           backendScanId, backendEngagementId: engagement.id,
@@ -5924,6 +5933,8 @@ export function registerRoutes(app: Express): void {
     // coverageOf): what the run checked and what it did not. null when none was
     // recorded -- which is not "every check ran", and the screens say so.
     const carried = coverageOf(recorded.coverage);
+    // What the engine said the scan came to (shared/scan-verdict.ts): null when it has not said.
+    const cameTo = scanVerdictOf(recorded.scanVerdict, "scan");
     // The backend scan this row names: a scan started through Athena-Backend
     // (the hybrid), whose record the backend collects when the run ends. null
     // for a scan this dashboard dispatched to the engine itself, which keeps
@@ -5937,7 +5948,7 @@ export function registerRoutes(app: Express): void {
      */
     const recordedPayload = (row: Test, fromRecord: boolean): Record<string, unknown> => {
       const held = (row.findings ?? {}) as Record<string, unknown>;
-      const coverage = coverageOf(held.coverage);
+      const coverage = coverageOf(held.coverage), scanVerdict = scanVerdictOf(held.scanVerdict, "scan");
       const results = readableResults(held.results);
       if (results === null) {
         return {
@@ -5945,14 +5956,14 @@ export function registerRoutes(app: Express): void {
           detail: fromRecord
             ? "the findings in the Athena-Backend record of this scan could not be read"
             : "the findings recorded for this scan could not be read",
-          coverage,
+          coverage, scanVerdict,
         };
       }
       const answered: engine.EngineScan = {
         runId, state: row.status, findings: results,
         detail: fromRecord ? "the findings in the Athena-Backend record of this scan" : "the findings recorded when the run completed",
       };
-      return { test: row, state: row.status, engine: answered, coverage };
+      return { test: row, state: row.status, engine: answered, coverage, scanVerdict };
     };
     /**
      * The answer, with the row's backend record beside it (`backend`: null for a
@@ -6102,7 +6113,10 @@ export function registerRoutes(app: Express): void {
         completedAt: finished ? new Date() : null,
         // The engine's coverage manifest rides with the run's end
         // (shared/scan-coverage.ts); a poll that sent none leaves what is recorded.
-        findings: { ...kept, results: polled.findings, ...(polled.coverage ? { coverage: polled.coverage } : {}) },
+        findings: {
+          ...kept, results: polled.findings, ...(polled.coverage ? { coverage: polled.coverage } : {}),
+          ...(polled.scanVerdict ? { scanVerdict: polled.scanVerdict } : {}),
+        },
         ...counts,
       };
     });
@@ -6139,11 +6153,11 @@ export function registerRoutes(app: Express): void {
       return answer(updated ?? test, {
         test: updated ?? test, state: current.state, engine: null, filed,
         detail: "the findings the engine sent for this run could not be read",
-        coverage: current.coverage ?? carried,
+        coverage: current.coverage ?? carried, scanVerdict: current.scanVerdict ?? cameTo,
       }, finished ? sawTheEnd : null);
     }
     return answer(updated ?? test, {
-      test: updated ?? test, state: current.state, engine: current, filed, coverage: current.coverage ?? carried,
+      test: updated ?? test, state: current.state, engine: current, filed, coverage: current.coverage ?? carried, scanVerdict: current.scanVerdict ?? cameTo,
     }, finished ? sawTheEnd : null);
   }
 
@@ -6380,7 +6394,7 @@ export function registerRoutes(app: Express): void {
 
   // ==== RETEST ====
   //
-  // "Prove it was fixed" is the second of the six deliverables this product
+  // Whether a finding is still reported is the second of the six deliverables this product
   // advertises that the engine has always been able to answer and this app
   // never asked. The engine captures a decision twin per real finding during a
   // scan, and /api/remediation/retest goes back to the target and looks again.
@@ -10320,7 +10334,10 @@ export function registerRoutes(app: Express): void {
         open: rows.filter((one) => one.status === "open").length,
         acknowledged: rows.filter((one) => one.status === "acknowledged").length,
         accepted: rows.filter((one) => one.status === "accepted").length,
+        // `fixed` is the stored word. A screen counts its two halves apart (shared/scan-verdict.ts).
         fixed: rows.filter((one) => one.status === "fixed").length,
+        closedOnRetest: rows.filter(closedOnRetest).length,
+        notReportedAgain: rows.filter(notReportedAgain).length,
       },
     });
   }));
@@ -10344,10 +10361,10 @@ export function registerRoutes(app: Express): void {
     if (req.body?.status === "fixed") {
       return void res.status(400).json({
         error:
-          "a finding cannot be marked fixed by hand. Fixed means the engine went " +
-          "back to the target and did not find it: run a retest, and if it comes " +
-          "back closed the finding is closed with the run that proved it. If the " +
-          "risk is being carried rather than removed, mark it accepted.",
+          "this status cannot be set by hand. It means that the engine went back to " +
+          "the target and did not report the finding again: run a retest, and what it " +
+          "came to is recorded with its run. If the risk is being carried rather than " +
+          "removed, mark it accepted.",
       });
     }
     const data = findingPatchSchema.parse(req.body);

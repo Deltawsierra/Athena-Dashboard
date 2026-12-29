@@ -3,6 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH, TOO_SHORT } from "./password-rules";
 import { USER_ROLES } from "./roles";
+import type { ScanVerdict } from "./scan-verdict";
 
 export { USER_ROLES, type UserRole } from "./roles";
 
@@ -162,8 +163,9 @@ export const tests = sqliteTable("tests", {
  * label a person may apply. It is reachable only from a retest the engine
  * answered `closed`, and the columns recording which retest did it are part of
  * the row. A human may say a risk is accepted, or that they have looked at
- * something -- those are opinions and are stored as opinions. "Fixed" is a
- * claim about the customer's system, and only evidence may make it.
+ * something -- those are opinions and are stored as opinions. `fixed` is the
+ * stored word alone: a screen says "Not reported again on retest", or "Finding
+ * closed on retest" where the engine said that (shared/scan-verdict.ts).
  */
 export const findings = sqliteTable("findings", {
   id: id(),
@@ -202,6 +204,12 @@ export const findings = sqliteTable("findings", {
   fixedByRunId: text("fixed_by_run_id"),
   /** The engine's own verdict word, kept so the claim can be checked. */
   fixedVerdict: text("fixed_verdict"),
+  /**
+   * What the engine said that retest came to, in the shared words
+   * (shared/scan-verdict.ts). Null when the engine did not say it, and for every
+   * row from before it was kept. Only `finding_closed_on_retest` is told as closed.
+   */
+  fixedScanWord: text("fixed_scan_word"),
   /** Set when a finding the engine had closed came back in a later scan. */
   reopenedAt: timestamp("reopened_at"),
   /**
@@ -262,6 +270,8 @@ export const findingChecks = sqliteTable("finding_checks", {
   findingId: text("finding_id").notNull(),
   /** The engine's own word: closed | still_open | inconclusive. */
   verdict: text("verdict").notNull(),
+  /** What the engine said this retest came to, beside its verdict (shared/scan-verdict.ts). Null when it did not say. */
+  scanVerdict: json<ScanVerdict>("scan_verdict"),
   detail: text("detail"),
   /** The run the retest performed, which is what makes the verdict checkable. */
   runId: text("run_id"),

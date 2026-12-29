@@ -268,12 +268,12 @@ describe("Athena: a finished scan whose findings could not be read", () => {
     expect(text()).not.toMatch(/Not read|Clear|Informational/);
   });
 
-  it("still says Clear over a readable finish that found nothing", async () => {
+  it("says None reported over a readable finish that found nothing", async () => {
     finishesInline([]);
     realRoutes();
     render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
     await startAScan("completed");
-    await waitFor(() => expect(screen.getByTestId("text-risk-band").textContent).toBe("Clear"));
+    await waitFor(() => expect(screen.getByTestId("text-risk-band").textContent).toBe("None reported"));
     expect(screen.getByTestId("text-total").textContent).toBe("0");
     expect(text()).toContain("The scan returned no gradable findings.");
   });
@@ -364,14 +364,14 @@ describe("a finished scan whose findings could not be shown, but whose total was
 });
 
 describe("a readable finish rated info, or with no severity", () => {
-  it("Athena counts a result rated info in the total, and still says Clear", async () => {
+  it("Athena counts a result rated info in the total, and says Informational", async () => {
     finishesInline([{ type: "banner", severity: "info", message: "Server header" }]);
     realRoutes();
     render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
     await startAScan("completed");
     await waitFor(() => expect(screen.getByTestId("list-findings")).toBeTruthy());
     expect(screen.getByTestId("text-total").textContent).toBe("1");
-    expect(screen.getByTestId("text-risk-band").textContent).toBe("Clear");
+    expect(screen.getByTestId("text-risk-band").textContent).toBe("Informational");
   });
 
   it("Athena says Not rated over a result with no severity, never Clear", async () => {

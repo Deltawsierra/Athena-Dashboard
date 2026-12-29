@@ -31,6 +31,7 @@ import { createHash } from "node:crypto";
 
 import { isEngineInternal } from "@shared/engine-internal";
 import { ratingOf } from "@shared/latest-scans";
+import { CLOSED_DETAIL } from "@shared/scan-verdict";
 import type { Finding } from "@shared/schema";
 import { LEDGER_SOURCE_DASHBOARD_DIRECT } from "@shared/schema";
 
@@ -175,8 +176,8 @@ export type SightingOutcome = "created" | "updated" | "reopened";
 /**
  * What a fresh sighting means for a row that already exists.
  *
- * A finding the engine had verified fixed, seen again, is a regression: it
- * reopens and records when. Silently leaving it marked fixed because a person
+ * A finding a retest had not reported again, seen again, is a regression: it
+ * reopens and records when. Silently leaving it as it was because a person
  * once saw a `closed` verdict would be the worst of both -- the evidence was
  * real when it was taken, and it is out of date now.
  *
@@ -196,7 +197,8 @@ export type RetestVerdict = "closed" | "still_open" | "inconclusive" | string;
 /**
  * What a retest verdict does to a finding's status.
  *
- * Only `closed` closes. Measured against a live engine: a target that is
+ * Only `closed` moves it to `fixed`, the stored word for a finding the retest did
+ * not report again. Measured against a live engine: a target that is
  * simply switched off answers `inconclusive`, and a lifecycle that treated
  * that as a fix would report a host going down as a vulnerability remediated.
  * An unrecognised verdict is treated as inconclusive, never as closed.
@@ -209,7 +211,7 @@ export function statusFromVerdict(
     return {
       status: "fixed",
       fixed: true,
-      detail: "the engine went back to the target and the finding was gone",
+      detail: CLOSED_DETAIL,
     };
   }
   if (verdict === "still_open") {
@@ -346,6 +348,7 @@ export async function ingest(
             fixedAt: null,
             fixedByRunId: null,
             fixedVerdict: null,
+            fixedScanWord: null,
           }
         : {}),
     });

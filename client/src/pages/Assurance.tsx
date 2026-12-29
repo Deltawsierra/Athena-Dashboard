@@ -1883,7 +1883,7 @@ const REMEDIATION_LABEL: Record<string, string> = {
   triaged: "Triaged",
   in_progress: "In progress",
   in_review: "In review",
-  resolved: "Resolved",
+  resolved: "Marked resolved",
   wont_fix: "Won't fix",
 };
 const REMEDIATION_TONE: Record<string, string> = {
@@ -3315,7 +3315,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
               findings, and the honest worst severity across the map. */}
           <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="rounded-md border border-border/50 bg-surface-1/40 px-2 py-1 text-muted-foreground">
-              {summary.activeFindings} active · {summary.resolvedFindings} resolved
+              {summary.activeFindings} active · {summary.resolvedFindings} no longer active
             </span>
             {summary.controlsWithActiveFindings > 0 && (
               <span className="inline-flex items-center gap-1 rounded-md border border-sev-high/30 bg-sev-high/5 px-2 py-1 text-sev-high">
@@ -3390,7 +3390,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                             <ShieldAlert className="h-3 w-3" /> {c.activeFindingCount} active
                           </span>
                         ) : (
-                          <span className="text-muted-foreground">{c.resolvedFindingCount} resolved</span>
+                          <span className="text-muted-foreground">{c.resolvedFindingCount} no longer active</span>
                         )}
                         {c.worstSeverity && <SeverityPill severity={asSeverity(c.worstSeverity)} />}
                         {c.findingTypes.length > 0 && (
@@ -3559,7 +3559,7 @@ export function BusinessImpactPanel({ deploymentUuid }: { deploymentUuid: string
               exposure, and the honest worst band and severity across the map. */}
           <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="rounded-md border border-border/50 bg-surface-1/40 px-2 py-1 text-muted-foreground">
-              {summary.activeFindings} active · {summary.resolvedFindings} resolved
+              {summary.activeFindings} active · {summary.resolvedFindings} no longer active
             </span>
             {summary.dimensionsWithActiveExposure > 0 && (
               <span className="inline-flex items-center gap-1 rounded-md border border-sev-high/30 bg-sev-high/5 px-2 py-1 text-sev-high">
@@ -3608,7 +3608,7 @@ export function BusinessImpactPanel({ deploymentUuid }: { deploymentUuid: string
                   )}
                   {dim.resolvedFindingCount > 0 && (
                     <span className="text-[11px] text-muted-foreground">
-                      {dim.resolvedFindingCount} resolved
+                      {dim.resolvedFindingCount} no longer active
                     </span>
                   )}
                   {dim.worstSeverity && (
@@ -4401,7 +4401,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                   </span>
                   <span className="rounded-md border border-border/50 bg-surface-1/40 px-2 py-0.5 text-muted-foreground">
                     {applied.data.summary.activeFindings} active · {applied.data.summary.resolvedFindings}{" "}
-                    resolved
+                    no longer active
                   </span>
                   {applied.data.summary.controlsWithActiveFindings > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-md border border-sev-high/30 bg-sev-high/5 px-2 py-0.5 text-sev-high">
@@ -4455,7 +4455,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                                 </span>
                               ) : (
                                 <span className="text-muted-foreground">
-                                  {c.resolvedFindingCount} resolved
+                                  {c.resolvedFindingCount} no longer active
                                 </span>
                               )}
                               {c.worstSeverity && <SeverityPill severity={asSeverity(c.worstSeverity)} />}
@@ -4634,7 +4634,7 @@ export function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: stri
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
               <span className="text-foreground">{findings.active}</span> active ·{" "}
-              {findings.resolved} resolved
+              {findings.resolved} no longer active
             </span>
             {findings.worstActiveSeverity && (
               <span className="inline-flex items-center gap-1">
@@ -4664,7 +4664,7 @@ export function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: stri
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
             <span>
               <span className="text-foreground">{remediation.open}</span> open ·{" "}
-              {remediation.resolved} resolved · {remediation.wontFix} won&apos;t-fix
+              {remediation.resolved} marked resolved · {remediation.wontFix} won&apos;t-fix
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -7074,7 +7074,7 @@ function RetestRequirementsPanel({ deploymentUuid }: { deploymentUuid: string })
                   </span>
                 ) : (
                   <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-400">
-                    Resolved
+                    No longer due
                   </span>
                 )}
                 <span className="text-[10px] text-muted-foreground">{r.actor ? `by ${r.actor}` : "machine"}</span>
@@ -7139,7 +7139,7 @@ export function InvalidationPanel({ deploymentUuid, admin }: { deploymentUuid: s
             {last.retestsOpened} retests opened
           </span>
           <span className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-emerald-400">
-            {last.retestsResolved} retests resolved
+            {last.retestsResolved} retests no longer due
           </span>
         </div>
       )}
@@ -7711,7 +7711,7 @@ export function BomDriftPanel({ deploymentUuid, admin }: { deploymentUuid: strin
       invalidateAssuranceComputed(deploymentUuid);
       toast({
         title: "BOM drift recorded",
-        description: `${counts.created} created · ${counts.updated} updated · ${counts.reopened} reopened · ${counts.resolved} resolved`,
+        description: `${counts.created} created · ${counts.updated} updated · ${counts.reopened} reopened · ${counts.resolved} no longer found`,
       });
     },
     onError: (e: Error) =>
@@ -8213,7 +8213,7 @@ export function RemediationDetailView({ findingUuid }: { findingUuid: string }) 
       </div>
       <UnreadableLists from={data} />
       <p className="text-[10px] text-muted-foreground">
-        The human process of getting this finding fixed — not its security status.
+        The human process of getting this finding repaired — not its security status.
       </p>
       {events.length === 0 && unreadableIn(data, "events") === 0 ? (
         <p className="text-[11px] text-muted-foreground">No workflow history recorded yet.</p>
@@ -9137,7 +9137,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                           </div>
                           {depUnknowns.length === 0 ? (
                             <p className="text-[12px] text-muted-foreground">
-                              No open gaps. Every finding here is verified or resolved.
+                              No open gaps. Every finding here has checked evidence, or was marked resolved by a person.
                             </p>
                           ) : (
                             <ul className="space-y-2.5">
@@ -9315,7 +9315,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                   </div>
                   {listUnknowns.length === 0 ? (
                     <p className="text-[13px] text-muted-foreground">
-                      No open gaps. Every finding in scope is verified or resolved.
+                      No open gaps. Every finding in scope has checked evidence, or was marked resolved by a person.
                     </p>
                   ) : (
                     <ul className="space-y-3">

@@ -15,8 +15,12 @@
  * "Open" here is open or acknowledged (in review): an acknowledged critical
  * is still there, and used to drop out of every open figure -- so the
  * reasoning card said "nothing here needs attention" above a register row
- * reading "Critical · Acknowledged". Accepted risks and verified fixes are
- * not open, and the all-clear says it does not count them.
+ * reading "Critical · Acknowledged". Accepted risks, and findings a retest did
+ * not report again, are not open, and the all-clear says it does not count them.
+ *
+ * A finding whose retest the engine answered `closed` is told as "Finding closed on
+ * retest" only where the engine said that word; every other one is "Not reported
+ * again on retest", counted apart (shared/scan-verdict.ts).
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -26,6 +30,7 @@ import {
   Flame,
   TriangleAlert,
   CheckCircle2,
+  RotateCcw,
   ShieldCheck,
   MoreHorizontal,
   X,
@@ -37,6 +42,7 @@ import {
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import CameTo from "@/components/CameTo";
 import ExportFindings from "@/components/ExportFindings";
 import { UnreadableLists } from "@/components/authority/parts";
 import SampleDataNotice from "@/components/SampleDataNotice";
@@ -56,6 +62,7 @@ import type { FindingRepair } from "@shared/repair-and-standing";
 import RepairStanding from "@/components/RepairStanding";
 import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import Rate from "@/components/Rate";
+import { NOT_REPORTED_AGAIN, SCAN_WORD_LABEL, closedOnRetest, notReportedAgain, scanVerdictOf } from "@shared/scan-verdict";
 import Disagreement, { verdictsSplit } from "@/components/Disagreement";
 import { isOpenStatus, untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 
@@ -64,6 +71,8 @@ interface ApiClient { id: string; name: string; status: string; lastTestDate: st
 interface ApiFinding {
   id: string; type: string; severity: string | null; message: string | null;
   target: string | null; endpoint: string | null; status: string; ownerId: string | null;
+  /** For the stored status `fixed`: the engine's word for the retest behind it; null when it did not say. */
+  fixedScanWord?: string | null;
 }
 interface FindingsView { findings: ApiFinding[]; counts: Record<string, number> }
 interface ApiUser { id: string; username: string }
@@ -112,8 +121,12 @@ const STATUS_TONE: Record<string, { label: string; tone: StatusTone }> = {
   open: { label: "Open", tone: "review" },
   acknowledged: { label: "Acknowledged", tone: "progress" },
   accepted: { label: "Accepted", tone: "neutral" },
-  fixed: { label: "Fixed", tone: "complete" },
+  // The two halves of the stored word `fixed` (statusOf): what a retest alone did not report again is no success.
+  closed_on_retest: { label: SCAN_WORD_LABEL.finding_closed_on_retest, tone: "complete" },
+  not_reported_again: { label: NOT_REPORTED_AGAIN, tone: "neutral" },
 };
+/** A finding's status as it is told and filtered by here. */
+const statusOf = (f: ApiFinding): string => (closedOnRetest(f) ? "closed_on_retest" : notReportedAgain(f) ? "not_reported_again" : f.status);
 
 const RIPPLE = [
   { icon: ShieldAlert, text: "Exposure of additional customer PII across connected systems" },
@@ -231,7 +244,7 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                                 const said = one.retestChecks.filter((check) => check.verdict === verdict);
                                 return {
                                   source: `${said.length} recorded check${said.length === 1 ? "" : "s"}`,
-                                  says: verdict === "closed" ? "closed" : "still open",
+                                  says: verdict === "closed" ? "not reported again (the engine's verdict closed)" : "still open",
                                   at: said.map((check) => check.engineCheckedAt).filter((when) => when !== null).sort().at(-1) ?? null,
                                 };
                               })}
@@ -246,8 +259,9 @@ function BackendRecordSection({ record }: { record: Loaded<ClientRecordFindings>
                           <p className="mt-1 text-[11px] text-muted-foreground" data-testid="text-record-finding-retest-checks-label">{RETEST_CHECK_RECORDED}</p>
                           <ul className="mt-1 space-y-1">
                             {one.retestChecks.map((check) => (
-                              <li key={check.engineRunId} className="athena-mono text-[11px] text-muted-foreground" data-testid={`retest-check-${check.engineRunId}`}>
-                                {retestCheckLine(check)}
+                              <li key={check.engineRunId} className="text-[11px] text-muted-foreground" data-testid={`retest-check-${check.engineRunId}`}>
+                                <CameTo verdict={check.scanVerdict} lead="It came to" testId={`retest-check-${check.engineRunId}-came-to`} />
+                                <span className="athena-mono block">{retestCheckLine(check)}</span>
                               </li>
                             ))}
                           </ul>
@@ -355,7 +369,7 @@ export default function Risks() {
   const q = search.trim().toLowerCase();
   const view = findings.filter((f) =>
     (sevF === "all" || normSev(f.severity) === sevF) &&
-    (statusF === "all" || f.status === statusF) &&
+    (statusF === "all" || statusOf(f) === statusF) &&
     (catF === "all" || humanize(f.type) === catF) &&
     (q === "" || (f.message ?? "").toLowerCase().includes(q) || (f.target ?? "").toLowerCase().includes(q) || f.type.toLowerCase().includes(q)),
   );
@@ -380,7 +394,7 @@ export default function Risks() {
   const listed = [...view].sort((a, b) => SEV_ORDER.indexOf(normSev(a.severity)) - SEV_ORDER.indexOf(normSev(b.severity)));
   /** The filters in force, in words, for the name of an exported file. */
   const filterWords = [
-    sevF === "all" ? null : `severity ${sevF}`, statusF === "all" ? null : `status ${statusF}`,
+    sevF === "all" ? null : `severity ${sevF}`, statusF === "all" ? null : `status ${statusF.replace(/_/g, " ")}`,
     catF === "all" ? null : `category ${catF}`, q === "" ? null : `search ${q}`,
   ].filter(Boolean).join(", ") || "everything";
   const register = listed
@@ -388,30 +402,34 @@ export default function Risks() {
       n: i + 1, sev: normSev(f.severity), finding: f.message || humanize(f.type),
       category: humanize(f.type), system: f.target || f.endpoint || "—",
       impact: impactOf(normSev(f.severity)), owner: userName(f.ownerId),
-      status: STATUS_TONE[f.status] ?? { label: humanize(f.status), tone: "neutral" as StatusTone },
+      status: STATUS_TONE[statusOf(f)] ?? { label: humanize(f.status), tone: "neutral" as StatusTone },
+      // What the engine said the retest came to, for one it did not report again and did not call closed.
+      retest: notReportedAgain(f) ? { verdict: f.fixedScanWord ? scanVerdictOf({ word: f.fixedScanWord }, "retest") : null } : null,
     }));
 
   // A share of nothing is not 0%: with no findings in hand there is no
-  // remediated share to show ("—"), and with none on record it is not known.
+  // share to show ("—"), and with none on record it is not known.
   // Read from the one list, numerator and denominator alike; unknown: a finding
   // in no status this screen reads.
-  const fixedPct: ReactNode = ready
+  const closedPct: ReactNode = ready
     ? (
       <Rate
         counts={{
-          numerator: findings.filter((f) => f.status === "fixed").length,
+          numerator: findings.filter(closedOnRetest).length,
           denominator: findings.length,
-          unknown: findings.filter((f) => !Object.hasOwn(STATUS_TONE, f.status)).length,
+          unknown: findings.filter((f) => !Object.hasOwn(STATUS_TONE, statusOf(f))).length,
         }}
-        of="findings fixed"
+        of="findings closed on retest"
         compact
         figureClassName="athena-figure text-[20px] font-semibold text-foreground"
-        testId="risks-fixed-rate"
+        testId="risks-closed-rate"
       />
     )
     : "—";
+  const closed = findings.filter(closedOnRetest).length, again = findings.filter(notReportedAgain).length;
   const remediation = [
-    { label: "Fixed", value: counts.fixed ?? 0, color: "hsl(var(--ok))" },
+    { label: SCAN_WORD_LABEL.finding_closed_on_retest, value: closed, color: "hsl(var(--ok))" },
+    { label: NOT_REPORTED_AGAIN, value: again, color: "hsl(var(--look))" },
     { label: "Acknowledged", value: counts.acknowledged ?? 0, color: "hsl(var(--trail))" },
     { label: "Open", value: counts.open ?? 0, color: "hsl(var(--unk))" },
   ];
@@ -432,13 +450,14 @@ export default function Risks() {
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
 
       {/* stats -- all live from the findings ledger */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1440px]:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1584px]:grid-cols-6">
         <StatCard label="Total Open Risks" value={count((v) => (v.counts.open ?? 0) + (v.counts.acknowledged ?? 0))} icon={AlertTriangle}
           sublabel={source.state === "error" ? "Not in hand" : "Open or in review, this engagement"} />
         <StatCard label="Critical Risks" value={count(() => crit)} icon={Flame} accent="critical" />
         <StatCard label="High Risks" value={count(() => high)} icon={TriangleAlert} accent="high" />
         <StatCard label="Acknowledged" value={count((v) => v.counts.acknowledged ?? 0)} icon={ShieldCheck} sublabel="in review" />
-        <StatCard label="Fixed" value={count((v) => v.counts.fixed ?? 0)} icon={CheckCircle2} sublabel="remediated & verified" />
+        <StatCard label="Closed on retest" value={count(() => closed)} icon={CheckCircle2} sublabel="and ordinary work still succeeded" />
+        <StatCard label="Not reported again" value={count(() => again)} icon={RotateCcw} sublabel="on retest, and not shown to be closed" />
       </div>
 
       {/* filters -- all live: engagement switches the query, the rest filter the view */}
@@ -448,7 +467,7 @@ export default function Risks() {
         <FilterSelect label="Severity" value={sevF} onChange={setSevF}
           options={[{ value: "all", label: "All severities" }, ...SEV_ORDER.map((s) => ({ value: s, label: SEV_LABEL[s] }))]} />
         <FilterSelect label="Status" value={statusF} onChange={setStatusF}
-          options={[{ value: "all", label: "All statuses" }, { value: "open", label: "Open" }, { value: "acknowledged", label: "Acknowledged" }, { value: "accepted", label: "Accepted" }, { value: "fixed", label: "Fixed" }]} />
+          options={[{ value: "all", label: "All statuses" }, { value: "open", label: "Open" }, { value: "acknowledged", label: "Acknowledged" }, { value: "accepted", label: "Accepted" }, { value: "closed_on_retest", label: SCAN_WORD_LABEL.finding_closed_on_retest }, { value: "not_reported_again", label: NOT_REPORTED_AGAIN }]} />
         <FilterSelect label="Category" value={catF} onChange={setCatF}
           options={[{ value: "all", label: "All categories" }, ...catOptions.map((c) => ({ value: c, label: c }))]} />
         <label className="flex min-w-[180px] flex-1 flex-col gap-1">
@@ -562,7 +581,10 @@ export default function Risks() {
                         <td className="min-w-[10rem] px-3 py-2.5 text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{r.system}</td>
                         <td className="px-3 py-2.5"><span className={cn("text-[12px] font-medium", r.impact === "High" ? "text-sev-high" : r.impact === "Medium" ? "text-sev-medium" : "text-sky-400")}>{r.impact}</span></td>
                         <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{r.owner}</td>
-                        <td className="px-3 py-2.5"><StatusPill tone={r.status.tone}>{r.status.label}</StatusPill></td>
+                        <td className="px-3 py-2.5">
+                          <StatusPill tone={r.status.tone}>{r.status.label}</StatusPill>
+                          {r.retest !== null && <div className="mt-1"><CameTo verdict={r.retest.verdict} lead="The retest came to" testId="finding-came-to" /></div>}
+                        </td>
                         <td className="px-3 py-2.5 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></td>
                       </tr>
                     ))}
@@ -594,18 +616,18 @@ export default function Risks() {
                       : untracked.data
                         ? `"No open or in-review tracked findings, but ${(untracked.data.scans ?? 1) > 1 ? `${untracked.data.scans} latest completed scans (one per site)` : "the latest completed scan"} reported ${untrackedResults(untracked.data)}."`
                         // Exactly what it covers. Not "the latest scan reported
-                        // no critical": one it reported and filed, then fixed
-                        // or accepted, is not open and not untracked. And never
+                        // no critical": one it reported and filed, then
+                        // accepted or not reported again, is not open and not untracked. And never
                         // beside a scan rated critical or high that counted
                         // nothing there, or results nobody rated: the summary
                         // flags those (untrackedScan), since none is on record
                         // as tracked.
-                        : "\"No open or in-review tracked findings, and every critical or high result of this engagement's latest completed scans is tracked as a finding. Nothing here needs attention right now. Accepted risks and verified fixes are not counted.\""}
+                        : "\"No open or in-review tracked findings, and every critical or high result of this engagement's latest completed scans is tracked as a finding. Nothing here needs attention right now. Accepted risks, and findings that a retest did not report again, are not counted.\""}
               </p>
             </div>
             <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
               {ready && sharpest
-                ? "This is the sharpest open finding on record. Remediate it, then re-run the scan to confirm it closes."
+                ? "This is the sharpest open finding on record. Repair it, then run a retest: it says whether the finding is still reported."
                 : "When a scan records a finding, Athena's read on the most pressing one shows here."}
             </p>
           </GlassCard>
@@ -635,10 +657,10 @@ export default function Risks() {
 
           <GlassCard hover={false} className="relative overflow-hidden">
             <div className="mb-3 flex items-center justify-between">
-              <p className="athena-label">Remediation Progress</p>
+              <p className="athena-label">Where the findings stand</p>
             </div>
             <div className="flex items-center gap-4">
-              <Donut segments={ready && remediation.some((r) => r.value) ? remediation : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={fixedPct} sub="Remediated" />
+              <Donut segments={ready && remediation.some((r) => r.value) ? remediation : [{ value: 1, color: "hsl(var(--track) / 0.4)" }]} center={closedPct} sub="Closed" />
               <ul className="min-w-0 flex-1 space-y-1.5">
                 {remediation.map((r) => (
                   <li key={r.label} className="flex items-center gap-2 text-[12px]">

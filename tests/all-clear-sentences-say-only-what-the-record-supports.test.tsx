@@ -81,9 +81,9 @@ function mount(ui: ReactElement, findings: Array<ReturnType<typeof finding>>) {
 }
 
 const OVERVIEW_ALL_CLEAR =
-  "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks and verified fixes are not counted as open.";
+  "Nothing flagged: no client has an open or in-review critical or high finding, every critical or high result of each site's latest completed scan is tracked as a finding, and every client has a completed scan. Accepted risks, and findings that a retest did not report again, are not counted as open.";
 const RISKS_ALL_CLEAR =
-  "No open or in-review tracked findings, and every critical or high result of this engagement's latest completed scans is tracked as a finding. Nothing here needs attention right now. Accepted risks and verified fixes are not counted.";
+  "No open or in-review tracked findings, and every critical or high result of this engagement's latest completed scans is tracked as a finding. Nothing here needs attention right now. Accepted risks, and findings that a retest did not report again, are not counted.";
 
 describe("an all-clear says only what the record supports", () => {
   it("A: a scan whose critical was filed as a medium is flagged for it on the Overview, not cleared", () => {

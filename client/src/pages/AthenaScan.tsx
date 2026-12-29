@@ -19,7 +19,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
-import { AlertTriangle, ChevronRight, Play, Plug, ShieldCheck, Square } from "lucide-react";
+import { AlertTriangle, ChevronRight, Play, Plug, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,6 +37,7 @@ import { OneScansStops } from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
 import NotKnownPanel, { NotKnownRecordedSummary, type NotKnownReading } from "@/components/NotKnownPanel";
 import RunningScans from "@/components/RunningScans";
+import CameTo from "@/components/CameTo";
 import ScanCoverage from "@/components/ScanCoverage";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, scanStartFailureTitle } from "@/lib/queryClient";
@@ -46,9 +47,10 @@ import { outcomeUnknown, useKeyedPress } from "@/lib/keyedPress";
 import { loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
 import {
-  ENGINE_ERROR_LABEL, FINDINGS_BEFORE_END, NOTHING_HERE_IS_A_RESULT, NOT_ASSESSED, NOT_ASSESSED_BASIS, endedState,
-  notFinished,
+  ENGINE_ERROR_LABEL, FINDINGS_BEFORE_END, NONE_REPORTED, NOTHING_HERE_IS_A_RESULT, NOT_ASSESSED, NOT_ASSESSED_BASIS, RETURNED_NONE,
+  endedState, notFinished,
 } from "@/lib/scanSummaryCopy";
+import type { ScanVerdict } from "@shared/scan-verdict";
 import { DASHBOARD_DIRECT, HYBRID_SOURCE, coverageSourceFor } from "@/lib/sourceLabels";
 import { NOT_KNOWN_BASIS } from "@/lib/notKnownCopy";
 import BackendRecordPanel from "@/components/BackendRecordPanel";
@@ -108,6 +110,8 @@ interface ScanView {
   backend?: BackendRecordView | null;
   /** The engine's coverage manifest for this run, as recorded (shared/scan-coverage.ts); null when none was. */
   coverage?: unknown;
+  /** What the engine said this scan came to (shared/scan-verdict.ts); null when it did not say. */
+  scanVerdict?: ScanVerdict | null;
   /** false once the engine's 404 to this scan's reads stands (server/routes.ts notKnown); absent otherwise. Never a Stop's condition. */
   engineKnowsRun?: boolean;
   /** With it: since when, how many reads, and the engine's words. */
@@ -375,6 +379,8 @@ export default function AthenaScan() {
   // A run that ended short of completed with nothing gradable on record: not
   // "Clear". No result is derived from a scan that did not complete.
   const notAssessed = finished && !countsUnread && !notRated && !clearOverUnread && band === "Clear" && ended !== null;
+  // One that completed with nothing gradable on record: "None reported", which is all the counts say.
+  const noneReported = finished && !countsUnread && !notRated && !clearOverUnread && band === "Clear" && ended === null;
   // A scan a person recorded as not known to the engine (shared/engine-record.ts
   // NOT_KNOWN_STATUS): "Not assessed" whatever was counted before, with who
   // recorded it, when and the engine's words -- never "Clear", and never "the
@@ -664,8 +670,8 @@ export default function AthenaScan() {
               <div className="mt-2 flex items-baseline gap-3">
                 <span
                   className={cn(
-                    "whitespace-nowrap text-2xl font-semibold",
-                    notKnownHere || countsUnread || notRated || clearOverUnread || notAssessed ? "text-muted-foreground" : RISK_BAND_TEXT[band],
+                    "text-2xl font-semibold",
+                    notKnownHere || countsUnread || notRated || clearOverUnread || notAssessed || noneReported ? "text-muted-foreground" : RISK_BAND_TEXT[band],
                   )}
                   data-testid="text-risk-band"
                 >
@@ -677,6 +683,8 @@ export default function AthenaScan() {
                     : clearOverUnread ? infoOverUnread ? "Informational" : "Not read"
                     : band === "Clear" && !finished ? "Assessing…"
                     : notAssessed ? NOT_ASSESSED
+                    // No band is worked out from silence: the engine's own word stands beside the findings.
+                    : noneReported ? (reading?.severity === "info" ? "Informational" : NONE_REPORTED)
                     : band}
                 </span>
               </div>
@@ -738,6 +746,7 @@ export default function AthenaScan() {
           {/* Findings themselves — real, non-internal engine findings */}
           <GlassCard hover={false} glow={false} className="mt-5">
             <p className="athena-label">Findings</p>
+            {finished && !notKnownHere && <p className="mt-2"><CameTo verdict={scan.scanVerdict} lead="This scan came to" testId="scan-came-to" /></p>}
             {returned === null && (
               <p className="mt-3 text-[13px] text-muted-foreground" data-testid="text-findings-unread">
                 The findings could not be read, so none are listed here. That is not the same as none found.
@@ -762,12 +771,7 @@ export default function AthenaScan() {
             )}
             {notKnownHere && <NotKnownRecordedSummary recorded={notKnownRecordedOf(scan.test.findings)} className="mt-3" />}
             {returned !== null && findings.length === 0 && finished && ended === null && !notKnownHere && (
-              <div className="mt-3 flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <p className="text-[13px] text-muted-foreground">
-                  The scan finished and returned no findings. That is a result, not an absence of one.
-                </p>
-              </div>
+              <p className="mt-3 text-[13px] text-muted-foreground">{RETURNED_NONE}</p>
             )}
             {returned !== null && findings.length === 0 && running && (
               <p className="mt-3 text-[13px] text-muted-foreground">The engine has reported nothing yet.</p>
