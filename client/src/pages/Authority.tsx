@@ -38,6 +38,8 @@
  *                          ?finding=<uuid> is one finding's plan.
  *   /authority/handovers   From Achilles: the weak spots that Athena and Achilles hand each other, from seen to
  *                          closed on both sides, and a person's yes to each; ?thread=<uuid> is one of them.
+ *   /authority/learned     What we learned: which check and which repair held up, what is held, a customer's yes, and
+ *                          the proposed order beside the shipped one. The lessons need no deployment
  *   /authority/back        Back to service: whether service may be called back after an incident and
  *                          what is missing, its eight gates, and the order of the work;
  *                          ?finding=<uuid> is one incident's. Under it, the retests that are owed.
@@ -91,6 +93,7 @@ import RecordsScreen from "@/components/records/RecordsScreen";
 import WatchedScreen, { WatchedSampleScreen } from "@/components/authority/Watched";
 import OutsideReportsScreen, { OutsideReportsSampleScreen } from "@/components/authority/OutsideReports";
 import RepairPlansScreen, { RepairPlansSampleScreen } from "@/components/authority/RepairPlans";
+import LearnedScreen, { LearnedSampleScreen } from "@/components/handovers/Learned";
 import HandoversScreen, { HandoversSampleScreen } from "@/components/handovers/Handovers";
 import BackToServiceScreen from "@/components/authority/BackToService";
 import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
@@ -102,7 +105,7 @@ import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, destinationsSample, handoversSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
+import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -177,6 +180,7 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   records: "Promised fixes, what is in each copy, what devices are set to, who mends a failure, how many people are affected, and what suppliers have: first what needs somebody today, then each record in full.",
   repairs: "What a repair changes, who does it, who said yes, and the two tests it is held to: the attack again, and ordinary work. At the top: whether it may be called done, and what is missing.",
   handovers: "What Achilles got through and what Athena found, handed from one to the other: where each weak spot stands, whose turn it is, and what a person has to say yes to.",
+  learned: "Which check and which repair held up, over the weak spots that were handed over and answered. It changes the order in which they are proposed, and nothing else.",
   outcomes: "How long it took to find a weakness and to answer it, how many alarms were wrong, and what a change did to a fixed list of cases.",
   chains: "Who stands behind each action this deployment took: every step from a person to the action, and the steps nobody could show.",
   reach: "What this deployment could reach at a time you choose, as recorded, with the path one recorded action took.",
@@ -248,6 +252,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <div key={`${deployment} ${finding}`} className="space-y-4"><RepairPlansScreen deployment={deployment} finding={finding} /><RepairParts deployment={deployment} /></div>;
     case "handovers":
       return <HandoversScreen key={deployment} deployment={deployment} />;
+    case "learned":
+      return <LearnedScreen key={deployment} deployment={deployment} />;
     case "back":
       return <div key={`${deployment} ${finding}`} className="space-y-4"><BackToServiceScreen deployment={deployment} finding={finding} /><OutagePart deployment={deployment} /></div>;
     case "incident":
@@ -291,6 +297,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   outside: () => <OutsideReportsSampleScreen answer={outsideReportsSample()} />,
   repairs: () => <RepairPlansSampleScreen answer={repairPlansSample()} />,
   handovers: () => <HandoversSampleScreen sample={handoversSample()} />,
+  learned: () => <LearnedSampleScreen sample={learnedSample()} />,
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
   destinations: () => <DestinationsSample answer={destinationsSample()} />,
   obligations: () => <ObligationsSample answer={obligationsSample()} />,
@@ -425,7 +432,7 @@ function BackendScreens({ screen }: { screen: keyof typeof ABOUT }) {
               This link does not name a finding id Athena-Backend issues, so nothing is read for it.
             </Absent>
           )}
-          {deployment ? (
+          {deployment || (screen === "learned" && deployments$.state !== "loading") ? (
             <ScreenFor screen={screen} deployment={deployment} finding={finding} />
           ) : (
             deployments$.state === "ready" && (

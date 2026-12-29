@@ -822,13 +822,15 @@ Two preconditions when deploying:
    If the first direct read of a new run answers 404, the row is marked
    `stop: "backend"`, and the page names what reaches the run -- the backend's
    own Stop on the scan's record, the kill switch (which sends the stop by id
-   and mirrors it into the record) and the failsafes. Among the running scans
-   it has two Stops: the backend's own (`POST /api/scans/:testId/backend-stop`)
+   and mirrors it into the record) and the failsafes. Wherever it is shown it
+   has two Stops: the backend's own (`POST /api/scans/:testId/backend-stop`)
    and the direct one, which asks the engine and the backend in the same
-   moment. Neither waits for the other, and the row says what each answered; a
-   stop the backend took and still owes is said as owed. No other screen offers
-   a Stop for it. The first direct read that succeeds clears the mark and brings
-   the Stop back. Such a row is not left "running" for ever either: once the
+   moment. Neither waits for the other, and the page says what each answered; a
+   stop the backend took and still owes is said as owed. One of the two that did
+   not arrive is owed by this server, which sends it again until it is answered,
+   after a restart too. A scan adopted from the record keeps both once its run
+   was read, and one the engine gave no run id has the backend's alone. The
+   first direct read that succeeds clears the mark. Such a row is not left "running" for ever either: once the
    engine's 404 to its reads stands -- five reads in a row over at least
    thirty seconds (`notKnown` in `server/routes.ts`; one 404 is an engine that
    restarted, or a registry not yet caught up) -- the collect watch is started
@@ -1062,11 +1064,12 @@ the backend's population to its own.
   duplicates opens and reports them). No client or site is ever made up: the
   client is the one whose `backendEngagementId` names the engagement, and a
   scan under an engagement no client here names has `tests.client_id` null and
-  reads "Not linked to a dashboard client". An adopted running scan takes the
-  hybrid's rule before any direct Stop: marked `stop: "backend"` until the first
-  direct read of its run by this dashboard's key succeeds, sent after the
-  sync's answer and never awaited by it; from then its Stop is the engine's
-  abort, and the kill switch stops it as it stops every other. The sync is
+  reads "Not linked to a dashboard client". An adopted running scan has both
+  Stops from the start, the direct one and the backend's own, and waits for no
+  read. It is marked `stop: "backend"` until the first direct read of its run
+  by this dashboard's key succeeds, sent after the sync's answer and never
+  awaited by it: until then the page says that a direct Stop may not reach it,
+  and the kill switch stops it as it stops every other. The sync is
   asked once per sign-in from the app's shell and again when the Engagements
   page loads, is throttled per session on the server, adopts at most 25 rows
   per sync (the rest wait for the next), ends from the record's detail each
@@ -1792,6 +1795,21 @@ another. While the system is stopped, or that is not known, the steps are off an
 refuses each step but taking a yes back, which only takes away. Tests:
 `tests/a-yes-to-a-handover-names-the-draft-that-was-read.test.ts` and
 `tests/what-achilles-got-through-stands-first-and-not-known-is-never-green.test.tsx`.
+
+### What was learned from it
+
+`/authority/learned`, **What we learned** beside it, shows which check and which repair held up, over several customers
+and without naming one. A share is drawn no nearer than it is told: solid as far as it surely reaches, dotted where it
+may end. Where nothing was learned the page says why, and a backend that has no such route yet reads "not on this
+backend yet". Whether it helped reads "not known yet" until it can be compared.
+
+An administrator sets one lesson aside or all of them, with a reason, and lets it count again. For the chosen deployment the
+page shows its own exact counts, whether its customer's contract lets others learn from them, and the order proposed
+for a weak spot beside the shipped one. It changes an order and starts nothing.
+
+**SAFETY:** none of it is a stop (`server/learned.ts`). An engaged kill switch refuses each step but taking a
+customer's yes back. Tests: `tests/what-was-learned-is-relayed-whole-and-each-refusal-in-its-own-words.test.ts` and
+`tests/a-lesson-is-drawn-no-nearer-than-it-is-known.test.tsx`.
 
 ## A retest asks what a scan's launch asks
 

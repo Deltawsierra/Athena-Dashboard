@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { Square } from "lucide-react";
 
 import { GatewayOff } from "@/components/authority/GatewayMode";
+import { readBackendStop } from "@/components/BackendStops";
 import DeploymentPause from "@/components/DeploymentPause";
 import GlassCard from "@/components/GlassCard";
 import { timeOf } from "@/components/OwedPauses";
@@ -37,8 +38,17 @@ function listFrom(body: unknown): List | null {
   return { scans: one.scans, retests: one.retests, deployments: Array.isArray(one.deployments) ? one.deployments : null };
 }
 
+const readAbort = (body: unknown, what: string): string => {
+  const { title, description } = stopToast(readStopAnswer(body, what));
+  return `${title}: ${description}`;
+};
+
 /** One Stop and what became of it. Pressed again, it is sent again. */
-export function StopOne({ path, what, testId }: { path: string; what: string; testId: string }) {
+export function StopOne({ path, what, testId, label = "Stop", read = readAbort }: {
+  path: string; what: string; testId: string; label?: string;
+  /** What its answer says, in words. */
+  read?: (body: unknown, what: string) => string;
+}) {
   const [said, setSaid] = useState<string | null>(null);
   const [presses, setPresses] = useState(0);
   const press = () => {
@@ -49,8 +59,7 @@ export function StopOne({ path, what, testId }: { path: string; what: string; te
     answered.then(async (response) => {
       const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
       if (response.ok) {
-        const { title, description } = stopToast(readStopAnswer(body, what));
-        return setSaid(`${title}: ${description}`);
+        return setSaid(read(body, what));
       }
       const why = [body?.error, body?.message].find((one): one is string => typeof one === "string" && one !== "");
       setSaid(`Not stopped: ${why ?? `this server answered HTTP ${response.status}`}`);
@@ -62,7 +71,7 @@ export function StopOne({ path, what, testId }: { path: string; what: string; te
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant="destructive" onClick={press} data-testid={testId}>
         <Square className="mr-1.5 h-4 w-4" />
-        {presses === 0 ? "Stop" : "Stop again"}
+        {presses === 0 ? label : `${label} again`}
       </Button>
       {said !== null && <p role="status" className="text-[12px] text-foreground" data-testid={`${testId}-said`}>{said}</p>}
     </div>
@@ -138,11 +147,19 @@ export default function StopList({ admin, stopsOnly = false }: {
         <ul className="mt-2 space-y-2">
           {(list?.scans ?? []).map((one) => (
             <li key={one.testId} className="space-y-2 rounded-lg border border-border/60 p-3 text-[13px]" data-testid={`stop-list-scan-${one.testId}`}>
-              <p className="break-all font-medium text-foreground">{one.target ?? `run ${one.runId}`}</p>
+              <p className="break-all font-medium text-foreground">{one.target ?? (one.runId === null ? "A scan with no target listed" : `run ${one.runId}`)}</p>
               <p className="text-[12px] text-muted-foreground">
-                engine run {one.runId} · its record says {one.status}{one.startedAt !== null && ` · started ${new Date(one.startedAt).toLocaleString()}`}
+                {one.runId === null ? "no run id from the engine, so no direct Stop can name it" : `engine run ${one.runId}`} · its record says {one.status}{one.startedAt !== null && ` · started ${new Date(one.startedAt).toLocaleString()}`}
               </p>
-              <StopOne path={`/api/scans/${encodeURIComponent(one.testId)}/abort`} what={`run ${one.runId}`} testId={`button-stop-scan-${one.testId}`} />
+              {one.runId !== null && (
+                <StopOne path={`/api/scans/${encodeURIComponent(one.testId)}/abort`} what={`run ${one.runId}`} testId={`button-stop-scan-${one.testId}`}
+                  label={one.atBackend ? "Stop directly at the engine" : "Stop"} />
+              )}
+              {/* A second way to stop it, by itself: neither waits for the other. */}
+              {one.atBackend && (
+                <StopOne path={`/api/scans/${encodeURIComponent(one.testId)}/backend-stop`} what="Athena-Backend" testId={`button-backend-stop-${one.testId}`}
+                  label="Stop at Athena-Backend" read={readBackendStop} />
+              )}
             </li>
           ))}
           {(list?.retests ?? []).map((one) => (

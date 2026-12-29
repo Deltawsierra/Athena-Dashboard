@@ -105,8 +105,8 @@ export function isEngineRecord(findings: unknown): boolean {
  *   - `backend`: the record once collected (shared/schema.ts BackendRecordSnapshot);
  *   - `backendMirror`: what a Stop's mirror to the record came to;
  *   - `stop`: "backend" while this dashboard's engine key cannot read the run
- *     (its first direct read answered 404), so no direct Stop is offered and
- *     the screens name the backend's Stop and the failsafes; cleared by the
+ *     (its first direct read answered 404), so a direct Stop may not reach it:
+ *     the screens say so beside both of its Stops; cleared by the
  *     first direct read that succeeds.
  */
 export const BACKEND_RECORD_KEYS = ["backendScanId", "backendEngagementId", "backend", "backendMirror", "stop"] as const;
@@ -123,7 +123,7 @@ export function backendEngagementIdOf(findings: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
-/** Whether a record's run is one no direct Stop reaches: this dashboard's engine key could not read it (see BACKEND_RECORD_KEYS). */
+/** Whether a record's run is one a direct Stop may not reach: this dashboard's engine key could not read it (see BACKEND_RECORD_KEYS). */
 export function stoppedOnlyAtBackend(findings: unknown): boolean {
   return recordOf(findings)?.stop === "backend";
 }
@@ -146,6 +146,17 @@ export const ADOPTION_KEYS = ["source", "adoptedAt"] as const;
 /** Whether a row was adopted from the backend's record (see ADOPTION_KEYS). */
 export function adoptedFromRecord(findings: unknown): boolean {
   return recordOf(findings)?.source === "backend";
+}
+
+/**
+ * The backend scan whose own Stop is asked for in the same moment as the direct one, or
+ * null: a scan whose run this dashboard's key could not read, one adopted from the
+ * backend's record, and one the engine gave no id a stop can name. A second way to stop
+ * waits for no first. Of any other scan the backend started, the backend is told once the
+ * engine has answered. The server and the screens read this one rule.
+ */
+export function stoppedAtBackendToo(findings: unknown): string | null {
+  return stoppedOnlyAtBackend(findings) || adoptedFromRecord(findings) || engineRunIdOf(findings) === null ? backendScanIdOf(findings) : null;
 }
 
 /**

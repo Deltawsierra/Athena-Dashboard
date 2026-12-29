@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/learned.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/gateway.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit|handovers)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -260,6 +260,8 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     // A yes to a handover taken back goes through the kill switch here, and is still the person's own step there: it carries no token.
     "GET /api/assurance/deployments/:uuid/handovers/:handover/words": [{ params: { handover: deployment } }],
     "POST /api/assurance/deployments/:uuid/handovers/drafts": [{ body: { pair: deployment, finding: deployment } }],
+    "POST /api/assurance/learned/:step": [{ params: { step: "set-aside" }, body: { reason: "a walk" } }, { params: { step: "count-again" }, body: { reason: "a walk" } }],
+    "POST /api/assurance/deployments/:uuid/handovers/learned/:step": [{ params: { step: "allow" }, body: { contract: "C-1" } }, { params: { step: "take-back" }, body: {} }],
     "POST /api/assurance/deployments/:uuid/handovers/:handover/:step": [
       { params: { handover: deployment, step: "hand-over" }, body: { draft: 1 } }, { params: { handover: deployment, step: "take-back" }, body: { document: `sha256:${"a".repeat(64)}` } },
     ],

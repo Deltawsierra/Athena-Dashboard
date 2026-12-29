@@ -59,9 +59,11 @@ import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
 import * as handovers from "./handovers";
+import * as learned from "./learned";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
-import { isProductStopRow, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
+import { isProductStopRow, keepUntilAnswered, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
+import type { Outcome as KeptOutcome } from "./stop-wire";
 import { registerOtherConsoles } from "./other-consoles";
 import { boundedRelayRead, runBoundedRead } from "./read-deadline";
 import {
@@ -78,7 +80,7 @@ import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURREN
 import { isEngineInternal } from "@shared/engine-internal";
 import {
   ADOPTION_KEYS, BACKEND_RECORD_KEYS, NOT_KNOWN_KEY, NOT_KNOWN_STATUS, backendEngagementIdOf, backendScanIdOf, engineRunIdOf, engineStopIdOf,
-  isEngineRecord, notKnownRecordedOf, runIdFrom, stopIdFrom, stoppedOnlyAtBackend, type NotKnownMark, type NotKnownRecorded,
+  isEngineRecord, notKnownRecordedOf, runIdFrom, stopIdFrom, stoppedAtBackendToo, stoppedOnlyAtBackend, type NotKnownMark, type NotKnownRecorded,
 } from "@shared/engine-record";
 import { ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
@@ -818,6 +820,7 @@ function unreadSentence(stops: Array<{ answerUnread?: boolean }>): string {
 const notRunningAfter = (outcome: { stopped: boolean; alreadyFinished?: boolean }): boolean =>
   outcome.stopped || outcome.alreadyFinished === true;
 
+const SENT_AGAIN = "The stop is owed: this server sends it again until the engine answers";
 const ALREADY_FINISHED = "already finished: the engine answered that the run was no longer running, so there was nothing to stop";
 const UNKNOWN_RUN = "the engine does not know this run -- it has ended or never ran -- so there was nothing to stop";
 /** A 404 "No such scan run" to a stop for a run an unread answer named (StopOutcome.namedOnly): no end, and said as none. */
@@ -1044,21 +1047,23 @@ const STOPPED_BY = {
 
 /**
  * Of these scans, whose stops were just sent to the engine, ask Athena-Backend for
- * its own of each this dashboard's key could never read (`stop: "backend"`), in
- * the same turn. `asked` takes each: asked once, and not mirrored again after.
+ * its own of each that is stopped there too (shared/engine-record.ts
+ * stoppedAtBackendToo: this dashboard's key could never read it, it was adopted
+ * from the backend's record, or the engine gave no id to stop it by), in the same
+ * turn. `asked` takes each: asked once, and not mirrored again after.
  *
- * SAFETY: such a run is reached, as far as is known, only by the backend's own
- * stop, and a second way to stop waits for no first: asked after the engine had
+ * SAFETY: such a run may be reached by the backend's own stop alone, and a second
+ * way to stop waits for no first: asked after the engine had
  * answered, it was held back by an engine that never did for as long as this
  * waits for one. It holds nothing either: called after the engine's stops are on
  * their way, awaited by nothing, and its records are written only once
  * `mayRecord` has settled.
  */
-function askWhereOnlyTheBackendCan(
+function askTheBackendToo(
   who: Who, tests: Array<{ id: string; findings: unknown }>, asked: Set<string>, via: keyof typeof STOPPED_BY, mayRecord?: Promise<unknown>,
 ): void {
   for (const test of tests) {
-    const backendScanId = stoppedOnlyAtBackend(test.findings) ? backendScanIdOf(test.findings) : null;
+    const backendScanId = stoppedAtBackendToo(test.findings);
     if (backendScanId === null || asked.has(test.id)) continue;
     asked.add(test.id);
     void askBackendToStop(who, test, backendScanId, `${STOPPED_BY[via]}, sent to the engine at the same moment`, via, mayRecord);
@@ -1071,18 +1076,54 @@ function askWhereOnlyTheBackendCan(
  * reading keeps what the backend said of the run's stop -- carried out, or
  * still owed -- apart from whether it took the request: a stop it owes is not
  * one that has happened. Its records wait for `mayRecord`, when it is given; the
- * answer does not.
+ * answer does not. Where the backend's stop is one of the two a scan has, one that did
+ * not arrive is owed, and sent again until the backend answers (keepUntilAnswered).
  */
 async function askBackendToStop(
-  who: Who, test: { id: string }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "authority_taken" | "backend_stop",
+  who: Who, test: { id: string; findings: unknown }, backendScanId: string, reason: string, via: "stop" | "kill_switch" | "delete" | "authority_taken" | "backend_stop",
   mayRecord?: Promise<unknown>,
 ): Promise<BackendMirrorReading> {
-  const mirror = await backendScans.mirrorStop(backendScanId, reason);
+  const asking = backendScans.mirrorStop(backendScanId, reason);
+  const keeps = assurance.isConfigured() && (via === "backend_stop" || stoppedAtBackendToo(test.findings) !== null);
+  if (keeps) keepUntilAnswered(backendRunOf(test, backendScanId), who, Promise.all([asking, mayRecord]).then(([said]) => keptOfMirror(said)));
+  const mirror = await asking;
   const reading: BackendMirrorReading = {
-    at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail, stop: mirror.stop ?? null,
+    ...readingOfMirror(mirror), ...(keeps && keptOfMirror(mirror).state === "not_known" ? { sentAgain: true } : {}),
   };
   void Promise.resolve(mayRecord).then(() => recordBackendStop(who, test, backendScanId, reason, via, mirror, reading));
   return reading;
+}
+
+const readingOfMirror = (mirror: backendScans.MirrorOutcome): BackendMirrorReading => (
+  { at: new Date().toISOString(), mirrored: mirror.mirrored, via: mirror.via, detail: mirror.detail, stop: mirror.stop ?? null });
+
+/** Athena-Backend's own stop of a scan, as a stop that is kept until it is answered. */
+const backendRunOf = (test: { id: string; findings: unknown } | undefined, backendScanId: string): RunToStop => {
+  const target = (test?.findings as { target?: unknown } | null | undefined)?.target;
+  return { runId: engineStopIdOf(test?.findings) ?? backendScanId, testId: test?.id ?? null, target: typeof target === "string" ? target : null, retest: false, backendScanId };
+};
+
+/** What the backend answered to its own stop, for a stop that is kept: taken is not carried out, and says which it is. */
+function keptOfMirror(mirror: backendScans.MirrorOutcome): KeptOutcome {
+  if (mirror.mirrored) {
+    const words = mirror.stop?.state === "delivered" ? "It carried out its stop."
+      : mirror.stop?.state === "owed" ? "It took the stop and still owes it, so the run may still be going."
+        : "It took the request, and did not say what came of its stop.";
+    return { state: "taken", since: new Date().toISOString(), count: null, notes: [words] };
+  }
+  return mirror.refused ? { state: "refused", status: mirror.status ?? 400, why: mirror.detail } : { state: "not_known", why: mirror.detail };
+}
+
+/** What the engine answered to a scan's stop, for a stop that is kept until it is answered. `outcome` as its row reads it (scanStopOutcome). */
+function keptOfStop(outcome: StopOutcome, test: Test | undefined): KeptOutcome {
+  const ended = (words: string): KeptOutcome => ({ state: "taken", since: null, count: null, notes: [words] });
+  if (acceptedStop(outcome)) return { state: "taken", since: outcome.acceptance?.engineAcceptedAt ?? new Date().toISOString(), count: null, notes: [] };
+  if (outcome.alreadyFinished) return ended("It had ended already, so there was nothing to stop.");
+  if (outcome.unknownRun && !outcome.namedOnly) return ended("The engine does not know this run: it has ended, or it never ran.");
+  if (outcome.namedOnly || outcome.detail === UNKNOWN_TO_THIS_KEY) return { state: "refused", status: 404, why: outcome.detail };
+  // Its end is on the record: nothing is left to stop, whatever the engine answers.
+  if (test !== undefined && sweptStopIdOf(test) === null) return ended(`Its record says that it has ended (${test.status}).`);
+  return { state: "not_known", why: outcome.detail };
 }
 
 /** The records of that: on the row, and in the log. After the answer, and awaited by nothing. */
@@ -1122,7 +1163,7 @@ async function recordBackendStop(
  * Mirror the stops the kill switch or a delete sent, one row each, after every
  * stop's answer went out (afterAnswer). `rows` are the tests as the route held
  * them -- a delete's rows are gone from storage by then. Not those the backend
- * was `asked` about as they were sent (askWhereOnlyTheBackendCan). Never awaited
+ * was `asked` about as they were sent (askTheBackendToo). Never awaited
  * by them; never throws.
  */
 function mirrorStopsToBackend(
@@ -1442,6 +1483,10 @@ function sweptStopIdOf(test: { findings: unknown; status: string }): string | nu
   return stopId !== null && (!FINISHED_RUN_STATES.has(test.status) || test.status === NOT_KNOWN_STATUS) ? stopId : null;
 }
 
+/** Those that may be running and that the engine gave no id a stop can name: only Athena-Backend's own stop names them. */
+const unnamedAtBackend = (rows: Test[]): Test[] =>
+  rows.filter((test) => stopIdOf(test) === null && !FINISHED_RUN_STATES.has(test.status) && backendScanIdOf(test.findings) !== null);
+
 /** The engine scans recorded in these rows as running -- or as not known to the engine -- by the id a stop names them by. */
 function runningScansOf(rows: Test[]): Array<{ test: Test; runId: string }> {
   return rows
@@ -1491,7 +1536,7 @@ function stopEverythingRunning(
 ): {
   swept: Promise<{ stops: RecordedStops; engineRuns: EngineSweep; records: KillSwitchRecord[] }>;
   storeMayWrite: Promise<void>;
-  /** The scans whose own stop the backend was asked for as this sent theirs (askWhereOnlyTheBackendCan). */
+  /** The scans whose own stop the backend was asked for as this sent theirs (askTheBackendToo). */
   askedAtBackend: ReadonlySet<string>;
 } {
   // This press's own store work waits for its stops to leave, but for at most STOPS_LEAVE_WAIT_MS from now.
@@ -1558,10 +1603,19 @@ function stopEverythingRunning(
     const recorded = test.findings as Record<string, unknown>;
     const target = typeof recorded.target === "string" ? recorded.target : null;
     // As the scan's own Stop reads it: "No such scan run" is no end for a run this key could never read (scanStopOutcome).
-    const outcome = scanStopOutcome(test.findings, await sendAbort(runId));
+    const sent = sendAbort(runId).then((said) => scanStopOutcome(test.findings, said));
+    // Of a scan with two stops, neither is lost: one nobody answers is sent again.
+    if (stoppedAtBackendToo(test.findings) !== null && engine.isConfigured()) {
+      keepUntilAnswered({ runId, testId: test.id, target, retest: false }, who, Promise.all([sent, recordsMayBeWritten]).then(([said]) => keptOfStop(said, test)));
+    }
+    const outcome = await sent;
     records.push(() => writeStopRecord(who, { runId, target, testId: test.id }, "kill_switch", outcome));
     return { testId: test.id, runId, target, ...outcome };
   };
+
+  // What came of a stop is written once every stop sent has left: as the flag is.
+  let mayBeWritten!: () => void;
+  const recordsMayBeWritten = new Promise<void>((settle) => { mayBeWritten = settle; });
 
   // The scans this process holds in memory as running: sent their stops now.
   const peeked = storage.peekAllTests();
@@ -1572,10 +1626,7 @@ function stopEverythingRunning(
   // for its time would leave a scan only the database records without its stop.
   const engineRead = settle(engine.activeRuns());
   const askedAtBackend = new Set<string>();
-  // What the backend answers is recorded when the flag may be: once every stop sent has left.
-  let mayBeWritten!: () => void;
-  const recordsMayBeWritten = new Promise<void>((settle) => { mayBeWritten = settle; });
-  const askBackend = (tests: Test[]) => askWhereOnlyTheBackendCan(who, runningScansOf(tests).map((one) => one.test), askedAtBackend, "kill_switch", recordsMayBeWritten);
+  const askBackend = (tests: Test[]) => askTheBackendToo(who, [...runningScansOf(tests).map((one) => one.test), ...unnamedAtBackend(tests)], askedAtBackend, "kill_switch", recordsMayBeWritten);
   askBackend(peeked ?? []);
   const rowsRead = stopsLeftOrWaitOver().then(() => settle(new Promise<Test[]>((read) => read(patiently(storage.getAllTests())))));
 
@@ -1710,7 +1761,7 @@ function stopBeforeDeleting(req: Request, tests: Array<{ id: string; findings: u
     return runId === null ? [] : [{ test, runId }];
   });
   const stops = Promise.all(running.map(({ test, runId }) => stopScan(req, test, runId, "delete")));
-  askWhereOnlyTheBackendCan(actor(req), running.map((one) => one.test), asked, "delete");
+  askTheBackendToo(actor(req), running.map((one) => one.test), asked, "delete");
   return stops;
 }
 
@@ -2245,6 +2296,7 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A file's admission taken back, and an assistant's entry taken out, only take away as well: neither waits for the switch.
   if (method === "POST" && /^\/api\/engine\/(admissions\/withdraw|known-assistants\/remove)$/i.test(fullPath)) return { kind: "stop" };
   // A yes to a handover taken back, while nobody fetched it, only takes away too; Athena-Backend judges whether it still can (server/handovers.ts).
+  // So does a customer's yes to be learned from (server/learned.ts), whose address is `.../handovers/learned/take-back`.
   if (method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/handovers\/[^/]+\/take-back$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
@@ -4463,7 +4515,7 @@ export function registerRoutes(app: Express): void {
             : row ? stopScan(req, row, run.runId, "authority_taken") : Promise.resolve(null),
       };
     });
-    askWhereOnlyTheBackendCan(actor(req), rows, askedThere, "authority_taken");
+    askTheBackendToo(actor(req), rows, askedThere, "authority_taken");
     const all = Promise.all(sent.map(({ run, answer }) => inTime(answer, ENGINE_SAYS_WITHIN_MS).then((said) => ({ run, stop: said?.value ?? null }))));
     void all.then((done) => afterAnswer(res, () => mirrorStopsToBackend(
       actor(req), done.flatMap((one) => (one.run.kind === "scan" && one.stop ? [one.stop] : [])), "authority_taken", askedThere, rows,
@@ -5472,8 +5524,8 @@ export function registerRoutes(app: Express): void {
     // Decision 7: the first direct read, now, by the engine key this dashboard
     // polls and stops with. The engine scopes a run's read to its credential's
     // tenant, and the backend launched with ITS key: a 404 here means this
-    // dashboard cannot read or stop the run directly, so no direct Stop is
-    // offered -- the screens name the backend's Stop and the failsafes -- until
+    // dashboard cannot read the run, and may not reach it with a direct Stop:
+    // the screens say so, beside that Stop and the backend's own, until
     // a direct read succeeds (the status route clears the mark). Any other
     // failure says nothing of the kind: the Stop stays, and the live poll reads
     // again. Bounded by the engine client's own deadline; not a stop path.
@@ -5535,7 +5587,7 @@ export function registerRoutes(app: Express): void {
       // (the Failsafe console) in place of a Stop that would answer 409.
       ...(started.runId === null && !completedInline ? { stop: "failsafe" as const } : {}),
       // A run this dashboard's engine key cannot read: the backend's Stop and
-      // the failsafes reach it; no direct Stop is offered until a read succeeds.
+      // the failsafes reach it; a direct Stop may not, and is offered beside them.
       ...(directRead !== null && !directRead.ok && directRead.notFound ? { stop: "backend" as const } : {}),
       ...(started.warning ? { warning: started.warning } : {}),
     });
@@ -5569,7 +5621,9 @@ export function registerRoutes(app: Express): void {
       // to name it by. It is not "no engine run". It is pointed at the kill
       // switch, which stops every run the engine lists by a run id, and at the
       // failsafes, which stop the engine whatever it lists.
-      return void res.status(409).json({ error: NO_RUN_ID_TO_STOP, stop: "failsafe" });
+      // Athena-Backend has a stop of its own for a scan it started, by its own id: asked for now.
+      askTheBackendToo(who, unnamedAtBackend([test]), new Set(), "stop", answerGone(res));
+      return void res.status(409).json({ error: NO_RUN_ID_TO_STOP, stop: "failsafe", ...(unnamedAtBackend([test]).length > 0 ? { backendAsked: true } : {}) });
     }
     if (!runId) {
       return void res.status(409).json({
@@ -5590,20 +5644,36 @@ export function registerRoutes(app: Express): void {
         .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
     };
 
-    // SAFETY: a run only the backend's own stop is known to reach has that asked for in this same turn, after the engine's
-    // is on its way. This route answers as the engine did, and what the backend said is on the row.
+    // SAFETY: a scan with a stop at the backend too (stoppedAtBackendToo) has that asked for in this same turn, after the
+    // engine's is on its way. This route answers as the engine did, and what the backend said is on the row. Each of the
+    // two that did not arrive is owed, and sent again until it is answered.
     const asked = new Set<string>();
+    const both = stoppedAtBackendToo(test.findings) !== null;
     const mirror = (stopped: StopOutcome): void => {
       if (!asked.has(test.id)) void mirrorStopToBackend(who, test, stopped, "stop");
     };
     let outcome: engine.AbortOutcome;
     try {
       const sent = engine.abortRun(runId);
-      askWhereOnlyTheBackendCan(who, [test], asked, "stop");
+      askTheBackendToo(who, [test], asked, "stop");
+      if (both) {
+        backendAsked.add(test.id);
+        // What is owed is written once this answer has gone out, as every record of a stop is.
+        keepUntilAnswered(recordedRun(test, runId), who, Promise.all([sent.then(
+          (said) => keptOfStop(scanStopOutcome(test.findings, outcomeOf(said)), test),
+          (cause): KeptOutcome => (cause instanceof engine.EngineNotConfigured
+            // No address to send it to: said, and nothing is owed to nobody.
+            ? { state: "refused", status: 503, why: cause.message } : { state: "not_known", why: causeOf(cause) }),
+        ), answerGone(res)]).then(([kept]) => kept));
+      }
       outcome = await sent;
     } catch (cause) {
       if (cause instanceof engine.EngineUnavailable) {
-        res.status(503).json({ error: cause.message });
+        const nowhere = cause instanceof engine.EngineNotConfigured;
+        res.status(503).json(!both ? { error: cause.message } : {
+          error: `${cause.message.replace(/\.$/, "")}. ${nowhere ? "So no direct Stop was sent" : SENT_AGAIN}. Athena-Backend was asked for its own Stop of this scan at the same moment`,
+          ...(nowhere ? {} : { sentAgain: true }),
+        });
         const unreached: StopOutcome = { stopped: false, detail: cause.message };
         recordFailedStop(unreached);
         // Decision 6, after the answer and never awaited by it: the backend's
@@ -5633,8 +5703,10 @@ export function registerRoutes(app: Express): void {
     // other 404 is a stop the engine did not accept, as before.
     const stopOutcome = scanStopOutcome(test.findings, outcomeOf(outcome));
     if (!outcome.accepted && !outcome.alreadyFinished && !outcome.notInForce && stopOutcome.unknownRun !== true) {
+      const again = both && keptOfStop(stopOutcome, test).state === "not_known";
       res.status(502).json({
-        error: "the engine did not accept the stop; the scan may still be running",
+        error: `the engine did not accept the stop; the scan may still be running${again ? `. ${SENT_AGAIN}` : ""}`,
+        ...(again ? { sentAgain: true } : {}),
       });
       // As above: the records of a stop asked for, after the answer, never awaited by it.
       recordFailedStop(stopOutcome);
@@ -5678,7 +5750,10 @@ export function registerRoutes(app: Express): void {
       return void res.status(409).json({ error: "Athena-Backend did not start this scan, so it has no stop of its own for it: use the scan's Stop." });
     }
     const said = await askBackendToStop(actor(req), test, backendScanId, "Athena-Backend's own Stop, asked for on the Athena dashboard", "backend_stop");
-    if (!said.mirrored) return void res.status(502).json({ error: `Athena-Backend did not take the stop: ${said.detail}`, readAt: said.at });
+    if (!said.mirrored) return void res.status(502).json({
+      error: `Athena-Backend did not take the stop: ${said.detail}${said.sentAgain ? ". It is owed: this server sends it again until Athena-Backend answers" : ""}`,
+      readAt: said.at, ...(said.sentAgain ? { sentAgain: true } : {}),
+    });
     res.json({ asked: true, state: said.stop?.state ?? null, detail: said.stop?.detail ?? null, readAt: said.at });
   }));
 
@@ -5992,7 +6067,7 @@ export function registerRoutes(app: Express): void {
       if (backendScanIdOf(now) !== null && backendSnapshotOf(now.backend) !== null) return null;
       // A direct read that succeeded clears the mark of a run this dashboard's
       // engine key could not read on the first try (decision 7): the run is
-      // readable by this key after all, so its direct Stop is offered again.
+      // readable by this key after all, so its direct Stop reaches it.
       const { stop: _marked, ...unmarked } = now;
       const readable = stoppedOnlyAtBackend(now) ? unmarked : now;
       // So does it clear the reading that the engine did not know the run
@@ -8726,9 +8801,9 @@ export function registerRoutes(app: Express): void {
     const tests = storage.peekAllTests();
     const started = (at: Date | null | undefined) => (at instanceof Date && !Number.isNaN(at.getTime()) ? at.toISOString() : null);
     const list: StopList = {
-      scans: tests === null ? null : runningScansOf(tests).map(({ test, runId }) => {
+      scans: tests === null ? null : [...runningScansOf(tests), ...unnamedAtBackend(tests).map((test) => ({ test, runId: null }))].map(({ test, runId }) => {
         const target = (test.findings as { target?: unknown } | null)?.target;
-        return { testId: test.id, runId, target: typeof target === "string" ? target : null, status: test.status, startedAt: started(test.startedAt) };
+        return { testId: test.id, runId, atBackend: stoppedAtBackendToo(test.findings) !== null, target: typeof target === "string" ? target : null, status: test.status, startedAt: started(test.startedAt) };
       }),
       retests: watcher.running().map((one) => ({ runId: one.engineRunId, startedAt: started(one.startedAt) })),
       deployments: (sessionUser(req) ?? req.apiKeyHolder ?? req.currentUser)?.role === "admin" ? knownDeployments() : null,
@@ -9012,6 +9087,12 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/legal-obligations/:obligation/supersede", requireAdmin, whereDataGoes.supersedeObligationHandler);
   // What Athena and Achilles hand each other (server/handovers.ts): read and stepped as the person; Athena-Backend says who may.
   app.get("/api/assurance/deployments/:uuid/handovers", handovers.listHandler);
+  // What was learned from them (server/learned.ts), before the routes that take any word as a weak spot.
+  app.get("/api/assurance/learned", learned.lessonsHandler);
+  app.post("/api/assurance/learned/:step", learned.noteHandler);
+  app.get("/api/assurance/deployments/:uuid/handovers/learned", learned.ofTheSystemHandler);
+  app.get("/api/assurance/deployments/:uuid/handovers/proposed", learned.proposedHandler);
+  app.post("/api/assurance/deployments/:uuid/handovers/learned/:step", learned.yesHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/offers", handovers.offersHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/:handover", handovers.handoverHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/:handover/words", handovers.wordsHandler);
@@ -9040,6 +9121,9 @@ export function registerRoutes(app: Express): void {
   /** What the engine last answered to a stop of each, until it is written down. */
   const answeredRuns = new Map<string, StopOutcome>();
   const backendAsked = new Set<string>();
+  /** What Athena-Backend answered to its own stop, sent again: until it is written down, by its scan. */
+  const answeredAtBackend = new Map<string, backendScans.MirrorOutcome>();
+  const SENT_TO_IT_AGAIN = "Athena-Backend's own Stop, sent again by the Athena dashboard because no answer had come";
   const ownRuns: OwnRuns = {
     running(req) {
       const me = sessionUser(req) ?? req.apiKeyHolder ?? (req.currentUser ? { id: req.currentUser.id, role: req.currentUser.role } : null);
@@ -9065,32 +9149,46 @@ export function registerRoutes(app: Express): void {
       const test = storage.peekAllTests()?.find((one) => stopIdOf(one) === runId);
       return test !== undefined ? recordedRun(test, runId) : { runId, testId: watcher.peek(runId)?.testId ?? null, target: null, retest: watcher.peek(runId) !== undefined };
     },
+    byBackendScan(backendScanId) {
+      return backendRunOf(storage.peekAllTests()?.find((one) => backendScanIdOf(one.findings) === backendScanId), backendScanId);
+    },
     async send(run) {
+      if (run.backendScanId !== undefined) {
+        const mirror = await backendScans.mirrorStop(run.backendScanId, SENT_TO_IT_AGAIN);
+        const kept = keptOfMirror(mirror);
+        if (kept.state !== "not_known") answeredAtBackend.set(run.backendScanId, mirror);
+        const status = run.testId === null ? undefined : storage.peekTest(run.testId)?.status;
+        return kept.state !== "not_known" || status === undefined || !FINISHED_RUN_STATES.has(status) || status === NOT_KNOWN_STATUS ? kept
+          : { state: "taken", since: null, count: null, notes: [`It never answered, and the scan's record says that it has ended (${status}).`] };
+      }
       const sent = await sendAbort(run.runId);
       const test = run.testId === null || run.retest ? undefined : storage.peekTest(run.testId);
       const named = run.retest && watcher.peek(run.runId) === undefined;
       const outcome = named ? namedByUnreadAnswer(sent) : test !== undefined ? scanStopOutcome(test.findings, sent) : sent;
       answeredRuns.set(run.runId, outcome);
       if (run.retest) noteHandleStop(run.runId, namedByUnreadAnswer(outcome));
-      const ended = (words: string) => ({ state: "taken" as const, since: null, count: null, notes: [words] });
-      if (acceptedStop(outcome)) return { state: "taken", since: outcome.acceptance?.engineAcceptedAt ?? new Date().toISOString(), count: null, notes: [] };
-      if (outcome.alreadyFinished) return ended("It had ended already, so there was nothing to stop.");
-      if (outcome.unknownRun && !outcome.namedOnly) return ended("The engine does not know this run: it has ended, or it never ran.");
-      if (outcome.namedOnly || (test !== undefined && stoppedOnlyAtBackend(test.findings) && sent.unknownRun)) return { state: "refused", status: 404, why: outcome.detail };
-      // Its end is on the record: nothing is left to stop, whatever the engine answers.
-      if (test !== undefined && sweptStopIdOf(test) === null) return ended(`Its record says that it has ended (${test.status}).`);
-      return { state: "not_known", why: outcome.detail };
+      return keptOfStop(outcome, test);
     },
     pressed(runs, { userId, ipAddress }) {
       const tests = runs.map((one) => (one.retest || one.testId === null ? undefined : storage.peekTest(one.testId))).filter((one): one is Test => one !== undefined);
+      tests.push(...unnamedAtBackend(storage.peekAllTests() ?? []));
       for (const { id } of tests) backendAsked.delete(id);
-      askWhereOnlyTheBackendCan({ userId, ipAddress }, tests, backendAsked, "stop");
+      askTheBackendToo({ userId, ipAddress }, tests, backendAsked, "stop");
     },
-    noted(run, { userId, ipAddress }) {
+    noted(run, { userId, ipAddress }, again) {
+      if (run.backendScanId !== undefined) {
+        const mirror = answeredAtBackend.get(run.backendScanId);
+        answeredAtBackend.delete(run.backendScanId);
+        // Without one its first send was answered late, and has written that down itself.
+        if (mirror !== undefined && run.testId !== null) {
+          void recordBackendStop({ userId, ipAddress }, { id: run.testId }, run.backendScanId, SENT_TO_IT_AGAIN, "sent_again", mirror, readingOfMirror(mirror));
+        }
+        return;
+      }
       const outcome = answeredRuns.get(run.runId) ?? { stopped: false, detail: "no answer came in time, and it is sent again" };
       answeredRuns.delete(run.runId);
       const who = { userId, ipAddress };
-      void writeStopRecord(who, run, run.retest ? "retest_stop" : "stop", outcome, "with the stop of every scan")
+      void writeStopRecord(who, run, run.retest ? "retest_stop" : "stop", outcome, again ? "sent again until it was answered" : "with the stop of every scan")
         .then((failed) => { if (failed) console.error(logLine(`[abort] ${failed}`)); });
       if (run.retest) {
         if (outcome.stopped) void (outcome.answerUnread ? watcher.stopSentUnread(run.runId) : watcher.stopAccepted(run.runId)).then((failed) => { if (failed) console.error(logLine(`[retest] ${failed}`)); });

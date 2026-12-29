@@ -254,7 +254,7 @@ describe("Athena: a run that did not finish, and one no direct Stop reaches", ()
     expect(document.body.textContent ?? "").not.toMatch(/Clear/);
   }, 30_000);
 
-  it("a run this dashboard's engine key cannot read: NoStopPanel's backend variant in place of the Stop, until a read succeeds", async () => {
+  it("a run this dashboard's engine key cannot read: NoStopPanel's backend variant beside both of its Stops, until a read succeeds", async () => {
     realRoutes();
     control.tenantBound = true;
     render(<QueryClientProvider client={queryClient}><AthenaScan /></QueryClientProvider>);
@@ -267,12 +267,13 @@ describe("Athena: a run that did not finish, and one no direct Stop reaches", ()
     fireEvent.click(screen.getByTestId("button-start-scan"));
     await waitFor(() => expect(screen.getByTestId("panel-no-stop")).toBeTruthy(), { timeout: 6_000 });
     expect(screen.getByTestId("panel-no-stop").getAttribute("data-variant")).toBe("backend");
-    expect(screen.getByTestId("text-no-stop-backend").textContent).toContain("Athena-Backend's Stop on this scan's record reaches it");
-    expect(screen.queryByTestId("button-stop-scan")).toBeNull();
-    // The key can read the run after all: the next read clears the mark, and the Stop is back.
+    expect(screen.getByTestId("text-no-stop-backend").textContent).toContain("Athena-Backend's own Stop reaches it");
+    expect(screen.getByTestId("button-stop-scan").textContent).toBe("Stop directly at the engine");
+    expect(document.querySelector('[data-testid^="button-backend-stop-"]')).toBeTruthy();
+    // The key can read the run after all: the next read clears the mark, and the panel goes.
     control.tenantBound = false;
-    await waitFor(() => expect(screen.getByTestId("button-stop-scan")).toBeTruthy(), { timeout: 8_000 });
-    expect(screen.queryByTestId("panel-no-stop")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("panel-no-stop")).toBeNull(), { timeout: 8_000 });
+    expect(screen.getByTestId("button-stop-scan").textContent).toBe("Stop");
     fireEvent.click(screen.getByTestId("button-stop-scan"));
   }, 30_000);
 

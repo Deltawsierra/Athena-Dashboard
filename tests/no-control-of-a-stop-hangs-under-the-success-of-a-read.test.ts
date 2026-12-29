@@ -36,8 +36,10 @@ const RIGHT: Record<string, string> = {
   "pages/Assurance.tsx !viewsDrawn && deployments.length > 0": "the list drawn apart, exactly when the views are not",
   "pages/Assurance.tsx !deploymentsWhole": "one way more, offered when the list is not in hand",
   // A scan's own Stop goes only when a read, or the start's own answer, said the scan has ended, or that no Stop reaches it.
-  "pages/AthenaScan.tsx mayBeRunning && !failsafeOnly && !backendOnly": "an unread scan may be running, and keeps it",
-  "pages/PentestScan.tsx mayBeRunning && !failsafeOnly && !backendOnly": "an unread scan may be running, and keeps it",
+  "pages/AthenaScan.tsx mayBeRunning && !failsafeOnly && !backendToo": "an unread scan may be running, and keeps it",
+  "pages/AthenaScan.tsx mayBeRunning && backendToo": "both Stops, in the place of the one that is not drawn then; a read that fails takes neither away",
+  "pages/PentestScan.tsx mayBeRunning && !failsafeOnly && !backendToo": "an unread scan may be running, and keeps it",
+  "pages/PentestScan.tsx mayBeRunning && backendToo": "both Stops, in the place of the one that is not drawn then; a read that fails takes neither away",
   // Nothing was ever read, so no scan is known to be running; or nothing is listed at all.
   "pages/Tests.tsx isLoading": "true only while the list was never read",
   "components/RunningScans.tsx !retestList && !engineUnread": "returns nothing only where no retest is listed",

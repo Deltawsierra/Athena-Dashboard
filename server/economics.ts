@@ -247,11 +247,23 @@ interface Answer {
  * 4xx is the backend's own refusal and is quoted (code and detail, bounded); a
  * 5xx is a fixed sentence: whatever it carries (a traceback, a path) stays here.
  */
-async function refusal(what: string, upstream: globalThis.Response): Promise<Answer> {
+/** The sentence of a refusal, or null where it is no JSON or says none. */
+function detailIn(words: string): string | null {
+  try {
+    const { detail } = JSON.parse(words) as { detail?: unknown };
+    return typeof detail === "string" && detail !== "" ? detail : null;
+  } catch {
+    return null;
+  }
+}
+
+async function refusal(what: string, upstream: globalThis.Response, itsWords = false): Promise<Answer> {
   const status = upstream.status;
   if (status >= 500) {
     const words = await quoted(upstream);
     console.warn(`[backend document] Athena-Backend answered ${status} for ${what}: ${words}`);
+    const why = itsWords && status === 503 ? detailIn(words) : null;
+    if (why !== null) return { status: 503, error: `Athena-Backend did not serve ${what}: ${why}`, code: "backend_says_not_now", upstream_status: status };
     // Every place for a calculation is taken (assurance/economics/capacity.py): no fault, and it passes.
     if (status === 503 && /"code":\s*"economics_capacity"/.test(words)) {
       return { status: 503, error: `Athena-Backend is working out other questions and did not begin ${what}: ask again in half a minute`, code: "economics_capacity", upstream_status: status };
@@ -359,7 +371,8 @@ function gone(res: Response): boolean {
  * works it out, answers it and records nothing. `withinMs`: how long its answer may take to begin;
  * a GET of the browser's is under its read deadline all the same.
  */
-export interface Asked { body?: object; withinMs: number; accept?: string }
+/** `itsWords`: a 503 of this read says in its own words why, for a person to read. */
+export interface Asked { body?: object; withinMs: number; accept?: string; itsWords?: boolean }
 
 /**
  * The backend's answer to `path`, or null when the browser has been answered: an
@@ -393,9 +406,9 @@ async function backendRead(path: string, what: string, res: Response, asked?: As
 }
 
 /** Whether the backend answered with 200 and a body; otherwise the browser is answered why. */
-async function answered(upstream: globalThis.Response, what: string, res: Response): Promise<boolean> {
+async function answered(upstream: globalThis.Response, what: string, res: Response, itsWords = false): Promise<boolean> {
   if (upstream.status === 200 && upstream.body !== null) return true;
-  const answer = await refusal(what, upstream);
+  const answer = await refusal(what, upstream, itsWords);
   if (gone(res)) return false;
   const { status, ...rest } = answer;
   res.status(status).json(rest);
@@ -407,8 +420,8 @@ async function answered(upstream: globalThis.Response, what: string, res: Respon
  * the browser is answered why (its refusal quoted, or a fixed sentence) and the
  * backend's body is cancelled: none of its bytes is sent on.
  */
-async function answeredJson(upstream: globalThis.Response, what: string, res: Response): Promise<boolean> {
-  if (!(await answered(upstream, what, res))) return false;
+async function answeredJson(upstream: globalThis.Response, what: string, res: Response, itsWords = false): Promise<boolean> {
+  if (!(await answered(upstream, what, res, itsWords))) return false;
   if (!isJsonMediaType(upstream.headers.get("content-type"))) {
     // A 200 that is not JSON is not a document these views read: none of its bytes
     // is sent on, so it can never run as a page on this server's origin.
@@ -479,7 +492,7 @@ export async function relayWhole(req: Request, res: Response, what: string, plan
   const planned = readRequest(res, plan);
   if (planned === null) return;
   const upstream = await backendRead(planned.path, what, res, planned.asked);
-  if (upstream === null || !(await answeredJson(upstream, what, res))) return;
+  if (upstream === null || !(await answeredJson(upstream, what, res, planned.asked?.itsWords))) return;
   const bytes = await heldWhole(upstream, what, res);
   if (bytes === null) return;
   res.status(200);

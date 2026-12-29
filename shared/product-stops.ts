@@ -50,9 +50,11 @@ export interface StopTarget {
   last: StopPressed | null;
 }
 
-/** What came of the stop of one scan or retest, pressed for all of them at once. */
+/** What came of the stop of one scan or retest, pressed for all of them at once, or by itself and not answered. */
 export interface RunStop {
   runId: string;
+  /** The stop is Athena-Backend's own of this run, and not the engine's: each is said by itself. */
+  atBackend?: boolean;
   target: string | null;
   retest: boolean;
   last: StopPressed;
@@ -118,7 +120,8 @@ export function saidOfScans(scans: ScanStops | undefined, time: (iso: string) =>
 }
 
 /** What came of one scan's stop, in words. */
-export function saidOfRun({ last }: RunStop, time: (iso: string) => string): string {
+export function saidOfRun({ last, atBackend }: RunStop, time: (iso: string) => string): string {
+  if (atBackend) return `Athena-Backend's own Stop. ${last.state === "taken" ? last.notes.join(" ") : saidOfStop({ customer: "", notSetUp: null, last }, time)}`;
   if (last.state === "taken") return [...(last.since === null ? [] : [`The engine took the stop at ${time(last.since)}.`]), ...last.notes].join(" ");
   return saidOfStop({ customer: "", notSetUp: null, last }, time);
 }
