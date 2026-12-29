@@ -13,9 +13,11 @@ interface Parts { readonly [part: string]: Need }
 type Rows = readonly [Parts];
 
 const DEPLOYMENT = "/api/assurance/deployments/[^/]+";
+/** A map of rules is shown whole or not at all: one that is switched on has every list. */
+const RULE_MAP: Need = { rules: [{ addresses: "list", coming: "list" }], rows: [{ records: "list", notShown: "list" }], periods: "list" };
 const NEEDS: ReadonlyArray<readonly [RegExp, Need]> = ([
   ["/api/(clients|sites|tests|users|users/assignable|classifiers|ai-health|api-keys)", "list"],
-  ["/api/documents", [{ id: "text", title: "text", documentType: "text", createdAt: "text" }]],
+  ["/api/documents", [{ title: "text", documentType: "text" }]],
   ["/api/logs", [{ action: "text", timestamp: "text" }]],
   ["/api/loaded-models", "list or null"],
   ["/api/(sample-data|engine/runs)", "part"],
@@ -23,11 +25,11 @@ const NEEDS: ReadonlyArray<readonly [RegExp, Need]> = ([
   ["/api/compliance/[^/]+", { summary: "part", rows: [{ state: "text" }] }],
   ["/api/findings/summary", { open: "part", byMonth: "list", byEnvironment: "list", byClient: "list", topOpen: "list" }],
   ["/api/findings", { findings: "list", counts: "part" }],
-  ["/api/record/engagements", { engagements: "list", scans: "list", deployments: "list" }],
+  ["/api/record/engagements", { engagements: "list or null", scans: "list or null", deployments: "list or null" }],
   ["/api/record/clients/[^/]+/findings", { findings: "list", deployments: "list" }],
   ["/api/failsafe/state", { awaitingSignatures: "list", ready: "list", recent: "list" }],
   ["/api/assurance/(deployments|assets|providers|unknowns|findings)", "list"],
-  ["/api/assurance/rule-map", "part"],
+  ["/api/assurance/rule-map", { state: "text" }],
   [`${DEPLOYMENT}/approved-workflows`, { approved: [{ tools: "list" }] }],
   [`${DEPLOYMENT}/recovery-records`, { deployment: "text", incidents: "list" }],
   [`${DEPLOYMENT}/decision-history`, { deployment: "text", transitions: "list" }],
@@ -57,6 +59,7 @@ function without(body: unknown, need: Need, name: string): string | null {
 export function lackingIn(url: string, body: unknown): string | null {
   const path = url.split("?")[0];
   const need = NEEDS.find(([pattern]) => pattern.test(path))?.[1];
-  const lacks = need === undefined ? null : without(body, need, "");
+  const lacks = need === undefined ? null
+    : without(body, need, "") ?? (path === "/api/assurance/rule-map" && (body as { state: string }).state === "on" ? without(body, RULE_MAP, "") : null);
   return lacks === null ? null : `this server's answer lacks ${lacks === "" ? "what this page is drawn from" : `"${lacks}"`}`;
 }

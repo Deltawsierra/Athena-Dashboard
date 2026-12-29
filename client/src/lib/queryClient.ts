@@ -232,9 +232,6 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     if (res.status === 401 && on401 === "returnNull") return null as never;
     await throwIfResNotOk(res);
     const body = (await res.json()) as unknown;
-    // Half an answer is a failed read, said as one (lib/answerShape.ts).
-    const lacks = lackingIn(String(queryKey[0]), body);
-    if (lacks !== null) throw new Error(lacks);
     // A bare-list read that counts its unreadable rows in a header (meta.unreadableRows names its list):
     // the rows, and the count, together.
     const list = context.meta?.unreadableRows;
@@ -249,6 +246,15 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     if (Array.isArray(body)) noteUnreadableRows(queryKey, unreadableFromHeader(res.headers.get(UNREADABLE_ROWS_HEADER), "rows"));
     return body as never;
   };
+
+/** Half an answer is a failed read, said as one (lib/answerShape.ts): what every page reads through. */
+const whole = (read: QueryFunction<unknown>): QueryFunction<unknown> => async (context) => {
+  const body = await read(context);
+  // A query that asked for its rows with their count (meta.unreadableRows) reads for itself what is not a list.
+  const lacks = context.meta?.unreadableRows === undefined ? lackingIn(String(context.queryKey[0]), body) : null;
+  if (lacks !== null) throw new Error(lacks);
+  return body;
+};
 
 /**
  * A bare-list read's rows, and how many of them the server could not read
@@ -281,7 +287,7 @@ export function rowsRead<T>(data: unknown, list: string): RowsRead<T> {
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      queryFn: getQueryFn({ on401: "throw" }),
+      queryFn: whole(getQueryFn({ on401: "throw" })),
       refetchInterval: false,
       refetchOnWindowFocus: false,
       // Data is refetched when a mutation invalidates it; 30s keeps navigation

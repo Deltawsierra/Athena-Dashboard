@@ -342,7 +342,7 @@ export default function Deployments() {
 
       {/* filters -- live */}
       <GlassCard hover={false} className="mt-5" bodyClassName="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
+        <label className="flex min-w-[150px] flex-1 flex-col gap-1">
           <span className="text-[11px] font-medium text-muted-foreground">Status</span>
           <select value={statusF} onChange={(e) => setStatusF(e.target.value)} className="rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] capitalize text-foreground">
             <option value="all">All statuses</option>

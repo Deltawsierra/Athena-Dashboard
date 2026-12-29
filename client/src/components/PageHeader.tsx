@@ -4,7 +4,7 @@
  *
  * The icon is the one the page has in the menu (lib/menu.ts), so a page and its entry are seen to be the same.
  */
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "wouter";
 
 import { Medal } from "@/components/look/marks";
@@ -26,9 +26,15 @@ interface PageHeaderProps {
 export default function PageHeader({ title, description, icon, actions, className, children }: PageHeaderProps) {
   const [location] = useLocation();
   const Icon = placeOf(location)?.entry.icon;
+  // In a narrow window the strip of tabs scrolls sideways: the tab one is on is in sight as the page arrives.
+  const head = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const strip = head.current?.querySelector<HTMLElement>(".tabs"), here = strip?.querySelector<HTMLElement>("[aria-current]");
+    if (strip && here) strip.scrollLeft = here.offsetLeft - strip.offsetLeft - 16;
+  }, [location]);
   const drawn = Icon !== undefined ? <Icon /> : icon;
   return (
-    <header className={cn("page-head flex flex-wrap items-start gap-x-5 gap-y-4", className)}>
+    <header ref={head} className={cn("page-head flex flex-wrap items-start gap-x-5 gap-y-4", className)}>
       <div className="flex min-w-0 flex-1 basis-[20rem] items-start gap-3 md:gap-5">
         {drawn && <Medal>{drawn}</Medal>}
         <div className="min-w-0 flex-1">

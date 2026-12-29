@@ -124,12 +124,17 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 .strip { border-bottom: 1px solid hsl(var(--border)); padding: 8px 16px; font-size: 13px; line-height: 20px; }
 @media (min-width: 900px) { .strip { padding: 8px 24px 8px 32px; } }
 
-/* What stands stopped: one line, 37px high whatever it says, under the bar and never in it. Its words are cut, not wrapped; the title has them all. */
+/* What stands stopped: one line, always as high whatever it says, under the bar and never in it. Its words are cut, not wrapped; the title has them all. */
 .held-line { display: flex; align-items: center; gap: 8px; height: 37px; overflow: hidden; }
 .held-line > svg { flex: none; }
 .held-line > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--muted-foreground)); }
 .held-line b { font-weight: 600; color: hsl(var(--foreground)); margin-right: 4px; }
 .held-line a, .health-row > a { flex: none; color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; }
+/* On a phone it is two lines high, always, so that since when and by whom can be read there. */
+@media (max-width: 899px) {
+  .held-line { height: 57px; }
+  .held-line > p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 /* Room beside the health of the backend, on every page and always, for what is learned after a page arrived. */
 .health-row { position: relative; }
 .health-row > .strip { padding-right: 48px; }
@@ -178,7 +183,10 @@ kbd { font: 500 12px/16px var(--font-mono); border: 1px solid hsl(var(--border))
 /* ---- strips of tabs ---- */
 
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid hsl(var(--border)); }
-.page-head > :has(> .tabs) { flex: 1 0 100%; }
+.page-head > :has(> .tabs) { flex: 1 1 100%; min-width: 0; }
+/* A title beside its button: the button goes below before the title is broken. */
+main .flex:has(> .page-head) { flex-wrap: wrap; gap: 12px; }
+main .flex > .page-head { flex: 1 1 18rem; }
 .page-head .tabs { width: 100%; }
 .tabs > * { position: relative; flex: none; padding: 8px 14px 10px; font-size: 14px; line-height: 20px; color: hsl(var(--muted-foreground)); transition: color 140ms; }
 .tabs > :hover { color: hsl(var(--foreground)); }
@@ -444,9 +452,14 @@ main :is(input[type="checkbox"], input[type="radio"]) { accent-color: hsl(var(--
 /* A search field drawn as a frame round its input: the frame is the field, with a field's edge and its focus. */
 main :is(label, span):has(> input.bg-transparent) { border-color: hsl(var(--input)); background-color: hsl(var(--card)); }
 main :is(label, span):has(> input.bg-transparent:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+main ::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
+main .card-body.p-0 .tabs { border-bottom: 0; }
 main :is(label, span) > input.bg-transparent { border-color: transparent; background-color: transparent; }
 
 /* A card's own parts inside the console's surface, which has its padding already. */
 .card-body:not(.p-0) > .card-part { padding-inline: 0; }
 .card-body:not(.p-0) > .card-part:first-child { padding-top: 0; }
 .card-body:not(.p-0) > .card-part:last-child { padding-bottom: 0; }
+
+/* A sign beside words keeps its size when the words need the room. */
+main .flex > svg { flex-shrink: 0; }

@@ -356,7 +356,7 @@ export default function AIControlPanel() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 rounded-lg bg-bad/10 border border-destructive">
                     <div className="flex items-center gap-3">
-                      <Power className="w-6 h-6 text-destructive animate-pulse" />
+                      <Power className="w-6 h-6 text-destructive" />
                       <div>
                         <p className="font-semibold text-destructive">Kill switch engaged</p>
                         <p className="text-sm text-muted-foreground" data-testid="text-kill-switch-engaged">

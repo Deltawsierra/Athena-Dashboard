@@ -371,7 +371,7 @@ export default function Documents() {
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Calendar className="w-4 h-4" />
                         <span data-testid={`text-date-${doc.id}`}>
-                          {format(new Date(doc.createdAt), "MMM dd, yyyy")}
+                          {Number.isNaN(new Date(doc.createdAt ?? Number.NaN).getTime()) ? "not said" : format(new Date(doc.createdAt), "MMM dd, yyyy")}
                         </span>
                       </div>
                     </div>

@@ -8694,7 +8694,7 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
   const listOpenUnknowns = useMemo(() => listUnknowns.filter(isOpenUnknown), [listUnknowns]);
 
   const ViewToggle = (
-    <div className="inline-flex overflow-hidden rounded-lg border border-border/60">
+    <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-border/60">
       {(
         [
           { key: "graph", label: "Graph", icon: GitBranch },
