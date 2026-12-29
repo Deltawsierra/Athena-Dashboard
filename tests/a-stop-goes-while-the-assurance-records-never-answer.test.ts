@@ -54,9 +54,9 @@ const WAY_BACK: typeof HELD = [
   ["POST", `${OF}/recoveries/${LIST}/acts`, { act: "step_done", subject: "Change every key it held", said: null }],
 ];
 
-/** What is asked after an incident: what is on record of it, what hangs on a key and a word about one, what a repair touched and the outages. */
+/** What is asked after an incident: what is on record of it, what hangs on a key and a word about one, and what a repair touched. A page has one connection more than these: the stop goes on it. */
 const AFTER: typeof HELD = [
-  ["GET", `${OF}/incident-records`], ["GET", `${OF}/dependents`], ["GET", `${OF}/dependents/${LIST}/text`], ["GET", `${OF}/repair-objects`], ["GET", `${OF}/outages`],
+  ["GET", `${OF}/incident-records`], ["GET", `${OF}/dependents`], ["GET", `${OF}/dependents/${LIST}/text`], ["GET", `${OF}/repair-objects`],
   ["POST", `${OF}/dependents`, { subject: LIST, part: "both_work", says: "not_known", why: "Nobody tried." }],
 ];
 /** An incident in our own products with who was behind it, as a page to print, and a stage said; and what a route does without an answer. */
