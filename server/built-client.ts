@@ -47,6 +47,8 @@ export function contentPolicy(nonce: string): string {
     "script-src 'self'",
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data: blob:",
+    // The faces are files of the console's own; none is written into a stylesheet (vite.config.ts assetsInlineLimit).
+    "font-src 'self'",
     "connect-src 'self'",
     "form-action 'none'",
     "base-uri 'none'",

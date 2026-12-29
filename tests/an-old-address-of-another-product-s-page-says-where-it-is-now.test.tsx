@@ -9,7 +9,6 @@ import { AppRoutes } from "@/App";
 import { getQueryFn } from "@/lib/queryClient";
 import { plainHttps } from "@shared/other-consoles";
 
-vi.mock("@/components/three/AmbientField", () => ({ default: () => null }));
 
 /**
  * What stood here and is in another product's own console now: every old address answers with one plain

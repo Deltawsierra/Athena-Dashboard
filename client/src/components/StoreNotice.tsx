@@ -54,7 +54,7 @@ export default function StoreNotice({ signedIn, className }: { signedIn: boolean
     <section
       role="alert"
       aria-label="This server cannot save"
-      className={cn("border-b border-destructive bg-destructive/10 px-6 py-2 text-[12px] text-foreground", className)}
+      className={cn("strip border-bad bg-bad/10 text-foreground", className)}
       data-testid="store-notice"
       data-reads={health.reads}
     >

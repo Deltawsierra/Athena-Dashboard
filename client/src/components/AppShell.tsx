@@ -1,34 +1,33 @@
 /**
- * The Mythos shell: a fixed left rail of navigation and a top bar of context,
- * with every screen rendered into the panel between them.
+ * The frame of the console: the menu on the left, the bar above, the page between them.
  *
- * What the rail lists, and in which group, is lib/menu.ts. The stops stand first
- * and outside the groups, in a part of the rail that does not scroll; one group is
- * open at a time, the one the page on screen belongs to until another is opened.
- * Admin-only destinations are not dimmed for everyone else, they are absent -- a
- * link to a page whose API will 403 is a worse experience than no link.
+ * What the menu lists, and in which group, is lib/menu.ts. The stops stand first and outside the groups, in a
+ * part of the menu that does not scroll; one group is open at a time, the one the page on screen belongs to
+ * until another is opened. Admin-only destinations are not dimmed for everyone else, they are absent -- a link
+ * to a page whose API will 403 is a worse experience than no link.
  *
- * SAFETY: the way to the Stops page is a plain link on every page and at every
- * width. In a window too narrow for the rail it stands in the top bar, beside the
- * button that opens the same menu. It waits for no read, and the shell keeps none
- * open for the menu.
+ * SAFETY: the stop is a plain link in the corner of the bar, on every page and at every width
+ * (components/look/StopLink.tsx). Nothing lies over the bar: the search (components/Palette.tsx), the menu of a
+ * narrow window and the ground of a dialog begin under it, and none of the first two takes the page out of
+ * reach while it is open. The stop waits for no read, and the shell keeps none open for the menu. The search is
+ * loaded when it is first asked for; when it cannot be, the field that is always here finds the pages.
  */
 import { Link, useLocation, useSearch } from "wouter";
-import { Bell, ChevronDown, LogOut, Menu, OctagonX } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
 import OwedPauses from "./OwedPauses";
 import PageFinder from "./PageFinder";
+import type { PaletteProps } from "./Palette";
+import StopLink from "./look/StopLink";
+import { OfTheHouse, Owl } from "./look/marks";
 import { useProviderLabel } from "@/lib/providerSignIn";
 import StoreNotice from "./StoreNotice";
 import { isSampleMode, SAMPLE_LABEL, shellSample } from "@/sample";
 import { GROUPS, PINNED, aboutTheSame, placeOf, type MenuEntry } from "@/lib/menu";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import athenaStatue from "@assets/mythos/athena-statue.webp";
-import mythosGlyph from "@assets/mythos/mark-glyph.webp";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,50 +47,9 @@ interface AppShellProps {
 function NavRow({ item, active, onChosen }: { item: MenuEntry; active: boolean; onChosen?: () => void }) {
   const Icon = item.icon;
   return (
-    <Link
-      href={item.path}
-      onClick={onChosen}
-      data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-        active
-          ? "bg-primary/10 text-foreground"
-          : "text-muted-foreground hover:bg-surface-1/60 hover:text-foreground",
-        // The one entry that is found without reading.
-        item.icon === OctagonX && "border border-destructive font-semibold text-foreground hover:bg-destructive/20",
-      )}
-    >
-        {/* The lit rail. Present on the active row, and a whisper on hover so
-            the pointer has something to land on before the click. */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            "absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r",
-            active
-              ? "bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.7)]"
-              : "bg-transparent group-hover:bg-primary/40",
-          )}
-        />
-        {item.img ? (
-          <img
-            src={item.img}
-            alt=""
-            aria-hidden="true"
-            className={cn(
-              "h-[22px] w-[22px] shrink-0 select-none object-contain transition-opacity",
-              active ? "opacity-100" : "opacity-70 group-hover:opacity-100",
-            )}
-          />
-        ) : (
-          <Icon
-            className={cn(
-              "mx-0.5 h-[18px] w-[18px] shrink-0",
-              active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
-            )}
-          />
-        )}
-        <span className="truncate">{item.label}</span>
+    <Link href={item.path} onClick={onChosen} data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`} aria-current={active ? "page" : undefined}>
+      <Icon aria-hidden="true" />
+      <span className="truncate" title={item.label}>{item.label}</span>
     </Link>
   );
 }
@@ -110,27 +68,24 @@ function MainMenu({ isAdmin, onChosen }: { isAdmin: boolean; onChosen?: () => vo
     <NavRow key={one.path} item={{ ...one, path: aboutTheSame(one.path, location, search) }} active={here?.entry.path === one.path} onChosen={onChosen} />
   ));
   return (
-    <nav aria-label="Pages" className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-1 border-b border-border/40 px-3 pb-3" data-testid="nav-pinned">{rows(PINNED)}</div>
-      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3">
+    <nav aria-label="Pages" className="menu flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-3 pb-2" data-testid="nav-pinned">{rows(PINNED)}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {GROUPS.map((group) => {
           const shown = open === group.key;
           return (
-            <div key={group.key} data-testid={`nav-group-${group.key}`}>
+            <div key={group.key} className="mt-1" data-testid={`nav-group-${group.key}`}>
               <button
                 type="button"
                 aria-expanded={shown}
                 aria-controls={`${id}-${group.key}`}
                 onClick={() => setOpen(shown ? null : group.key)}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold transition-colors hover:bg-surface-1/60",
-                  here?.group?.key === group.key ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
+                className={here?.group?.key === group.key ? "text-foreground" : undefined}
               >
                 {group.label}
-                <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-transform", shown && "rotate-180")} />
+                <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0", shown && "rotate-180")} />
               </button>
-              <div id={`${id}-${group.key}`} role="group" aria-label={group.label} hidden={!shown} className="space-y-1 pb-2">
+              <div id={`${id}-${group.key}`} role="group" aria-label={group.label} hidden={!shown} className="pb-2">
                 {rows(group.entries)}
               </div>
             </div>
@@ -141,33 +96,44 @@ function MainMenu({ isAdmin, onChosen }: { isAdmin: boolean; onChosen?: () => vo
   );
 }
 
-/** The menu of a window too narrow for the rail: the same one, in a panel that a button opens. */
+/**
+ * The menu of a window too narrow for the rail: the same one, in a panel under the bar. It is no dialog that
+ * holds the page: the bar and its stop go on working beside it. Escape, a page chosen or a press beside it closes it.
+ */
 function NarrowMenu({ isAdmin }: { isAdmin: boolean }) {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
   useEffect(() => setOpen(false), [location]);
+  // On the panel, not in its field: that would bring up the keyboard of a phone over the menu.
+  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
+  const close = () => { setOpen(false); button.current?.focus(); };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          aria-label="Open the menu"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-surface-1/50 text-foreground md:hidden"
-          data-testid="button-menu"
-        >
-          <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-        </button>
-      </DialogTrigger>
-      <DialogContent className="left-0 top-0 flex h-dvh max-h-dvh w-[min(20rem,90vw)] max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden px-0 pb-0 pt-4 sm:rounded-none" data-testid="narrow-menu"
-        // Not the search field: that would bring up the keyboard of a phone over the menu.
-        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={open ? "Close the menu" : "Open the menu"}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+        className="icon-button narrow"
+        data-testid="button-menu"
       >
-        <DialogTitle className="px-5 text-base">Menu</DialogTitle>
-        <DialogDescription className="sr-only">Every page of this console, the stops first.</DialogDescription>
-        <PageFinder isAdmin={isAdmin} testId="input-menu-search" className="mx-3 flex shrink-0" />
-        <MainMenu isAdmin={isAdmin} onChosen={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+        {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+      </button>
+      {open && (
+        <>
+          <div className="veil narrow" onClick={close} aria-hidden="true" />
+          <div ref={panel} id={id} tabIndex={-1} className="drawer narrow outline-none" data-testid="narrow-menu" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+            <PageFinder isAdmin={isAdmin} testId="input-menu-search" className="mx-3 flex shrink-0" />
+            <MainMenu isAdmin={isAdmin} onChosen={() => setOpen(false)} />
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -177,7 +143,56 @@ function WhereThisIs() {
   const here = placeOf(location);
   if (here === null || here.group === null) return null;
   const names = [here.group.label, here.entry.label, here.tab.label].filter((one, index, all) => all.indexOf(one) === index);
-  return <p className="px-6 pt-4 text-[12px] text-muted-foreground" data-testid="text-where-this-is">{names.join(" / ")}</p>;
+  return <p className="px-4 pt-5 text-[13px] text-muted-foreground min-[900px]:px-8" data-testid="text-where-this-is">{names.join(" / ")}</p>;
+}
+
+/** The search of the bar, and Ctrl K: the pages and what a person may do here, loaded when it is first opened. */
+function Find({ isAdmin, onLogout }: { isAdmin: boolean; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [Palette, setPalette] = useState<ComponentType<PaletteProps> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const before = useRef<HTMLElement | null>(null);
+
+  const show = useCallback(() => {
+    before.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    setOpen(true);
+    import("./Palette").then((loaded) => { setPalette(() => loaded.default); setFailed(false); }, () => setFailed(true));
+  }, []);
+  const close = useCallback((back = true) => {
+    setOpen(false);
+    if (back && before.current?.isConnected) before.current.focus();
+  }, []);
+
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (open) close(); else show();
+      }
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [open, show, close]);
+
+  return (
+    <>
+      <button type="button" className="find" onClick={show} aria-haspopup="dialog" aria-expanded={open} data-testid="button-find">
+        <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+        Find a page or do something
+        <kbd className="ml-auto">Ctrl K</kbd>
+      </button>
+      {open && Palette !== null && <Palette isAdmin={isAdmin} onClose={close} onLogout={onLogout} />}
+      {open && Palette === null && failed && (
+        <>
+          <div className="veil" onClick={() => close()} aria-hidden="true" />
+          <div className="palette overflow-visible p-4" role="dialog" aria-label="Find a page" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+            <p className="mb-3 text-[13px] text-muted-foreground" data-testid="text-palette-not-loaded">The search with its actions could not be loaded from this server. This field finds the pages all the same.</p>
+            <PageFinder isAdmin={isAdmin} testId="input-plain-search" className="flex" autoFocus onGone={() => close(false)} />
+          </div>
+        </>
+      )}
+    </>
+  );
 }
 
 export default function AppShell({ children, onLogout, isAdmin, username }: AppShellProps) {
@@ -194,75 +209,32 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
   const sampleOrg = isSampleMode() ? shellSample().organization : null;
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      {/* ---- Rail --------------------------------------------------------- */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border/60 bg-surface-0/70 backdrop-blur-md md:flex">
-        {/* Brand */}
-        <Link href="/dashboard" className="flex items-center gap-3 px-5 pb-5 pt-6" data-testid="link-brand">
-          <img src={mythosGlyph} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 select-none object-contain" />
-          <div className="flex flex-col leading-none">
-            <span className="text-[17px] font-semibold tracking-[0.18em] text-foreground">
-              ATHENA
-            </span>
-            <span className="mt-1.5 text-[10px] tracking-[0.08em] text-muted-foreground">Mythos AI Security</span>
-          </div>
-        </Link>
-        <p className="px-5 pb-5 text-[10px] uppercase leading-relaxed tracking-[0.22em] text-muted-foreground/80">
-          AI security for
-          <br />a more human tomorrow.
-        </p>
-
+    <div className="app bg-background text-foreground">
+      <aside className="rail w-64">
+        <Link href="/dashboard" className="brand" data-testid="link-brand"><Owl /><b>ATHENA</b></Link>
+        <p className="creed">Keeps watch over your AI.</p>
         <MainMenu isAdmin={isAdmin} />
-
-        {/* Emblem + creed */}
-        <div className="relative shrink-0 overflow-hidden border-t border-border/40 px-5 py-6 [@media(max-height:900px)]:hidden">
-          <img
-            src={athenaStatue}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-8 -right-6 h-40 w-auto opacity-[0.22] [mask-image:linear-gradient(to_top,transparent,black_45%)]"
-          />
-          <div className="relative flex flex-col gap-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/80">
-            <span>Wisdom</span>
-            <span>finds</span>
-            <span className="text-gold">a way.</span>
-          </div>
-        </div>
+        <OfTheHouse />
       </aside>
 
-      {/* ---- Column ------------------------------------------------------- */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar */}
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border/60 bg-background/80 px-4 md:gap-4 backdrop-blur-md md:px-6">
+      <div className="flex min-w-0 flex-col">
+        <header className="bar">
           <NarrowMenu isAdmin={isAdmin} />
-          {/* In the rail from the width that has one, and first there. */}
-          <Link href="/stops" className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-destructive bg-destructive px-3 text-sm font-semibold text-destructive-foreground md:hidden" data-testid="link-top-stops">
-            <OctagonX className="h-4 w-4" aria-hidden="true" />
-            Stops
-          </Link>
-          <PageFinder isAdmin={isAdmin} shortcut testId="input-global-search" className="hidden max-w-md flex-1 sm:flex" />
+          <Link href="/dashboard" className="brand" aria-label="Athena, the overview"><Owl size={28} /><b>ATHENA</b></Link>
+          <Find isAdmin={isAdmin} onLogout={onLogout} />
 
-          <div className="ml-auto flex items-center gap-2 md:gap-3">
-            {/* Org switcher. Sample mode only: this build stores no
-                organization, so a real install names none rather than a
-                fixture tenant on every screen. */}
+          <div className="ml-auto flex items-center gap-1 min-[900px]:gap-2.5">
+            {/* Sample mode only: this build stores no organization, so a real install names none. */}
             {sampleOrg && (
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface-1/50 px-3 py-1.5 text-left hover:border-primary/50"
+                    className="flex h-9 items-center gap-2 rounded-lg border border-input px-3 text-left text-[13px] hover:bg-surface-2"
                     data-testid="button-org-switcher"
                     title={SAMPLE_LABEL}
                   >
-                    <span className="flex h-6 w-6 items-center justify-center rounded bg-primary/15 text-[11px] font-semibold text-primary">
-                      {sampleOrg.initials}
-                    </span>
-                    <span className="hidden flex-col leading-tight sm:flex">
-                      <span className="text-xs font-medium text-foreground">{sampleOrg.name}</span>
-                      <span className="text-[10px] uppercase tracking-wider text-gold" data-testid="org-sample-label">
-                        Sample data
-                      </span>
-                    </span>
+                    <span className="hidden font-medium xl:inline">{sampleOrg.name}</span>
+                    <span className="text-gold" data-testid="org-sample-label">Sample data</span>
                     <ChevronDown className="h-4 w-4 text-muted-foreground" />
                   </button>
                 </DropdownMenuTrigger>
@@ -275,25 +247,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
 
             <ThemeToggle />
 
-            {/* Notifications. It used to carry a lit "unread" dot on every
-                screen for every user; nothing records notifications, so
-                nothing can be unread, and the dot is gone. */}
-            <button
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border/70 bg-surface-1/50 text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              aria-label="Notifications (not tracked yet)"
-              title="Notifications are not tracked yet"
-              data-testid="button-notifications"
-            >
-              <Bell className="h-[18px] w-[18px]" />
-            </button>
-
-            {/* Account */}
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <button
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-gold-dim/50 bg-gradient-to-br from-primary/25 to-surface-2 text-xs font-semibold text-foreground"
-                  data-testid="button-account"
-                >
+                <button className="icon-button me" aria-label={`Your account: ${username}`} data-testid="button-account">
                   {initials}
                 </button>
               </DropdownMenuTrigger>
@@ -318,6 +274,8 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+
+          <StopLink />
         </header>
 
         {/* This server can keep nothing, on every screen while it cannot (its own disk or database). */}
@@ -336,7 +294,8 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
         <WhereThisIs />
 
         {/* Page */}
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="relative isolate min-w-0 flex-1">{children}</main>
+        <OfTheHouse className="foot" />
       </div>
     </div>
   );

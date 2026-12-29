@@ -23,7 +23,7 @@ export default function StopsOnly({ why, username, admin, onLogout }: {
   why: WhyStopsOnly; username: string; admin: boolean; onLogout: () => void;
 }) {
   return (
-    <div className="min-h-screen p-4 athena-horizon" data-testid="stops-only-page">
+    <div className="min-h-screen p-4" data-testid="stops-only-page">
       <div className="mx-auto w-full max-w-6xl space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>

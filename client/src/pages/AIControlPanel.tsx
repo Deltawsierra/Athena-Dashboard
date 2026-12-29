@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { loaded } from "@/lib/loaded";
 import { timeOf } from "@/components/OwedPauses";
-import { motion } from "framer-motion";
 import { Shield, Power, AlertTriangle, Settings, Activity, Zap, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +14,8 @@ import { queryClient, apiRequest, apiFetch, throwIfResNotOk } from "@/lib/queryC
 import type { AIControlSetting } from "@shared/schema";
 import { count, engineSweepSentence, everyStopTook, leadOf, stopSentence, type EngineSweep, type KillSwitchStops, type StopReport } from "@shared/kill-switch-said";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS } from "@shared/ai-systems";
-import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
+import PageHeader from "@/components/PageHeader";
 
 /**
  * What the kill switch's records came to, as the read of the switch's state
@@ -246,34 +245,17 @@ export default function AIControlPanel() {
 
   return (
     <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
           <div className="flex items-center justify-between">
-            <div className="space-y-2">
-              <motion.h1
-                className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, delay: 0.3 }}
-              >
-                <Settings className="w-10 h-10 text-primary" />
-                AI <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Control Panel</span>
-              </motion.h1>
-              <div className="athena-meander max-w-xs" aria-hidden="true" />
-              <motion.p
-                className="text-muted-foreground"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.8, duration: 1 }}
-              >
-                Stop what is running, and decide which scans may start
-              </motion.p>
-            </div>
+            <PageHeader
+            className="min-w-0 flex-1"
+            title="AI Control Panel"
+            icon={<Settings />}
+            description="Stop what is running, and decide which scans may start"
+          />
 
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.5, type: "spring" }}
+            <div
             >
               <Badge 
                 variant={isEmergency ? "destructive" : "default"}
@@ -282,12 +264,12 @@ export default function AIControlPanel() {
               >
                 {isEmergency ? "SHUTDOWN" : settings?.systemStatus?.toUpperCase() || "UNKNOWN"}
               </Badge>
-            </motion.div>
+            </div>
           </div>
-        </AnimatedContainer>
+        </div>
 
         {settingsFailed && (
-          <GlassCard className="border border-destructive/50">
+          <GlassCard className="border border-bad/50">
             <CardContent className="pt-6 text-sm text-muted-foreground" data-testid="text-settings-failed">
               Could not load the AI control settings: {settings$.state === "error" ? settings$.message : ""}
             </CardContent>
@@ -295,8 +277,8 @@ export default function AIControlPanel() {
         )}
 
         {/* Emergency Kill Switch */}
-        <AnimatedContainer direction="up" delay={0.2}>
-          <GlassCard className="border-2 border-destructive/50">
+        <div>
+          <GlassCard className="border-2 border-bad/50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="w-6 h-6" />
@@ -325,7 +307,7 @@ export default function AIControlPanel() {
                 </p>
               )}
               {heldInMemoryOnly === null && settings?.killSwitchEnabled === true && typeof storedAt === "string" && (
-                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-stored-late">
+                <p className="text-sm p-3 rounded-lg border border-bad/50" data-testid="text-kill-switch-stored-late">
                   Engaged at {saidAt(pressedAt)}, stored at {saidAt(storedAt)}. Every dashboard on this database sees it, and
                   a restart keeps it.
                 </p>
@@ -337,7 +319,7 @@ export default function AIControlPanel() {
                 </p>
               )}
               {records.state === "read" && records.beingWritten > 0 && (
-                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-records-being-written">
+                <p className="text-sm p-3 rounded-lg border border-bad/50" data-testid="text-kill-switch-records-being-written">
                   {count(records.beingWritten, "record")} of the kill switch {records.beingWritten === 1 ? "is" : "are"} still
                   being written: {records.beingWritten === 1 ? "it is" : "each is"} said here once it is written or could not be.
                 </p>
@@ -354,18 +336,18 @@ export default function AIControlPanel() {
                 </p>
               )}
               {stopReport && (
-                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-stops">
+                <p className="text-sm p-3 rounded-lg border border-bad/50" data-testid="text-kill-switch-stops">
                   {stopSentence(stopReport.stops, leadOf(stopReport))}
                 </p>
               )}
               {stopReport?.engineRuns && (
-                <p className="text-sm p-3 rounded-lg border border-destructive/50" data-testid="text-kill-switch-engine-runs">
+                <p className="text-sm p-3 rounded-lg border border-bad/50" data-testid="text-kill-switch-engine-runs">
                   {engineSweepSentence(stopReport.engineRuns)}
                 </p>
               )}
               {isEmergency ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 rounded-lg bg-destructive/10 border border-destructive">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-bad/10 border border-destructive">
                     <div className="flex items-center gap-3">
                       <Power className="w-6 h-6 text-destructive animate-pulse" />
                       <div>
@@ -425,7 +407,7 @@ export default function AIControlPanel() {
                     </Button>
                   ) : (
                     <div className="space-y-3">
-                      <div className="p-4 rounded-lg bg-destructive/10 border border-destructive">
+                      <div className="p-4 rounded-lg bg-bad/10 border border-destructive">
                         <p className="font-semibold text-destructive flex items-center gap-2">
                           <AlertTriangle className="w-5 h-5" />
                           Confirm Emergency Shutdown
@@ -463,11 +445,11 @@ export default function AIControlPanel() {
               )}
             </CardContent>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
         <div className="grid gap-6 md:grid-cols-2">
           {/* Active Systems Control */}
-          <AnimatedContainer direction="left" delay={0.3}>
+          <div>
             <GlassCard>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -486,11 +468,8 @@ export default function AIControlPanel() {
                   const Icon = system.icon;
                   
                   return (
-                    <motion.div
+                    <div
                       key={system.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.1 * index }}
                       className="flex items-center justify-between p-3 rounded-lg border hover-elevate"
                       data-testid={`system-${system.id}`}
                     >
@@ -510,7 +489,7 @@ export default function AIControlPanel() {
                         disabled={!known || isEmergency || updateMutation.isPending}
                         data-testid={`switch-${system.id}`}
                       />
-                    </motion.div>
+                    </div>
                   );
                 })}
                 {unknownSystems.length > 0 && (
@@ -521,10 +500,10 @@ export default function AIControlPanel() {
                 )}
               </CardContent>
             </GlassCard>
-          </AnimatedContainer>
+          </div>
 
           {/* System Settings */}
-          <AnimatedContainer direction="right" delay={0.3}>
+          <div>
             <GlassCard>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -557,11 +536,11 @@ export default function AIControlPanel() {
                 </div>
               </CardContent>
             </GlassCard>
-          </AnimatedContainer>
+          </div>
         </div>
 
         {/* System Status Info */}
-        <AnimatedContainer direction="up" delay={0.4}>
+        <div>
           <GlassCard>
             <CardHeader>
               <CardTitle>System Information</CardTitle>
@@ -588,7 +567,7 @@ export default function AIControlPanel() {
               </div>
             </CardContent>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
       </div>
     </div>
   );

@@ -1,601 +1,181 @@
 /*
- * Athena's visual system.
+ * Athena's look: the watch at night over a city of marble.
  *
- * The palette is built around one idea: this is an instrument, not a game.
- * A warm obsidian ground -- lamplight on stone rather than a blue screen --
- * so the data is the brightest thing present, a single gold primary that
- * means "the system is speaking", and severity colours mixed for severity. They
- * are also borrowed for a state that asks for attention (a caution, a read that
- * failed, a stop), and in a few charts as plain tones (the risk categories on
- * the Risks page, the sample Overview's environment bars), so a red pixel is
- * read with the words beside it, never on its own.
+ * Midnight blue and moonlight in the dark, marble in the light, and one thin
+ * line of gold, the metal the three consoles of this house share. Four states
+ * have a colour of their own (fine, look at this, bad, not known); each is a
+ * drawn sign and a word first, and a colour last, so a page in gray print still
+ * says what it says. With nothing wrong, a page is nearly without colour.
  *
- * Gold carries the voice because Athena is the one doing the looking. It was
- * cyan here once, with gold held back for judgement alone; the two ended up
- * competing for the same job, and the brass reads warmer against near-black
- * without ever being mistaken for a severity. Amber is pushed toward orange
- * for exactly that reason -- medium severity and the chrome must not rhyme.
+ * THE STOP has the only solid red of the console, in both themes. Nothing else
+ * may take it: what went wrong is `--bad`, as text, a line or a small sign.
  *
- * Everything is defined on top of the existing shadcn token names, so the
- * components already built keep working while looking entirely different.
+ * Every value here is measured: tests/coloured-text-reads-on-every-ground-it-is-
+ * drawn-on.test.ts holds each text class to 4.5 to 1 on every ground, and
+ * tests/the-new-colours-keep-their-distance.test.ts the signs, edges and series.
  */
 
-/* ---------------------------------------------------------------------- */
-/* Light                                                                   */
-/*                                                                         */
-/* The palette above is defined under `.dark` alone, so a machine set to    */
-/* light rendered the shadcn defaults: white inputs on the horizon grid,    */
-/* an invisible gold, and severity colours mixed for a near-black ground    */
-/* sitting on paper. The theme toggle was offering a mode the product had   */
-/* not been drawn for.                                                     */
-/*                                                                         */
-/* This is not the dark palette inverted. Two things change deliberately:   */
-/* the hues are held and the lightness is re-picked against white, because  */
-/* a gold that reads as "live" at 56% on near-black is a wet daub of paint */
-/* at the same value on paper; and depth stops being carried by glow, which */
-/* needs a dark ground to exist at all, and is carried by borders instead.  */
-/*                                                                         */
-/* Severity keeps its meaning and loses its brightness. A critical red has  */
-/* to be legible as text on white, which the dark palette's 60% lightness   */
-/* is not, so each of the five is darkened until it passes as body text     */
-/* while staying the same hue -- the colour still means the same thing.     */
-/* ---------------------------------------------------------------------- */
+:root.dark {
+  /* Grounds, from the page up to what is chosen on it. */
+  --background: 227.4 65.5% 11.4%;
+  --surface-0: 227.1 63.6% 12.9%;
+  --surface-1: 227.5 60.0% 15.7%;
+  --surface-2: 226.8 52.2% 22.2%;
+  --card: 227.5 60.0% 15.7%;
+  --popover: 227.5 60.0% 15.7%;
+  --thead: 227.3 55.3% 18.4%;
+  --hovered: 227.8 56.3% 18.8%;
+  --chosen: 226.8 52.3% 25.5%;
+  --muted: 226.8 52.2% 22.2%;
+  --secondary: 226.8 52.2% 22.2%;
+  --accent: 226.8 52.2% 22.2%;
+  --face: 227.8 66.7% 18.8%;
 
-/*
- * A note on the selectors below.
- *
- * index.css @imports this file, so this file's rules come first and index.css's
- * own `:root` and `.dark` -- the stock shadcn tokens -- overrode the house
- * palette at equal specificity. Dark mostly survived because the two agree on
- * most names; light did not survive at all, and `--background` resolved to
- * shadcn's `210 40% 98%` rather than the value written here.
- *
- * `:root:not(.dark)` and `:root.dark` are one class heavier, so this file wins
- * wherever the two disagree, whatever the import order becomes later. The two
- * selectors are mutually exclusive, so nothing has to be reasoned about twice.
- */
+  /* Text. */
+  --foreground: 223.3 75.0% 95.3%;
+  --muted-foreground: 224.6 56.5% 86.5%;
+  --card-foreground: 223.3 75.0% 95.3%;
+  --popover-foreground: 223.3 75.0% 95.3%;
+  --secondary-foreground: 223.3 75.0% 95.3%;
+  --accent-foreground: 223.3 75.0% 95.3%;
+  --rail-ink: 224.3 50.0% 82.0%;
+  --text-primary: 223.0 81.1% 85.5%;
+  --text-gold: 39.2 62.7% 67.5%;
+
+  /* Lines: `border` has no meaning, `input` is the edge of a control. */
+  --border: 226.0 46.2% 25.5%;
+  --card-border: 226.0 46.2% 25.5%;
+  --popover-border: 226.0 46.2% 25.5%;
+  --input: 226.2 36.8% 58.4%;
+  --rail-line: 225.9 47.7% 21.0%;
+  --quiet: 227.1 49.3% 27.8%;
+
+  /* The one filled button of a place, and where the keyboard is. */
+  --primary: 222.6 82.6% 91.0%;
+  --primary-foreground: 227.4 65.5% 11.4%;
+  --ring: 0.0 0.0% 100.0%;
+
+  /* Gold, the metal of the house: a thin line, never an area, never a state. */
+  --gold: 37.6 55.7% 58.4%;
+  --gold-dim: 38.5 45.7% 45.5%;
+
+  /* The stop. Nothing else on a page is solid red. */
+  --destructive: 355.0 85.7% 43.7%;
+  --destructive-foreground: 0.0 0.0% 100.0%;
+
+  /* The four states. No colour of the product carries one, and none of them decorates. */
+  --ok: 144.4 52.6% 66.1%;
+  --look: 45.3 89.3% 63.3%;
+  --bad: 352.4 100.0% 82.9%;
+  --unk: 217.5 15.1% 79.2%;
+
+  /* What was watched, a repair that held, and the two colours of the owl. */
+  --trail: 224.8 64.1% 77.1%;
+  --leaf: 77.3 39.3% 67.1%;
+  --mark: 222.4 81.0% 91.8%;
+  --mark-eye: 40.9 70.2% 63.1%;
+
+  /* A chart's series, in this order and never by rank. */
+  --chart-1: 227.7 87.7% 68.2%;
+  --chart-2: 187.4 73.0% 43.5%;
+  --chart-3: 38.5 61.2% 47.5%;
+  --chart-4: 304.3 33.6% 51.6%;
+  --chart-5: 151.8 46.4% 35.9%;
+
+  color-scheme: dark;
+}
 
 :root:not(.dark) {
-  --background: 40 30% 97%;
-  --surface-0: 40 26% 95%;
-  --surface-1: 38 22% 92%;
-  --surface-2: 38 18% 88%;
+  /* Grounds, from the page up to what is chosen on it. */
+  --background: 221.5 56.5% 95.5%;
+  --surface-0: 221.1 51.4% 92.7%;
+  --surface-1: 228.0 100.0% 99.0%;
+  --surface-2: 220.0 54.5% 91.4%;
+  --card: 228.0 100.0% 99.0%;
+  --popover: 228.0 100.0% 99.0%;
+  --thead: 223.6 64.7% 96.7%;
+  --hovered: 221.5 76.5% 96.7%;
+  --chosen: 222.0 75.0% 92.2%;
+  --muted: 220.0 54.5% 91.4%;
+  --secondary: 220.0 54.5% 91.4%;
+  --accent: 220.0 54.5% 91.4%;
+  --face: 225.0 100.0% 99.2%;
 
-  --card: 40 40% 99%;
-  --card-border: 40 28% 80%;
-  --border: 38 18% 84%;
+  /* Text. */
+  --foreground: 226.7 58.4% 15.1%;
+  --muted-foreground: 225.9 27.9% 35.9%;
+  --card-foreground: 226.7 58.4% 15.1%;
+  --popover-foreground: 226.7 58.4% 15.1%;
+  --secondary-foreground: 226.7 58.4% 15.1%;
+  --accent-foreground: 226.7 58.4% 15.1%;
+  --rail-ink: 226.2 27.1% 37.6%;
+  --text-primary: 223.9 60.7% 34.9%;
+  --text-gold: 31.5 63.1% 30.8%;
 
-  --foreground: 33 30% 12%;
-  --muted-foreground: 36 14% 26%;
+  /* Lines: `border` has no meaning, `input` is the edge of a control. */
+  --border: 221.4 40.8% 86.1%;
+  --card-border: 221.4 40.8% 86.1%;
+  --popover-border: 221.4 40.8% 86.1%;
+  --input: 225.3 24.1% 53.5%;
+  --rail-line: 220.6 44.9% 86.5%;
+  --quiet: 221.5 48.1% 84.1%;
 
-  /* Gold at dark-palette brightness is a pale smear on paper, so the primary
-     drops into the bronze it becomes when you turn the lights on. Same metal,
-     same meaning. */
-  --primary: 38 72% 34%;
-  --primary-foreground: 0 0% 100%;
+  /* The one filled button of a place, and where the keyboard is. */
+  --primary: 224.8 55.9% 24.9%;
+  --primary-foreground: 0.0 0.0% 100.0%;
+  --ring: 224.8 55.9% 24.9%;
 
-  --accent-violet: 268 55% 45%;
-  --accent-amber: 32 88% 36%;
+  /* Gold, the metal of the house: a thin line, never an area, never a state. */
+  --gold: 36.4 53.4% 42.9%;
+  --gold-dim: 38.0 47.2% 54.7%;
 
-  /* Text, where the fill of the same name is too light to be read as one, and
-     the hues that come from Tailwind. On paper each `emerald-400` kind of step
-     is the deep one of its hue; the fills, tints and borders keep Tailwind's. A
-     test holds every text colour class the client writes to 4.5 to 1. */
-  --text-primary: 38 74% 23%;
-  --text-destructive: var(--destructive);
-  --text-sev-critical: var(--sev-critical);
-  --text-sev-info: 36 12% 34%;
-  --text-emerald-300: 163 88% 15%;
-  --text-emerald-400: 163 90% 18%;
-  --text-sky-300: 202 82% 21%;
-  --text-sky-400: 201 90% 28%;
-  --text-orange-300: 15 80% 27%;
-  --text-orange-400: 16 85% 33%;
-  --text-teal-300: 175 75% 20%;
-  --text-teal-400: 175 75% 22%;
-  --text-fuchsia-300: 295 70% 30%;
-  --text-fuchsia-400: 295 70% 35%;
-  --text-indigo-300: 243 52% 42%;
-  --text-indigo-400: 243 52% 50%;
-  --text-rose-300: 343 80% 29%;
-  --text-rose-400: 343 80% 36%;
-  --text-slate-300: 215 25% 27%;
-  --text-slate-400: 215 22% 35%;
+  /* The stop. Nothing else on a page is solid red. */
+  --destructive: 355.0 85.7% 43.7%;
+  --destructive-foreground: 0.0 0.0% 100.0%;
 
-  /* The two accents as scales, for the `amber-400` and `violet-300` kind of
-     class. A step says how far it stands from the ground, not how light it is:
-     500 is the accent itself, 400 and 300 are for text, and the numbers above
-     500 sink toward the page. So on paper the text steps are the dark ones, and
-     each reads at 4.5 to 1 or better over its own tint on every surface. */
-  --amber-50: 30 80% 8%;
-  --amber-100: 30 84% 11%;
-  --amber-200: 31 86% 15%;
-  --amber-300: 31 87% 19%;
-  --amber-400: 32 88% 25%;
-  --amber-500: var(--accent-amber);
-  --amber-600: 33 84% 47%;
-  --amber-700: 35 84% 60%;
-  --amber-800: 37 86% 73%;
-  --amber-900: 39 88% 85%;
-  --amber-950: 40 88% 93%;
-  --violet-50: 268 60% 12%;
-  --violet-100: 268 58% 18%;
-  --violet-200: 268 57% 25%;
-  --violet-300: 268 56% 32%;
-  --violet-400: 268 55% 38%;
-  --violet-500: var(--accent-violet);
-  --violet-600: 268 52% 57%;
-  --violet-700: 268 56% 69%;
-  --violet-800: 268 62% 80%;
-  --violet-900: 268 68% 90%;
-  --violet-950: 268 72% 95%;
+  /* The four states. No colour of the product carries one, and none of them decorates. */
+  --ok: 150.8 66.1% 23.1%;
+  --look: 43.2 100.0% 21.0%;
+  --bad: 337.7 81.6% 29.8%;
+  --unk: 220.0 11.5% 30.6%;
 
-  --sev-critical: 348 78% 38%;
-  --sev-high: 14 82% 34%;
-  --sev-medium: 32 88% 27%;
-  --sev-low: 205 72% 32%;
-  --sev-info: 36 12% 36%;
+  /* What was watched, a repair that held, and the two colours of the owl. */
+  --trail: 224.1 49.5% 59.6%;
+  --leaf: 78.5 51.5% 25.9%;
+  --mark: 224.8 55.9% 24.9%;
+  --mark-eye: 38.7 68.3% 50.6%;
 
-  /* A ring's unfilled part; the fourth and sixth category of a ring; and where a
-     finding stands, in a ring and in its legend. Fills, never text. */
-  --track: 40 20% 30%;
-  --category-4: 210 80% 60%;
-  --category-6: 0 0% 55%;
-  --standing-fixed: 150 60% 55%;
-  --standing-acknowledged: 205 80% 60%;
-  --standing-open: 40 10% 45%;
+  /* A chart's series, in this order and never by rank. */
+  --chart-1: 230.9 56.6% 43.3%;
+  --chart-2: 192.0 66.7% 41.2%;
+  --chart-3: 35.5 57.0% 44.7%;
+  --chart-4: 310.5 45.3% 37.3%;
+  --chart-5: 154.8 68.9% 26.5%;
 
-  --chart-1: 38 72% 36%;
-  --chart-2: 32 88% 40%;
-  --chart-3: 348 78% 46%;
-  --chart-4: 205 72% 38%;
-  --chart-5: 158 50% 32%;
-
-  --ring: 38 72% 34%;
-
-  /* Glow needs a dark ground to be anything but a smudge. On paper the same
-     job -- "this surface is raised" -- is done by an edge and a shadow. */
-  --glow-primary: 0 0 0 1px hsl(38 72% 34% / 0.28);
-  --glow-critical: 0 0 0 1px hsl(348 78% 42% / 0.32);
-  --edge: inset 0 1px 0 hsl(0 0% 100% / 0.9);
-
-  --gold: 38 72% 27%;
-  --gold-dim: 38 40% 36%;
-  --glow-gold: 0 0 0 1px hsl(38 72% 32% / 0.3);
-}
-:root.dark {
-  /* Ground. Not pure black and not blue: a warm cast, because the room this
-     is meant to feel like is lit by lamps on stone rather than by a monitor.
-     It also stops large fills reading as a dead pixel field on OLED. */
-  --background: 33 30% 4%;
-  --surface-0: 33 26% 6%;
-  --surface-1: 33 22% 9%;
-  --surface-2: 33 18% 13%;
-
-  --card: 33 24% 7%;
-  --card-border: 41 38% 20%;
-  --border: 36 20% 15%;
-
-  /* Warm white. A neutral white against this ground looks blue by contrast. */
-  --foreground: 40 32% 94%;
-  --muted-foreground: 38 15% 62%;
-
-  /* The one accent that means "live": the active state, the focus ring, and
-     the leading edge of anything animating. Brass rather than yellow -- it
-     has to sit next to amber without the two being read as the same signal. */
-  --primary: 44 80% 56%;
-  --primary-foreground: 35 45% 7%;
-
-  --accent-violet: 268 55% 62%;
-  --accent-amber: 34 92% 58%;
-
-  /* Text where the fill of the same name is too dark to be read as one here, and
-     Tailwind's hues as they are. */
-  --text-primary: 44 82% 60%;
-  --text-destructive: 0 84% 67%;
-  --text-sev-critical: 352 84% 68%;
-  --text-sev-info: 38 12% 57%;
-  --text-emerald-300: 156.2 71.6% 66.9%;
-  --text-emerald-400: 158.1 64.4% 51.6%;
-  --text-sky-300: 199.4 95.5% 73.9%;
-  --text-sky-400: 198.4 93.2% 59.6%;
-  --text-orange-300: 30.7 97.2% 72.4%;
-  --text-orange-400: 27 96% 61%;
-  --text-teal-300: 170.6 76.9% 64.3%;
-  --text-teal-400: 172.5 66% 50.4%;
-  --text-fuchsia-300: 291.1 93.1% 82.9%;
-  --text-fuchsia-400: 292 91.4% 72.5%;
-  --text-indigo-300: 229.7 93.5% 81.8%;
-  --text-indigo-400: 234.5 89.5% 73.9%;
-  --text-rose-300: 352.6 95.7% 81.8%;
-  --text-rose-400: 351.3 94.5% 71.4%;
-  --text-slate-300: 212.7 26.8% 83.9%;
-  --text-slate-400: 215 20.2% 65.1%;
-
-  /* The same steps against this ground, where the text steps are the light ones. */
-  --amber-50: 42 96% 95%;
-  --amber-100: 41 96% 90%;
-  --amber-200: 38 95% 83%;
-  --amber-300: 36 94% 75%;
-  --amber-400: 34 93% 66%;
-  --amber-500: var(--accent-amber);
-  --amber-600: 32 84% 47%;
-  --amber-700: 30 82% 36%;
-  --amber-800: 29 78% 27%;
-  --amber-900: 28 72% 19%;
-  --amber-950: 28 66% 11%;
-  --violet-50: 268 80% 97%;
-  --violet-100: 268 78% 93%;
-  --violet-200: 268 72% 87%;
-  --violet-300: 268 65% 80%;
-  --violet-400: 268 60% 72%;
-  --violet-500: var(--accent-violet);
-  --violet-600: 268 48% 51%;
-  --violet-700: 268 46% 41%;
-  --violet-800: 268 44% 31%;
-  --violet-900: 268 42% 21%;
-  --violet-950: 268 40% 12%;
-
-  /* Severity. Keep these five for a severity, or for a state that asks for
-     attention: a new component that expresses neither takes a surface or the
-     primary. Medium is pulled toward orange so that it cannot be confused with
-     the gold chrome around it: seeing one of these has to tell you something. */
-  --sev-critical: 352 82% 58%;
-  --sev-high: 18 88% 58%;
-  --sev-medium: 34 92% 55%;
-  --sev-low: 205 75% 58%;
-  --sev-info: 38 12% 55%;
-
-  /* A ring's unfilled part; the fourth and sixth category of a ring; and where a
-     finding stands, in a ring and in its legend. Fills, never text. */
-  --track: 40 20% 30%;
-  --category-4: 210 80% 60%;
-  --category-6: 0 0% 55%;
-  --standing-fixed: 150 60% 55%;
-  --standing-acknowledged: 205 80% 60%;
-  --standing-open: 40 10% 45%;
-
-  --chart-1: 44 80% 56%;
-  --chart-2: 34 92% 58%;
-  --chart-3: 352 82% 58%;
-  --chart-4: 205 75% 58%;
-  --chart-5: 158 45% 48%;
-
-  --ring: 44 80% 56%;
-
-  /* Depth is carried by light, not by borders. */
-  --glow-primary: 0 0 24px hsl(44 80% 56% / 0.3);
-  --glow-critical: 0 0 24px hsl(352 82% 58% / 0.4);
-  --edge: inset 0 1px 0 hsl(44 60% 85% / 0.07);
+  color-scheme: light;
 }
 
-/* ---------------------------------------------------------------------- */
-/* Surfaces                                                                */
-/* ---------------------------------------------------------------------- */
-
-.athena-panel {
-  position: relative;
-  background: linear-gradient(
-    hsl(var(--surface-1) / 0.72),
-    hsl(var(--surface-0) / 0.86)
-  );
-  border: 1px solid hsl(var(--border));
-  border-radius: 14px;
-  box-shadow: var(--edge), 0 18px 40px -24px hsl(33 50% 2% / 0.92);
-  backdrop-filter: blur(14px) saturate(1.2);
-}
-
-/* One hairline of primary along the top edge. It is the cheapest way to make
-   a rectangle look engineered rather than drawn, and it costs no layout. */
-.athena-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    hsl(var(--primary) / 0.55) 22%,
-    hsl(var(--primary) / 0.55) 78%,
-    transparent
-  );
-  border-radius: 14px 14px 0 0;
-  pointer-events: none;
-}
-
-.athena-panel--critical {
-  border-color: hsl(var(--sev-critical) / 0.42);
-  box-shadow: var(--edge), 0 0 32px -12px hsl(var(--sev-critical) / 0.5);
-}
-
-.athena-panel--critical::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    hsl(var(--sev-critical) / 0.75) 20%,
-    hsl(var(--sev-critical) / 0.75) 80%,
-    transparent
-  );
-}
-
-/* ---------------------------------------------------------------------- */
-/* Type                                                                    */
-/* ---------------------------------------------------------------------- */
-
-.athena-label {
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: hsl(var(--muted-foreground));
-}
-
-/* Numbers that update in place must not reflow the layout under them. */
-.athena-figure {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.athena-mono {
-  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------------------------------------------------------------------- */
-/* A table wider than its card                                             */
-/* ---------------------------------------------------------------------- */
-
-/* It scrolls sideways, and its bar stays drawn: without one, a column past the
-   edge reads as a column that is not there. */
-.overflow-x-auto::-webkit-scrollbar {
-  height: 10px;
-}
-
-.overflow-x-auto::-webkit-scrollbar-track {
-  background: hsl(var(--surface-2) / 0.6);
-}
-
-.overflow-x-auto::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.6);
-  border-radius: 5px;
-}
-
-/* ---------------------------------------------------------------------- */
-/* Motion                                                                  */
-/* ---------------------------------------------------------------------- */
-
-@keyframes athena-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-.athena-scanline {
-  position: relative;
-  overflow: hidden;
-}
-
-.athena-scanline::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    hsl(var(--primary) / 0.1),
-    transparent
-  );
-  animation: athena-sweep 2.6s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes athena-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.athena-live {
-  animation: athena-pulse 2s ease-in-out infinite;
-}
-
-/* Every animation here is decorative. Somebody who has asked their operating
-   system to stop moving things has asked this too. */
-@media (prefers-reduced-motion: reduce) {
-  .athena-scanline::after,
-  .athena-live {
-    animation: none;
-  }
-}
-
-/* ---------------------------------------------------------------------- */
-/* Olympus                                                                 */
-/*                                                                         */
-/* The brand mark is an owl and a shield drawn as one continuous line, and */
-/* the gradient runs bronze through amber into lit gold. That is the whole */
-/* idea and it is worth stating: gold is the machine speaking, and it is    */
-/* also the judgement -- one voice, because Athena is the one who looks and */
-/* the one who decides. A temple is instruments and authority in one        */
-/* building, and so is this.                                               */
-/*                                                                         */
-/* Everything below is geometry -- brackets, a meander, fluting, a plinth. */
-/* No marble, no serifs, no laurel. The Greek reference has to survive     */
-/* being next to a severity table, and the way it survives is by being     */
-/* built from the same straight lines as the HUD.                          */
-/* ---------------------------------------------------------------------- */
-
-:root.dark {
-  /* Gold now carries the primary, so these are not a second accent: they are
-     the same metal one step brighter and one step darker, for the emblem and
-     for the hairline. `--gold` is the lit edge -- a wordmark, a mark, the top
-     of a ring. `--gold-dim` is the unlit one, for rules and borders that need
-     to be gold without asking to be read. */
-  --gold: 44 85% 62%;
-  --gold-dim: 43 45% 40%;
-
-  --glow-gold: 0 0 28px hsl(44 85% 62% / 0.28);
-}
-
-/* Corner brackets, for a surface that is not a GlassCard.
- *
- * GlassCard draws its own -- as elements, so `overflow-hidden` cannot clip
- * them and a caller can choose the colour -- and nearly everything in this
- * app is one. This is here for the exceptions: a bare section, a table
- * header, anything that wants the frame without the panel.
- */
-.athena-bracket {
-  position: relative;
-}
-
-.athena-bracket::before,
-.athena-bracket::after {
-  content: "";
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  pointer-events: none;
-  border-color: hsl(var(--primary) / 0.55);
-}
-
-.athena-bracket::before {
-  top: -1px;
-  left: -1px;
-  border-top: 1px solid;
-  border-left: 1px solid;
-  border-top-left-radius: 14px;
-}
-
-.athena-bracket::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 1px solid;
-  border-right: 1px solid;
-  border-bottom-right-radius: 14px;
-}
-
-.athena-bracket--gold::before,
-.athena-bracket--gold::after {
-  border-color: hsl(var(--gold) / 0.6);
-}
-
-/* The meander.
- *
- * Drawn as an SVG data URI rather than stacked gradients. The gradient
- * version was three background layers at a twelve-pixel repeat and it read as
- * a row of tick marks -- the Greek key needs the corner turns to be legible or
- * it is just a dashed line, and at that size they were not. One unit is 24
- * wide and 10 tall, which is enough for the turn to register at the size a
- * rule under a heading actually gets.
- *
- * currentColor rather than a variable, so a caller decides whether this rule
- * carries gold (a judgement) or the primary (a measurement).
- */
-.athena-meander {
-  height: 10px;
-  color: hsl(var(--gold) / 0.75);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8.5h4.5v-7h7v5h-3v-2h4.5v6h7v-7h4' fill='none' stroke='%23e0b13a' stroke-width='1.4'/%3E%3C/svg%3E");
-  background-size: 24px 10px;
-  background-repeat: repeat-x;
-  opacity: 0.85;
-}
-
-/* Fluting. A column's vertical grooves, at the density of a hairline grid --
-   close enough to read as texture, far enough not to moire on a laptop. */
-.athena-fluted {
-  background-image: repeating-linear-gradient(
-    90deg,
-    hsl(var(--primary) / 0.05) 0px,
-    hsl(var(--primary) / 0.05) 1px,
-    transparent 1px,
-    transparent 7px
-  );
-}
-
-/* The plinth. The lit disc the brand art stands its constellation on: a
-   column base seen from above, and the anchor a figure sits on. */
-.athena-plinth {
-  position: relative;
-}
-
-.athena-plinth::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -18px;
-  width: 62%;
-  height: 22px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at center,
-    hsl(var(--primary) / 0.28),
-    transparent 68%
-  );
-  pointer-events: none;
-}
-
-/* The horizon grid, in CSS rather than WebGL, for a header or an empty
-   state that should not cost a canvas. Perspective by way of a mask: the
-   lines are uniform and the fade does the work. */
-.athena-horizon {
-  position: relative;
-  overflow: hidden;
-}
-
-.athena-horizon::before {
-  content: "";
-  position: absolute;
-  inset: 40% -20% -20% -20%;
-  background-image:
-    linear-gradient(hsl(var(--primary) / 0.18) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--primary) / 0.18) 1px, transparent 1px);
-  background-size: 44px 44px;
-  transform: perspective(340px) rotateX(62deg);
-  transform-origin: 50% 0;
-  -webkit-mask-image: linear-gradient(hsl(0 0% 0% / 0.9), transparent 72%);
-  mask-image: linear-gradient(hsl(0 0% 0% / 0.9), transparent 72%);
-  pointer-events: none;
-}
-
-/* Judgement. A field the system has ruled on rather than measured. */
-.athena-gold {
-  color: hsl(var(--gold));
-}
-
-.athena-panel--gold {
-  border-color: hsl(var(--gold) / 0.34);
-}
-
-.athena-panel--gold::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    hsl(var(--gold) / 0.6) 22%,
-    hsl(var(--gold) / 0.6) 78%,
-    transparent
-  );
-}
-
-/* Instrument ticks, from the strips in the corners of the brand art. A
-   density readout that is honest about being decoration: it is given its
-   value, and renders nothing when there is nothing to show. */
-.athena-ticks {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 18px;
-}
-
-.athena-ticks > i {
-  display: block;
-  width: 2px;
-  background: hsl(var(--primary) / 0.5);
-  border-radius: 1px;
+/* What both themes share. */
+:root {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Marcellus", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* The face of the company's own site: the headline of the sign-in and the one sentence of the myth. */
+  --font-myth: "Cormorant Garamond", Georgia, serif;
+  --bar: 64px;
+  --shield: 10px 10px 28px 28px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Names that charts draw with by a style, each one of the values above. */
+  --sev-critical: var(--bad);
+  --sev-high: var(--bad);
+  --sev-medium: var(--look);
+  --sev-low: var(--muted-foreground);
+  --sev-info: var(--muted-foreground);
+  --accent-violet: var(--chart-4);
+  --accent-amber: var(--look);
+  --track: var(--quiet);
+  --button-outline: hsl(var(--input));
+  --badge-outline: hsl(var(--input) / 0.6);
+  --elevate-1: hsl(var(--foreground) / 0.05);
+  --elevate-2: hsl(var(--foreground) / 0.1);
 }

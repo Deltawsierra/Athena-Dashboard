@@ -4,8 +4,7 @@
  *
  * No colour is listed here. Every text colour class the client writes is found
  * in its source, resolved through the app's own Tailwind config to the palette
- * (client/src/styles/athena.css over client/src/index.css), and measured at its
- * own opacity, so a class written tomorrow is held to the same bound.
+ * (client/src/styles/athena.css), and measured at its own opacity, so a class written tomorrow is held to the same bound.
  *
  * The ground is what the same class list says it is: a solid background, each
  * stop of a gradient, or a tint laid over every surface a panel can have. A
@@ -55,11 +54,10 @@ function block(css: string, selector: string): Array<[string, string]> {
   expect(blocks.length, `${selector} is in the stylesheet`).toBeGreaterThan(0);
   return blocks.flatMap((one) => Array.from(one.matchAll(/--([\w-]+):\s*([^;]+);/g), (token): [string, string] => [token[1], token[2].trim()]));
 }
-const stock = readFileSync(join(SRC, "index.css"), "utf8");
 const house = readFileSync(join(SRC, "styles", "athena.css"), "utf8");
 const THEMES = {
-  dark: new Map([...block(stock, ":root"), ...block(stock, ".dark"), ...block(house, ":root.dark")]),
-  light: new Map([...block(stock, ":root"), ...block(house, ":root:not(.dark)")]),
+  dark: new Map([...block(house, ":root"), ...block(house, ":root.dark")]),
+  light: new Map([...block(house, ":root"), ...block(house, ":root:not(.dark)")]),
 };
 type Theme = keyof typeof THEMES;
 
@@ -127,8 +125,6 @@ function usesIn(list: string): Use[] {
     // `text-x dark:text-y`: x is the light theme's alone.
     const themes: Theme[] = dark(text.variant) ? ["dark"]
       : texts.some((one) => dark(one.variant) && plain(one.variant) === text.variant) ? ["light"] : ["dark", "light"];
-    // A destructive toast is drawn on the destructive fill, named on its parent.
-    if (text.variant.includes("group-[.destructive]")) return [{ text, ground: { variant: "", name: "destructive", alpha: 1 }, themes }];
     const state = plain(text.variant);
     const own = grounds.filter((one) => plain(one.variant) === state);
     const base = own.length > 0 ? own : grounds.filter((one) => plain(one.variant) === "");
@@ -176,15 +172,9 @@ function lists(source: string): string[] {
 /** A colour written as its own value, where a token of the palette belongs. */
 const RAW = /\b(?:hsl|rgb)a?\(\s*[\d.]|^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 /** The files that may hold one, and why. */
-const RAW_ALLOWED = new Map([
-  ["components/three/ThreatField.tsx", "a WebGL material takes a value, not a token of the page"],
-  ["components/CursorGlow.tsx", "the glow that follows the pointer: no text, and nothing is read from it"],
-  ["components/MagneticCursor.tsx", "the ring that follows the pointer: no text, and nothing is read from it"],
-  ["components/ThreatBadge.tsx", "a shadow that pulses behind the badge"],
-  ["components/GlassCard.tsx", "a card's shadow, black in both themes"],
-]);
+const RAW_ALLOWED = new Map<string, string>([]);
 /** A chart's tooltip takes its words' colour as a style object alone: this one, the foreground. */
-const STYLED_ALLOWED = ['pages/Overview.tsx: labelStyle color: "hsl(var(--foreground))"'];
+const STYLED_ALLOWED = ['components/charts/TrendChart.tsx: labelStyle color: "hsl(var(--foreground))"'];
 
 /** What a source file colours outside its class lists: text by a style attribute, and any colour written as its own value. */
 function outsideClasses(file: string, source: string): { styled: string[]; raw: string[] } {

@@ -6,11 +6,11 @@ import { render, screen, cleanup } from "@testing-library/react";
 import AppShell from "@/components/AppShell";
 
 /**
- * The header bell carried a lit "unread" dot on every screen, for every user,
- * in every build (adversary round 1, F12). No notifications query exists and
- * the button does nothing, so nothing in the data produced that claim. The
- * dot is gone; nothing says there is something unread when nothing records
- * notifications at all. Adapted from the adversary's reproducer.
+ * The header bell carried a lit "unread" dot on every screen, for every user, in
+ * every build. No notifications query exists and the button did nothing, so nothing
+ * in the data produced that claim. First the dot went, and now the bell: a button
+ * that does nothing is not drawn. While nothing records notifications, no part of
+ * the bar speaks of any.
  */
 
 afterEach(() => {
@@ -41,14 +41,13 @@ function mount() {
 describe("the header notification bell", () => {
   it("shows no unread indicator nothing backs (sample mode off)", () => {
     mount();
-    const bell = screen.getByTestId("button-notifications");
-    expect(bell.querySelectorAll("span").length, "a lit unread dot with no notifications source").toBe(0);
-    expect(bell.getAttribute("title")).toMatch(/not tracked/);
+    expect(screen.queryByTestId("button-notifications")).toBeNull();
+    expect(screen.queryByRole("button", { name: /notification|unread/i })).toBeNull();
   });
 
   it("shows none in sample mode either", () => {
     vi.stubEnv("VITE_MYTHOS_SAMPLE_MODE", "1");
     mount();
-    expect(screen.getByTestId("button-notifications").querySelectorAll("span").length).toBe(0);
+    expect(screen.queryByRole("button", { name: /notification|unread/i })).toBeNull();
   });
 });

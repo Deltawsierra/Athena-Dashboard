@@ -435,7 +435,7 @@ export default function CVEClassifier() {
           </div>
         )}
 
-        <GlassCard className="athena-fluted">
+        <GlassCard>
           <div className="athena-label mb-3 flex items-center gap-2">
             <ScanSearch className="w-3.5 h-3.5" />
             Classify a description

@@ -25,7 +25,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useChangesClients } from "@/hooks/use-changes-clients";
 import { errorMessage } from "@/lib/loaded";
@@ -106,7 +106,7 @@ function Question({ open, title, children, act, onAct, testId }: { open: string;
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
-          <AlertDialogAction onClick={() => { onAct(); pressed.current = true; }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid={`${testId}-confirm`}>{act}</AlertDialogAction>
+          <AlertDialogAction onClick={() => { onAct(); pressed.current = true; }} className={buttonVariants({ variant: "removes" })} data-testid={`${testId}-confirm`}>{act}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

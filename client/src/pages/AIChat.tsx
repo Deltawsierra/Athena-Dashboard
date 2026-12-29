@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { loaded } from "@/lib/loaded";
-import { motion, AnimatePresence } from "framer-motion";
 import { MessageSquare, Send, Paperclip, FileText, Copy, Check, Bot, User, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +14,8 @@ interface AssistantStatus {
   model: string | null;
   detail: string;
 }
-import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
+import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 
@@ -131,29 +130,15 @@ export default function AIChat() {
 
   return (
     <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-6 max-w-5xl">
-        <AnimatedContainer direction="up" delay={0}>
-          <div className="space-y-2">
-            <motion.h1
-              className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.3 }}
-            >
-              <MessageSquare className="w-10 h-10 text-primary" />
-              AI <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Assistant</span>
-            </motion.h1>
-            <div className="athena-meander max-w-xs" aria-hidden="true" />
-            <motion.p
-              className="text-muted-foreground"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8, duration: 1 }}
-            >
-              Communicate with Athena AI for security analysis and system control
-            </motion.p>
-          </div>
-        </AnimatedContainer>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-6 max-w-5xl">
+        <div>
+          <PageHeader
+            className="min-w-0 flex-1"
+            title="AI Assistant"
+            icon={<MessageSquare />}
+            description="Communicate with Athena AI for security analysis and system control"
+          />
+        </div>
 
         {assistant$.state === "error" && (
           <GlassCard ruling>
@@ -185,7 +170,7 @@ export default function AIChat() {
         )}
 
         {/* Chat Container */}
-        <AnimatedContainer direction="up" delay={0.2}>
+        <div>
           <GlassCard className="overflow-hidden">
             <CardHeader className="border-b">
               <div className="flex items-center justify-between">
@@ -205,7 +190,7 @@ export default function AIChat() {
                 >
                   <div
                     className={`w-2 h-2 rounded-full ${
-                      assistant?.configured ? "athena-live" : ""
+                      assistant?.configured ? "" : ""
                     }`}
                     style={{
                       background: assistant?.configured
@@ -222,18 +207,13 @@ export default function AIChat() {
             <CardContent className="p-0">
               {/* Messages Area */}
               <div className="h-[500px] overflow-y-auto p-6 space-y-4" data-testid="chat-messages">
-                <AnimatePresence mode="popLayout">
                   {messages.map((msg, index) => {
                     const isUser = msg.sender === "user";
                     const isCopied = copiedId === msg.id;
 
                     return (
-                      <motion.div
+                      <div
                         key={msg.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9 }}
-                        transition={{ delay: index * 0.05 }}
                         className={`flex gap-3 ${isUser ? "flex-row-reverse" : "flex-row"}`}
                         data-testid={`message-${msg.id}`}
                       >
@@ -287,10 +267,9 @@ export default function AIChat() {
                             </Button>
                           </div>
                         </div>
-                      </motion.div>
+                      </div>
                     );
                   })}
-                </AnimatePresence>
                 
                 {messages.length === 0 && (
                   <div className="flex items-center justify-center h-full">
@@ -376,10 +355,10 @@ export default function AIChat() {
               </div>
             </CardContent>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
         {/* Chat Info */}
-        <AnimatedContainer direction="up" delay={0.3}>
+        <div>
           <Card>
             <CardContent className="pt-6">
               <div className="grid gap-4 md:grid-cols-3 text-center">
@@ -404,7 +383,7 @@ export default function AIChat() {
               </div>
             </CardContent>
           </Card>
-        </AnimatedContainer>
+        </div>
       </div>
     </div>
   );

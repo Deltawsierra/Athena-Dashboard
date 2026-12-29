@@ -59,7 +59,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden athena-horizon">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <div className="w-full max-w-md relative z-10 space-y-4">
         <StoreNotice signedIn className="rounded-lg border px-3" />
         <GlassCard>
@@ -72,7 +72,7 @@ export default function ChangePassword({ user, admin, onChanged, onLogout }: Cha
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm"
+                className="p-3 rounded-lg bg-bad/10 border border-bad/30 text-destructive text-sm"
                 data-testid="text-change-password-error"
               >
                 {error}

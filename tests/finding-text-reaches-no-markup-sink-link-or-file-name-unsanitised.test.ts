@@ -112,6 +112,9 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/StartAnswers.tsx", text: "href={line.href}", why: "the start page's own answers: routes of this app, a deployment's id only as an encoded query value (lib/startAnswers.ts)" },
+  { file: "client/src/components/watch/Watch.tsx", text: "href={`/authority/release?deployment=${encodeURIComponent(row.uuid)}`}", why: "the app's own route, a deployment's id only as an encoded query value" },
+  { file: "client/src/components/watch/Watch.tsx", text: "href={one.href}", why: "routes of this app from a constant list, a deployment's id only as an encoded query value (lib/watch.ts about)" },
+  { file: "client/src/pages/Overview.tsx", text: "href={`/authority/release?deployment=${encodeURIComponent(row.uuid)}`}", why: "the app's own route, a deployment's id only as an encoded query value" },
   { file: "client/src/pages/MovedOut.tsx", text: "href={address}", why: "the operator's own setting, held to a plain https address on the server and again here (shared/other-consoles.ts plainHttps)" },
   { file: "client/src/components/AppFileLink.tsx", text: "href={path}", why: "a path on this app's own origin (appFilePath), saved inside the app" },
   { file: "client/src/components/AppShell.tsx", text: "href={item.path}", why: "the app's own navigation routes, a constant list" },

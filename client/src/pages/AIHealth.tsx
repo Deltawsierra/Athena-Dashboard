@@ -31,16 +31,12 @@ import { loaded, notInHand } from "@/lib/loaded";
 import {
   Activity, Boxes, Clock, Cpu, Gauge, MemoryStick, ScanLine, ShieldCheck,
 } from "lucide-react";
-import {
-  Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
-} from "recharts";
-import { AXIS_TEXT, TOOLTIP_TEXT } from "@/lib/chartText";
+import Later from "@/components/Later";
+import type { HealthPoint } from "@/components/charts/HealthChart";
 import { momentWords } from "@/lib/timeWords";
 
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
-import AnimatedContainer from "@/components/AnimatedContainer";
 import type {
   AIHealthMetric, BenchmarkReading, EngineMeasurement, MeasuredPair,
 } from "@shared/schema";
@@ -305,13 +301,8 @@ function EngineDetection({ reading, unmeasured }: {
   );
 }
 
-const AXIS = { fontSize: 11, fill: "hsl(var(--muted-foreground))" } as const;
-const TOOLTIP = {
-  background: "hsl(var(--surface-1))",
-  border: "1px solid hsl(var(--border))",
-  borderRadius: 10,
-  fontSize: 12,
-} as const;
+/** Loaded when the first line is drawn. */
+const healthChart = () => import("@/components/charts/HealthChart");
 
 export default function AIHealth() {
   const latestQ = useQuery<AIHealthMetric | null>({
@@ -334,7 +325,7 @@ export default function AIHealth() {
   const history = history$.state === "ready" ? history$.data : [];
 
   // Oldest first, so time runs left to right.
-  const series = [...history]
+  const series: HealthPoint[] = [...history]
     .slice(0, 60)
     .reverse()
     .map((one) => ({
@@ -344,7 +335,6 @@ export default function AIHealth() {
       cpu: one.cpuUsage,
       memory: one.memoryUsage,
       response: one.averageResponseTime,
-      scans: one.activeScans,
     }));
 
   return (
@@ -386,34 +376,34 @@ export default function AIHealth() {
         {latest && (
           <>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <AnimatedContainer direction="up" delay={0.05}>
+              <div>
                 <Reading
                   testId="reading-cpu" label="CPU" icon={Cpu} unit="%"
                   value={latest.cpuUsage} absent="not measured"
                 />
-              </AnimatedContainer>
-              <AnimatedContainer direction="up" delay={0.1}>
+              </div>
+              <div>
                 <Reading
                   testId="reading-memory" label="Memory" icon={MemoryStick} unit="%"
                   value={latest.memoryUsage} absent="not measured"
                 />
-              </AnimatedContainer>
-              <AnimatedContainer direction="up" delay={0.15}>
+              </div>
+              <div>
                 <Reading
                   testId="reading-active" label="Scans running" icon={ScanLine}
                   value={latest.activeScans} absent="not counted"
                 />
-              </AnimatedContainer>
-              <AnimatedContainer direction="up" delay={0.2}>
+              </div>
+              <div>
                 <Reading
                   testId="reading-today" label="Scans today" icon={Gauge}
                   value={latest.totalScansToday} absent="not counted"
                 />
-              </AnimatedContainer>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <AnimatedContainer direction="up" delay={0.1}>
+              <div>
                 <Reading
                   testId="reading-success" label="Scans that completed" icon={ShieldCheck} unit="%"
                   // A null rate is not "no scan has finished": the sampler
@@ -425,15 +415,15 @@ export default function AIHealth() {
                     ? "not known: the server did not serve a rate with this reading"
                     : "not known: this reading carries no rate (the sampler records one once a scan has completed or failed)"}
                 />
-              </AnimatedContainer>
-              <AnimatedContainer direction="up" delay={0.15}>
+              </div>
+              <div>
                 <Reading
                   testId="reading-response" label="Response time" icon={Clock} unit="ms"
                   value={latest.averageResponseTime}
                   absent="no requests were served in the last interval"
                 />
-              </AnimatedContainer>
-              <AnimatedContainer direction="up" delay={0.2}>
+              </div>
+              <div>
                 <GlassCard data-testid="reading-guards">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -459,15 +449,15 @@ export default function AIHealth() {
                     <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                   </div>
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
             </div>
 
-            <AnimatedContainer direction="up" delay={0.1}>
+            <div>
               <EngineDetection reading={latest.benchmark} unmeasured={latest.benchmarkUnmeasured} />
-            </AnimatedContainer>
+            </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <AnimatedContainer direction="up" delay={0.1}>
+              <div>
                 <GlassCard>
                   <div className="athena-label mb-4">This machine</div>
                   {history$.state !== "ready" ? (
@@ -481,30 +471,13 @@ export default function AIHealth() {
                     </p>
                   ) : (
                     <div className="h-56">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={series}>
-                          <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" />
-                          <XAxis dataKey="time" tick={AXIS} axisLine={false} tickLine={false} {...AXIS_TEXT} />
-                          <YAxis tick={AXIS} axisLine={false} tickLine={false} domain={[0, 100]} {...AXIS_TEXT} />
-                          <Tooltip contentStyle={TOOLTIP} {...TOOLTIP_TEXT} />
-                          <Area
-                            type="monotone" dataKey="cpu" name="CPU %"
-                            stroke="hsl(var(--primary))"
-                            fill="hsl(var(--primary) / 0.18)"
-                          />
-                          <Area
-                            type="monotone" dataKey="memory" name="Memory %"
-                            stroke="hsl(var(--accent-violet))"
-                            fill="hsl(var(--accent-violet) / 0.14)"
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
+                      <Later load={healthChart} what="The chart" props={{ series, which: "machine" as const }} />
                     </div>
                   )}
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
 
-              <AnimatedContainer direction="up" delay={0.15}>
+              <div>
                 <GlassCard>
                   <div className="athena-label mb-4">Response time</div>
                   {history$.state !== "ready" ? (
@@ -515,29 +488,14 @@ export default function AIHealth() {
                     </p>
                   ) : (
                     <div className="h-56">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={series}>
-                          <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" />
-                          <XAxis dataKey="time" tick={AXIS} axisLine={false} tickLine={false} {...AXIS_TEXT} />
-                          <YAxis tick={AXIS} axisLine={false} tickLine={false} {...AXIS_TEXT} />
-                          <Tooltip contentStyle={TOOLTIP} {...TOOLTIP_TEXT} />
-                          <Line
-                            type="monotone" dataKey="response" name="ms"
-                            stroke="hsl(var(--gold))" dot={false}
-                            // A reading with no traffic has no response time.
-                            // Joining across it would draw a line through a
-                            // number that does not exist.
-                            connectNulls={false}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
+                      <Later load={healthChart} what="The chart" props={{ series, which: "response" as const }} />
                     </div>
                   )}
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
             </div>
 
-            <AnimatedContainer direction="up" delay={0.2}>
+            <div>
               <GlassCard>
                 <div className="athena-label mb-3 flex items-center gap-2">
                   <Boxes className="h-3.5 w-3.5" />
@@ -571,7 +529,7 @@ export default function AIHealth() {
                   operator-recorded classifier notes.
                 </p>
               </GlassCard>
-            </AnimatedContainer>
+            </div>
 
           </>
         )}

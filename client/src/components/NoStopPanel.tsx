@@ -55,7 +55,7 @@ export default function NoStopPanel({ className, testId, variant = "failsafe", b
   return (
     <div
       role="alert"
-      className={cn("rounded-lg border border-destructive bg-destructive/10 p-3 text-[13px] text-foreground", className)}
+      className={cn("rounded-lg border border-destructive bg-bad/10 p-3 text-[13px] text-foreground", className)}
       data-testid={testId ? `panel-no-stop-${testId}` : "panel-no-stop"}
       data-variant={variant}
     >

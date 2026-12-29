@@ -1,12 +1,12 @@
 /**
- * The search field of the shell: it finds a page of this console by its name, by the name it had
+ * The search field of the menu in a narrow window, and of the bar when the search with its actions
+ * (components/Palette.tsx) could not be loaded: it finds a page of this console by its name, by the name it had
  * before, or by a word for what is on it (lib/menu.ts).
  *
  * It looks through the menu and nothing else. It asks the server nothing, so it finds no client, scan
  * or finding, and says that it finds pages. An administrator's page is found by an administrator alone.
  *
- * Keyboard: Ctrl+K or Cmd+K brings the cursor here (`shortcut`), the arrows choose, Enter opens, Escape
- * closes.
+ * Keyboard: the arrows choose, Enter opens, Escape closes.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -34,11 +34,13 @@ export function pagesFor(asked: string, isAdmin: boolean): Place[] {
     .slice(0, MOST_FOUND);
 }
 
-export default function PageFinder({ isAdmin, shortcut = false, testId, className }: {
+export default function PageFinder({ isAdmin, autoFocus = false, testId, className, onGone }: {
   isAdmin: boolean;
-  shortcut?: boolean;
+  autoFocus?: boolean;
   testId: string;
   className?: string;
+  /** A page was chosen and opened. */
+  onGone?: () => void;
 }) {
   const [location, navigate] = useLocation();
   const search = useSearch();
@@ -48,18 +50,7 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
   const field = useRef<HTMLInputElement>(null);
   const list = useId();
 
-  useEffect(() => {
-    if (!shortcut) return;
-    const press = (event: globalThis.KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        field.current?.focus();
-        field.current?.select();
-      }
-    };
-    window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
-  }, [shortcut]);
+  useEffect(() => { if (autoFocus) field.current?.focus(); }, [autoFocus]);
 
   const found = pagesFor(asked, isAdmin);
   const shown = open && asked.trim() !== "";
@@ -67,6 +58,7 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
     setAsked("");
     setOpen(false);
     navigate(aboutTheSame(place.tab.path, location, search));
+    onGone?.();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape" && shown) {
@@ -102,14 +94,9 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-lg border border-border/70 bg-surface-1/50 pl-9 pr-14 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary/40"
+        className="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground"
         data-testid={testId}
       />
-      {shortcut && (
-        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded border border-border/70 bg-surface-2/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:flex">
-          ⌘K
-        </kbd>
-      )}
       {shown && found.length > 0 && (
         <ul id={list} role="listbox" aria-label="Pages found"
           className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-lg">
@@ -121,7 +108,7 @@ export default function PageFinder({ isAdmin, shortcut = false, testId, classNam
               aria-selected={index === Math.min(at, found.length - 1)}
               // Before the field loses the cursor, which closes the list.
               onMouseDown={(event) => { event.preventDefault(); go(place); }}
-              className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground hover:bg-surface-1 aria-selected:bg-primary/15"
+              className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground hover:bg-surface-1 aria-selected:bg-chosen"
               data-testid={`found-${place.tab.path}`}
             >
               {place.tab.label}

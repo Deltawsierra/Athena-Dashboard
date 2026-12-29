@@ -10,20 +10,23 @@ import { drawsTargetText } from "@/lib/hiddenChars"
 drawsTargetText(SlotPrimitive)
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
   " hover-elevate active-elevate-2",
   {
     variants: {
       variant: {
         default:
           "bg-primary text-primary-foreground border border-primary-border",
+        // The stop's own red: for a button that stops something, and for no other. What deletes or takes away is
+        // "outline" with its verb (`removes`).
         destructive:
           "bg-destructive text-destructive-foreground border border-destructive-border",
         outline:
-          // Shows the background color of whatever card / sidebar / accent background it is inside of.
-          // Inherits the current text color.
-          " border [border-color:var(--button-outline)]  shadow-xs active:shadow-none ",
-        secondary: "border bg-secondary text-secondary-foreground border border-secondary-border ",
+          // Shows the ground it is on, and takes the colour of the text around it.
+          "border border-input",
+        // It deletes, revokes or takes away: the verb says so, and its edge is the colour of "bad".
+        removes: "border border-bad/70 bg-transparent text-bad",
+        secondary: "border border-secondary-border bg-secondary text-secondary-foreground",
         // Add a transparent border so that when someone toggles a border on later, it doesn't shift layout/size.
         ghost: "border border-transparent",
       },

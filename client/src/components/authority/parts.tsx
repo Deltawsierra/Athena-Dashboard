@@ -76,7 +76,7 @@ export function Absent({ children, testId }: { children: ReactNode; testId?: str
 export function Digest({ value, absent = "not recorded", testId }: { value: string | null; absent?: string; testId?: string }) {
   if (!value) return <Absent testId={testId}>{absent}</Absent>;
   return (
-    <code data-testid={testId} className="break-all font-mono text-[11px] text-foreground/90">
+    <code data-testid={testId} className="break-all font-mono text-[11px] text-foreground">
       {value}
     </code>
   );
@@ -86,7 +86,7 @@ export function Digest({ value, absent = "not recorded", testId }: { value: stri
 export function When({ iso, absent = "not recorded", testId }: { iso: string | null; absent?: string; testId?: string }) {
   if (!iso) return <Absent testId={testId}>{absent}</Absent>;
   return (
-    <time data-testid={testId} dateTime={iso} className="font-mono text-[11px] text-foreground/90">
+    <time data-testid={testId} dateTime={iso} className="font-mono text-[11px] text-foreground">
       {iso}
     </time>
   );
@@ -100,9 +100,9 @@ const IN_WORDS = { timeZone: "UTC", year: "numeric", month: "short", day: "numer
 export function Moment({ iso, absent = "not recorded", exact = false }: { iso: string | null; absent?: string; exact?: boolean }) {
   if (!iso) return <Absent>{absent}</Absent>;
   const at = new Date(iso), known = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(iso) && !Number.isNaN(at.getTime());
-  if (!known) return <span className="text-foreground/90 [overflow-wrap:anywhere]">{iso}</span>;
+  if (!known) return <span className="text-foreground [overflow-wrap:anywhere]">{iso}</span>;
   const words = at.toLocaleString("en-US", exact ? { ...IN_WORDS, second: "2-digit", fractionalSecondDigits: 3 } : IN_WORDS);
-  return <time dateTime={iso} className="text-foreground/90">{words.replace(/\u202f/g, " ")} UTC</time>;
+  return <time dateTime={iso} className="text-foreground">{words.replace(/\u202f/g, " ")} UTC</time>;
 }
 
 /** A day as served ("2027-03-28", or the day of an instant), as an American reader says it: "Mar 28, 2027". What is no day is shown as served. */

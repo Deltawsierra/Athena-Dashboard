@@ -1,50 +1,43 @@
 /**
- * The top of every screen.
+ * The top of a page: the round medallion with the page's icon, its name, one sentence on what it is for, and
+ * on the right its buttons. Shared, so every page begins alike.
  *
- * A meander under the title, which is the one overtly Greek thing in the app
- * and earns its place by being drawn from the same straight lines as the rest
- * of it -- no marble, no laurel, no serifs. The reference has to survive
- * sitting above a severity table, and the way it survives is by being
- * geometry.
- *
- * Shared because eleven screens each wrote their own heading block, which is
- * how the same product ends up with four different title sizes.
+ * The icon is the one the page has in the menu (lib/menu.ts), so a page and its entry are seen to be the same.
  */
-
 import type { ReactNode } from "react";
+import { useLocation } from "wouter";
+
+import { Medal } from "@/components/look/marks";
+import { placeOf } from "@/lib/menu";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
-  title: string;
+  title: ReactNode;
   /** One sentence on what this screen is for. */
   description?: ReactNode;
-  /** An icon, at 8x8, sitting inside the title. */
+  /** For a page that is not in the menu, or whose own icon says more. */
   icon?: ReactNode;
   /** Buttons or filters, aligned to the right of the title. */
   actions?: ReactNode;
   className?: string;
+  children?: ReactNode;
 }
 
-export default function PageHeader({
-  title,
-  description,
-  icon,
-  actions,
-  className,
-}: PageHeaderProps) {
+export default function PageHeader({ title, description, icon, actions, className, children }: PageHeaderProps) {
+  const [location] = useLocation();
+  const Icon = placeOf(location)?.entry.icon;
+  const drawn = Icon !== undefined ? <Icon /> : icon;
   return (
-    <header className={cn("space-y-2", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3">
-          {icon}
-          {title}
-        </h1>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+    <header className={cn("flex flex-wrap items-start gap-x-5 gap-y-4", className)}>
+      <div className="flex min-w-0 flex-1 basis-[20rem] items-start gap-3 md:gap-5">
+        {drawn && <Medal>{drawn}</Medal>}
+        <div className="min-w-0 flex-1">
+          <h1 className="page-title break-words">{title}</h1>
+          {description && <p className="mt-2 max-w-[70ch] text-[15px] leading-[22px] text-muted-foreground">{description}</p>}
+          {children}
+        </div>
       </div>
-      <div className="athena-meander max-w-xs" aria-hidden="true" />
-      {description && (
-        <p className="text-muted-foreground max-w-3xl">{description}</p>
-      )}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

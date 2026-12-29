@@ -24,10 +24,9 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useState } from "react";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
-import { Divider } from "@/components/mythos/Ornament";
 import { Avatar, Timeline, StatusPill, type TimelineStep } from "@/components/mythos/atoms";
 import UnreadableReads from "@/components/UnreadableReads";
 import { useSomeUnread } from "@/lib/unreadableReads";
@@ -124,7 +123,7 @@ function approvalWorkflow(
 const MIN_PASSWORD_LENGTH = 12;
 
 const memberInput =
-  "rounded-lg border border-border/60 bg-surface-1/60 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/40";
+  "rounded-lg border border-border/60 bg-surface-1/60 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40";
 
 /**
  * The real Add-Member form. It creates an account through the same admin-gated
@@ -183,7 +182,7 @@ function AddMemberForm({
       </div>
       <div className="mt-2 flex items-center gap-3">
         <button
-          className="rounded-lg bg-gradient-to-r from-gold-dim to-gold px-3 py-1.5 text-[12px] font-semibold text-background disabled:opacity-50"
+          className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground disabled:opacity-50"
           disabled={pending || !canSubmit}
           onClick={() =>
             onSubmit({
@@ -298,7 +297,7 @@ function ApiKeysPanel({
           onChange={(e) => setName(e.target.value)}
         />
         <button
-          className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-dim to-gold px-3 py-1.5 text-[12px] font-semibold text-background disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground disabled:opacity-50"
           disabled={creating || !name.trim()}
           onClick={() => {
             onCreate(name.trim());
@@ -330,7 +329,7 @@ function ApiKeysPanel({
               ) : (
                 <StatusPill tone="complete">Active</StatusPill>
               )}
-              <span className="text-[11px] text-muted-foreground/80">
+              <span className="text-[11px] text-muted-foreground">
                 created {whenLabel(k.createdAt)} · last used {whenLabel(k.lastUsedAt)}
               </span>
               {!k.revokedAt && (
@@ -456,13 +455,10 @@ export default function Teams() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Teams"
-        subtitle="Assign, review, and approve with clarity."
-        background="council"
-        verbs={["People", "Ownership", "Collaboration", "Trust"]}
+        description="Assign, review, and approve with clarity."
       />
-      <Divider variant="laurel" className="mt-5" />
 
       {/* stats -- live from the user directory */}
       <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -486,7 +482,7 @@ export default function Teams() {
                 <div className="ml-auto flex items-center gap-2">
                   <label className="hidden items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-1.5 text-[12px] text-muted-foreground md:flex">
                     <Search className="h-3.5 w-3.5" />
-                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search team members…" className="w-40 bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search team members…" className="w-40 bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none" />
                   </label>
                   <span className="relative inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-[12px] text-muted-foreground">
                     <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -495,7 +491,7 @@ export default function Teams() {
                       {roles.map((r) => <option key={r} value={r}>{roleMeta(r).label}</option>)}
                     </select>
                   </span>
-                  <button onClick={() => setAddingMember(true)} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-dim to-gold px-3 py-1.5 text-[12px] font-semibold text-background"><Plus className="h-3.5 w-3.5" /> Add Member</button>
+                  <button onClick={() => setAddingMember(true)} className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground"><Plus className="h-3.5 w-3.5" /> Add Member</button>
                 </div>
               )}
             </div>
@@ -517,7 +513,7 @@ export default function Teams() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px] text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                       {["Name", "Email", "Role", "Approval Authority", "Status", ""].map((h, i) => (
                         <th key={i} className="px-4 py-2 font-medium">{h}</th>
                       ))}
@@ -534,7 +530,7 @@ export default function Teams() {
                                 <Icon className="h-4 w-4 text-gold" />
                                 <span className="text-[13px] font-semibold text-foreground">{g.meta.label}</span>
                                 <span className="text-[11px] text-muted-foreground">({g.members.length})</span>
-                                <span className="ml-2 text-[11px] text-muted-foreground/80">{g.meta.blurb}</span>
+                                <span className="ml-2 text-[11px] text-muted-foreground">{g.meta.blurb}</span>
                               </div>
                             </td>
                           </tr>
@@ -574,7 +570,7 @@ export default function Teams() {
                           <p className="text-[11px] text-muted-foreground">{members.length} member{members.length === 1 ? "" : "s"} · {meta.authority}</p>
                         </div>
                       </div>
-                      <p className="mt-2.5 text-[11px] text-muted-foreground/80">{meta.blurb}</p>
+                      <p className="mt-2.5 text-[11px] text-muted-foreground">{meta.blurb}</p>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {members.slice(0, 8).map((m) => <span key={m.id} title={m.username}><Avatar name={m.username} size={26} /></span>)}
                       </div>
@@ -586,7 +582,7 @@ export default function Teams() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    <tr className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                       {["Role", "Members", "Approval Authority", "Scope"].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}
                     </tr>
                   </thead>
@@ -659,7 +655,7 @@ export default function Teams() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground/80">
+            <p className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground">
               {active === users.length ? "All members are active." : `${users.length - active} member(s) suspended.`}
             </p>
           </GlassCard>

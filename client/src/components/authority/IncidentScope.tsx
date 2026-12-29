@@ -170,7 +170,7 @@ function ItemName({ item, assetKind }: { item: ScopeItemRef; assetKind?: string 
   return (
     <span data-testid="scope-item" data-item-kind={item.kind ?? ""} data-kind-known={knownKind(item.kind) ? "true" : "false"}>
       <span className={knownKind(item.kind) ? "text-muted-foreground" : "text-amber-400"}>{kindInWords(item.kind)}</span>{" "}
-      <code className="break-all font-mono text-[11px] text-foreground/90">{item.ref ?? "no reference served"}</code>
+      <code className="break-all font-mono text-[11px] text-foreground">{item.ref ?? "no reference served"}</code>
       {assetKind ? <span className="break-all text-muted-foreground"> ({assetKind})</span> : null}
     </span>
   );
@@ -678,7 +678,7 @@ function RestsOn({ revision }: { revision: ScopeRevision }) {
     >
       {(one: ScopeEvidence) => (
         <span data-testid="revision-evidence-item">
-          <code className="break-all font-mono text-[11px] text-foreground/90">{one.uuid ?? "no id served"}</code>{" "}
+          <code className="break-all font-mono text-[11px] text-foreground">{one.uuid ?? "no id served"}</code>{" "}
           <span className="break-all text-muted-foreground">{one.classification ?? "classification not served"}</span>
         </span>
       )}

@@ -3,10 +3,9 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
 import { DOCUMENT_TYPES, documentTypeKey, documentTypeOptions, documentTypesOf } from "@/lib/documentTypes";
 import { Plus, Search, Filter, FileText, Download, Trash2, Calendar, Pencil } from "lucide-react";
-import { motion } from "framer-motion";
 import { format } from "date-fns";
 import GlassCard from "@/components/GlassCard";
-import AnimatedContainer from "@/components/AnimatedContainer";
+import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -155,29 +154,15 @@ export default function Documents() {
 
   return (
     <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2">
-              <motion.h1
-                className="text-3xl md:text-4xl font-bold tracking-tight flex flex-wrap items-center gap-3"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, delay: 0.3 }}
-              >
-                <FileText className="w-10 h-10 text-primary" />
-                Document <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Management</span>
-              </motion.h1>
-              <div className="athena-meander max-w-xs" aria-hidden="true" />
-              <motion.p
-                className="text-muted-foreground"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.8, duration: 1 }}
-              >
-                Organize and manage security documents, reports, and contracts for all clients
-              </motion.p>
-            </div>
+            <PageHeader
+            className="min-w-0 flex-1"
+            title="Document Management"
+            icon={<FileText />}
+            description="Organize and manage security documents, reports, and contracts for all clients"
+          />
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
               <DialogTrigger asChild>
                 <Button data-testid="button-create-document" className="gap-2">
@@ -242,13 +227,13 @@ export default function Documents() {
               </DialogContent>
             </Dialog>
           </div>
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.05}>
+        <div>
           <SampleDataNotice counts={["documents"]} />
-        </AnimatedContainer>
+        </div>
 
-        <AnimatedContainer direction="up" delay={0.1}>
+        <div>
           <GlassCard>
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
@@ -292,7 +277,7 @@ export default function Documents() {
               </Select>
             </div>
           </GlassCard>
-        </AnimatedContainer>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {documentsFailed && (
@@ -308,7 +293,7 @@ export default function Documents() {
           )}
           {!documentsFailed && filteredDocuments.length === 0 && (
             <div className="col-span-full">
-              <AnimatedContainer direction="up" delay={0.2}>
+              <div>
                 <GlassCard>
                   <div className="text-center py-12">
                     <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
@@ -320,14 +305,14 @@ export default function Documents() {
                     </p>
                   </div>
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
             </div>
           )}
           {filteredDocuments.map((doc, index) => {
             const client = clients.find(c => c.id === doc.clientId);
             
             return (
-              <AnimatedContainer key={doc.id} direction="up" delay={0.2 + index * 0.05}>
+              <div key={doc.id}>
                 <GlassCard className="h-full hover-elevate active-elevate-2 transition-all cursor-pointer">
                   <div className="flex flex-col h-full space-y-4">
                     <div className="flex items-start justify-between gap-2">
@@ -407,7 +392,7 @@ export default function Documents() {
                     )}
                   </div>
                 </GlassCard>
-              </AnimatedContainer>
+              </div>
             );
           })}
         </div>

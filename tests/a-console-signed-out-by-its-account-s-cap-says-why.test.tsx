@@ -5,11 +5,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import App from "@/App";
 import { signedOutFrom } from "@shared/signed-out";
 
-// The decorative layers want a GPU and a layout engine jsdom does not have; the app is what is under test.
-vi.mock("@/components/three/AmbientField", () => ({ default: () => null }));
-vi.mock("@/components/MagneticCursor", () => ({ default: () => null }));
-vi.mock("@/components/CursorGlow", () => ({ default: () => null }));
-vi.mock("@/components/SmoothScroll", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 /**
  * A console whose session the server ended, because its account signed in at one

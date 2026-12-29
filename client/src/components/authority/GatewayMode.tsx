@@ -62,7 +62,7 @@ export function GatewayOff({ onAnswered }: { onAnswered?: () => void }) {
   };
   return (
     <div className="space-y-1">
-      <Button type="button" size="sm" variant="destructive" onClick={press} data-testid="button-gateway-off">
+      <Button type="button" size="sm" variant="removes" onClick={press} data-testid="button-gateway-off">
         <ShieldOff className="mr-1.5 h-4 w-4" />
         Turn blocking off
       </Button>

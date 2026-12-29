@@ -31,12 +31,12 @@ import {
 import FindingConfidence from "@/components/FindingConfidence";
 import FindingNarrative from "@/components/FindingNarrative";
 import GlassCard from "@/components/GlassCard";
+import PageHeader from "@/components/PageHeader";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import NoStopPanel from "@/components/NoStopPanel";
 import NotKnownPanel, { NotKnownRecordedSummary, type NotKnownReading } from "@/components/NotKnownPanel";
 import RunningScans from "@/components/RunningScans";
 import ScanCoverage from "@/components/ScanCoverage";
-import { Divider } from "@/components/mythos/Ornament";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, scanStartFailureTitle } from "@/lib/queryClient";
 import { invalidateTestsAndFindings } from "@/lib/invalidate";
@@ -53,9 +53,7 @@ import { NOT_KNOWN_BASIS } from "@/lib/notKnownCopy";
 import BackendRecordPanel from "@/components/BackendRecordPanel";
 import type { BackendRecordView } from "@shared/backend-record";
 import { NOT_KNOWN_STATUS, notKnownRecordedOf } from "@shared/engine-record";
-import templeStorm from "@assets/mythos/temple-storm.webp";
 import {
-  SCAN_STAGES,
   SEVERITY_LABEL,
   SEVERITY_ORDER,
   RESULT_LEVEL_LABEL,
@@ -387,43 +385,8 @@ export default function AthenaScan() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
-      {/* ---- Hero -------------------------------------------------------- */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/50">
-        <img
-          src={templeStorm}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-background/40" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/30" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/70 to-transparent" />
+      <PageHeader title="Scan an AI system" description="See the system. Understand the risks." />
 
-        <div className="relative flex flex-wrap items-start justify-between gap-6 px-6 py-7 md:px-8">
-          <div>
-            <h1 className="font-serif text-5xl font-semibold tracking-tight text-foreground [text-shadow:0_2px_18px_hsl(var(--background)/0.8)]">
-              Athena
-            </h1>
-            <p className="mt-2 text-[15px] text-muted-foreground">
-              See the system. Understand the risks.
-            </p>
-          </div>
-          <div className="flex items-start gap-10 pt-2">
-            <ul className="hidden space-y-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground/80 sm:block">
-              {SCAN_STAGES.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-            <div className="space-y-1 border-l border-border/50 pl-10 text-[10px] uppercase tracking-[0.24em]">
-              <p className="text-gold">Greater</p>
-              <p className="text-gold">Clarity</p>
-              <p className="mt-2 text-muted-foreground/80">Athena</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <Divider variant="astrolabe" className="mt-5" />
       {/* The deployment and site pickers list seeded demo rows like any other. */}
       <SampleDataNotice counts={["clients", "sites"]} className="mt-5" />
 
@@ -443,7 +406,7 @@ export default function AthenaScan() {
       )}
       {engine?.reachable && engineReady && (
         <div className="mt-6 flex items-center gap-2 text-[11px] text-muted-foreground" data-testid="text-engine-connected">
-          <span className="athena-live h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.9)]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           <span className="athena-mono">engine at {engine.url}</span>
         </div>
       )}
@@ -662,7 +625,7 @@ export default function AthenaScan() {
                   )}
                   data-testid="text-state"
                 >
-                  {running && <span className="athena-live h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.9)]" />}
+                  {running && <span className="h-2 w-2 rounded-full bg-primary" />}
                   {scan.state}
                 </span>
               </div>
@@ -869,7 +832,6 @@ export default function AthenaScan() {
         </GlassCard>
       )}
 
-      <Divider className="mt-6" />
     </div>
   );
 }

@@ -57,7 +57,7 @@ export default function OwedPauses() {
   const shown = pauses.filter((one) => standingOf(one).open || one.endedAt === null || now - Date.parse(one.endedAt) < SAID_MS);
   if (shown.length === 0) return null;
   return (
-    <section role="status" aria-label="Pauses not in force yet" className="border-b border-border/60 bg-surface-1/60 px-6 py-2 text-[12px]" data-testid="owed-pauses">
+    <section role="status" aria-label="Pauses not in force yet" className="strip" data-testid="owed-pauses">
       <ul className="space-y-1">
         {shown.map((one) => {
           const { title, open } = standingOf(one);

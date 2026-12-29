@@ -76,7 +76,7 @@ export function ServedRate({ ratio, of, basis, className, testId }: {
       title={said}
     >
       <span className="text-foreground" data-rate-figure="">{percent}</span>
-      <span className="text-[10px] text-muted-foreground/80" data-rate-counts="">({counts})</span>
+      <span className="text-[10px] text-muted-foreground" data-rate-counts="">({counts})</span>
     </span>
   );
 }

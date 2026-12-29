@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
-import { motion } from "framer-motion";
 import { Brain, Plus, Edit, Trash2, TrendingUp, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Classifier, PublicUser } from "@shared/schema";
 import { isAdmin } from "@/utils/auth";
-import AnimatedContainer from "@/components/AnimatedContainer";
 import GlassCard from "@/components/GlassCard";
+import PageHeader from "@/components/PageHeader";
 import { format } from "date-fns";
 
 export default function Classifiers() {
@@ -162,29 +161,15 @@ export default function Classifiers() {
 
   return (
     <div className="min-h-screen">
-      <div className="container mx-auto p-6 space-y-8">
-        <AnimatedContainer direction="up" delay={0}>
+      <div className="mx-auto max-w-[1240px] px-4 py-6 md:px-8 space-y-8">
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2">
-              <motion.h1
-                className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, delay: 0.3 }}
-              >
-                <Brain className="w-10 h-10 text-primary" />
-                AI <span className="bg-gradient-to-r from-gold via-primary to-gold-dim bg-clip-text text-transparent">Classifiers</span>
-              </motion.h1>
-              <div className="athena-meander max-w-xs" aria-hidden="true" />
-              <motion.p
-                className="text-muted-foreground"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.8, duration: 1 }}
-              >
-                Manage machine learning classifiers for threat detection and vulnerability analysis
-              </motion.p>
-            </div>
+            <PageHeader
+            className="min-w-0 flex-1"
+            title="AI Classifiers"
+            icon={<Brain />}
+            description="Manage machine learning classifiers for threat detection and vulnerability analysis"
+          />
             {admin && (
               <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                 <DialogTrigger asChild>
@@ -264,12 +249,12 @@ export default function Classifiers() {
               </Dialog>
             )}
           </div>
-        </AnimatedContainer>
+        </div>
 
         {/* Classifiers Grid */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {classifiers.map((classifier, index) => (
-            <AnimatedContainer key={classifier.id} direction="up" delay={0.1 + index * 0.05}>
+            <div key={classifier.id}>
               <GlassCard className="group">
                 <CardHeader>
                   <div className="flex items-start justify-between">
@@ -346,7 +331,7 @@ export default function Classifiers() {
                   </div>
                 </CardContent>
               </GlassCard>
-            </AnimatedContainer>
+            </div>
           ))}
 
           {classifiersFailed ? (

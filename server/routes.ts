@@ -55,6 +55,7 @@ import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecove
 import { admissionsHandler, knownAssistantsHandler, lookedForHandler, removeAssistantHandler, stateAssistantHandler, withdrawFileHandler, agreePolicyHandler, aiRoutesHandler, alertPolicyHandler, askFindingHandler, askRepairHandler, assistantReachHandler, changePolicyHandler, chooseKeptHandler, exposedPersonsHandler, keptHandler, leavePolicyHandler, logBatchesHandler, protectionOwnerHandler, takePolicyHandler, takeUpNoticeHandler, valueSourcesHandler } from "./engine-lists";
 import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
+import { lastHoursHandler } from "./last-hours";
 import * as whereDataGoes from "./where-data-goes";
 import * as handovers from "./handovers";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
@@ -8986,6 +8987,8 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/repair-objects", incidentQuestions.repairObjectsHandler);
   app.get("/api/assurance/deployments/:uuid/advisory-updates", incidentQuestions.advisoryUpdatesHandler);
   app.get("/api/assurance/deployments/:uuid/outages", incidentQuestions.outagesHandler);
+  // The last hours of every deployment, for the start page (server/last-hours.ts).
+  app.get("/api/assurance/last-hours", lastHoursHandler);
   // Where data may go, and the laws this deployment is bound by (server/where-data-goes.ts).
   app.get("/api/assurance/deployments/:uuid/data-destinations", whereDataGoes.destinationsHandler);
   app.post("/api/assurance/deployments/:uuid/data-destinations", requireAdmin, whereDataGoes.writeDestinationsHandler);

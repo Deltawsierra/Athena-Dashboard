@@ -91,7 +91,7 @@ export default function RepairStanding({ repair, old, testId = "repair-standing"
   return (
     <div className="mt-1.5 space-y-1" data-testid={testId} data-state={repair.state ?? ""} data-known={knownRepairState(repair.state) ? "yes" : "no"}>
       <p className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/80">Repair</span>
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Repair</span>
         <span className={cn("inline-flex rounded-md border px-2 py-0.5 font-medium", stateTone(repair.state, verified))} data-testid={`${testId}-state`}>
           {repair.state === "verified_within_scope" && !verified ? "Not shown as verified: the backend's verified flag does not say so" : repairStateWords(repair.state)}
         </span>
@@ -116,7 +116,7 @@ export default function RepairStanding({ repair, old, testId = "repair-standing"
         </ul>
       )}
       {unread !== undefined && (
-        <p className="text-[11px] text-amber-300/90" data-testid={`${testId}-unreadable`}>
+        <p className="text-[11px] text-amber-300" data-testid={`${testId}-unreadable`}>
           {unread === "not a list" ? "Its properties were served as something that is not a list: how many there are is not known." : `${unread} of its property records could not be read.`}
         </p>
       )}

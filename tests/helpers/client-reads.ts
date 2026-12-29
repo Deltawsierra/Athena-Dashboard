@@ -76,7 +76,8 @@ const NOT_READS = new Set([
   "useQueryClient", "clear",
   "refetch", "fetchNextPage", "fetchPreviousPage",
 ]);
-const LIBRARY = /[\\/]node_modules[\\/]@tanstack[\\/]/;
+/** The library that reads; its table (react-table, table-core) arranges rows a page has in hand and asks for none. */
+const LIBRARY = /[\\/]node_modules[\\/]@tanstack[\\/](?!(?:react-)?table)/;
 
 export type Value = string | number | Record<string, string | number> | undefined;
 

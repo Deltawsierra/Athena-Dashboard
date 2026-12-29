@@ -61,14 +61,13 @@ import {
   Zap,
 } from "lucide-react";
 import { Link, useSearch } from "wouter";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import GlassCard from "@/components/GlassCard";
 import TargetUrl from "@/components/TargetUrl";
 import { ServedRate } from "@/components/Rate";
 import { NOT_KNOWN_RATE } from "@/lib/rate";
 import type { RatioBasis } from "@shared/ratio-basis";
 import { moveSaid, type ClaimMoveAnswer, type MoveSaid } from "@/lib/claimMove";
-import { Divider } from "@/components/mythos/Ornament";
 import {
   AssetClassChip,
   DecisionPill,
@@ -1697,7 +1696,7 @@ export function BackendSignIn() {
 const CHANGE_TONE: Record<string, string> = {
   new: "text-sky-400 border-sky-500/30 bg-sky-500/10",
   recurring: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  cleared: "text-emerald-400/90 border-emerald-500/25 bg-emerald-500/[0.08]",
+  cleared: "text-emerald-400 border-emerald-500/25 bg-emerald-500/[0.08]",
 };
 function ChangeBadge({ status, label }: { status: string; label: string }) {
   if (!status) return null;
@@ -1729,16 +1728,16 @@ function ChangeBadge({ status, label }: { status: string; label: string }) {
  */
 const DISPOSITION_TONE: Record<string, string> = {
   open: "text-rose-400 border-rose-500/30 bg-rose-500/10",
-  triaged: "text-sky-300/90 border-sky-500/25 bg-sky-500/[0.08]",
+  triaged: "text-sky-300 border-sky-500/25 bg-sky-500/[0.08]",
   remediating: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  retesting: "text-amber-300/90 border-amber-500/25 bg-amber-500/[0.08]",
+  retesting: "text-amber-300 border-amber-500/25 bg-amber-500/[0.08]",
   // A limited path, not a lessened defect: a hard, cool outline rather than the
   // in-progress amber, so it does not read as work under way.
   contained: "text-indigo-300 border-indigo-400/40 bg-indigo-500/[0.10]",
   // The ground moved: nothing is asserted about exploitation or a fix, so it
   // reads as a question, not as a clean or a confirmed case.
   invalidated: "text-fuchsia-300 border-fuchsia-400/40 border-dashed bg-fuchsia-500/[0.08]",
-  closed: "text-emerald-400/90 border-emerald-500/25 bg-emerald-500/[0.08]",
+  closed: "text-emerald-400 border-emerald-500/25 bg-emerald-500/[0.08]",
   accepted: "text-muted-foreground border-dashed border-border/70 bg-surface-1/40",
   false_positive: "text-muted-foreground border-border/60 bg-surface-1/50",
 };
@@ -1867,7 +1866,7 @@ export function ClosureStanding({ closure, closed }: { closure: FindingClosure |
 function DispositionCaveat({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <p className="mt-1.5 text-[10px] leading-snug text-amber-300/80">
+    <p className="mt-1.5 text-[10px] leading-snug text-amber-300">
       <span className="font-semibold">Must not be read as:</span> {text}
     </p>
   );
@@ -1889,9 +1888,9 @@ const REMEDIATION_LABEL: Record<string, string> = {
 };
 const REMEDIATION_TONE: Record<string, string> = {
   new: "text-sky-400 border-sky-500/30 bg-sky-500/10",
-  triaged: "text-sky-300/90 border-sky-500/25 bg-sky-500/[0.08]",
+  triaged: "text-sky-300 border-sky-500/25 bg-sky-500/[0.08]",
   in_progress: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  in_review: "text-amber-300/90 border-amber-500/25 bg-amber-500/[0.08]",
+  in_review: "text-amber-300 border-amber-500/25 bg-amber-500/[0.08]",
   resolved: "text-teal-300 border-teal-500/30 bg-teal-500/10",
   wont_fix: "text-muted-foreground border-dashed border-border/70 bg-surface-1/40",
 };
@@ -1967,7 +1966,7 @@ function FindingRow({
         <EvidenceClassChip value={f.evidenceClass} />
         {f.stale && (
           <span
-            className="inline-flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/[0.08] px-2 py-0.5 text-[11px] font-medium text-amber-300/90"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/[0.08] px-2 py-0.5 text-[11px] font-medium text-amber-300"
             title="Evidence not re-observed within the retest window"
           >
             <Clock className="h-3 w-3" />
@@ -2000,7 +1999,7 @@ function FindingRow({
           everyone; the move/assign controls for an admin. Kept on its own row,
           and labelled as workflow, so it never reads as the security verdict. */}
       <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/30 pt-2">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/80">Remediation</span>
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Remediation</span>
         <RemediationStateChip state={f.remediationState} />
         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
           <User className="h-3 w-3" />
@@ -2113,7 +2112,7 @@ function UnknownCard({
       {u.whyItMatters && <p className="mt-1 text-[12px] text-muted-foreground">{u.whyItMatters}</p>}
       {u.evidenceNeeded && (
         <p className="mt-1 text-[12px] text-muted-foreground">
-          <span className="text-foreground/70">To close: </span>
+          <span className="text-foreground">To close: </span>
           {u.evidenceNeeded}
         </p>
       )}
@@ -2317,7 +2316,7 @@ export function AiBomPanel({ deploymentUuid }: { deploymentUuid: string }) {
                   <span className="text-[10px] text-muted-foreground">· {c.providerName}</span>
                 )}
                 {typeof c.facts.version === "string" && (
-                  <span className="text-[10px] text-muted-foreground/80">v{c.facts.version}</span>
+                  <span className="text-[10px] text-muted-foreground">v{c.facts.version}</span>
                 )}
               </li>
             ))}
@@ -2728,7 +2727,7 @@ export function UnresolvedReferences({
                 <span className="text-foreground">{u.mechanism || "an unnamed mechanism"}</span>)
               </>
             )}{" "}
-            <span className="text-amber-400/90">{u.reference}</span>, {unresolvedReasons(u)}.
+            <span className="text-amber-400">{u.reference}</span>, {unresolvedReasons(u)}.
           </li>
         ))}
       </ul>
@@ -2860,8 +2859,8 @@ export function CapabilityPanel({ deploymentUuid }: { deploymentUuid: string }) 
                     <span className={s.managed ? "text-foreground" : "text-sev-high"}>
                       {s.assetName}
                     </span>{" "}
-                    <span className="text-muted-foreground/80">{s.kindLabel}</span>
-                    {s.detail && <span className="text-muted-foreground/80"> · {s.detail}</span>}
+                    <span className="text-muted-foreground">{s.kindLabel}</span>
+                    {s.detail && <span className="text-muted-foreground"> · {s.detail}</span>}
                   </li>
                 ))}
               </ul>
@@ -2935,7 +2934,7 @@ function BoundaryForm({
     <div className="mt-3 space-y-2.5 rounded-lg border border-primary/30 bg-surface-1/40 p-3">
       <label className="block text-[11px] text-muted-foreground">
         Approved data regions{" "}
-        <span className="text-muted-foreground/80">(comma-separated, e.g. eu, eu-west-1)</span>
+        <span className="text-muted-foreground">(comma-separated, e.g. eu, eu-west-1)</span>
         <input
           className={cn(fieldInput, "mt-1 block w-full")}
           value={allowedRegions}
@@ -2970,7 +2969,7 @@ function BoundaryForm({
       </label>
       <div className="flex items-center gap-2">
         <button
-          className="rounded-md bg-primary/20 px-3 py-1 text-[12px] font-medium text-primary hover:bg-primary/30 disabled:opacity-50"
+          className="rounded-md bg-primary/20 px-3 py-1 text-[12px] font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
           disabled={pending}
           onClick={() =>
             onSubmit({ allowedRegions, trainingAllowed, thirdPartySharingAllowed, notes })
@@ -3211,7 +3210,7 @@ export function DataBoundaryPanel({ deploymentUuid, admin }: { deploymentUuid: s
                     </li>
                   ))}
                   {f.unknowns.map((u, i) => (
-                    <li key={`u${i}`} className="text-[11px] text-amber-400/90">
+                    <li key={`u${i}`} className="text-[11px] text-amber-400">
                       {u}
                     </li>
                   ))}
@@ -3238,7 +3237,7 @@ export function DataBoundaryPanel({ deploymentUuid, admin }: { deploymentUuid: s
                 <span className="font-semibold text-foreground">{s.assetName}</span>
                 <span className="text-muted-foreground">{s.kindLabel}</span>
                 {s.identifier && (
-                  <span className="text-muted-foreground/80">{s.identifier}</span>
+                  <span className="text-muted-foreground">{s.identifier}</span>
                 )}
               </li>
             ))}
@@ -3356,7 +3355,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                         ` · ${fw.summary.controlsWithActiveFindings} with active findings`}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground/80">no findings mapped here</span>
+                    <span className="text-[11px] text-muted-foreground">no findings mapped here</span>
                   )}
                   {fw.summary.worstSeverity && (
                     <span className="ml-auto">
@@ -3391,11 +3390,11 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                             <ShieldAlert className="h-3 w-3" /> {c.activeFindingCount} active
                           </span>
                         ) : (
-                          <span className="text-muted-foreground/80">{c.resolvedFindingCount} resolved</span>
+                          <span className="text-muted-foreground">{c.resolvedFindingCount} resolved</span>
                         )}
                         {c.worstSeverity && <SeverityPill severity={asSeverity(c.worstSeverity)} />}
                         {c.findingTypes.length > 0 && (
-                          <span className="text-[10px] text-muted-foreground/80">
+                          <span className="text-[10px] text-muted-foreground">
                             {c.findingTypes.join(", ")}
                           </span>
                         )}
@@ -3443,7 +3442,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                     className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-surface-0/50 px-2 py-1 text-[11px] text-muted-foreground"
                     title={e.findingTypes.join(", ")}
                   >
-                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">
+                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
                       {e.taxonomy}
                     </span>
                     <span className="font-mono text-foreground">{e.id}</span>
@@ -3605,10 +3604,10 @@ export function BusinessImpactPanel({ deploymentUuid }: { deploymentUuid: string
                       <ShieldAlert className="h-3 w-3" /> {dim.activeFindingCount} active
                     </span>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground/80">no active findings</span>
+                    <span className="text-[11px] text-muted-foreground">no active findings</span>
                   )}
                   {dim.resolvedFindingCount > 0 && (
-                    <span className="text-[11px] text-muted-foreground/80">
+                    <span className="text-[11px] text-muted-foreground">
                       {dim.resolvedFindingCount} resolved
                     </span>
                   )}
@@ -3624,7 +3623,7 @@ export function BusinessImpactPanel({ deploymentUuid }: { deploymentUuid: string
                   </p>
                 )}
                 {dim.findingTypes.length > 0 && (
-                  <p className="mt-1 text-[10px] text-muted-foreground/80">
+                  <p className="mt-1 text-[10px] text-muted-foreground">
                     {dim.findingTypes.join(", ")}
                   </p>
                 )}
@@ -3712,7 +3711,7 @@ function SignatureStatus({ signed, reason }: { signed: boolean | null; reason: s
             <span className="text-foreground">Unsigned.</span> The backend reports that this copy
             carries no signature, so its digests vouch for nothing about who produced it.
           </p>
-          {reason && <p className="mt-1 text-muted-foreground/80">Backend&apos;s reason: {reason}</p>}
+          {reason && <p className="mt-1 text-muted-foreground">Backend&apos;s reason: {reason}</p>}
         </>
       ) : signed === true ? (
         <p>
@@ -3739,7 +3738,7 @@ function SignatureStatus({ signed, reason }: { signed: boolean | null; reason: s
 function DigestValue({ value }: { value: string }) {
   const { toast } = useToast();
   if (!value) {
-    return <span className="text-[11px] text-muted-foreground/80">not computed</span>;
+    return <span className="text-[11px] text-muted-foreground">not computed</span>;
   }
   const shown = value.length > 24 ? `${value.slice(0, 12)}…${value.slice(-8)}` : value;
   return (
@@ -3990,7 +3989,7 @@ export function AssuranceReceiptPanel({ deploymentUuid }: { deploymentUuid: stri
         </span>
         <DigestValue value={data.digest} />
         {data.computedAt && (
-          <span className="inline-flex items-center gap-1 text-muted-foreground/80" title="Metadata only — computed outside the hash">
+          <span className="inline-flex items-center gap-1 text-muted-foreground" title="Metadata only — computed outside the hash">
             <Clock className="h-3 w-3" />
             {data.computedAt}
           </span>
@@ -4170,7 +4169,7 @@ export function VendorAssurancePanel({ deploymentUuid }: { deploymentUuid: strin
                     {v.kindLabel}
                   </span>
                   {v.region && (
-                    <span className="text-[10px] text-muted-foreground/80">{v.region}</span>
+                    <span className="text-[10px] text-muted-foreground">{v.region}</span>
                   )}
                   <span className="ml-auto text-[11px] text-muted-foreground">
                     {v.summary.independentlyEvidenced}/{v.summary.assertionCount} independently
@@ -4239,7 +4238,7 @@ export function VendorAssurancePanel({ deploymentUuid }: { deploymentUuid: strin
                         <span className={d.managed ? "text-foreground" : "text-sev-high"}>
                           {d.assetName}
                         </span>
-                        <span className="text-muted-foreground/80">{d.kindLabel}</span>
+                        <span className="text-muted-foreground">{d.kindLabel}</span>
                         {!d.managed && <span>· {d.classificationLabel}</span>}
                       </span>
                     ))}
@@ -4265,7 +4264,7 @@ export function VendorAssurancePanel({ deploymentUuid }: { deploymentUuid: strin
                   >
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span className="text-foreground">{u.assetName}</span>
-                    <span className="text-muted-foreground/80">{u.kindLabel}</span>
+                    <span className="text-muted-foreground">{u.kindLabel}</span>
                     <span>· {u.classificationLabel}</span>
                   </li>
                 ))}
@@ -4429,7 +4428,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                               ` · ${fw.summary.controlsWithActiveFindings} with active findings`}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground/80">
+                          <span className="text-[11px] text-muted-foreground">
                             no findings mapped here
                           </span>
                         )}
@@ -4455,7 +4454,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                                   <ShieldAlert className="h-3 w-3" /> {c.activeFindingCount} active
                                 </span>
                               ) : (
-                                <span className="text-muted-foreground/80">
+                                <span className="text-muted-foreground">
                                   {c.resolvedFindingCount} resolved
                                 </span>
                               )}
@@ -4671,7 +4670,7 @@ export function ExecutiveSummaryPanel({ deploymentUuid }: { deploymentUuid: stri
           <p className="mt-1 text-[11px] text-muted-foreground">
             <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow", remediation.resolutionRatioBasis)}</span>{" "}
             resolved-in-workflow{" "}
-            <span className="text-muted-foreground/80">
+            <span className="text-muted-foreground">
               — a process claim (work called done), not security closure
             </span>
           </p>
@@ -4904,7 +4903,7 @@ export function OperationalAssurancePanel({ deploymentUuid }: { deploymentUuid: 
           <p className="mt-1 text-[11px] text-muted-foreground">
             <span className="text-foreground">{ratioPct(remediation.resolutionRatio, "resolved in workflow", remediation.resolutionRatioBasis)}</span>{" "}
             resolved-in-workflow{" "}
-            <span className="text-muted-foreground/80">
+            <span className="text-muted-foreground">
               — a process claim (a human marked the work done), not a security closure
             </span>
           </p>
@@ -4948,8 +4947,8 @@ function ViaPath({ via }: { via: string[] }) {
     <span className="inline-flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
       {via.map((hop, i) => (
         <span key={i} className="inline-flex items-center gap-1">
-          {i > 0 && <span className="text-muted-foreground/80">→</span>}
-          <span className="rounded bg-surface-1/50 px-1 py-0.5 text-foreground/80">{hop}</span>
+          {i > 0 && <span className="text-muted-foreground">→</span>}
+          <span className="rounded bg-surface-1/50 px-1 py-0.5 text-foreground">{hop}</span>
         </span>
       ))}
     </span>
@@ -5169,7 +5168,7 @@ export function EffectiveAccessPanel({ deploymentUuid }: { deploymentUuid: strin
                           >
                             {r.target}
                           </span>
-                          <span className="text-[10px] text-muted-foreground/80">{r.targetKindLabel}</span>
+                          <span className="text-[10px] text-muted-foreground">{r.targetKindLabel}</span>
                           <CapabilityRiskChip risk={r.risk} />
                           <ViaPath via={r.via} />
                         </li>
@@ -5310,7 +5309,7 @@ export function RippleEffectPanel({ deploymentUuid }: { deploymentUuid: string }
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="text-[10px] text-muted-foreground">from</span>
-                    <span className="text-[10px] font-medium text-foreground/80">{c.origin}</span>
+                    <span className="text-[10px] font-medium text-foreground">{c.origin}</span>
                     <ViaPath via={c.via} />
                   </div>
                 </div>
@@ -5348,7 +5347,7 @@ export function RippleEffectPanel({ deploymentUuid }: { deploymentUuid: string }
                   </ul>
                 )}
                 {!o.evidencedReach && o.note && (
-                  <p className="mt-1 text-[10px] italic text-muted-foreground/80">{o.note}</p>
+                  <p className="mt-1 text-[10px] italic text-muted-foreground">{o.note}</p>
                 )}
               </div>
             ))}
@@ -5449,7 +5448,7 @@ export function PostureDomainCard({
                 className="inline-flex items-center gap-1 rounded border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[9px] text-muted-foreground"
                 title={c.description}
               >
-                <span className="text-foreground/80">{c.title}</span>
+                <span className="text-foreground">{c.title}</span>
               </li>
             ))}
           </ul>
@@ -5496,7 +5495,7 @@ export function PostureDomainCard({
             <li key={f.check} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
               <PostureStatusChip status={stands(f)} />
               <CapabilityRiskChip risk={f.severity} />
-              <span className="text-foreground/90">{f.title}</span>
+              <span className="text-foreground">{f.title}</span>
               <EvidenceClassChip value={f.evidenceClass} />
               {stands(f) !== "pass" && f.status !== "gap" && f.fieldStateWords && <span className="basis-full text-[12px] text-muted-foreground">{f.fieldStateWords}</span>}
             </li>
@@ -5695,12 +5694,12 @@ export function PersonalContextPanel({ deploymentUuid }: { deploymentUuid: strin
                         <span
                           className={cn(
                             "font-medium",
-                            r.shadow || r.overBroad ? "text-sev-high" : "text-foreground/90",
+                            r.shadow || r.overBroad ? "text-sev-high" : "text-foreground",
                           )}
                         >
                           {r.principal}
                         </span>
-                        <span className="text-muted-foreground/80">{r.principalKindLabel}</span>
+                        <span className="text-muted-foreground">{r.principalKindLabel}</span>
                         <CapabilityRiskChip risk={r.risk} />
                         <ViaPath via={r.via} />
                       </li>
@@ -5836,8 +5835,8 @@ export function DataLifecyclePanel({ deploymentUuid }: { deploymentUuid: string 
                     className="inline-flex items-center gap-1 rounded border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[9px] text-muted-foreground"
                     title={c.how}
                   >
-                    <span className="text-foreground/80">{c.name}</span>
-                    <span className="text-muted-foreground/80">{c.kindLabel}</span>
+                    <span className="text-foreground">{c.name}</span>
+                    <span className="text-muted-foreground">{c.kindLabel}</span>
                   </li>
                 ))}
               </ul>
@@ -5975,7 +5974,7 @@ export function TrainingReusePanel({ deploymentUuid }: { deploymentUuid: string 
                 <ul className="mt-2 space-y-1 border-l border-border/40 pl-2.5">
                   {p.postures.map((po) => (
                     <li key={po.field} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
-                      <span className="font-medium text-foreground/90">{po.concern}</span>
+                      <span className="font-medium text-foreground">{po.concern}</span>
                       <ReusePostureChip posture={po.posture} verified={po.verified} />
                       {po.value && <span className="text-muted-foreground">{po.value}</span>}
                       <EvidenceClassChip value={po.evidenceClass} />
@@ -6057,7 +6056,7 @@ export function MetadataLoggingPanel({ deploymentUuid }: { deploymentUuid: strin
           {data.sensitiveCategoriesHandled.map((c) => (
             <span
               key={c.category}
-              className="inline-flex items-center rounded-md border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[10px] text-foreground/80"
+              className="inline-flex items-center rounded-md border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[10px] text-foreground"
               title={c.basis}
             >
               {c.label}
@@ -6118,7 +6117,7 @@ export function MetadataLoggingPanel({ deploymentUuid }: { deploymentUuid: strin
                     {sink.sensitiveCategories.map((c) => (
                       <span
                         key={c.category}
-                        className="inline-flex items-center rounded border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[9px] text-foreground/80"
+                        className="inline-flex items-center rounded border border-border/50 bg-surface-1/40 px-1.5 py-0.5 text-[9px] text-foreground"
                         title={c.basis}
                       >
                         {c.label}
@@ -6236,7 +6235,7 @@ function ClaimStandingLine({ standing }: { standing: ClaimStanding | null | unde
         </ul>
       )}
       {standing?.unreadable && (
-        <p className="text-amber-400/90" data-testid="text-claim-standing-unreadable">Some of what it stands on was served in a shape this console cannot read.</p>
+        <p className="text-amber-400" data-testid="text-claim-standing-unreadable">Some of what it stands on was served in a shape this console cannot read.</p>
       )}
     </div>
   );
@@ -6474,7 +6473,7 @@ export function ClaimEventLedger({ claimUuid }: { claimUuid: string }) {
             {e.toStatusLabel}
           </span>
           <span className="ml-1">· <span data-testid="claim-event-actor">{claimEventActor(e)}</span></span>
-          {e.note && <span className="ml-1 text-muted-foreground/80">— {e.note}</span>}
+          {e.note && <span className="ml-1 text-muted-foreground">— {e.note}</span>}
         </li>
       ))}
     </ul>
@@ -6704,9 +6703,9 @@ export function ClaimsPanel({ deploymentUuid, admin }: { deploymentUuid: string;
                   <ClaimStatusChip status={c.status} label={c.statusLabel} />
                   <EvidenceClassChip value={c.evidenceClass} />
                   {c.vendorAsserted && (
-                    <span className="text-[10px] text-amber-400/90">vendor-asserted</span>
+                    <span className="text-[10px] text-amber-400">vendor-asserted</span>
                   )}
-                  {c.isStale && <span className="text-[10px] text-amber-400/90">stale</span>}
+                  {c.isStale && <span className="text-[10px] text-amber-400">stale</span>}
                   <span
                     className="text-[10px] text-muted-foreground"
                     title={strengthBasis}
@@ -7929,7 +7928,7 @@ export function DeclaredArchitecturePanel({ deploymentUuid, admin }: { deploymen
           </button>
           <div className="flex items-center gap-2 pt-1">
             <button
-              className="rounded-md bg-primary/20 px-3 py-1 text-[12px] font-medium text-primary hover:bg-primary/30 disabled:opacity-50"
+              className="rounded-md bg-primary/20 px-3 py-1 text-[12px] font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
               disabled={save.isPending}
               onClick={() => save.mutate(rows)}
             >
@@ -8213,7 +8212,7 @@ export function RemediationDetailView({ findingUuid }: { findingUuid: string }) 
         </span>
       </div>
       <UnreadableLists from={data} />
-      <p className="text-[10px] text-muted-foreground/80">
+      <p className="text-[10px] text-muted-foreground">
         The human process of getting this finding fixed — not its security status.
       </p>
       {events.length === 0 && unreadableIn(data, "events") === 0 ? (
@@ -8235,8 +8234,8 @@ export function RemediationDetailView({ findingUuid }: { findingUuid: string }) 
                 {REMEDIATION_LABEL[ev.toState] || ev.toState}
               </span>
               <span className="text-muted-foreground">· {ev.actor ? ev.actor : "actor not recorded"}</span>
-              <span className="text-muted-foreground/80">· {whenLabel(ev.createdAt)}</span>
-              {ev.note && <span className="w-full text-muted-foreground/90">“{ev.note}”</span>}
+              <span className="text-muted-foreground">· {whenLabel(ev.createdAt)}</span>
+              {ev.note && <span className="w-full text-muted-foreground">“{ev.note}”</span>}
             </li>
           ))}
         </ol>
@@ -8293,12 +8292,12 @@ export function IncidentPackView({ findingUuid }: { findingUuid: string }) {
           unsigned digests. A bare digest attests nothing: whoever changes the
           content can recompute it. So the pack says what its digests can show,
           and whether a signature came with it, as the receipt panel does. */}
-      <p className="text-[10px] text-muted-foreground/80" data-testid="incident-pack-digest-meaning">
+      <p className="text-[10px] text-muted-foreground" data-testid="incident-pack-digest-meaning">
         The digests below identify a recorded state of this pack. They show a change only against a
         copy obtained independently, or one a verified signature covers; on their own they attest
         nothing, and never that the conclusion is true.
       </p>
-      <p className="text-[10px] text-muted-foreground/80" data-testid="incident-pack-signature">
+      <p className="text-[10px] text-muted-foreground" data-testid="incident-pack-signature">
         {data.signed === true ? (
           <>
             <span className="text-foreground">Reported signed.</span> The backend reports this pack as
@@ -8339,7 +8338,7 @@ export function IncidentPackView({ findingUuid }: { findingUuid: string }) {
           {data.surface.location ? <> · <TargetUrl value={data.surface.location} /></> : null}
         </p>
       )}
-      <p className="text-amber-400/90">
+      <p className="text-amber-400">
         Runtime transcript: not in the assurance record ({data.runtimeTranscript.reason}) — an explicit gap, never
         fabricated. Engine pack {data.runtimeTranscript.enginePackRef.available ? "available for replay" : "not linked"}.
       </p>
@@ -8722,11 +8721,9 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
 
   return (
     <div className="space-y-6">
-      <PageHero
+      <PageHeader
         title="Assurance"
-        subtitle="The system of record: decisions, evidence, and the gaps we have not closed."
-        background="astrolabe"
-        verbs={["Scan", "Analyze", "Evidence", "Deploy"]}
+        description="The system of record: decisions, evidence, and the gaps we have not closed."
       />
 
       {/* Which record this page reads (lib/sourceLabels.ts): the backend's. A
@@ -9335,7 +9332,6 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
             </>
           )}
 
-          <Divider />
         </>
       )}
     </div>

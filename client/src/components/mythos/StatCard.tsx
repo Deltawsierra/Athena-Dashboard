@@ -30,7 +30,7 @@ interface StatCardProps {
   layout?: "stat" | "tile";
   delta?: DeltaSpec;
   sublabel?: string;
-  /** The severity the ringed icon is tinted for; gold where there is none. */
+  /** The severity the ringed icon is tinted for; none where there is none. */
   accent?: Accent;
   className?: string;
   /**
@@ -43,7 +43,7 @@ interface StatCardProps {
 
 function Ring({ icon: Icon, accent }: { icon: LucideIcon; accent?: Accent }) {
   return (
-    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full border", accent ? RING[accent] : "border-gold-dim/50 bg-gold/5 text-gold")}>
+    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full border", accent ? RING[accent] : "border-input text-primary")}>
       <Icon className="h-5 w-5" />
     </span>
   );
@@ -68,7 +68,7 @@ export default function StatCard({
         <div className="min-w-0">
           <p className="athena-label break-words">{label}</p>
           <p className="mt-1 flex items-baseline gap-2">
-            <span className="athena-figure text-[30px] font-semibold leading-none text-foreground">{value}</span>
+            <span className="athena-figure text-[30px] font-medium leading-none text-foreground">{value}</span>
             {delta && <Delta {...delta} />}
           </p>
           {sublabel && <p className="mt-1 text-[11px] text-muted-foreground">{sublabel}</p>}
@@ -102,7 +102,7 @@ export default function StatCard({
         <Ring icon={icon} accent={accent} />
       </div>
       <p className="mt-3 flex items-baseline gap-3">
-        <span className="athena-figure text-[34px] font-semibold leading-none text-foreground">{value}</span>
+        <span className="athena-figure text-[34px] font-medium leading-none text-foreground">{value}</span>
         {delta && <Delta {...delta} />}
       </p>
       {sublabel && <p className="mt-1.5 text-[11px] text-muted-foreground">{sublabel}</p>}

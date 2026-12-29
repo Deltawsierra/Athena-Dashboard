@@ -9,18 +9,8 @@ export function getStoredTheme(): Theme {
   } catch {
     // Storage can be unavailable (private mode); fall through to the default.
   }
-  // Dark, unless somebody has chosen otherwise on this machine.
-  //
-  // This used to be because there was no light palette at all -- the tokens
-  // were defined under `.dark` only, so a machine set to light rendered white
-  // inputs on the dark horizon and an unreadable heading. There is one now,
-  // and the toggle leads somewhere.
-  //
-  // It stays dark rather than following the system preference for a smaller
-  // reason: this is an instrument, the severity ramp was picked against a
-  // near-black ground, and a red that means "critical" is louder there. The
-  // light palette exists so that somebody who wants it is not punished for
-  // asking, not because it is the better way to read this data.
+  // Dark, unless somebody has chosen otherwise on this machine: it is a console for a watch, and the watch is
+  // often at night. Both themes are drawn and measured alike (client/src/styles/athena.css).
   return "dark";
 }
 
@@ -31,6 +21,20 @@ export function setTheme(theme: Theme): void {
   } catch {
     // Preference is not persisted, but the current page still applies it.
   }
+}
+
+/** Said on the page whenever the theme changes, so everything that shows which one is on shows the new one. */
+export const THEME_CHANGED = "athena-theme-changed";
+
+/** Change the theme with a short cross-fade, where the browser has one and motion is welcome. The stop has none (styles/house.css). */
+export function switchTheme(theme: Theme): void {
+  const change = () => {
+    setTheme(theme);
+    window.dispatchEvent(new Event(THEME_CHANGED));
+  };
+  const still = typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || typeof document.startViewTransition !== "function") change();
+  else document.startViewTransition(change);
 }
 
 /**

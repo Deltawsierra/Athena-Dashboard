@@ -3,7 +3,8 @@
  * so a pill or a bar means the same thing on Risks as it does on Compliance.
  */
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
-import { SEVERITY_DOT, SEVERITY_PILL } from "@/lib/severityTone";
+import { Sign, type StateKind } from "@/components/look/marks";
+import { SEVERITY_PILL } from "@/lib/severityTone";
 import { cn } from "@/lib/utils";
 import { ratingOf } from "@shared/latest-scans";
 
@@ -60,13 +61,26 @@ export const SEV_LABEL: Record<Severity, string> = {
 export function severityFrom(value: unknown): Severity {
   return ratingOf(value) ?? "unrated";
 }
+/** The five steps on three colours are told apart by their sign, so a page in gray print still says which. */
+export function SeveritySign({ severity }: { severity: Severity }) {
+  if (severity === "critical") return <Sign kind="bad" className="h-3.5 w-3.5" />;
+  if (severity === "medium") return <Sign kind="look" className="h-3.5 w-3.5" />;
+  if (severity === "unrated") return <Sign kind="unk" className="h-3.5 w-3.5" />;
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+      {severity === "high" ? <path d="M8 1.900L14.100 8 8 14.100 1.900 8Z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        : severity === "low" ? <circle cx="8" cy="8" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          : <circle cx="8" cy="8" r="2" fill="currentColor" />}
+    </svg>
+  );
+}
 export function SeverityPill({ severity }: { severity: Severity }) {
   return (
     <span
-      className={cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold", SEVERITY_PILL[severity])}
+      className={cn("inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-1.5 pr-2.5 text-[12px] font-medium", SEVERITY_PILL[severity])}
       data-testid="pill-severity"
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full", SEVERITY_DOT[severity])} />
+      <SeveritySign severity={severity} />
       {SEV_LABEL[severity]}
     </span>
   );
@@ -87,6 +101,10 @@ const STATUS_TONE: Record<StatusTone, string> = {
   critical: "red",
   neutral: "zinc",
 };
+/** The sign each tone is told by; a tone that is only a fact ("progress", "neutral") has a dot. */
+const STATUS_SIGN: Partial<Record<StatusTone, StateKind>> = {
+  complete: "ok", approved: "ok", passed: "ok", attention: "look", critical: "bad",
+};
 export function StatusPill({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
   const map: Record<string, string> = {
     emerald: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
@@ -101,7 +119,7 @@ export function StatusPill({ tone, children }: { tone: StatusTone; children: Rea
       className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium", map[STATUS_TONE[tone]])}
       data-tone={tone}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {STATUS_SIGN[tone] ? <Sign kind={STATUS_SIGN[tone]} className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
   );
@@ -130,14 +148,19 @@ const DECISION_LABEL: Record<string, string> = {
 };
 const DECISION_CLASS: Record<string, string> = {
   ready: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
-  ready_restricted: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+  ready_restricted: "text-amber-400 border-amber-500/30 bg-amber-500/10",
   needs_more_evidence: "text-amber-400 border-amber-500/30 bg-amber-500/10",
   audit_incomplete: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  needs_remediation: "text-orange-400 border-orange-500/30 bg-orange-500/10",
+  needs_remediation: "text-sev-high border-sev-high/40 bg-sev-high/10",
   not_recommended: "text-sev-high border-sev-high/40 bg-sev-high/10",
   paused: "text-muted-foreground border-border/60 bg-surface-1/50",
   unassessed: "text-muted-foreground border-border/60 bg-surface-1/50",
 };
+/** The sign of each decision, in the words of the start page (components/watch/Watch.tsx). One not known here has the sign of that. */
+export const DECISION_SIGN: Record<string, StateKind> = {
+  ready: "ok", ready_restricted: "look", needs_more_evidence: "look", audit_incomplete: "look", needs_remediation: "bad", not_recommended: "bad", paused: "held",
+};
+export const decisionSign = (decision: string | null): StateKind => (decision !== null && Object.hasOwn(DECISION_SIGN, decision) ? DECISION_SIGN[decision] : "unk");
 export function DecisionPill({ decision, label }: { decision: Decision; label?: string }) {
   const key = decision || "unassessed";
   // A decision this console has no word for is still a decision: its own word
@@ -155,7 +178,7 @@ export function DecisionPill({ decision, label }: { decision: Decision; label?: 
         DECISION_CLASS[key] ?? DECISION_CLASS.unassessed,
       )}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      <Sign kind={decisionSign(decision)} className="h-3.5 w-3.5" />
       {text}
     </span>
   );
@@ -188,9 +211,9 @@ const EVIDENCE_CLASS: Record<string, string> = {
   technically_verified: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
   configuration_verified: "text-teal-300 border-teal-500/30 bg-teal-500/10",
   document_supported: "text-sky-400 border-sky-500/30 bg-sky-500/10",
-  contractually_stated: "text-sky-300/80 border-sky-500/20 bg-sky-500/[0.06]",
+  contractually_stated: "text-sky-300 border-sky-500/20 bg-sky-500/[0.06]",
   vendor_asserted: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  partially_verified: "text-amber-300/90 border-amber-500/25 bg-amber-500/[0.08]",
+  partially_verified: "text-amber-300 border-amber-500/25 bg-amber-500/[0.08]",
   unknown: "text-muted-foreground border-border/60 bg-surface-1/50",
   not_documented: "text-muted-foreground border-dashed border-border/70 bg-surface-1/40",
 };
@@ -261,7 +284,7 @@ export function Meter({ percent, tone = "gold" }: { percent: number; tone?: "gol
           : percent >= 50
             ? "bg-amber-500"
             : "bg-sev-high"
-        : "bg-gradient-to-r from-gold-dim to-gold";
+        : "bg-trail";
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
       <div className={cn("h-full rounded-full", bar)} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
@@ -281,7 +304,7 @@ export function Avatar({ name, sub, size = 32 }: { name: string; sub?: string; s
   return (
     <div className="flex items-center gap-2.5">
       <span
-        className="flex shrink-0 items-center justify-center rounded-full border border-gold-dim/40 bg-gradient-to-br from-primary/25 to-surface-2 text-[11px] font-semibold text-foreground"
+        className="flex shrink-0 items-center justify-center rounded-full border border-input bg-surface-2 text-[11px] font-semibold text-foreground"
         style={{ width: size, height: size }}
       >
         {initials}
@@ -314,7 +337,7 @@ export function Timeline({ steps }: { steps: TimelineStep[] }) {
                 s.state === "done"
                   ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-400"
                   : s.state === "active"
-                    ? "border-primary bg-primary/15 text-primary shadow-[var(--glow-primary)]"
+                    ? "border-primary bg-primary/15 text-primary"
                     : "border-border/60 bg-surface-1/50 text-muted-foreground",
               )}
             >
@@ -353,7 +376,7 @@ export function FrameworkBadge({
       className={cn(
         "flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-center transition-colors",
         active
-          ? "border-primary/60 bg-primary/[0.06] shadow-[var(--glow-primary)]"
+          ? "border-primary/60 bg-primary/[0.06]"
           : "border-border/60 bg-surface-0/50 hover:border-primary/40",
       )}
     >

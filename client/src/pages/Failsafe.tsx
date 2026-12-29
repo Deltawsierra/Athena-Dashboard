@@ -54,10 +54,9 @@ import {
   Terminal,
 } from "lucide-react";
 
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
-import { Divider } from "@/components/mythos/Ornament";
 import { StatusPill, Label as AthenaLabel, type StatusTone } from "@/components/mythos/atoms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -753,20 +752,20 @@ function CommandConsole({
             </p>
           )}
           {canceled.backInForceNote && (
-            <p className="text-sm text-foreground/90" data-testid="text-back-in-force-note">{canceled.backInForceNote}</p>
+            <p className="text-sm text-foreground" data-testid="text-back-in-force-note">{canceled.backInForceNote}</p>
           )}
         </GlassCard>
       )}
       {refused && (
         <GlassCard ruling bodyClassName="space-y-1.5" data-testid="notice-cancel-refused">
           <div className="font-medium">The control plane refused this cancel ({refused.status}). Nothing was canceled. It said:</div>
-          <p className="text-sm text-foreground/90" data-testid="text-cancel-refused">{refused.said}</p>
+          <p className="text-sm text-foreground" data-testid="text-cancel-refused">{refused.said}</p>
         </GlassCard>
       )}
       {held && (
         <GlassCard ruling bodyClassName="space-y-1.5" data-testid="notice-start-held">
           <div className="font-medium">The control plane did not make this command ready ({held.status}). It said:</div>
-          <p className="text-sm text-foreground/90" data-testid="text-start-held">{held.said}</p>
+          <p className="text-sm text-foreground" data-testid="text-start-held">{held.said}</p>
           <p className="text-sm text-muted-foreground" data-testid="text-start-sign-again">
             This console has not sent the signature again, and will not. To go on, sign it again and submit it.
           </p>
@@ -909,7 +908,7 @@ function CommandConsole({
       {fullySigned && (
         <GlassCard ruling bodyClassName="flex items-start gap-3">
           <Radio className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
-          <p className="text-sm text-foreground/90">
+          <p className="text-sm text-foreground">
             Fully signed. The engine will verify the signatures itself and apply this on its next poll.
             Nothing on this server can make it act sooner.
           </p>
@@ -918,7 +917,6 @@ function CommandConsole({
 
       {open && (
         <>
-          <Divider className="my-1" />
           <div className="space-y-4">
             <div>
               <AthenaLabel>Step 1 — sign these exact bytes on your own machine</AthenaLabel>
@@ -998,7 +996,6 @@ function CommandConsole({
 
       {/* Cancel, Close and Submit signature: in view whatever the window's height, never below a scroll. */}
       <div className="shrink-0 space-y-5" data-testid="command-console-actions">
-      <Divider className="my-1" />
       <div className="flex flex-wrap justify-between gap-3">
         {data && command.inForce === true ? (
           // A cancel of a stop in force can only be refused: in its place, what ends it.
@@ -1403,14 +1400,10 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Failsafe"
-        subtitle="Pause, stand down, or terminate a Mythos engine — guarded actions, signed out of band, verified by the engine itself."
-        background="storm"
-        verbs={["Pause", "Stand down", "Terminate", "Verify"]}
-        signoff={{ gold: ["Human", "Authority"], muted: "Over the machine" }}
+        description="Pause, stand down, or terminate a Mythos engine — guarded actions, signed out of band, verified by the engine itself."
       />
-      <Divider variant="laurel" className="mt-5" />
 
       {/* configuration / reachability banner */}
       {!canOperate && (
@@ -1742,7 +1735,7 @@ export function FailsafeConsole({ showActivity = true }: FailsafeProps) {
                   )}
                 </p>
                 {pending?.weight === "critical" && (
-                  <div className="rounded-lg border border-sev-critical/40 bg-sev-critical/5 p-3 text-sm text-foreground/90">
+                  <div className="rounded-lg border border-sev-critical/40 bg-sev-critical/5 p-3 text-sm text-foreground">
                     Terminate <strong>cannot be undone</strong>: it ends this engine for good, and no resume or
                     release brings it back. It deletes nothing: the engine's data and evidence stay on its machine.
                     Wiping them is a separate step, done there once a custodian elsewhere holds a sealed copy, and it needs

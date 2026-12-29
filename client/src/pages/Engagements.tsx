@@ -27,12 +27,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, Radar } from "lucide-react";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import { UnreadableLists, notAListIn, unreadableIn } from "@/components/authority/parts";
 import AppFileLink from "@/components/AppFileLink";
-import { Divider } from "@/components/mythos/Ornament";
 import { DecisionPill, Label, StatusPill, type Decision, type StatusTone } from "@/components/mythos/atoms";
 import { ApiError } from "@/lib/queryClient";
 import { errorMessage, loaded } from "@/lib/loaded";
@@ -168,7 +167,7 @@ function ScanRow({ scan }: { scan: RecordScan }) {
       <div className="min-w-0 space-y-1">
         <p className="athena-mono break-all text-[13px] text-foreground" data-testid="text-scan-target">{scan.targetUrl ?? "—"}</p>
         <p className="text-[12px] text-muted-foreground" data-testid="text-scan-outcome">{outcomeOf(scan)}</p>
-        <p className="text-[11px] text-muted-foreground/80">
+        <p className="text-[11px] text-muted-foreground">
           {scan.engineRunId !== null && scan.status !== "pending" ? `${engineRunRef(scan.engineRunId)} · ` : ""}
           {collectedLine(when(scan.collectedAt))}
           {stopState !== null ? ` · ${stopAskedReading(stopState)}` : ""}
@@ -215,7 +214,7 @@ function DeploymentRow({ deployment }: { deployment: RecordDeployment }) {
       <div className="min-w-0 space-y-1">
         <p className="text-[13px] font-medium text-foreground">{deployment.name} <span className="text-muted-foreground">· {deployment.environment}</span></p>
         <p className="text-[12px] text-muted-foreground">{findingsInRecord(deployment.findingCount)}</p>
-        <p className="text-[11px] text-muted-foreground/80"><ManifestLine uuid={deployment.uuid} /></p>
+        <p className="text-[11px] text-muted-foreground"><ManifestLine uuid={deployment.uuid} /></p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <DecisionPill decision={deployment.decision as Decision} label={deployment.decisionLabel} />
@@ -389,11 +388,9 @@ export default function Engagements() {
 
   return (
     <div className="space-y-6 p-6" data-testid="page-engagements">
-      <PageHero
+      <PageHeader
         title={ENGAGEMENTS_PAGE_TITLE}
-        subtitle={ENGAGEMENTS_PAGE_SUBTITLE}
-        background="council"
-        verbs={["Engage", "Scan", "Record", "Decide"]}
+        description={ENGAGEMENTS_PAGE_SUBTITLE}
       >
         <p className="mt-3 text-[12px] text-muted-foreground" data-testid="text-engagements-source">
           <span className="text-gold">{BACKEND_RECORD}.</span> {ENGAGEMENTS_PAGE_SOURCE}
@@ -407,7 +404,7 @@ export default function Engagements() {
                 ? ADOPTION_RECENT
                 : adoptionOutcomeLine(adoption)}
         </p>
-      </PageHero>
+      </PageHeader>
 
       {record.isError ? (
         <RecordUnread error={record.error} />
@@ -472,7 +469,6 @@ export default function Engagements() {
 
           {unlinked.length > 0 ? (
             <section className="space-y-4" data-testid="section-unlinked">
-              <Divider variant="key" />
               <h2 className="athena-label" data-testid="text-unlinked-heading">{NOT_LINKED_TO_CLIENT}</h2>
               {unlinked.map((one) => (
                 <EngagementCard

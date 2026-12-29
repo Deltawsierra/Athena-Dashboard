@@ -1,26 +1,14 @@
 import type { Config } from "tailwindcss";
 
 /**
- * An accent and its scale, from the palette (client/src/styles/athena.css). A
- * colour named here replaces Tailwind's own of that name whole, so one named as
- * a single value leaves `amber-400` and every other step with no rule, and an
- * element that asks for it in the colour it inherits.
+ * A hue of Tailwind's as one colour of ours (client/src/styles/athena.css). The pages ask for `amber-400` or
+ * `emerald-500` where they mean "look at this" or "fine", and there are four states and no fifth: every step of
+ * a hue is the one value the state has in the theme, and a tint of it is written with an opacity.
  */
-const accentScale = (name: string) => ({
-  DEFAULT: `hsl(var(--accent-${name}) / <alpha-value>)`,
-  ...Object.fromEntries(
-    [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `hsl(var(--${name}-${step}) / <alpha-value>)`]),
-  ),
-});
-
-/**
- * A Tailwind hue's two text steps, from the palette: its own on the dark ground,
- * the deep ones on paper, where `emerald-400` would read at 1.5 to 1.
- */
-const textSteps = (hue: string) => ({
-  300: `hsl(var(--text-${hue}-300) / <alpha-value>)`,
-  400: `hsl(var(--text-${hue}-400) / <alpha-value>)`,
-});
+const every = (token: string) => {
+  const one = `hsl(var(--${token}) / <alpha-value>)`;
+  return { DEFAULT: one, ...Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, one])) };
+};
 
 export default {
   darkMode: ["class"],
@@ -28,9 +16,11 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: ".5625rem", /* 9px */
-        md: ".375rem", /* 6px */
-        sm: ".1875rem", /* 3px */
+        // A card is a shield: flat at the top, round at the bottom. A control is 10 px, a chip is round.
+        xl: "10px 10px 28px 28px",
+        lg: "10px",
+        md: "10px",
+        sm: "6px",
       },
       colors: {
         // Flat / base colors (regular buttons)
@@ -51,27 +41,27 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary) / <alpha-value>)",
           foreground: "hsl(var(--primary-foreground) / <alpha-value>)",
-          border: "var(--primary-border)",
+          border: "hsl(var(--primary) / <alpha-value>)",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary) / <alpha-value>)",
           foreground: "hsl(var(--secondary-foreground) / <alpha-value>)",
-          border: "var(--secondary-border)",
+          border: "hsl(var(--input) / <alpha-value>)",
         },
         muted: {
           DEFAULT: "hsl(var(--muted) / <alpha-value>)",
           foreground: "hsl(var(--muted-foreground) / <alpha-value>)",
-          border: "var(--muted-border)",
+          border: "hsl(var(--input) / <alpha-value>)",
         },
         accent: {
           DEFAULT: "hsl(var(--accent) / <alpha-value>)",
           foreground: "hsl(var(--accent-foreground) / <alpha-value>)",
-          border: "var(--accent-border)",
+          border: "hsl(var(--input) / <alpha-value>)",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive) / <alpha-value>)",
           foreground: "hsl(var(--destructive-foreground) / <alpha-value>)",
-          border: "var(--destructive-border)",
+          border: "hsl(var(--destructive) / <alpha-value>)",
         },
         ring: "hsl(var(--ring) / <alpha-value>)",
         chart: {
@@ -81,106 +71,58 @@ export default {
           "4": "hsl(var(--chart-4) / <alpha-value>)",
           "5": "hsl(var(--chart-5) / <alpha-value>)",
         },
-        sidebar: {
-          ring: "hsl(var(--sidebar-ring) / <alpha-value>)",
-          DEFAULT: "hsl(var(--sidebar) / <alpha-value>)",
-          foreground: "hsl(var(--sidebar-foreground) / <alpha-value>)",
-          border: "hsl(var(--sidebar-border) / <alpha-value>)",
-        },
-        "sidebar-primary": {
-          DEFAULT: "hsl(var(--sidebar-primary) / <alpha-value>)",
-          foreground: "hsl(var(--sidebar-primary-foreground) / <alpha-value>)",
-          border: "var(--sidebar-primary-border)",
-        },
-        "sidebar-accent": {
-          DEFAULT: "hsl(var(--sidebar-accent) / <alpha-value>)",
-          foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
-          border: "var(--sidebar-accent-border)"
-        },
-        status: {
-          online: "rgb(34 197 94)",
-          away: "rgb(245 158 11)",
-          busy: "rgb(239 68 68)",
-          offline: "rgb(156 163 175)",
-        },
-        cyan: {
-          DEFAULT: "hsl(var(--cyan) / <alpha-value>)",
-          foreground: "hsl(var(--cyan-foreground) / <alpha-value>)",
-        },
-        magenta: {
-          DEFAULT: "hsl(var(--magenta) / <alpha-value>)",
-          foreground: "hsl(var(--magenta-foreground) / <alpha-value>)",
-        },
-        // Mythos surfaces: three raised greys above the ground, for panels,
-        // inputs and chips.
+        // The grounds above the page: the menu, a panel, and what is raised on one.
         "surface-0": "hsl(var(--surface-0) / <alpha-value>)",
         "surface-1": "hsl(var(--surface-1) / <alpha-value>)",
         "surface-2": "hsl(var(--surface-2) / <alpha-value>)",
-        // Gold: the primary metal and its unlit rule.
+        thead: "hsl(var(--thead) / <alpha-value>)",
+        hovered: "hsl(var(--hovered) / <alpha-value>)",
+        chosen: "hsl(var(--chosen) / <alpha-value>)",
+        // Gold, the metal of the house: a thin line. As text it is a step lighter or darker (textColor below).
         gold: {
           DEFAULT: "hsl(var(--gold) / <alpha-value>)",
           dim: "hsl(var(--gold-dim) / <alpha-value>)",
         },
-        // The two secondary accents named in the palette.
-        violet: accentScale("violet"),
-        amber: accentScale("amber"),
-        // Severity. Reserved -- these classes should only ever colour severity.
+        // The four states, and what was watched.
+        ok: "hsl(var(--ok) / <alpha-value>)",
+        look: "hsl(var(--look) / <alpha-value>)",
+        bad: "hsl(var(--bad) / <alpha-value>)",
+        unk: "hsl(var(--unk) / <alpha-value>)",
+        trail: "hsl(var(--trail) / <alpha-value>)",
+        leaf: "hsl(var(--leaf) / <alpha-value>)",
+        emerald: every("ok"),
+        green: every("ok"),
+        amber: every("look"),
+        orange: every("look"),
+        yellow: every("look"),
+        red: every("bad"),
+        rose: every("bad"),
+        sky: every("muted-foreground"),
+        slate: every("muted-foreground"),
+        violet: every("text-primary"),
+        indigo: every("text-primary"),
+        fuchsia: every("text-primary"),
+        teal: every("text-primary"),
+        // Severity: five steps on three colours, told apart by the sign and the word (components/mythos/atoms.tsx).
         sev: {
-          critical: "hsl(var(--sev-critical) / <alpha-value>)",
-          high: "hsl(var(--sev-high) / <alpha-value>)",
-          medium: "hsl(var(--sev-medium) / <alpha-value>)",
-          low: "hsl(var(--sev-low) / <alpha-value>)",
-          info: "hsl(var(--sev-info) / <alpha-value>)",
+          critical: "hsl(var(--bad) / <alpha-value>)",
+          high: "hsl(var(--bad) / <alpha-value>)",
+          medium: "hsl(var(--look) / <alpha-value>)",
+          low: "hsl(var(--muted-foreground) / <alpha-value>)",
+          info: "hsl(var(--muted-foreground) / <alpha-value>)",
         },
       },
       // Text alone: a fill, a tint or a border of the same name keeps the colour above.
       textColor: {
         primary: { DEFAULT: "hsl(var(--text-primary) / <alpha-value>)" },
-        destructive: { DEFAULT: "hsl(var(--text-destructive) / <alpha-value>)" },
-        sev: {
-          critical: "hsl(var(--text-sev-critical) / <alpha-value>)",
-          info: "hsl(var(--text-sev-info) / <alpha-value>)",
-        },
-        emerald: textSteps("emerald"),
-        sky: textSteps("sky"),
-        orange: textSteps("orange"),
-        teal: textSteps("teal"),
-        fuchsia: textSteps("fuchsia"),
-        indigo: textSteps("indigo"),
-        rose: textSteps("rose"),
-        slate: textSteps("slate"),
+        // The stop's red is a ground, never a word on one: what went wrong is said in the colour of "bad".
+        destructive: { DEFAULT: "hsl(var(--bad) / <alpha-value>)" },
+        gold: { DEFAULT: "hsl(var(--text-gold) / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
-      },
-      keyframes: {
-        "pulse-glow": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.5" },
-        },
-        "scan-line": {
-          "0%": { transform: "translateY(-100%)" },
-          "100%": { transform: "translateY(100%)" },
-        },
-        "shimmer": {
-          "0%": { backgroundPosition: "-1000px 0" },
-          "100%": { backgroundPosition: "1000px 0" },
-        },
-        "count-up": {
-          from: { opacity: "0", transform: "translateY(10px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
-      },
-      animation: {
-        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
-        "scan-line": "scan-line 3s linear infinite",
-        "shimmer": "shimmer 2s linear infinite",
-        "count-up": "count-up 0.5s ease-out",
-      },
-      backdropBlur: {
-        xs: "2px",
       },
     },
   },

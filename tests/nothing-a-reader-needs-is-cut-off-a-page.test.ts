@@ -39,7 +39,6 @@ function cutWithNoWholeAtHand(file: string, text: string): string[] {
 
 /** Cut, with the whole of it at hand another way. */
 const WHOLE_AT_HAND: Array<{ element: string; why: string }> = [
-  { element: 'components/AppShell.tsx: <span className="truncate">', why: "a fixed word of the menu, which fits" },
   { element: 'components/RetestPanel.tsx: <div className="truncate text-sm">', why: "a TargetUrl, whose copy button gives the whole" },
   { element: 'components/TargetUrl.tsx: <span className="min-w-0 truncate" data-testid="text-target-url">', why: "the copy button beside it gives the whole; an address that is not http is said to be" },
   { element: 'pages/Teams.tsx: <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-surface-0/60 px-2 py-1.5 font-mono text-[12px] text-foreground">', why: "the Copy button beside it gives the whole" },

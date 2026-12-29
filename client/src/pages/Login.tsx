@@ -1,16 +1,53 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import GlassCard from "@/components/GlassCard";
 import StoreNotice from "@/components/StoreNotice";
-import athenaLogo from "@assets/generated_images/athena-mark.png";
+import { OfTheHouse, Owl, arcPath, keyPath } from "@/components/look/marks";
+import gate from "@assets/look/athena-gate.avif";
+import gateWebp from "@assets/look/athena-gate.webp";
+import gatePhone from "@assets/look/athena-gate-phone.avif";
+import gatePhoneWebp from "@assets/look/athena-gate-phone.webp";
 import EmergencySignIn from "@/components/EmergencySignIn";
 import { PROVIDER_START, signInSaid, useProviderLabel } from "@/lib/providerSignIn";
 import { login, type SlowedSignIn } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 import type { SignedOut } from "@shared/signed-out";
 import { timeOf } from "@/components/OwedPauses";
+
+/** The rim of her shield, which is the edge of the picture: a tenth of the window's height is 100 of these units. */
+const RIM = [882, 912].map((r) => arcPath(120, 500, r, 40, 140)).join("");
+const BAND = arcPath(120, 500, 897, 40, 140);
+const RIM_KEY = keyPath(120, 500, 888, 906, 40, 140, 58);
+/** Gold dust: where each mote is, how large, how late it rises and how far it drifts. It rises twice and rests. */
+const MOTES = Array.from({ length: 26 }, (_, n) => ({
+  left: `${5 + ((n * 37) % 90)}%`, top: `${30 + ((n * 23) % 65)}%`, size: `${(2 + ((n * 7) % 20) / 10).toFixed(1)}px`,
+  late: `${((n * 13) % 70) / 10}s`, aside: `${((n * 19) % 53) - 26}px`,
+}));
+
+/** What stands beside the form: decoration alone, hidden from a screen reader, and the form waits for none of it. */
+function Gate() {
+  return (
+    <>
+      <div className="gate-picture" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 899px)" srcSet={gatePhone} type="image/avif" />
+          <source media="(max-width: 899px)" srcSet={gatePhoneWebp} type="image/webp" />
+          <source srcSet={gate} type="image/avif" />
+          <img src={gateWebp} alt="" decoding="async" />
+        </picture>
+        <div className="motes">
+          {MOTES.map((one, n) => <i key={n} style={{ left: one.left, top: one.top, width: one.size, height: one.size, "--late": one.late, "--aside": one.aside } as CSSProperties} />)}
+        </div>
+      </div>
+      <svg className="gate-line" viewBox="0 0 1040 1000" aria-hidden="true">
+        <path className="band" d={BAND} />
+        <path strokeWidth="1.5" d={RIM} />
+        <path strokeWidth="1.7" d={RIM_KEY} />
+      </svg>
+    </>
+  );
+}
 
 interface LoginProps {
   onAuthenticated: (user: PublicUser) => void;
@@ -63,61 +100,27 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
   };
 
   return (
-    // The horizon grid, which is the brand art's floor. In CSS rather than a
-    // canvas: this screen renders before anything is signed in, and a WebGL
-    // context is a lot to ask of a machine for the two seconds somebody spends
-    // typing a password.
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden athena-horizon">
-      <GlassCard className="w-full max-w-md relative z-10">
-        <div className="text-center mb-8">
-          {/* The plinth: the lit disc the brand art stands its constellation
-              on, which is a column base seen from above. */}
-          <div className="flex justify-center mb-6 athena-plinth">
-            <img
-              src={athenaLogo}
-              alt=""
-              width={80}
-              height={80}
-              className="h-20 w-20"
-            />
-          </div>
-          {/* A warm gold sweep -- lit gold through brass -- to match the
-              Mythos primary. The violet middle stop this had pulled the
-              title purple, which is nowhere in the brand. */}
-          <h1
-            className="mb-1 bg-clip-text pl-[0.18em] text-3xl font-semibold tracking-[0.18em] text-transparent"
-            style={{
-              backgroundImage:
-                "linear-gradient(100deg, hsl(var(--gold)), " +
-                "hsl(var(--primary)) 45%, hsl(var(--gold-dim)) 100%)",
-              // Both spellings. Tailwind's bg-clip-text sets the prefixed one
-              // and an inline backgroundImage on the same element does not
-              // inherit it, so the heading rendered as transparent text over
-              // nothing -- an invisible title on the first screen.
-              WebkitBackgroundClip: "text",
-              backgroundClip: "text",
-            }}
-          >
-            ATHENA
-          </h1>
-          <p className="mb-3 text-xs tracking-[0.08em] text-muted-foreground">Mythos AI Security</p>
-          <div className="athena-meander w-32 mx-auto mb-3" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">Cybersecurity Intelligence Platform</p>
-        </div>
+    <div className="gate">
+      <Gate />
+      <main className="gate-side">
+        <div className="gate-in">
+          <div className="brand"><Owl size={44} /><b>ATHENA</b></div>
+          <h1 className="gate-lead">Keeps watch <em>over your AI.</em></h1>
+          <p className="myth">She stood guard over the whole city, not over one door.</p>
 
-        <StoreNotice signedIn={false} className="mb-6 rounded-lg border px-3" />
+        <StoreNotice signedIn={false} className="rounded-lg border px-3" />
 
         {signedOut !== null && (
-          <p role="status" className="mb-6 p-3 rounded-lg border border-sev-medium/50 text-sm" data-testid="text-signed-out">
+          <p role="status" className="rounded-lg border border-look/60 p-3 text-sm" data-testid="text-signed-out">
             {signedOut.message} This was at {timeOf(signedOut.at)}.
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="grid gap-3.5">
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm"
+              className="p-3 rounded-lg bg-bad/10 border border-bad/30 text-destructive text-sm"
               data-testid="text-login-error"
             >
               {error}
@@ -125,20 +128,19 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
           )}
 
           {slowed !== null && (
-            <p role="status" className="p-3 rounded-lg border border-sev-medium/50 text-sm" data-testid="text-sign-in-slowed">
+            <p role="status" className="rounded-lg border border-look/60 p-3 text-sm" data-testid="text-sign-in-slowed">
               {slowed.message} This page sends it again by itself then.
             </p>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="username">Username</Label>
+          <div className="grid gap-1.5">
+            <Label htmlFor="username">User name</Label>
             <Input
               id="username"
               name="username"
               type="text"
               value={username}
               onChange={(e) => { giveUp(); setUsername(e.target.value); }}
-              placeholder="Enter your username"
               autoComplete="username"
               autoFocus
               required
@@ -146,7 +148,7 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="password">Password</Label>
             <Input
               id="password"
@@ -154,7 +156,6 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
               type="password"
               value={password}
               onChange={(e) => { giveUp(); setPassword(e.target.value); }}
-              placeholder="Enter your password"
               autoComplete="current-password"
               required
               data-testid="input-password"
@@ -162,16 +163,19 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
           </div>
 
           <Button type="submit" className="w-full" disabled={loading} data-testid="button-signin">
-            {slowed !== null ? "Waiting to sign in..." : loading ? "Signing in..." : "Sign In"}
+            {slowed !== null ? "Waiting to sign in..." : loading ? "Signing in..." : "Sign in"}
           </Button>
         </form>
         {provider !== null && (
-          <Button asChild variant="outline" className="mt-3 w-full" data-testid="button-provider-signin">
+          <Button asChild variant="outline" className="gate-field w-full" data-testid="button-provider-signin">
             <a href={PROVIDER_START}>Sign in through {provider}</a>
           </Button>
         )}
         {onEmergency && <EmergencySignIn onEmergency={onEmergency} />}
-      </GlassCard>
+        <p className="text-[13px] text-muted-foreground">No account yet? The person who runs this console can add you.</p>
+        </div>
+        <OfTheHouse className="pb-6 text-muted-foreground" />
+      </main>
     </div>
   );
 }

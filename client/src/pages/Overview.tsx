@@ -59,24 +59,16 @@ import {
   Radar,
   type LucideIcon,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import {
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { AXIS_TEXT, TOOLTIP_TEXT } from "@/lib/chartText";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
-import mythosGlyph from "@assets/mythos/mark-glyph.webp";
-import PageHero from "@/components/mythos/PageHero";
-import { Divider, RingFrame } from "@/components/mythos/Ornament";
+import Later from "@/components/Later";
+import { State } from "@/components/look/marks";
+import DataTable, { type Column } from "@/components/table/DataTable";
+import Watch from "@/components/watch/Watch";
+import PageHeader from "@/components/PageHeader";
 import StatCard, { type Accent } from "@/components/mythos/StatCard";
 import {
   BACKEND_FINDINGS_COUNT_UNREAD, BACKEND_FINDINGS_LABEL, BACKEND_FINDINGS_UNREAD, ENGINE_LIST_UNREAD, ENGINE_LIVE_LABEL,
@@ -84,8 +76,13 @@ import {
   backendFindingsSublabel, engineLiveLine,
 } from "@/lib/sourceLabels";
 import StartAnswers from "@/components/StartAnswers";
-import { startAnswers, type StartModel } from "@/lib/startAnswers";
-import { Label, SeverityPill, severityFrom, type Severity } from "@/components/mythos/atoms";
+import { startAnswers, type StartDeployment, type StartModel } from "@/lib/startAnswers";
+import { TREND_SERIES } from "@/lib/trendSeries";
+import { MOST_RINGS, readLastHours, verifiedRepairs, watchModel, type LastChange, type WatchModel, type WatchRow } from "@/lib/watch";
+import { decisionSign } from "@/components/mythos/atoms";
+import { ApiError } from "@/lib/queryClient";
+import type { FindingRepair } from "@shared/repair-and-standing";
+import { Delta, Label, SeverityPill, severityFrom, type Severity } from "@/components/mythos/atoms";
 import { isSampleMode, overviewSample, SampleModeBanner, SamplePanelLabel } from "@/sample";
 import { cn } from "@/lib/utils";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
@@ -123,8 +120,14 @@ export interface TrendRow {
 }
 
 export interface OverviewModel {
-  /** The three questions the page answers first. */
+  /** What is stopped, and what waits on the other records. */
   start: StartModel;
+  /** The rings and what waits for a person, or why there is nothing to draw. */
+  watch: WatchModel | { note: string; waits: string };
+  /** The sentence under the title: how many deployments, and as of when. */
+  lead: string;
+  /** Whether the kill switch is known to be engaged: the scenery then has no colour. */
+  held: boolean;
   metrics: OverviewMetric[];
   /** A scored posture, or why there is no score. */
   posture: { pct: number; label: string; summary: string } | { note: string };
@@ -147,12 +150,8 @@ export interface OverviewModel {
   record?: { backendFindings: OverviewMetric; ownFindings: OverviewMetric; engineLive: OverviewMetric };
 }
 
-const TREND_SERIES = [
-  { key: "critical", label: "Critical", color: "hsl(var(--sev-critical))" },
-  { key: "high", label: "High", color: "hsl(var(--sev-high))" },
-  { key: "medium", label: "Medium", color: "hsl(var(--sev-medium))" },
-  { key: "low", label: "Low", color: "hsl(var(--sev-low))" },
-] as const;
+/** Loaded when the trend is first drawn. */
+const trendChart = () => import("@/components/charts/TrendChart");
 
 /* ---- the live model ---------------------------------------------------- */
 
@@ -270,6 +269,58 @@ function recentMeta(test: ApiTest): string {
   return `${plural(read.total, "finding")} reported`;
 }
 
+/** What one deployment's decision history says of its last change. */
+interface HistoryPage { transitions?: Array<{ toDecision: string | null; createdAt: string | null }> }
+/** The deployments the drawing may hold, those that need somebody first: only their histories are asked for. */
+const URGENT = { bad: 0, held: 1, look: 2, unk: 3, ok: 4 } as const;
+
+/**
+ * The watch: the last hours where Athena-Backend keeps them, and each decision's last change where it does not.
+ * All of it is asked for only once the deployments are in hand, so nothing here is ahead of what is stopped; and it
+ * is let go of when the page is left, like every read of it.
+ */
+function useWatch(deployments: Loaded<ApiDeployment[]>, readAt: number, someUnread: boolean): OverviewModel["watch"] {
+  const listed: StartDeployment[] = deployments.state === "ready" ? deployments.data : [];
+  const any = listed.length > 0;
+  const hours = useQuery<unknown>({ queryKey: ["/api/assurance/last-hours", { hours: 24 }], enabled: any });
+  const lastHours = useMemo(() => (hours.data === undefined ? null : readLastHours(hours.data)), [hours.data]);
+  const without = any && (hours.isError || (hours.data !== undefined && lastHours === null));
+  const drawn = without ? [...listed].sort((a, b) => URGENT[decisionSign(a.decision)] - URGENT[decisionSign(b.decision)]).slice(0, MOST_RINGS).filter((one) => one.decision !== null) : [];
+  const histories = useQueries({
+    queries: drawn.map((one) => ({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(one.uuid)}/decision-history`] })),
+  });
+  // The shoot of a repair that was verified: only a system that is ready now can carry one.
+  const findings = useQuery<Array<{ deploymentUuid: string | null; repair?: FindingRepair | null }>>({
+    queryKey: ["/api/assurance/findings"], enabled: listed.some((one) => one.decision === "ready" || one.decision === "ready_restricted"),
+  });
+  if (deployments.state === "loading") return { note: "Reading the release decisions…", waits: "…" };
+  if (deployments.state === "error") return { note: `The release decisions could not be read, so no ring is drawn: ${deployments.message}`, waits: "?" };
+  if (!any) return { note: someUnread ? "No deployment could be read, so no decision is shown." : "Athena-Backend lists no deployment for you, so there is no decision to show. A ring stands here for each one it lists.", waits: someUnread ? "?" : "0" };
+  const lastChange = (uuid: string): LastChange => {
+    const n = drawn.findIndex((one) => one.uuid === uuid);
+    if (n < 0) return without ? "not asked" : undefined;
+    if (histories[n].data === undefined) return histories[n].isError ? null : undefined;
+    const last = (histories[n].data as HistoryPage).transitions?.[0];
+    return last ? { at: last.createdAt, to: last.toDecision } : null;
+  };
+  const model = watchModel({
+    deployments: listed, now: readAt, lastHours, lastChange,
+    repaired: Array.isArray(findings.data) ? verifiedRepairs(findings.data, readAt) : new Map(),
+  });
+  const notKept = hours.error instanceof ApiError && hours.error.status === 404;
+  return {
+    ...model,
+    notes: [
+      ...(without ? [
+        "A ring shows the last change and when it came. Dotted means nobody can say whether it was watched: " +
+          (notKept ? "when somebody was watching is not recorded on this Athena-Backend." : `when somebody was watching could not be read${hours.isError ? ` (${hours.error.message})` : ""}.`),
+      ] : []),
+      ...model.notes,
+      ...(someUnread ? ["Some deployments could not be read, and are not drawn."] : []),
+    ],
+  };
+}
+
 function useLiveOverview(): OverviewModel {
   // What is stopped is asked first, and anew each time the page opens: an answer from before a press would say the opposite.
   const killSwitch = loaded(useQuery<unknown>({ queryKey: ["/api/ai-control"], staleTime: 0 }));
@@ -277,9 +328,11 @@ function useLiveOverview(): OverviewModel {
   const clients = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const sites = loaded(useQuery<ApiSite[]>({ queryKey: ["/api/sites"] }));
   const tests = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"], refetchInterval: whileRunsAreOpen }));
-  const deployments = loaded(useQuery<ApiDeployment[]>({ queryKey: ["/api/assurance/deployments"] }));
+  const deploymentsRead = useQuery<ApiDeployment[]>({ queryKey: ["/api/assurance/deployments"] });
+  const deployments = loaded(deploymentsRead);
   // A deployment that could not be read is in neither figure drawn from the list: each says so.
   const someUnread = useSomeUnread(["/api/assurance/deployments"]);
+  const watch = useWatch(deployments, deploymentsRead.dataUpdatedAt, someUnread);
   const uncounted = someUnread ? " · some deployments could not be read, and are not counted" : "";
   // Every client's findings, counted once on the server. It answers for every
   // client or errors -- a total over whichever clients happened to read cleanly
@@ -376,7 +429,7 @@ function useLiveOverview(): OverviewModel {
     const rows = summary.data.byEnvironment.map(({ environment, open }) => ({
       env: environment ? humanize(environment) : "No site recorded",
       value: open,
-      tone: "hsl(var(--primary))",
+      tone: "hsl(var(--trail))",
     }));
     return rowsOr(
       rows,
@@ -535,6 +588,10 @@ function useLiveOverview(): OverviewModel {
   })();
 
   return {
+    watch,
+    lead: `Your AI assurance program at a glance${deployments.state === "ready" && deployments.data.length > 0
+      ? `: ${plural(deployments.data.length, "deployment")}, the last 24 hours. Read at ${new Date(deploymentsRead.dataUpdatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.` : "."}`,
+    held: killSwitch.state === "ready" && (killSwitch.data as { killSwitchEnabled?: unknown } | null)?.killSwitchEnabled === true,
     start: startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat: untrackedCaveat }),
     record: { backendFindings, ownFindings, engineLive },
     metrics,
@@ -605,6 +662,32 @@ function Panel({
   );
 }
 
+/** One figure without a box: its name, its value, and what it counts. */
+function Figure({ metric, testId, tag }: { metric: OverviewMetric; testId: string; tag?: ReactNode }) {
+  return (
+    <div data-testid={testId}>
+      {tag && <div className="mb-2">{tag}</div>}
+      <h3 className="text-[13px] font-medium leading-[18px] text-muted-foreground">{metric.label}</h3>
+      <p className="flex items-baseline gap-2"><span className="athena-figure text-[28px] font-medium leading-10">{metric.value}</span>{metric.delta && <Delta {...metric.delta} />}</p>
+      {metric.sublabel && <p className="break-words text-[13px] leading-[18px] text-muted-foreground">{metric.sublabel}</p>}
+    </div>
+  );
+}
+
+const deploymentKey = (row: WatchRow) => row.uuid;
+const DEPLOYMENT_FIND = { label: "Find a deployment", text: (row: WatchRow) => `${row.name} ${row.environment} ${row.words}` };
+const DEPLOYMENT_SHOWS = [
+  { key: "asks", label: "Asks for something", fits: (row: WatchRow) => row.kind === "bad" || row.kind === "look" || row.kind === "held" },
+  { key: "ready", label: "Ready", fits: (row: WatchRow) => row.kind === "ok" },
+  { key: "unknown", label: "No decision", fits: (row: WatchRow) => row.kind === "unk" },
+];
+const DEPLOYMENT_COLUMNS: Array<Column<WatchRow>> = [
+  { id: "name", head: "Deployment", value: (row) => row.name, cell: (row) => <Link href={`/authority/release?deployment=${encodeURIComponent(row.uuid)}`} className="font-medium hover:underline">{row.name}</Link> },
+  { id: "environment", head: "Environment", value: (row) => row.environment, cell: (row) => row.environment || <span className="text-muted-foreground">not said</span>, less: true },
+  { id: "decision", head: "Decision", value: (row) => row.words, cell: (row) => <State kind={row.kind}>{row.words}</State> },
+  { id: "since", head: "Since", value: (row) => (row.since === null ? "not known" : -row.since), text: (row) => row.sinceFull ?? row.sinceWords, cell: (row) => <span className="text-muted-foreground">{row.sinceFull ?? row.sinceWords}</span>, less: true },
+];
+
 function Note({ text }: { text: string }) {
   return <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">{text}</p>;
 }
@@ -627,12 +710,10 @@ function RiskRing({ pct, label }: { pct: number; label: string }) {
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${pct * c} ${c}`}
-          style={{ filter: "drop-shadow(0 0 6px hsl(var(--sev-medium) / 0.6))" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-        <img src={mythosGlyph} alt="" aria-hidden="true" className="h-8 w-8 select-none object-contain" />
-        <span className="font-serif text-lg font-semibold text-gold">{label}</span>
+        <span className="text-[15px] font-medium text-foreground">{label}</span>
       </div>
     </div>
   );
@@ -640,40 +721,23 @@ function RiskRing({ pct, label }: { pct: number; label: string }) {
 
 export function OverviewView({ model, sample }: { model: OverviewModel; sample: boolean }) {
   const tag = sample ? <SamplePanelLabel /> : undefined;
+  const watched = "rows" in model.watch ? model.watch : null;
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
-        title="Overview"
-        subtitle="Your AI assurance program at a glance. Manage risk. Enable innovation. Build trust."
-        background="vista"
-        verbs={["Analyze", "Evidence", "Deploy"]}
-      />
-      <div className="mt-5"><StartAnswers model={model.start} tag={tag} /></div>
-      {sample ? (
-        <SampleModeBanner />
-      ) : (
-        // Rows the installer wrote are real rows, so they are counted -- and
-        // this says how many there are, with the means to remove them.
-        <SampleDataNotice counts={["clients", "sites", "tests", "findings"]} className="mt-5" />
-      )}
-      <Divider variant="astrolabe" className="mt-5" />
+    <>
+      <div className="scene" data-held={model.held || undefined} aria-hidden="true" />
+      <div className="mx-auto max-w-[1240px] px-4 pb-14 pt-[104px] min-[900px]:pt-6 md:px-8">
+        <PageHeader title="Overview" description={model.lead} className="min-[900px]:max-w-[60%]" />
+        {sample ? <SampleModeBanner />
+          // Rows the installer wrote are real rows, so they are counted -- and
+          // this says how many there are, with the means to remove them.
+          : <SampleDataNotice counts={["clients", "sites", "tests", "findings"]} className="mt-5" />}
+        <Watch model={model.watch} tag={tag} />
+        <StartAnswers stopped={model.start.stopped} waiting={model.start.waiting} tag={tag} />
 
-      {/* headline metrics */}
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-        {model.metrics.map((m) => (
-          <StatCard
-            key={m.key}
-            data-testid={`overview-metric-${m.key}`}
-            label={m.label}
-            value={m.value}
-            icon={m.icon}
-            accent={m.accent}
-            sublabel={m.sublabel}
-            delta={m.delta}
-            tag={tag}
-          />
-        ))}
-      </div>
+        {/* In numbers. */}
+        <section className="figures" aria-label="In numbers">
+          {model.metrics.map((m) => <Figure key={m.key} testId={`overview-metric-${m.key}`} metric={m} tag={tag} />)}
+        </section>
       {/* Which record each counting tile counts (lib/sourceLabels.ts): scans
           this dashboard dispatched itself, and the backend's assessments, are
           two populations, labelled by source and not reconciled here. */}
@@ -686,18 +750,9 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
           three populations. Each tile is its own figure; nothing adds them. */}
       {model.record && (
         <>
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="overview-record-tiles">
+          <div className="figures mt-5" data-of="3" data-testid="overview-record-tiles">
             {[model.record.backendFindings, model.record.ownFindings, model.record.engineLive].map((m) => (
-              <StatCard
-                key={m.key}
-                data-testid={`overview-record-${m.key}`}
-                label={m.label}
-                value={m.value}
-                icon={m.icon}
-                accent={m.accent}
-                sublabel={m.sublabel}
-                tag={tag}
-              />
+              <Figure key={m.key} testId={`overview-record-${m.key}`} metric={m} tag={tag} />
             ))}
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="text-overview-record-sources">
@@ -706,15 +761,23 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
         </>
       )}
 
+      {watched !== null && watched.rest.length > 0 && (
+        <section id="all-deployments" className="mt-10 scroll-mt-20">
+          <h2 className="section-title">All deployments</h2>
+          <DataTable id="deployments" caption="All deployments and their release decisions" columns={DEPLOYMENT_COLUMNS} rows={[...watched.rows, ...watched.rest]}
+            keyOf={deploymentKey} find={DEPLOYMENT_FIND} shows={DEPLOYMENT_SHOWS} />
+        </section>
+      )}
+
       {/* posture / trend / env */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] min-[1440px]:grid-cols-[360px_minmax(0,1fr)_360px]">
+      <div className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] min-[1440px]:grid-cols-[360px_minmax(0,1fr)_360px]">
         <Panel id="posture" title="Overall Risk Posture" sample={sample}>
           {"pct" in model.posture ? (
             <>
               <div className="mt-4">
-                <RingFrame variant="ring" className="mx-auto w-[248px]">
+                <div className="mx-auto w-[180px]">
                   <RiskRing pct={model.posture.pct} label={model.posture.label} />
-                </RingFrame>
+                </div>
               </div>
               <p className="mt-4 text-center text-[12px] leading-relaxed text-muted-foreground">{model.posture.summary}</p>
             </>
@@ -742,40 +805,13 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
               <div className="mt-3 flex flex-wrap gap-3">
                 {TREND_SERIES.map((s) => (
                   <span key={s.key} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                    <svg viewBox="0 0 20 4" className="h-1 w-5" aria-hidden="true"><path d="M0 2H20" stroke={s.color} strokeWidth="2" strokeDasharray={s.dash} /></svg>
                     {s.label}
                   </span>
                 ))}
               </div>
               <div className="mt-4 h-[240px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={model.trend.rows} margin={{ top: 6, right: 24, bottom: 0, left: -18 }}>
-                    <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="m" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} {...AXIS_TEXT} />
-                    <YAxis allowDecimals={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} {...AXIS_TEXT} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "hsl(var(--surface-2))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: 8,
-                        fontSize: 12,
-                      }}
-                      labelStyle={{ color: "hsl(var(--foreground))" }}
-                      {...TOOLTIP_TEXT}
-                    />
-                    {TREND_SERIES.map((s) => (
-                      <Line
-                        key={s.key}
-                        type="monotone"
-                        dataKey={s.key}
-                        stroke={s.color}
-                        strokeWidth={2}
-                        dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }}
-                        activeDot={{ r: 4 }}
-                      />
-                    ))}
-                  </LineChart>
-                </ResponsiveContainer>
+                <Later load={trendChart} what="The chart" props={{ rows: model.trend.rows }} />
               </div>
               {/* Never dropped silently: findings no severity rates are not a series here, and are said. */}
               {(() => {
@@ -823,7 +859,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
                 <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <span className="min-w-0">
                     <span className="block break-words text-[13px] text-muted-foreground">{p.name}</span>
-                    {p.detail && <span className="block text-[11px] text-muted-foreground/80">{p.detail}</span>}
+                    {p.detail && <span className="block text-[11px] text-muted-foreground">{p.detail}</span>}
                   </span>
                   {p.pct === null || p.rate === null ? (
                     <span className="text-[12px] text-muted-foreground">—</span>
@@ -940,7 +976,8 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
           )}
         </Panel>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

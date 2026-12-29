@@ -34,12 +34,12 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import PageHero from "@/components/mythos/PageHero";
+import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import BackendEngagementBlock from "@/components/BackendEngagementBlock";
 import SampleDataNotice from "@/components/SampleDataNotice";
-import { Divider, Emblem } from "@/components/mythos/Ornament";
+import { Owl } from "@/components/look/marks";
 import { SeverityPill, StatusPill, Timeline, type StatusTone, type TimelineStep } from "@/components/mythos/atoms";
 import { useChangesClients } from "@/hooks/use-changes-clients";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
@@ -314,13 +314,10 @@ export default function Deployments() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-      <PageHero
+      <PageHeader
         title="Deployments"
-        subtitle="Review and manage AI systems before trust expands."
-        background="sunburst"
-        verbs={["Scan", "Analyze", "Evidence", "Deploy"]}
+        description="Review and manage AI systems before trust expands."
       />
-      <Divider variant="key" className="mt-5" />
       {/* Seeded demo rows are real rows, so they are counted here; this says
           how many, and that no scan produced their severity counts. */}
       <SampleDataNotice counts={["clients", "tests", "findings"]} className="mt-5" />
@@ -353,7 +350,7 @@ export default function Deployments() {
           <span className="text-[11px] font-medium text-muted-foreground">Search</span>
           <span className="flex items-center gap-2 rounded-lg border border-border/60 bg-surface-1/50 px-3 py-2 text-[13px] text-muted-foreground">
             <Search className="h-3.5 w-3.5" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deployments…" className="w-full bg-transparent text-foreground placeholder:text-muted-foreground/80 focus:outline-none" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deployments…" className="w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none" />
           </span>
         </label>
         {filtersActive && <button onClick={clearFilters} className="pb-2 text-[12px] font-medium text-gold hover:text-primary">Clear filters</button>}
@@ -378,7 +375,7 @@ export default function Deployments() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left">
                 <thead>
-                  <tr className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
+                  <tr className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                     {["System", "Status", "Readiness", "Risk", "Findings", "Last Scan", ""].map((h) => (
                       <th key={h} className="px-4 py-2 font-medium">{h}</th>
                     ))}
@@ -503,7 +500,7 @@ export default function Deployments() {
                       <span className="block text-[12px] capitalize text-foreground">{a.title}</span>
                       <span className="block break-words text-[11px] text-muted-foreground">{a.note}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground/80">{a.when}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{a.when}</span>
                   </li>
                 ))}
               </ul>
@@ -520,13 +517,13 @@ export default function Deployments() {
       {/* footer banner */}
       <GlassCard hover={false} ruling className="mt-5" bodyClassName="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Emblem kind="markMedallion" size={40} />
+          <Owl size={36} />
           <div>
-            <p className="text-[11px] uppercase tracking-[0.28em] text-gold">Systems under assessment.</p>
+            <p className="text-[15px] font-medium text-foreground">Systems under assessment.</p>
             <p className="mt-1 text-[13px] text-muted-foreground">A system&apos;s findings are those of the latest completed test of each of its sites.</p>
           </div>
         </div>
-        <button onClick={() => navigate("/athena")} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-gold-dim to-gold px-4 py-2 text-[13px] font-semibold text-background hover:brightness-110">
+        <button onClick={() => navigate("/athena")} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90">
           <Plus className="h-4 w-4" /> New Deployment
         </button>
       </GlassCard>
