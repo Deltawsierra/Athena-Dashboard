@@ -1770,7 +1770,12 @@ export interface AbortOutcome {
    * (routes.ts namedByUnreadAnswer).
    */
   unknownRun?: boolean;
+  /** The status of an answer that refuses the stop itself, and would again: this console's key, or the request as it is (WOULD_REFUSE_AGAIN). */
+  refusedWith?: number;
 }
+
+/** Sent again, the same stop would be answered the same. Not a 404, which a gateway in front of an engine that restarts answers too. */
+const WOULD_REFUSE_AGAIN: ReadonlySet<number> = new Set([400, 401, 403, 405, 410, 422]);
 
 /** What both engines answer a stop to a run id they have no record of (api/server.py: HTTPException(404, "No such scan run")). */
 export const NO_SUCH_RUN = "No such scan run";
@@ -1826,7 +1831,7 @@ async function stopOnce(runId: string, timeoutMs: number, written?: () => void):
       return { accepted: false, alreadyFinished: false, state: null };
     }
     response.release();
-    return { accepted: false, alreadyFinished: false, state: null };
+    return { accepted: false, alreadyFinished: false, state: null, ...(WOULD_REFUSE_AGAIN.has(response.status) ? { refusedWith: response.status } : {}) };
   }
   // Answered from the headers: the body is read only to tell a run that had
   // ended ("not running") from one that is stopping, and for at most

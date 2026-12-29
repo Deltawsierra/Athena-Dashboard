@@ -56,7 +56,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * more about what taking it means.
  */
 export function readStopAnswer(body: unknown, what: string, accepted?: string): StopAnswerRead {
-  return { ...readAnswer(body, what, accepted), acceptance: isRecord(body) ? acceptanceServed(body.acceptance) : null };
+  const read = readAnswer(body, what, accepted);
+  // Owed by the server, which goes on sending it (server/product-stops.ts keepUntilAnswered).
+  const sentence = isRecord(body) && body.sentAgain === true ? `${read.sentence} This server sends the stop again until the engine answers.` : read.sentence;
+  return { ...read, sentence, acceptance: isRecord(body) ? acceptanceServed(body.acceptance) : null };
 }
 
 function readAnswer(body: unknown, what: string, accepted?: string): Omit<StopAnswerRead, "acceptance"> {

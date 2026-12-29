@@ -68,7 +68,7 @@ export const retestWatch = {
 export type RetestPhase = "running" | "verdict" | "stopped" | "failed" | "no_verdict" | "unwatched";
 
 /** The phases after which a run does nothing more. `unwatched` is not one: its run may still be going. */
-const ENDED: ReadonlySet<string> = new Set(["verdict", "stopped", "failed", "no_verdict"]);
+export const ENDED: ReadonlySet<string> = new Set(["verdict", "stopped", "failed", "no_verdict"]);
 
 /** Engine states in which a run is still doing something to the target. */
 const LIVE_ENGINE_STATES: ReadonlySet<string> = new Set(["queued", "running", "aborting"]);

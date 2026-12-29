@@ -24,6 +24,8 @@ interface ScanStop {
   namedOnly?: boolean;
   /** The engine has the stop and says it is not in force yet: neither accepted nor failed, and the run may still be going. */
   notInForce?: boolean;
+  /** It is owed: the server sends it again until the engine answers. */
+  sentAgain?: boolean;
   detail: string;
 }
 
@@ -46,6 +48,8 @@ interface EngineRunStop {
   unknownRun?: boolean;
   namedOnly?: boolean;
   notInForce?: boolean;
+  /** It is owed: the server sends it again until the engine answers. */
+  sentAgain?: boolean;
   detail: string;
 }
 
@@ -147,6 +151,12 @@ function tookSentence(list: Answered[]): string {
   return parts.join("; ");
 }
 
+/** How many of the stops are owed, and sent again (server/product-stops.ts keepUntilAnswered); "" for none. */
+const owedSentence = (stops: Array<{ sentAgain?: boolean }>): string => {
+  const owed = stops.filter((one) => one.sentAgain === true).length;
+  return owed === 0 ? "" : ` ${count(owed, "stop")} ${owed === 1 ? "is" : "are"} owed: this server sends ${owed === 1 ? "it" : "each"} again until the engine answers.`;
+};
+
 /**
  * What the kill switch did, from the server's own account of it: how many
  * running scans were sent a stop, how many the engine accepted, and which it
@@ -162,7 +172,7 @@ export function stopSentence(report: KillSwitchStops, lead = "Kill switch engage
     }
     return `${lead}, but the running scans could not all be listed (${report.detail}). ` +
       `${count(held.length, "scan")} known here as running ${held.length === 1 ? "was" : "were"} sent a stop, and ` +
-      `${tookSentence(held)}. Another may still be running: pause the engine from the Failsafe console to be sure.`;
+      `${tookSentence(held)}. Another may still be running: pause the engine from the Failsafe console to be sure.${owedSentence(held)}`;
   }
   const { scans } = report;
   if (scans.length === 0) {
@@ -171,10 +181,10 @@ export function stopSentence(report: KillSwitchStops, lead = "Kill switch engage
   const failed = scans.filter(didNotTake);
   const sent = `${lead}; ${count(scans.length, "running scan")} ${scans.length === 1 ? "was" : "were"} sent a stop`;
   const took = tookSentence(scans);
-  if (failed.length === 0) return `${sent}, and ${took}.`;
+  if (failed.length === 0) return `${sent}, and ${took}.${owedSentence(scans)}`;
   const why = failed.map((one) => `${one.target ?? one.testId}: ${one.detail}`).join("; ");
   return `${sent}; ${took}; ${failed.length} could not be stopped (${why}). ` +
-    "They may still be running: stop them from the scan screens, or pause the engine from the Failsafe console.";
+    `They may still be running: stop them from the scan screens, or pause the engine from the Failsafe console.${owedSentence(scans)}`;
 }
 
 /**
@@ -208,8 +218,8 @@ function retestSweepSentence(sent: EngineRunStop[]): string {
   const took = tookSentence(sent);
   const lead = `${count(sent.length, "retest")} this dashboard was watching ${sent.length === 1 ? "was" : "were"} sent a stop by ` +
     `${sent.length === 1 ? "its" : "their"} run id all the same, and ${took}`;
-  if (failed.length === 0) return `${lead}.`;
-  return `${lead}; ${failed.length} could not be stopped (${failed.map((one) => `${one.runId}: ${one.detail}`).join("; ")}).`;
+  if (failed.length === 0) return `${lead}.${owedSentence(sent)}`;
+  return `${lead}; ${failed.length} could not be stopped (${failed.map((one) => `${one.runId}: ${one.detail}`).join("; ")}).${owedSentence(sent)}`;
 }
 
 /** What came of the stops sent to the named runs the engine listed that no running scan here recorded; null for none. */
@@ -221,10 +231,10 @@ function namedSweepSentence(runs: EngineRunStop[]): string | null {
     (unrecorded > 0 ? ` (${unrecorded} with no record here at all)` : "") +
     `; ${runs.length === 1 ? "it was" : "each was"} sent a stop`;
   const took = tookSentence(runs);
-  if (failed.length === 0) return `${listed}, and ${took}.`;
+  if (failed.length === 0) return `${listed}, and ${took}.${owedSentence(runs)}`;
   const why = failed.map((one) => `${one.target ?? one.runId}: ${one.detail}`).join("; ");
   return `${listed}; ${took}; ${failed.length} could not be stopped (${why}). ` +
-    "They may still be running: pause the engine from the Failsafe console.";
+    `They may still be running: pause the engine from the Failsafe console.${owedSentence(runs)}`;
 }
 
 /** The lead of the report: engaged, or not -- with the stops sent regardless. */
