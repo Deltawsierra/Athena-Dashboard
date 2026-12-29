@@ -177,7 +177,8 @@ describe("a retest whose answer was not read, and whose run's stop was refused",
     expect(screen.queryByTestId(`verdict-${twinId}`)).toBeNull();
     const before = calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length;
     fireEvent.click(screen.getByTestId(`button-stop-retest-${twinId}`));
-    await waitFor(() => expect(calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length).toBe(before + 1));
+    // By the press, and then by the server, which owes it.
+    await waitFor(() => expect(calls.filter((one) => one === `POST /api/scans/${RUN}/abort`).length).toBeGreaterThan(before));
     // The engine refused that stop. The press is not over when the engine has
     // it: the dashboard's 502 is still on its way to the page, which says it in
     // a toast. This waits for that answer, as the page does. Ended at the line

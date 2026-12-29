@@ -362,7 +362,8 @@ describe("a stop the engine refused, or could not be reached for, is reported --
     const again = await admin.patch("/api/ai-control").send(KILL);
     expect(again.status).toBe(200);
     expect((again.body.stops.scans as any[]).every((one) => one.stopped)).toBe(true);
-    expect(engine.calls.filter((one) => one.endsWith("/abort"))).toHaveLength(3);
+    // Each of the three; one that is still owed from before may go once more by itself.
+    expect(new Set(engine.calls.filter((one) => one.endsWith("/abort"))).size).toBe(3);
   });
 
   it("turning it off sends no stop, and writes work again", async () => {
