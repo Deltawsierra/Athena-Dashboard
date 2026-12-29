@@ -9168,27 +9168,30 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                   <Boxes className="h-4 w-4 text-primary" />
                   <h2 className="text-[15px] font-semibold text-foreground">Deployments under assurance</h2>
                 </div>
+                {/* On a phone each deployment is a few short lines and its Pause stands on one of its own, so nobody scrolls
+                    sideways for a stop. The roles are written out, since a table drawn as lines loses its own. */}
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[13px]">
-                    <thead>
-                      <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        <th className="pb-2 pr-4 font-medium">System</th>
-                        <th className="pb-2 pr-4 font-medium">Environment</th>
-                        <th className="pb-2 pr-4 font-medium">Decision</th>
-                        <th className="pb-2 pr-4 font-medium">Findings</th>
-                        <th className="pb-2 pr-4 font-medium" />
+                  <table role="table" className="w-full text-left text-[13px] max-sm:block">
+                    <thead role="rowgroup" className="max-sm:hidden">
+                      <tr role="row" className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <th role="columnheader" className="pb-2 pr-4 font-medium">System</th>
+                        <th role="columnheader" className="pb-2 pr-4 font-medium">Environment</th>
+                        <th role="columnheader" className="pb-2 pr-4 font-medium">Decision</th>
+                        <th role="columnheader" className="pb-2 pr-4 font-medium">Findings</th>
+                        <th role="columnheader" className="pb-2 pr-4 font-medium" />
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup" className="max-sm:block">
                       {orderedDeployments.map((d) => (
                         <tr
+                          role="row"
                           key={d.uuid}
                           className={cn(
-                            "border-t border-border/40 hover:bg-surface-1/40",
+                            "border-t border-border/40 hover:bg-surface-1/40 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:py-3",
                             selected === d.uuid && "bg-surface-1/60",
                           )}
                         >
-                          <td className="py-2.5 pr-4">
+                          <td role="cell" className="py-2.5 pr-4 max-sm:basis-full max-sm:p-0">
                             <button
                               className="text-left font-medium text-foreground hover:text-primary"
                               onClick={() => setSelected(selected === d.uuid ? "" : d.uuid)}
@@ -9196,12 +9199,12 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                               {d.name}
                             </button>
                           </td>
-                          <td className="py-2.5 pr-4 text-muted-foreground">{d.environment}</td>
-                          <td className="py-2.5 pr-4">
+                          <td role="cell" className="py-2.5 pr-4 text-muted-foreground max-sm:p-0">{d.environment}</td>
+                          <td role="cell" className="py-2.5 pr-4 max-sm:px-0 max-sm:py-1.5">
                             <DecisionPill decision={d.decision as never} label={d.decisionLabel || undefined} />
                           </td>
-                          <td className="py-2.5 pr-4 text-muted-foreground">{d.findingCount}</td>
-                          <td className="py-2.5 pr-4">
+                          <td role="cell" className="py-2.5 pr-4 text-muted-foreground max-sm:p-0">{d.findingCount}<span className="sm:hidden"> findings</span></td>
+                          <td role="cell" className="py-2.5 pr-4 max-sm:basis-full max-sm:p-0">
                             {admin && (
                               <button
                                 className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-primary disabled:opacity-50"
