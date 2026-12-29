@@ -16,6 +16,7 @@ import { REACH_SAMPLE } from "./reach";
 import { EFFECTS_SAMPLE } from "./effects";
 import { MEASURED_RUNS_SAMPLE, OUTSIDE_REPORTS_SAMPLE, WATCHED_SAMPLE } from "./assurance-records";
 import { OUTCOMES_SAMPLE } from "./outcomes";
+import { DESTINATIONS_SAMPLE, FILES_SAMPLE, OBLIGATIONS_SAMPLE, VISITORS_SAMPLE } from "./came-in";
 import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE } from "./repairs";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
@@ -69,6 +70,22 @@ export function outsideReportsSample() {
 
 export function repairPlansSample() {
   return guarded("plans of repairs", REPAIR_PLANS_SAMPLE);
+}
+
+export function destinationsSample() {
+  return guarded("where data may go", DESTINATIONS_SAMPLE);
+}
+
+export function obligationsSample() {
+  return guarded("laws and rules", OBLIGATIONS_SAMPLE);
+}
+
+export function filesSample() {
+  return guarded("files that came in", FILES_SAMPLE);
+}
+
+export function visitorsSample() {
+  return guarded("assistants that visit", VISITORS_SAMPLE);
 }
 
 export function stageCoverageSample() {

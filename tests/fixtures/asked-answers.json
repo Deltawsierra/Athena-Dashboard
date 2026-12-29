@@ -987,5 +987,68 @@
   "not_known": [
    "what runs in http_ratelimit, http_request_firewall_managed, http_request_sbfm: the export holds no ruleset that starts there"
   ]
+ },
+ "assistants": {
+  "question": "assistants",
+  "answer": {
+   "lines": 2,
+   "read": 2,
+   "addresses": "An address on record is the sender's own.",
+   "assistants": [
+    {
+     "name": "ShopHelper",
+     "shown_by_its_address": 1,
+     "says_so_not_shown": 1,
+     "most_in_one_minute": 1,
+     "own_limit": {
+      "requests": 60,
+      "seconds": 60
+     }
+    }
+   ],
+   "a_signature_is_not_in_a_log": "A signature is not in a log."
+  },
+  "page": "Which assistants came"
+ },
+ "from-csv": {
+  "question": "csv",
+  "answer": {
+   "record": "authority",
+   "into": "links",
+   "send_to": "POST /api/ask/authority",
+   "rows": 2,
+   "read": 1,
+   "not_read": 1,
+   "rows_not_read": [
+    {
+     "row": 2,
+     "field": "who",
+     "why": "it is empty"
+    }
+   ],
+   "links": [
+    {
+     "who": "anna"
+    }
+   ],
+   "cannot_tell": "whether the export is whole"
+  },
+  "page": "One row read"
+ },
+ "looked-for": {
+  "question": "looked for",
+  "answer": {
+   "site": "shop.example",
+   "lines": 2,
+   "read": 2,
+   "looked_for": {
+    "/wp-login.php": 1
+   },
+   "other_requests": 1
+  },
+  "page": "What was looked for",
+  "on_record": true,
+  "rule": "keep",
+  "kept_until": "2027-03-27T00:00:00Z"
  }
 }

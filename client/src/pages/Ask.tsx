@@ -29,12 +29,14 @@ const PAGES: Record<string, { title: string; about: string; asks: QuestionProps[
       {
         title: "Everybody on a record of access", url: "/api/engine/asked/authority", example: EXAMPLES.authority, testId: "ask-authority", view: (made: Doc) => <AuthorityView made={made} />,
         about: "Hand in the access rights you have on record. The answer puts those first that a person should look at.",
+        csv: { record: "authority", into: [{ list: "links", label: "one access right", fields: "who, may, on, origin, owner, looked.at, looked.by, looked.how, take_back.how, take_back.by" }] },
         wants: [LINK, ["look_again_after_days", "after how many days somebody has to look at an access right again"]],
       },
       {
         title: "A supplier, after its contract", url: "/api/engine/asked/supplier", example: EXAMPLES.supplier, testId: "ask-supplier", view: (made: Doc) => <SupplierView made={made} />,
         about: "Hand in the keys and accounts a supplier was given, and its contracts with their ends. A key that nobody tried is said to be there, not to work.",
         kept: "One exception: where something it reaches holds what exposes a person, the engine raises its notice of that.",
+        csv: { record: "supplier-reach", into: [{ list: "things", label: "one key, account or system", fields: "id, kind, label" }, { list: "holds", label: "what leads to what", fields: "source, target, kind, origin" }, { list: "keys", label: "one key and when it was made to end", fields: "thing, ends_at" }] },
         wants: [["supplier", "its name, as in things"], ["things", "each key, account and system: id, kind, label"], ["holds", "what leads to what: source, target, kind, origin"], ["keys", "when each was made to end, and each try of it: at, worked, record"], ["contracts", "name, ended_at (null: not known), owner, and was_given (null: everything)"]],
       },
     ],
@@ -52,6 +54,7 @@ const PAGES: Record<string, { title: string; about: string; asks: QuestionProps[
     asks: [{
       title: "One program or several", url: "/api/engine/asked/loaded", example: EXAMPLES.loaded, testId: "ask-loaded", view: (made: Doc) => <LoadedView made={made} />,
       about: "Hand in what your endpoint tool wrote down. A signature says who put a name to a file, not that the file is harmless.",
+      csv: { record: "loaded", into: [{ list: "parts", label: "one file that was loaded", fields: "program, path, digest, loaded_at, first_seen, record" }, { list: "programs", label: "one program", fields: "id, path, digest, answers_for_it" }, { list: "belongs", label: "which file belongs at a path", fields: "path, digest, says" }, { list: "did", label: "one thing a program did", fields: "program, at, did, what, record" }] },
       wants: [["programs", "id, path, signature, answers_for_it, started, parts_signed_by, and who wrote down every load"], ["parts", "each file that was loaded: program, path, digest, signature, folder_written_by, loaded_at, first_seen, record"], ["may_write", "who may write to those folders. It can be empty, and it has to be there"], ["belongs", "which file belongs at a path, and who says so"], ["appeared_after", "the date after which a new file is worth a look"], ["did", "what each program did, with its time and its record"]],
     }],
   },

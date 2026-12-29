@@ -252,6 +252,14 @@ export const EXAMPLES = {
     "since": "2026-12-26T00:00:00Z",
     "export": "{\"message\":\"help.dll was written\",\"datetime\":\"2026-12-26T22:58:00Z\",\"timestamp_desc\":\"written\"}\n{\"message\":\"viewer.exe was started\",\"datetime\":\"2026-12-26T23:00:00Z\",\"timestamp_desc\":\"started\"}\n{\"message\":\"a line with no time\",\"timestamp_desc\":\"written\"}"
   },
+  "assistants": {
+    "address_is": "peer",
+    "log": "192.0.2.5 - - [27/Dec/2026:10:14:00 +0000] \"GET /shoes HTTP/1.1\" 200 5120 \"-\" \"ShopHelper/2.1\"\n198.51.100.7 - - [27/Dec/2026:10:14:02 +0000] \"GET /shoes HTTP/1.1\" 200 5120 \"-\" \"ShopHelper/2.1\"",
+  },
+  "looked-for": {
+    "site": "shop.example",
+    "log": "198.51.100.7 - - [27/Dec/2026:10:14:00 +0000] \"GET /wp-login.php HTTP/1.1\" 404 162 \"-\" \"-\"\n198.51.100.7 - - [27/Dec/2026:10:14:01 +0000] \"GET /backup.zip HTTP/1.1\" 404 162 \"-\" \"-\"",
+  },
   /** Lines, sent as they are: the export first, then the firewall's own log. */
   firewall: [
     "{\"schema\": \"firewall_export_v1\", \"vendor\": \"cloudflare\", \"export\": [{\"result\": {\"id\": \"entry-http_request_firewall_custom\", \"name\": \"entry\", \"kind\": \"zone\", \"phase\": \"http_request_firewall_custom\", \"rules\": [{\"id\": \"partner\", \"action\": \"skip\", \"expression\": \"ip.src eq 203.0.113.9\", \"description\": \"partner\", \"enabled\": true, \"action_parameters\": {\"ruleset\": \"current\", \"phases\": [\"http_request_firewall_managed\"]}}, {\"id\": \"admin pages\", \"action\": \"block\", \"expression\": \"http.request.uri.path contains \\\"/admin\\\"\", \"description\": \"admin pages\", \"enabled\": true}, {\"id\": \"watch the search\", \"action\": \"log\", \"expression\": \"http.request.uri.path contains \\\"/search\\\"\", \"description\": \"watch the search\", \"enabled\": true}]}}]}",

@@ -52,7 +52,7 @@ export const SCAN_COVERAGE_COPY = {
 export const COVERAGE_REASON: Record<string, string> = {
   disabled: "switched off in the engine's configuration",
   failed: "the scanner raised an error",
-  not_selected: "chaining did not select it",
+  not_selected: "a rule held it back, or nothing the scan saw called for it",
   not_reached: "the scan ended before it ran",
   interrupted: "the scan stopped during it",
   precondition: "it needed something it did not have",

@@ -39,6 +39,8 @@ import NoStopPanel from "@/components/NoStopPanel";
 import type { PublicUser } from "@shared/schema";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
+import { familySentence, type FamilyAnswer, type LookedFrom } from "@shared/looked-from";
+import SeenFrom from "@/components/SeenFrom";
 
 interface DecisionTwin {
   id: number;
@@ -51,6 +53,8 @@ interface DecisionTwin {
   endpoint: string | null;
   detail: string | null;
   capturedAt: string | null;
+  /** From where it was seen; null where that was not written down, absent from an older server. */
+  lookedFrom?: LookedFrom | null;
 }
 
 /** A verdict (server/engine.ts RetestResult). `runId` is the scan record id; `engineRunId` the id a stop names. */
@@ -65,6 +69,9 @@ interface RetestResult {
   runId: string | null;
   engineRunId?: string | null;
   checkedAt: string | null;
+  /** What it found over each address family by itself; null for one ordinary scan. */
+  byFamily?: FamilyAnswer[] | null;
+  lookedFrom?: LookedFrom | null;
   /** The engine accepted a stop for this run, and it completed anyway with this verdict. */
   completedDespiteStop?: boolean;
   /** A stop was sent for this run, its answer unread, and it completed with this verdict after it. */
@@ -267,8 +274,10 @@ function VerdictView({ twinId, result }: { twinId: number; result: RetestResult 
             The detail carries the reason -- a connection refused,
             an unapproved detector set -- and summarising it away
             is how "inconclusive" starts reading as "fine". */}
+        {result.byFamily && <p className="text-sm font-medium text-foreground" data-testid={`text-by-family-${twinId}`}>{familySentence(result.byFamily)}</p>}
         <p className="text-sm text-muted-foreground">{result.detail}</p>
         {!opposed && <p className="text-xs text-muted-foreground">{style.meaning}</p>}
+        {result.lookedFrom && <SeenFrom from={result.lookedFrom} what="This retest looked" />}
         {/* A run the engine ended stopped after its check was recorded is
             never drawn as one that finished -- anyway, or cleanly. */}
         {result.stoppedAfterRecording ? (
@@ -668,6 +677,7 @@ export default function RetestPanel({ testId }: { testId: string }) {
                   {twin.detail && (
                     <p className="mt-1 text-sm text-muted-foreground">{twin.detail}</p>
                   )}
+                  {twin.lookedFrom !== undefined && <SeenFrom from={twin.lookedFrom} what="Seen" />}
                 </div>
                 <Button
                   type="button"

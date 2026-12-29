@@ -79,22 +79,25 @@ const KINDS = { "": "Choose one", direct_financial: "Direct financial loss", bus
 const SOURCES = { "": "Choose one", invoice: "an invoice", accounts: "the accounts", bank_statement: "a bank statement", settlement: "a settlement", decision_of_an_authority: "a decision of an authority", estimate: "an estimate (state a range)", other: "something else" };
 
 export function LossForm({ scenario, entries, write }: { scenario: string | null; entries: Doc[]; write: FormWrite }) {
-  const { form, problem, setProblem, input, select } = useFields({ kind: "", what: "", happened_on: "", state: "open", cost: "", for: "", currency: "", exact: "", low: "", high: "", source: "", said: "", back: "", payer: "insurer", back_amount: "", back_source: "", back_said: "", scenario: "", corrects: "" }, write.pending);
-  const amounts = form.cost === "amount", back = form.back === "amount", estimate = form.source === "estimate", near = form.cost === "near_miss";
+  const { form, problem, setProblem, input, select } = useFields({ kind: "", what: "", happened_on: "", state: "open", cost: "", for: "", currency: "", exact: "", low: "", high: "", source: "", said: "", back: "", payer: "insurer", back_amount: "", back_source: "", back_said: "", planned: "", planned_for: "", planned_source: "", planned_said: "", planned_exact: "", planned_low: "", planned_high: "", scenario: "", corrects: "" }, write.pending);
+  const amounts = form.cost === "amount", back = form.back === "amount", estimate = form.source === "estimate", near = form.cost === "near_miss", planned = !near && form.planned === "amount", guess = form.planned_source === "estimate";
   const send = () => {
     const currency = form.currency.trim().toUpperCase();
     if (form.kind === "" || form.what.trim() === "" || form.happened_on === "") return setProblem("Say what kind of loss it is, what happened, and on which day.");
     if (form.cost === "") return setProblem("Say what it cost: an amount, not known yet, or a near miss that cost nothing.");
     if (!near && form.back === "") return setProblem("Say what came back: an amount, nothing, or not known.");
-    if ((amounts || (back && !near)) && !/^[A-Z]{3}$/.test(currency)) return setProblem("Say the currency by its three letters, as USD.");
+    if ((amounts || planned || (back && !near)) && !/^[A-Z]{3}$/.test(currency)) return setProblem("Say the currency by its three letters, as USD.");
     if (amounts && (form.for.trim() === "" || form.source === "" || form.said.trim() === "")) return setProblem("Say what the amount was paid for, what shows it, and which paper that is.");
     if (amounts && (estimate ? !(AMOUNT.test(form.low.trim()) && AMOUNT.test(form.high.trim())) : !AMOUNT.test(form.exact.trim()))) return setProblem(estimate ? "An estimate is a range: say the least and the most, in digits alone." : "Say the amount in digits alone, as 41200 or 41200.50.");
     if (back && !near && (!AMOUNT.test(form.back_amount.trim()) || form.back_source === "" || form.back_said.trim() === "")) return setProblem("Say what came back in digits alone, what shows it, and which paper that is.");
+    if (planned && (form.planned_for.trim() === "" || form.planned_source === "" || form.planned_said.trim() === "")) return setProblem("Say what is planned to be paid for, what shows it, and which paper that is.");
+    if (planned && (guess ? !(AMOUNT.test(form.planned_low.trim()) && AMOUNT.test(form.planned_high.trim())) : !AMOUNT.test(form.planned_exact.trim()))) return setProblem(guess ? "An estimate of what is planned is a range: say the least and the most, in digits alone." : "Say the planned amount in digits alone, as 41200 or 41200.50.");
     const said = { kind: form.kind, what: form.what.trim(), happened_on: form.happened_on, state: form.state, ...(form.scenario === "yes" && scenario !== null ? { scenario } : {}), ...(form.corrects === "" ? {} : { corrects: form.corrects }) };
     if (near) return write.send({ ...said, near_miss: true });
     write.send({
       ...said,
       costs: amounts ? [{ for: form.for.trim(), currency, source: { kind: form.source, said: form.said.trim() }, ...(estimate ? { low: form.low.trim(), high: form.high.trim() } : { exact: form.exact.trim() }) }] : "unknown",
+      ...(planned ? { planned: [{ for: form.planned_for.trim(), currency, source: { kind: form.planned_source, said: form.planned_said.trim() }, ...(guess ? { low: form.planned_low.trim(), high: form.planned_high.trim() } : { exact: form.planned_exact.trim() }) }] } : {}),
       recovered: back ? [{ from: form.payer, currency, source: { kind: form.back_source, said: form.back_said.trim() }, exact: form.back_amount.trim() }] : form.back,
     });
   };
@@ -106,8 +109,10 @@ export function LossForm({ scenario, entries, write }: { scenario: string | null
         {select("state", "How it stands", { open: "still open: more may come", final: "final" })}
         {select("cost", "What it cost", { "": "Choose one", amount: "an amount", unknown: "not known yet", near_miss: "nothing: a near miss" })}
         {!near && select("back", "What came back", { "": "Choose one", none: "nothing", unknown: "not known", amount: "an amount" })}
-        {(amounts || (back && !near)) && input("currency", "Currency, by its three letters", { most: 3 })}
+        {!near && select("planned", "What is planned to be spent", { "": "nothing to enter", amount: "an amount" })}
+        {(amounts || planned || (back && !near)) && input("currency", "Currency, by its three letters", { most: 3 })}
         {amounts && <>{input("for", "Paid for")}{select("source", "What shows the cost", SOURCES)}{input("said", "Which paper: its number or its day")}{estimate ? <>{input("low", "At the least", { most: 24 })}{input("high", "At the most", { most: 24 })}</> : input("exact", "Amount", { most: 24 })}</>}
+        {planned && <>{input("planned_for", "Planned for")}{select("planned_source", "What shows the plan", { "": "Choose one", budget: "a budget", offer: "an offer", order: "an order", estimate: "an estimate (state a range)", other: "something else" })}{input("planned_said", "Which paper shows the plan")}{guess ? <>{input("planned_low", "Planned at the least", { most: 24 })}{input("planned_high", "Planned at the most", { most: 24 })}</> : input("planned_exact", "Planned amount", { most: 24 })}</>}
         {back && !near && <>{select("payer", "Came back from", { insurer: "the insurer", supplier: "a supplier", tax: "tax", other: "somebody else" })}{input("back_amount", "Amount that came back", { most: 24 })}{select("back_source", "What shows what came back", Object.fromEntries(Object.entries(SOURCES).filter(([key]) => key !== "estimate")))}{input("back_said", "Which paper shows it")}</>}
         {scenario !== null && select("scenario", "Belongs to the scenario shown here", { "": "no, or not known", yes: "yes" })}
         {entries.length > 0 && select("corrects", "It corrects an earlier entry", { "": "no", ...Object.fromEntries(entries.flatMap((one) => { const uuid = text(one.uuid); return uuid === null || text(one.corrected_by) !== null ? [] : [[uuid, `${text(one.happened_on) ?? "day not known"}: ${text(one.what) ?? "not shown"}`.slice(0, 90)]]; })) })}
