@@ -1793,6 +1793,21 @@ refuses each step but taking a yes back, which only takes away. Tests:
 `tests/a-yes-to-a-handover-names-the-draft-that-was-read.test.ts` and
 `tests/what-achilles-got-through-stands-first-and-not-known-is-never-green.test.tsx`.
 
+### What was learned from it
+
+`/authority/learned`, **What we learned** beside it, shows which check and which repair held up, over several customers
+and without naming one. A share is drawn no nearer than it is told: solid as far as it surely reaches, dotted where it
+may end. Where nothing was learned the page says why, and a backend that has no such route yet reads "not on this
+backend yet". Whether it helped reads "not known yet" until it can be compared.
+
+An administrator sets one lesson aside or all of them, with a reason, and lets it count again. For the chosen deployment the
+page shows its own exact counts, whether its customer's contract lets others learn from them, and the order proposed
+for a weak spot beside the shipped one. It changes an order and starts nothing.
+
+**SAFETY:** none of it is a stop (`server/learned.ts`). An engaged kill switch refuses each step but taking a
+customer's yes back. Tests: `tests/what-was-learned-is-relayed-whole-and-each-refusal-in-its-own-words.test.ts` and
+`tests/a-lesson-is-drawn-no-nearer-than-it-is-known.test.tsx`.
+
 ## A retest asks what a scan's launch asks
 
 A retest sends real requests to a customer's system, as a scan does. Before one goes to the

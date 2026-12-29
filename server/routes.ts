@@ -59,6 +59,7 @@ import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
 import * as handovers from "./handovers";
+import * as learned from "./learned";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
 import { isProductStopRow, pressEveryOther, productStops, registerProductStops, type OwnRuns, type RunToStop } from "./product-stops";
@@ -2245,6 +2246,7 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A file's admission taken back, and an assistant's entry taken out, only take away as well: neither waits for the switch.
   if (method === "POST" && /^\/api\/engine\/(admissions\/withdraw|known-assistants\/remove)$/i.test(fullPath)) return { kind: "stop" };
   // A yes to a handover taken back, while nobody fetched it, only takes away too; Athena-Backend judges whether it still can (server/handovers.ts).
+  // So does a customer's yes to be learned from (server/learned.ts), whose address is `.../handovers/learned/take-back`.
   if (method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/handovers\/[^/]+\/take-back$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
@@ -9012,6 +9014,12 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/legal-obligations/:obligation/supersede", requireAdmin, whereDataGoes.supersedeObligationHandler);
   // What Athena and Achilles hand each other (server/handovers.ts): read and stepped as the person; Athena-Backend says who may.
   app.get("/api/assurance/deployments/:uuid/handovers", handovers.listHandler);
+  // What was learned from them (server/learned.ts), before the routes that take any word as a weak spot.
+  app.get("/api/assurance/learned", learned.lessonsHandler);
+  app.post("/api/assurance/learned/:step", learned.noteHandler);
+  app.get("/api/assurance/deployments/:uuid/handovers/learned", learned.ofTheSystemHandler);
+  app.get("/api/assurance/deployments/:uuid/handovers/proposed", learned.proposedHandler);
+  app.post("/api/assurance/deployments/:uuid/handovers/learned/:step", learned.yesHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/offers", handovers.offersHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/:handover", handovers.handoverHandler);
   app.get("/api/assurance/deployments/:uuid/handovers/:handover/words", handovers.wordsHandler);

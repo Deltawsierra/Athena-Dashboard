@@ -36,7 +36,7 @@ import { readWithin } from "./read-deadline";
 import { storage } from "./storage-unified";
 
 /** How long the backend may take to begin its answer: it asks the engine first. Less than the read deadline (READ_DEADLINE_MS). */
-const WITHIN_MS = 15_000;
+export const WITHIN_MS = 15_000;
 /** How long the words of an answer that has begun may take: a step never holds the browser's connection for longer than the two together. */
 const WORDS_MS = 5_000;
 
@@ -80,8 +80,20 @@ const notKnown = (res: Response, status: number | null) => void res.status(503).
   code: "outcome_unknown", done: null, backendStatus: status,
 });
 
+type Answer = Record<string, unknown>;
+/** What a step is of: which answer can be read back, and what the line of it here names. */
+export interface Of { whole: (answer: Answer) => boolean; line: (answer: Answer | null) => { entityType: string; entityId: string | null; details: Record<string, unknown> } }
+const threadIn = (answer: Answer | null): Answer | null => (typeof answer?.thread === "object" ? answer.thread as Answer | null : null);
+const ofAWeakSpot = (req: Request): Of => ({
+  whole: (answer) => threadIn(answer) !== null,
+  line: (answer) => {
+    const made = threadIn(answer)?.handover;
+    return { entityType: "assurance_deployment", entityId: req.params.uuid, details: { handover: req.params.handover ?? (typeof made === "string" ? made : null) } };
+  },
+});
+
 /** One step, sent once. `done` true, false or null (not known) is in every answer. */
-async function take(req: Request, res: Response, path: string, body: object, step: string): Promise<void> {
+export async function take(req: Request, res: Response, path: string, body: object, step: string, of: Of = ofAWeakSpot(req)): Promise<void> {
   let upstream: globalThis.Response;
   try {
     upstream = await call(path, { method: "POST", body: JSON.stringify(body), timeoutMs: WITHIN_MS });
@@ -95,12 +107,11 @@ async function take(req: Request, res: Response, path: string, body: object, ste
   const { status } = upstream;
   if (status === 200 || status === 201) {
     // Done, whatever becomes of its answer or of the line here.
-    const answer = await readWithin(WORDS_MS, () => jsonOf(upstream)).catch(() => null) as { thread?: unknown } | null;
-    const thread = answer !== null && typeof answer === "object" && typeof answer.thread === "object" ? answer.thread as { handover?: unknown } | null : null;
-    const about = req.params.handover ?? (typeof thread?.handover === "string" ? thread.handover : null);
-    storage.createActivityLog({ action: "handover_step", entityType: "assurance_deployment", entityId: req.params.uuid, details: { step, handover: about }, ...actor(req) })
+    const read: unknown = await readWithin(WORDS_MS, () => jsonOf(upstream)).catch(() => null);
+    const answer = read !== null && typeof read === "object" && !Array.isArray(read) ? read as Answer : null, { details, ...line } = of.line(answer);
+    storage.createActivityLog({ action: "handover_step", ...line, details: { step, ...details }, ...actor(req) })
       .catch((cause: unknown) => console.error(`[handovers] ${step} was done at Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
-    return void res.status(status).json({ done: true, answer: thread === null ? null : answer });
+    return void res.status(status).json({ done: true, answer: answer !== null && of.whole(answer) ? answer : null });
   }
   let said: { detail?: unknown; code?: unknown; stopped?: unknown } = {};
   try { said = (JSON.parse(await readWithin(WORDS_MS, () => quoted(upstream))) ?? {}) as typeof said; } catch { said = {}; }

@@ -18,6 +18,7 @@ import { MEASURED_RUNS_SAMPLE, OUTSIDE_REPORTS_SAMPLE, WATCHED_SAMPLE } from "./
 import { OUTCOMES_SAMPLE } from "./outcomes";
 import { DESTINATIONS_SAMPLE, FILES_SAMPLE, OBLIGATIONS_SAMPLE, VISITORS_SAMPLE } from "./came-in";
 import { HANDOVERS_SAMPLE } from "./handovers";
+import { LEARNED_SAMPLE } from "./learned";
 import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE } from "./repairs";
 
 export { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
@@ -91,6 +92,10 @@ export function visitorsSample() {
 
 export function handoversSample() {
   return guarded("what Athena and Achilles hand each other", HANDOVERS_SAMPLE);
+}
+
+export function learnedSample() {
+  return guarded("what Athena learned", LEARNED_SAMPLE);
 }
 
 export function stageCoverageSample() {
