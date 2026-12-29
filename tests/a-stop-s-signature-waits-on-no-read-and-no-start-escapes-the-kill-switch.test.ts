@@ -1211,7 +1211,7 @@ describe("the branches the round-four review found untested", () => {
       await storage.createTest({ clientId: client.id, testType: "vulnerability-scan", status: "running", findings: { runId, target: "https://offline.invalid/", results: [] } });
     }
     stallAbortFor.add(unread);
-    eng.abortByRun.set(failing, { status: 500, body: { detail: "no" } });
+    eng.abortByRun.set(failing, { status: 403, body: { detail: "no" } });
     const refused = await admin.delete(`/api/clients/${client.id}`);
     expect(refused.status).toBe(409);
     expect(refused.body.message).toMatch(/1 other run was sent a stop whose answer was not read \(stop sent, answer unread\): whether the engine is stopping it is not known\./);

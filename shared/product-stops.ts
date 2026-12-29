@@ -151,7 +151,7 @@ function becauseOf({ because, retest, last }: RunStop): string {
   switch (because.why) {
     case "delete": return because.gone ? `The test was deleted${open}.` : `Its stop was sent to delete the test, which is still on record${open}.`;
     case "authority_taken": return `Its stop was sent because its site was taken out or its testing window was closed${open}.`;
-    case "start_not_recorded": return `This console could not record the start of this ${what}, and sent it a stop${open}.`;
+    case "start_not_recorded": return `This console could not record the start of this ${what}, and sent it a stop${open.replace("its", "the")}.`;
     case "kill_switch_start": return `The kill switch was pressed while this ${what} was starting${open}.`;
     case "client_deleted": return `The client was deleted${last.state === "taken" ? "" : "; it is not confirmed that its engagement authorizes nothing any more"}.`;
     default: return "";

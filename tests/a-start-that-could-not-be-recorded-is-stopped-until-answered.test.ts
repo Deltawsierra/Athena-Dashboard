@@ -66,7 +66,7 @@ it("SAFETY: is sent its stop again until the engine answers, is shown with why, 
   const runs = async () => ((await admin.get("/api/stop-list")).body.products.scans.runs as Array<Parameters<typeof saidOfRun>[0]>).filter((one) => one.runId === runId);
   await vi.waitFor(() => expect(aborted.filter((one) => one === runId).length).toBeGreaterThan(2), { timeout: 10_000 });
   const direct = (await runs()).find((one) => !one.atBackend)!;
-  expect(saidOfRun(direct, () => "then")).toMatch(/^This console could not record the start of this scan, and sent it a stop; its scan was not confirmed stopped\. Sent, no answer/);
+  expect(saidOfRun(direct, () => "then")).toMatch(/^This console could not record the start of this scan, and sent it a stop; the scan was not confirmed stopped\. Sent, no answer/);
   expect(hybrid.seen.filter((one) => one.path.endsWith("/stop/")).length).toBeGreaterThan(0);
 
   answer = { status: 200, body: { state: "aborting" } };

@@ -86,8 +86,6 @@ beforeAll(async () => {
   process.env.ATHENA_ASSISTANT_URL = assistant.url;
   process.env.ATHENA_ASSISTANT_MODEL = "stub-model";
   const app = await makeApp();
-  // A pause whose answer is not known is owed, and sent again: each answer here is for the press alone.
-  app.locals.owedPauses.halt();
   admin = await signIn(app);
   await signInToBackend(admin as unknown as ReturnType<typeof request.agent>);
   storage = (await import("../server/storage-unified")).storage;

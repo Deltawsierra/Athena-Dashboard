@@ -19,7 +19,7 @@ import { noteDatabase, releaseAndRemove } from "./helpers/databases-in-use";
  */
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-type Answer = { status: number; body: unknown } | null;
+type Answer = { status: number; body: unknown } | "hangs up" | null;
 /** A server that keeps the path of each stop and answers it by its path; null is no answer, ever. */
 async function peer(first: (path: string) => Answer) {
   const seen: string[] = [];
@@ -32,7 +32,8 @@ async function peer(first: (path: string) => Answer) {
       if (!/\/(abort|stop\/|engagements\/\d+\/|recompute\/)$/.test(at)) return json(200, at.includes("/active") ? { active: [] } : {});
       seen.push(at);
       const answer = state.answer(at);
-      if (answer !== null) json(answer.status, answer.body);
+      if (answer === "hangs up") req.socket.destroy();
+      else if (answer !== null) json(answer.status, answer.body);
     });
   });
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
@@ -194,7 +195,7 @@ describe("the stop of a run whose record goes", () => {
 
 describe("a deployment's pause nobody answered", () => {
   it("is owed too, is never said as paused, and ends with the answer that it is in force", async () => {
-    backend.answer = () => ({ status: 500, body: {} });
+    backend.answer = () => "hangs up";
     const pause = await now.agent.post(`/api/assurance/deployments/${randomUUID()}/recompute`).send({ paused: true });
     expect([pause.status, pause.body.reason, pause.body.paused]).toEqual([503, "pause_owed", false]);
     backend.answer = () => ({ status: 200, body: { decision: "paused", decision_label: "Paused" } });

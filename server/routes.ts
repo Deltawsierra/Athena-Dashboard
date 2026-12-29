@@ -87,7 +87,7 @@ import {
   isEngineRecord, notKnownRecordedOf, runIdFrom, stopIdFrom, stoppedAtBackendToo, stoppedOnlyAtBackend, type NotKnownMark, type NotKnownRecorded,
 } from "@shared/engine-record";
 import type { AboutRun } from "@shared/product-stops";
-import { baseUrl as controlPlaneAddress, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable } from "./control-plane";
+import { baseUrl as controlPlaneAddress, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable } from "./control-plane";
 import { IDEMPOTENCY_HEADER } from "@shared/idempotency";
 import { ratingOf } from "@shared/latest-scans";
 import { coverageOf } from "@shared/scan-coverage";
@@ -4968,8 +4968,8 @@ export function registerRoutes(app: Express): void {
     } catch (cause) {
       if (stops.length === 0) throw cause;
       return void res.status(500).json({
-        message: `${owedSentence(stops) || "Every run of this client has ended (the engine answered \"not running\", or that it does not know the run)."} ` +
-          `The client could not be deleted: ${causeOf(cause)}`,
+        message: (owedSentence(stops) !== "" ? `${owedSentence(stops)} The client could not be deleted: `
+          : `Every run of this client has ended (the engine answered "not running", or that it does not know the run), but the client could not be deleted: `) + causeOf(cause),
         stops,
       });
     }
@@ -9098,9 +9098,8 @@ export function registerRoutes(app: Express): void {
       result = await assurance.recomputeDecision(req.params.uuid, paused);
     } catch (cause) {
       // A pause nobody answered is owed as one the backend could not save is: it may not be in force.
-      const unanswered = paused === true && assurance.isConfigured() && cause instanceof assurance.ControlPlaneUnavailable
-        && !(cause instanceof assurance.ControlPlaneRefused) && !(cause instanceof ControlPlaneSignInRequired);
-      if (!unanswered) {
+      // An answer that says something else is one, and is the person's to see.
+      if (paused !== true || !(cause instanceof ControlPlaneUnanswered)) {
         if (assuranceUnavailable(res, cause)) return;
         throw cause;
       }
