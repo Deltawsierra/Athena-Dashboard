@@ -86,6 +86,7 @@ import { UnreadableLists, UnreadableRows, unreadableIn } from "@/components/auth
 import DeploymentPause from "@/components/DeploymentPause";
 import { PauseById, PausesApart } from "@/components/PausesApart";
 import UnreadableReads from "@/components/UnreadableReads";
+import { DecisionTestedUnder } from "@/components/auditor/parts";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { UnreadableRows as UnreadableCounts } from "@/components/authority/types";
 import RepairStanding from "@/components/RepairStanding";
@@ -6796,6 +6797,7 @@ interface DecisionSupport {
     withdrawnNotCounted?: number | null;
   };
   note: string;
+  testedUnder?: { known: boolean; lines: string[]; warning: string | null };
 }
 
 /**
@@ -6853,6 +6855,7 @@ export function DecisionSupportPanel({ deploymentUuid }: { deploymentUuid: strin
   return (
     <section>
       {heading}
+      <div className="mb-3"><DecisionTestedUnder said={data.testedUnder} /></div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {data.decision ? (
           <DecisionPill decision={data.decision as never} label={data.decisionLabel || undefined} />

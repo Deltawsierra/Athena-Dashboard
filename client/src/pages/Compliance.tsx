@@ -24,6 +24,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Layers, FileCheck2, AlertTriangle, CircleSlash, Box, Search, ChevronDown } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import { tabsAt } from "@/lib/menu";
+import { Link } from "wouter";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
@@ -166,6 +168,9 @@ export default function Compliance() {
         title="Compliance"
         description="Turn AI risk management into audit readiness. Map controls, collect evidence, and demonstrate trust."
       />
+      <nav className="tabs mt-4" aria-label="Screens that belong together">
+        {tabsAt("/compliance").map((tab) => <Link key={tab.path} href={tab.path} aria-current={tab.path === "/compliance" ? "page" : undefined}>{tab.label}</Link>)}
+      </nav>
       {/* Seeded demo clients and tests feed the mapping like any other; this says how many. */}
       <SampleDataNotice counts={["clients", "tests"]} className="mt-5" />
 

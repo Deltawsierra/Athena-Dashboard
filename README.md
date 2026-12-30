@@ -229,6 +229,16 @@ each store, and may make findings of what it says, which count in the release de
 as "no". Where the backend takes something typed for a key, the form is emptied. Code: `server/trace-stores.ts`,
 `client/src/components/asked/AiLog.tsx`.
 
+### One workflow, one package
+
+Three pages under "Show an auditor", each for one deployment and each as Athena-Backend serves it.
+`/authority/package` makes a package on one workflow and reads it: the agreement first, then the recommendation with
+its reasons, then the parts, with what is not known. It prints without the menu and with its digest on each sheet.
+`/authority/agreement` shows which agreement a test runs under, its versions and which runs count; an administrator
+records the next one. `/authority/crossovers` shows harm beside good work not done. "Cannot say" is a state of its
+own, and no agreement is never drawn as one. An agreement changes no gate, and no stop waits for these pages.
+Code: `server/workflow-packages.ts`, `client/src/components/auditor/`.
+
 For the engine's questions a person pastes or opens a record, at most 80,000 bytes; each has an example with
 made-up data, marked as such. Nothing of the record or the answer is kept here. Smaller parts stand on pages
 that were there: repairs and updates on Repair plans, outages on Back to service, a fleet on Records still

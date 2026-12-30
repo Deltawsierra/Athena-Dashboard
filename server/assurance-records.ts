@@ -128,8 +128,8 @@ const agreementBody = z.object({ criteria: z.string().regex(RECORD_DIGEST) }).st
  */
 export interface Done { action: string | null; details?: Record<string, unknown>; numbered?: "round" | "outage"; entity?: { type: string; id: string }; quote?: boolean; same?: boolean; answered?: boolean; withinMs?: number; sent?: { type: string; text: string } }
 
-/** The codes a busy Athena-Backend answers 503 with, each of which says that nothing was recorded. */
-const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted"]);
+/** The codes Athena-Backend answers 503 with, where it is busy or took too long, each of which says that nothing was recorded. */
+const NOTHING_RECORDED = new Set(["economics_busy", "busy", "economics_capacity", "time_over_budget", "memory_exhausted", "took_too_long"]);
 
 /** A refusal's code and its own words (athena-backend's `detail`), as text: the code is not said twice. */
 async function refusalWords(upstream: globalThis.Response): Promise<{ code: string | null; said: string | null }> {
@@ -165,7 +165,7 @@ export async function write(req: Request, res: Response, path: string, body: obj
       .catch((cause: unknown) => console.error(`[assurance records] ${done.action} was recorded by Athena-Backend, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true, ...(number === undefined ? {} : { number }), ...(answer === undefined ? {} : { answer }) });
   }
-  if (done.quote && (status === 400 || status === 403 || status === 404 || status === 409 || status === 413 || status === 503)) {
+  if (done.quote && (status === 400 || status === 403 || status === 404 || status === 409 || status === 413 || status === 429 || status === 503)) {
     const { code, said } = await refusalWords(upstream);
     // A 503 says nothing was recorded only by a code this console knows for it.
     if (status === 503 && (code === null || !NOTHING_RECORDED.has(code))) return notKnown(res, status);

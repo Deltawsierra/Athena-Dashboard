@@ -49,6 +49,10 @@
  *   /authority/traces      Who can read what the AI was asked: from the lists a customer handed in, over all stores
  *                          and store by store; an administrator hands a list in and makes findings of it.
  *   /authority/keys        What stops working if I turn this key off: what hangs on each key and DNS name
+ *   /authority/package     One workflow, one package: what is on record of one workflow, kept as it was made, with a
+ *                          recommendation by written rules (?package=<uuid> is one of them, to read and to print).
+ *   /authority/agreement   Which agreement a test runs under: what holds now, every version, and which runs count.
+ *   /authority/crossovers  Crossovers: the same cases run once each way, harm beside good work not done.
  *   /authority/connections Connections: the ways into the deployment that people listed, and which were
  *                          looked at.
  *   /authority/looked      What was looked at: each running copy, and which of its network, host,
@@ -108,8 +112,11 @@ import ConnectionsScreen from "@/components/own/Connections";
 import WithoutAnAnswerScreen from "@/components/own/WithoutAnAnswer";
 import StageCoverageScreen, { StageCoverageSampleScreen } from "@/components/authority/StageCoverage";
 import DataDestinationsScreen, { DestinationsSample } from "@/components/authority/DataDestinations";
+import PackageScreen, { PackageSample } from "@/components/auditor/Packages";
+import AgreementScreen, { AgreementSample } from "@/components/auditor/Agreement";
+import CrossoversScreen, { CrossoversSample } from "@/components/auditor/Crossovers";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, traceStoresSample, watchedSample } from "@/sample";
+import { SampleModeBanner, agreementSample, crossoversSample, packageSample, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, traceStoresSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -194,6 +201,9 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   incident: "Whether somebody got in, judged apart from what happened and who did it, with what nobody has answered yet.",
   destinations: "Which outside systems and addresses may take data of this deployment, what is taken out first, and what is held.",
   obligations: "The laws and rules on record for this deployment, each with its versions and why one was replaced.",
+  package: "What is on record of one workflow, put together for somebody outside: the agreement, a recommendation with its reasons, and what is not known.",
+  agreement: "Whether the gate only watches in a test or holds back, as both sides agreed it, and which runs count as evidence under that.",
+  crossovers: "The same cases, once while the gate only watched and once while it held back: harm by an attack beside good work that was not done.",
   traces: "Who can read, change or delete the store that keeps what the AI was asked and answered, from the lists a customer handed in.",
   keys: "What still uses a key or a DNS name, what recovery needs of it, and whether somebody saw it refused.",
   own: "What happened in a product of ours, in eight stages, each said by itself, with what did not report and who was behind it.",
@@ -269,6 +279,12 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <BeforeAKeyIsOff key={deployment} deployment={deployment} />;
     case "destinations":
       return <DataDestinationsScreen key={deployment} deployment={deployment} />;
+    case "package":
+      return <PackageScreen key={deployment} deployment={deployment} />;
+    case "agreement":
+      return <AgreementScreen key={deployment} deployment={deployment} />;
+    case "crossovers":
+      return <CrossoversScreen key={deployment} deployment={deployment} />;
     case "obligations":
       return <ObligationsScreen key={deployment} deployment={deployment} />;
     case "own":
@@ -309,6 +325,9 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
   destinations: () => <DestinationsSample answer={destinationsSample()} />,
   obligations: () => <ObligationsSample answer={obligationsSample()} />,
+  package: () => <PackageSample answer={packageSample()} />,
+  agreement: () => { const { answer, runs } = agreementSample(); return <AgreementSample answer={answer} runs={runs} />; },
+  crossovers: () => <CrossoversSample answer={crossoversSample()} />,
   traces: () => <AiLogSample answer={traceStoresSample()} />,
 };
 
@@ -422,14 +441,15 @@ function BackendScreens({ screen }: { screen: keyof typeof ABOUT }) {
             <p className="text-[13px] text-muted-foreground">Could not read the deployments: {deployments$.message}</p>
           )}
           {deployments$.state === "ready" && (
-            <>
+            // A printed package names its system itself.
+            <div className={cn("space-y-6", screen === "package" && search.has("package") && "no-print")}>
               <DeploymentPicker
                 deployments={deployments$.data}
                 selected={deployment}
                 onChoose={(uuid) => navigate(hrefFor(screen, uuid))}
               />
               <UnreadableReads reads={[["deployments", ["/api/assurance/deployments"]]]} />
-            </>
+            </div>
           )}
           {asked && !deployment && (
             <Absent testId="deployment-id-refused">
