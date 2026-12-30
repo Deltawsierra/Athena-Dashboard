@@ -106,17 +106,20 @@ export async function signsIn(): Promise<boolean> {
   }
 }
 
-const retestSet = z.object({ launch_id: z.string().min(16), permissions: z.record(z.string(), z.unknown()) });
-export type RetestSet = z.infer<typeof retestSet>;
+const signedSet = z.object({ launch_id: z.string().min(16), permissions: z.record(z.string(), z.unknown()) });
+export type RetestSet = z.infer<typeof signedSet>;
+/** Or none, said in so many words: the engine takes no set yet, and a plain retest goes without. */
+const retestSet = signedSet.or(z.object({ launch_id: z.null(), permissions: z.null() }));
 
 /**
  * What a retest may do, signed by Athena-Backend for this one ask of the engine; null at a backend from before it signs
- * any, where a retest goes as it did. Each set is good once, so a retest that is asked for again asks here again.
+ * any and where the engine takes none yet: there a retest goes as it did. Each set is good once, so a retest that is asked for again asks here again.
  */
 export async function setOfRetest(of: { url: string; engagementId: number; scan: string | null; testType: string }): Promise<RetestSet | null | { refused: { status: number; body: { error: string; reason: string } } }> {
   if (!isConfigured()) return null;
   try {
-    return await sent("/api/pentest/retests/permissions/", retestSet, { url: of.url, engagement_id: of.engagementId, test_type: of.testType, ...(of.scan ? { scan: of.scan } : {}) }, "POST");
+    const set = await sent("/api/pentest/retests/permissions/", retestSet, { url: of.url, engagement_id: of.engagementId, test_type: of.testType, ...(of.scan ? { scan: of.scan } : {}) }, "POST");
+    return set.launch_id === null ? null : set;
   } catch (cause) {
     if (cause instanceof Refused && cause.status === 404 && cause.code === null) return null;
     if (cause instanceof Refused) return { refused: { status: cause.status, body: { error: cause.message, reason: cause.code ?? "backend_refused" } } };
