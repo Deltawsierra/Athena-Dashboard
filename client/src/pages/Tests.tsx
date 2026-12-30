@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
-import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square, Trash2 } from "lucide-react";
+import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square, Trash2, ToggleRight } from "lucide-react";
 import { format } from "date-fns";
 import { Link } from "wouter";
+import { ScanPermissionsPanel } from "@/components/ScanPermissions";
 import GlassCard from "@/components/GlassCard";
 import EmptyPage, { NEW_SHOOT } from "@/components/look/EmptyPage";
 import PageHeader from "@/components/PageHeader";
@@ -160,6 +161,7 @@ export default function Tests() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<Test | null>(null);
+  const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
   const { toast } = useToast();
 
   const {
@@ -735,6 +737,12 @@ export default function Tests() {
                                 {stopMutation.isPending && stopMutation.variables === test.id ? "Stopping… (press to resend)" : "Stop"}
                               </Button>
                             )}
+                            {backendScanIdOf(test.findings) !== null && (
+                              <Button size="icon" variant="ghost" aria-label="Permissions of this scan" title="Permissions of this scan"
+                                onClick={() => setPermissionsOf(backendScanIdOf(test.findings))} data-testid={`button-permissions-${test.id}`}>
+                                <ToggleRight className="w-4 h-4" />
+                              </Button>
+                            )}
                             <Button
                               size="icon"
                               variant="ghost"
@@ -931,6 +939,14 @@ export default function Tests() {
             )}
           </div>
         </div>
+
+        {/* What one scan may do, and what it did not do because of it. */}
+        <Dialog open={permissionsOf !== null} onOpenChange={(open) => { if (!open) setPermissionsOf(null); }}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>What this scan may do</DialogTitle></DialogHeader>
+            {permissionsOf !== null && <ScanPermissionsPanel scan={permissionsOf} />}
+          </DialogContent>
+        </Dialog>
 
         {/* Edit Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

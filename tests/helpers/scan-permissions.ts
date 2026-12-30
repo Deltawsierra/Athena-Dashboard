@@ -1,0 +1,35 @@
+/** What Athena-Backend serves of a scan's permissions, in its own shape (assurance/scan_permissions/showing.py). */
+import type { PermissionsPage, ScanPanel } from "@shared/scan-permissions";
+
+const one = { locked: false, who_may: "admins", version: 0, stored: false, changed: null, scans: { count: 0, named: [] }, systems: { count: 0, named: [] }, may_turn_on_for_one_scan: true, what: "What it does.", asks: "Something may then happen." };
+
+export function servedPage(over: Record<string, object> = {}): PermissionsPage {
+  const [reaches, leaves] = ["Reaches the customer's system", "Leaves the house"];
+  return {
+    scope_said: "These hold for every scan of this installation that has no setting of its own.",
+    permissions: [
+      { ...one, id: "start_penetration_tests", title: "Start penetration tests", group: reaches, at_start: true, on: true },
+      { ...one, id: "start_vulnerability_scans", title: "Start vulnerability scans", group: reaches, at_start: true, on: true },
+      { ...one, id: "email_report", title: "Email the report", group: leaves, at_start: false, on: false },
+      { ...one, id: "open_tickets", title: "Open tickets by itself", group: leaves, at_start: false, on: false },
+    ].map((each) => ({ ...each, ...(over[each.id] ?? {}) })),
+    who_may: { admins: "Administrators only", starters: "Also people who start scans" },
+    not_asked: ["The engagement is not signed."],
+    you: { may_change_defaults: true, may_turn_off_in_a_scan: true },
+  };
+}
+
+export function servedPanel(running: boolean): ScanPanel {
+  const row = { what: "What it does.", asks: "Something may then happen.", at_start: false, changed: null, locked: null, may_turn_off: true, may_turn_on: !running, version: 0 };
+  return {
+    scan: { uuid: "0d9a4c1e-1111-4222-8333-444455556666", status: running ? "pending" : "completed", running },
+    running_said: running ? "This scan is running. What is turned on now counts from the next one." : "",
+    off_said: "Turning a permission off does not stop the scan.", not_signed: "The engagement is not signed.",
+    permissions: [
+      { ...row, id: "email_report", title: "Email the report", on: true, normal: false, own: true, differs: true, said: "On for this scan", version: 1, changed: { at: "2026-12-30T10:00:00Z", by: "admin-1", why: "An address was typed" } },
+      { ...row, id: "open_tickets", title: "Open tickets by itself", on: false, normal: false, own: null, differs: false, said: "Off by default" },
+    ],
+    not_in_its_hands: [{ what: "Hosts", value: "shop.example" }, { what: "Window", value: null, starts: null, ends: "2027-01-31T17:00:00Z" }],
+    not_done: [],
+  };
+}

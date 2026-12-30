@@ -50,6 +50,8 @@ import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { bankWordsHandler } from "./bank-words";
+import * as scanPermissions from "./scan-permissions";
+import { ownPermissionsSchema } from "@shared/scan-permissions";
 import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
@@ -231,6 +233,8 @@ const startScanSchema = z.object({
    * never defaults one.
    */
   recipientEmail: z.string().trim().email().max(254).or(z.literal("")).nullish(),
+  /** What this scan may do of its own, where it differs from the Permissions page. The backend says whether this person may. */
+  permissions: ownPermissionsSchema.optional(),
 });
 
 /**
@@ -5346,8 +5350,10 @@ export function registerRoutes(app: Express): void {
     // starting. A settings read that fails refuses the start (asyncHandler's
     // 500); it never touches a stop.
     const control = await storage.getAIControlSettings();
-    const off = systemOff(control, data.testType, "scan");
-    if (off !== null) return void res.status(409).json(off);
+    // Whether a kind of scan may start is a permission at Athena-Backend now, asked by
+    // its launch. The old switch holds until a default is stored there.
+    const gate = await scanPermissions.gateOf(data.testType, systemOff(control, data.testType, "scan"), false);
+    if (!gate.goes) return void res.status(gate.status).json(gate.body);
     // Counted from the engine's own list of live runs: a row reads
     // "running" until someone polls its status, so rows alone would count
     // scans that finished long ago and refuse every start once enough pages
@@ -5522,6 +5528,7 @@ export function registerRoutes(app: Express): void {
     try {
       launched = await backendScans.launchScan({
         url: data.target, engagementId: engagement.id, consent: true, recipientEmail, idempotencyKey: forwarded,
+        testType: data.testType, permissions: data.permissions,
       });
     } catch (cause) {
       if (cause instanceof backendScans.BackendLaunchUnanswered) {
@@ -6712,8 +6719,10 @@ export function registerRoutes(app: Express): void {
     // scan's start is held to it: at the start and only there, so no stop asks
     // it. A settings read that fails refuses the retest (asyncHandler's 500),
     // before a place is taken for it.
-    const off = systemOff(await storage.getAIControlSettings(), test.testType, "retest");
-    if (off !== null) return void res.status(409).json(off);
+    // The old switch holds until a default is stored at Athena-Backend; the permission itself is asked below, with
+    // the engagement (server/retest-authority.ts).
+    const gate = await scanPermissions.gateOf(test.testType, systemOff(await storage.getAIControlSettings(), test.testType, "retest"), false);
+    if (!gate.goes) return void res.status(gate.status).json(gate.body);
 
     // One retest of a finding at a time: a second, while the first is still
     // being asked for, watched, or run by an engine that stopped answering, is
@@ -6773,7 +6782,7 @@ export function registerRoutes(app: Express): void {
     const ticket = startTickets.get(req) ?? null;
     let authority: RetestAnswerOfAuthority;
     try {
-      authority = await retestAuthority.ask(client, scope);
+      authority = await retestAuthority.ask(client, scope, test.testType);
       // The kill switch is asked after again: it may have been pressed while that was read.
       if (!("refused" in authority)) await markIfEngagedElsewhere(ticket);
     } catch (cause) {
@@ -10032,6 +10041,14 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // What a scan may do (server/scan-permissions.ts). Everybody signed in reads it; who may change what is Athena-Backend's to say.
+  app.get("/api/assurance/scan-permissions", scanPermissions.pageHandler);
+  app.get("/api/assurance/scan-permissions/history", scanPermissions.historyHandler);
+  app.put("/api/assurance/scan-permissions/defaults/:permission", scanPermissions.defaultHandler);
+  app.get("/api/assurance/scan-permissions/scans/:uuid", scanPermissions.scanHandler);
+  app.put("/api/assurance/scan-permissions/scans/:uuid/:permission", scanPermissions.scanSettingHandler);
+  app.put("/api/assurance/scan-permissions/systems/:uuid/:permission", scanPermissions.systemSettingHandler);
 
   // A bank's own words, as the shared core ships them (server/bank-words.ts). Reads only.
   app.get("/api/assurance/bank-words", requireAdmin, bankWordsHandler(assuranceUnavailable));

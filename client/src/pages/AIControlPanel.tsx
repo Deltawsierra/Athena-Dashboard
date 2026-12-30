@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, apiFetch, throwIfResNotOk } from "@/lib/queryClient";
 import type { AIControlSetting } from "@shared/schema";
+import type { PageAnswer } from "@shared/scan-permissions";
+import { Link } from "wouter";
 import { count, engineSweepSentence, everyStopTook, leadOf, stopSentence, type EngineSweep, type KillSwitchStops, type StopReport } from "@shared/kill-switch-said";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, MAX_CONCURRENT_TESTS, MIN_CONCURRENT_TESTS } from "@shared/ai-systems";
 import GlassCard from "@/components/GlassCard";
@@ -210,6 +212,11 @@ export default function AIControlPanel() {
   const handleUpdateMaxTests = (value: number) => {
     updateMutation.mutate({ maxConcurrentTests: value });
   };
+
+  // Whether a kind of scan may start is a permission at Athena-Backend now, changed on the Permissions page. An older
+  // backend keeps none, and then these switches hold as before. Nothing of the kill switch waits for this read.
+  const permissions$ = useQuery<PageAnswer>({ queryKey: ["/api/assurance/scan-permissions"] });
+  const starts = permissions$.data?.served === true ? permissions$.data.permissions.filter((one) => one.at_start) : null;
 
   // The systems the server switches (shared/ai-systems.ts), and what switching
   // each off does. "Threat Detection" was offered beside them and governed
@@ -471,7 +478,13 @@ export default function AIControlPanel() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {systemOptions.map((system, index) => {
+                {starts !== null && (
+                  <div className="space-y-2 text-sm" data-testid="starts-moved">
+                    {starts.map((one) => <p key={one.id} className="flex justify-between gap-4"><span>{one.title}</span><span>{one.on ? "On" : one.locked ? "Locked off" : "Off"}</span></p>)}
+                    <p className="text-xs text-muted-foreground">Changed on the <Link href="/permissions" className="underline">Permissions page</Link>, for all scans or for one.</p>
+                  </div>
+                )}
+                {starts === null && systemOptions.map((system, index) => {
                   const isActive = systems?.includes(system.id) ?? false;
                   const Icon = system.icon;
                   
@@ -500,12 +513,12 @@ export default function AIControlPanel() {
                     </div>
                   );
                 })}
-                {known && systems === null && (
+                {starts === null && known && systems === null && (
                   <p className="text-sm text-muted-foreground" data-testid="text-systems-not-read">
                     Which systems are switched on could not be read, so no switch here is drawn in a state that is known, and none can be changed.
                   </p>
                 )}
-                {unknownSystems.length > 0 && (
+                {starts === null && unknownSystems.length > 0 && (
                   <p className="text-sm text-muted-foreground" data-testid="text-unknown-systems">
                     Also on record, and not a system this build switches, so it governs nothing:{" "}
                     {unknownSystems.join(", ")}.
@@ -567,7 +580,7 @@ export default function AIControlPanel() {
                     {/* Only the systems this page lists, so the count agrees
                         with the switches above; an id it does not know is
                         not an active system it can show. */}
-                    {systems !== null
+                    {starts !== null ? `${starts.filter((one) => one.on).length} / ${starts.length}` : systems !== null
                       ? `${systemOptions.filter((o) => systems.includes(o.id)).length} / ${systemOptions.length}`
                       : known ? "Could not be read" : "—"}
                   </p>

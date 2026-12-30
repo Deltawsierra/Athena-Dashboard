@@ -1719,6 +1719,14 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 `tests/a-row-the-backend-served-that-cannot-be-read-is-counted-never-dropped.test.ts` and
 `tests/a-row-that-cannot-be-read-is-said-on-every-authority-screen.test.tsx`.
 
+## Permissions (`/permissions`)
+
+What every scan may do that has no setting of its own: start penetration tests, start vulnerability scans, email the
+report, open tickets by itself. Athena-Backend decides, keeps the history and asks again at the moment of use
+(`server/scan-permissions.ts` relays it as the signed-in person). Off is one press; on needs a reason; a lock only holds
+off. The start form, the page of a running scan and the list of tests show what one scan does differently. An old switch
+of the AI Control page that is off goes on holding until a default is stored at the backend. No stop asks any of it.
+
 ## A bank's own words (`/bank-words`)
 
 For administrators: the words a bank uses with the meanings we give them and where we read, and the

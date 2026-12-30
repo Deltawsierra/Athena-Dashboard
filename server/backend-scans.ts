@@ -53,6 +53,7 @@ import { coverageOf } from "@shared/scan-coverage";
 import { retestVerdictOf, scanVerdictOf, type ScanVerdict } from "@shared/scan-verdict";
 import { readEach, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import type { RetestCheckView } from "@shared/backend-record";
+import type { OwnPermissions } from "@shared/scan-permissions";
 import { sameEntry, type EndedScans } from "@shared/client-authority";
 
 /** How long a launch may wait for its answer to begin. Tests shorten it. Not a stop path. */
@@ -450,6 +451,9 @@ export interface LaunchInput {
   consent: true;
   /** Only when the person opted in to the e-mail; never defaulted (decision 10). */
   recipientEmail?: string | null;
+  /** The kind of test, which the backend's permissions tell apart; and what this scan may do of its own. */
+  testType?: string;
+  permissions?: OwnPermissions;
   /** The press's key, as the route passed it on (server/idempotency.ts): the backend replays a press it has answered. */
   idempotencyKey?: string;
 }
@@ -485,6 +489,8 @@ export async function launchScan(input: LaunchInput): Promise<LaunchAnswer> {
         engagement_id: input.engagementId,
         wait_seconds: 0,
         ...(input.recipientEmail ? { recipient_email: input.recipientEmail } : {}),
+        ...(input.testType ? { test_type: input.testType } : {}),
+        ...(input.permissions && Object.keys(input.permissions).length > 0 ? { permissions: input.permissions } : {}),
       }),
       timeoutMs: launchTimeouts.launchMs,
     });
