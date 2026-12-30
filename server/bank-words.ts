@@ -17,7 +17,7 @@ import type { Request, Response } from "express";
 
 import { asyncHandler } from "./auth";
 import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable, jsonOf } from "./control-plane";
-import type { BankWord, BankWords, Publication, WordFile } from "@shared/bank-words";
+import type { BankWord, BankWords, Publication, Source, WordFile } from "@shared/bank-words";
 
 // Written out whole, so a reader (and tests/the-service-token-rides-on-every-stop-and-on-nothing-else.test.ts) sees the path as sent.
 const WORDS_PATH = "/api/assurance/sector-words/";
@@ -43,19 +43,32 @@ function list<T>(value: unknown, field: string, each: (one: unknown, field: stri
   return value.map((one, index) => each(one, `${field}[${index}]`));
 }
 
-function word(value: unknown, field: string): BankWord {
-  const one = object(value, field);
-  return {
-    term: text(one.term, `${field}.term`), short: textOrNull(one.short, `${field}.short`),
-    meaning: textOrNull(one.meaning, `${field}.meaning`), says: text(one.says, `${field}.says`),
-  };
-}
-
 /** An address is drawn as a link, so only https is taken. */
 function address(value: unknown, field: string): string {
   const said = text(value, field);
   if (!said.startsWith("https://")) throw unread(field);
   return said;
+}
+
+function source(value: unknown, field: string): Source {
+  const one = object(value, field);
+  return {
+    title: text(one.title, `${field}.title`), publisher: text(one.publisher, `${field}.publisher`),
+    published: textOrNull(one.published, `${field}.published`), address: address(one.address, `${field}.address`),
+    place: text(one.place, `${field}.place`),
+  };
+}
+
+/** A backend on the older core says neither whose words a meaning is in nor where it was read: they are ours. */
+function word(value: unknown, field: string): BankWord {
+  const one = object(value, field);
+  const wordsAre = one.words_are === undefined ? "ours" : one.words_are;
+  if (wordsAre !== "ours" && wordsAre !== "quoted") throw unread(`${field}.words_are`);
+  return {
+    term: text(one.term, `${field}.term`), short: textOrNull(one.short, `${field}.short`),
+    meaning: textOrNull(one.meaning, `${field}.meaning`), says: text(one.says, `${field}.says`),
+    wordsAre, sources: one.sources === undefined ? [] : list(one.sources, `${field}.sources`, source),
+  };
 }
 
 function publication(value: unknown, field: string): Publication {
@@ -67,6 +80,9 @@ function publication(value: unknown, field: string): Publication {
     publisher: text(one.publisher, `${field}.publisher`), published: text(one.published, `${field}.published`),
     addresses: list(one.addresses, `${field}.addresses`, address),
     opened: one.read_as === "page",
+    readOn: one.read === undefined || one.read === null ? null : text(object(one.read, `${field}.read`).on, `${field}.read.on`),
+    edition: one.edition === undefined ? null : textOrNull(one.edition, `${field}.edition`),
+    publisherSays: one.publisher_says === undefined ? null : textOrNull(one.publisher_says, `${field}.publisher_says`),
     notHeld: list(one.not_held, `${field}.not_held`, text),
   };
 }
@@ -88,7 +104,6 @@ export function bankWordsOf(raw: unknown): BankWords {
   return {
     state: "on",
     whatThisIs: text(read.what_this_is, "what_this_is"),
-    wordsAre: list(read.words_are, "words_are", text),
     files: list(read.files, "files", file),
   };
 }

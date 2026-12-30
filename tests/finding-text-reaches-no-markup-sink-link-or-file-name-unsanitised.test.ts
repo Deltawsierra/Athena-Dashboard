@@ -111,6 +111,8 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  * with why. Exact: the file, and the attribute's or assignment's own text.
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/pages/BankWords.tsx", text: "href={source.address}", why: "where a meaning was read, from the shared core's pinned word file, held to https on the server (server/bank-words.ts address)" },
+  { file: "client/src/pages/BankWords.tsx", text: "href={address}", why: "a publication's address in the shared core's pinned word file, held to https on the server (server/bank-words.ts address)" },
   { file: "client/src/components/HeldLine.tsx", text: "href={more.length > 0 ? \"/stops\" : first.href}", why: "the line under the bar: routes of this app, a deployment's id only as an encoded query value (lib/stopped.ts)" },
   { file: "client/src/components/HeldLine.tsx", text: "href={said.held.length === 1 ? said.held[0].href : \"/stops\"}", why: "the same line's routes, where it is said later (lib/stopped.ts)" },
   { file: "client/src/components/StartAnswers.tsx", text: "href={line.href}", why: "the start page's own answers: routes of this app, a deployment's id only as an encoded query value (lib/startAnswers.ts)" },

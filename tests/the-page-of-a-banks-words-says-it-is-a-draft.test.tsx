@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The page of a bank's own words (client/src/pages/BankWords.tsx): it says on top that it is
- * our draft, says where a word has no meaning, and keeps the papers nobody opened apart.
+ * our draft, says where a word has no meaning, and keeps the papers not read apart.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -20,16 +20,19 @@ function show(answer: BankWords) {
 }
 
 describe("a bank's own words", () => {
-  it("is our draft, finds a word, and says which paper nobody opened", async () => {
+  it("is our draft, says whose words and from where, and which paper is not read", async () => {
     show(bankWordsOf(servedWords()));
     expect((await screen.findByTestId("bank-words-notice")).textContent).toContain("no publisher's definition");
     expect(screen.getAllByTestId("bank-word")[1].textContent).toContain("Our paper gives no meaning.");
+    const sourced = screen.getAllByTestId("bank-word")[0];
+    expect(sourced.textContent).toContain("Our own words");
+    expect(sourced.querySelector("a")!.getAttribute("href")).toBe("https://example.org/guide");
     fireEvent.change(screen.getByTestId("word-search"), { target: { value: "mrm" } });
     expect(screen.getAllByTestId("bank-word")).toHaveLength(1);
-    expect(screen.getByTestId("word-count").textContent).toBe("1 of 2 words. Whose words they are: ours.");
-    expect(screen.getByTestId("paper-unopened").textContent).toContain("Nobody opened it");
+    expect(screen.getByTestId("word-count").textContent).toBe("1 of 2 words");
+    expect(screen.getByTestId("paper-unopened").textContent).toContain("Not read by us yet");
     expect(screen.getByTestId("paper-unopened").textContent).toContain("Its edition.");
-    expect(screen.getByTestId("paper-opened").textContent).toContain("Opened by us");
+    expect(screen.getByTestId("paper-opened").textContent).toContain("Read by us on December 30, 2026");
     const link = screen.getByTestId("paper-opened").querySelector("a")!;
     expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["https://example.org/opened", "_blank"]);
   });

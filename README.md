@@ -1711,8 +1711,8 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 
 ## A bank's own words (`/bank-words`)
 
-For administrators: the words a bank uses with the meanings we give them, and the trade's publications
-with whether anybody opened each one. It is our own draft and no publisher's definition. Athena-Backend
+For administrators: the words a bank uses with the meanings we give them and where we read, and the
+trade's publications with when we read each one. It is our own draft and no publisher's definition. Athena-Backend
 serves it (`server/bank-words.ts`); an older one is said plainly.
 
 ## Evidence beside the rules (`/rule-map`)
