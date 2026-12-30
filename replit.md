@@ -22,7 +22,7 @@ The platform transitioned from a web application to a desktop application using 
 - **Backend**: An embedded Express server handles API requests and interacts with the SQLite database.
 - **Look and motion**: `client/src/styles/athena.css` and `house.css`; one short entrance a page in CSS, no loops, none where the system asks for less (`design_guidelines.md`).
 - **Admin Features**: Expanded with dedicated pages for AI Control Panel (emergency kill switch, override), AI Chat Interface, Deletion Management, and ML Classifier management.
-- **Database Schema** (`shared/schema.ts`, twenty-one tables): `users`, `providerIdentities`, `emergencyAccounts`, `clients`, `sites`, `tests`, `findings`, `findingSightings`, `findingChecks`, `retestWatches`, `collectWatches`, `owedPauses`, `knownDeployments`, `documents`, `activityLogs`, `aiHealthMetrics`, `aiControlSettings`, `connectionSettings`, `aiChatMessages`, `classifiers`, and `apiKeys`.
+- **Database Schema** (`shared/schema.ts`, twenty-two tables): `users`, `providerIdentities`, `emergencyAccounts`, `clients`, `sites`, `tests`, `findings`, `findingSightings`, `findingChecks`, `retestWatches`, `collectWatches`, `owedPauses`, `knownDeployments`, `documents`, `activityLogs`, `aiHealthMetrics`, `aiControlSettings`, `connectionSettings`, `aiChatMessages`, `permissionChanges`, `classifiers`, and `apiKeys`.
 
 ### Key Features
 - **Dashboard**: The last 24 hours of each deployment as rings, what waits for a person, and what is stopped.
