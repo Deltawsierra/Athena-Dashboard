@@ -10,6 +10,7 @@
  */
 import { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 import { TRACE_STORES_SAMPLE } from "./traces";
+import { INCIDENT_KEYS_SAMPLE } from "./incident-keys";
 import { AGREEMENT_SAMPLE, CROSSOVERS_SAMPLE, PACKAGE_SAMPLE, RUNS_UNDER_SAMPLE } from "./workflow-packages";
 import { ACTING_ALONE_SAMPLE, ACTING_CASES_SAMPLE } from "./acting-alone";
 import { OVERVIEW_SAMPLE } from "./overview";
@@ -78,6 +79,10 @@ export function defenseNumbersSample() {
 
 export function traceStoresSample() {
   return guarded("who can read what the AI was asked", TRACE_STORES_SAMPLE);
+}
+
+export function incidentKeysSample() {
+  return guarded("the keys of an incident", INCIDENT_KEYS_SAMPLE);
 }
 
 export function packageSample() {

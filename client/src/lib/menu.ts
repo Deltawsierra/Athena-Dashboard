@@ -70,6 +70,7 @@ const SCREENS = {
   back: { label: "Back to service", words: "way back gates retests owed" },
   own: { label: "Incidents in our products", words: "our own incidents" },
   incident: { label: "Was this a break-in?", words: "incident judgments what happened who did it breach" },
+  taken: { label: "Keys of an incident", words: "stolen leaked taken keys still accepted issuer refused revoked rotate" },
   destinations: { label: "Where data may go", words: "data rules held classes fields tickets e-mail outside connectors" },
   obligations: { label: "Laws it is bound by", words: "legal obligations law regulation version replaced superseded why" },
   package: { label: "One workflow, one package", words: "assurance package auditor recommendation limits print" },
@@ -152,7 +153,7 @@ export const GROUPS: readonly MenuGroup[] = [
   },
   {
     key: "incident", label: "After an incident", entries: [
-      { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
+      { ...screens(SearchCheck, ["incident"]), tabs: [screen("incident"), screen("taken"), { path: "/ask/open", label: "What is still open after it?", words: "taken over account take back sessions closed" }] },
       { path: "/ask/access", label: "Who still has access?", icon: UserCheck, words: "authority supplier contract ended leavers rights" },
       screens(ScrollText, ["traces"], "Who reads the AI's log?"),
       { path: "/ask/loaded", label: "What did it load?", icon: FileSearch, words: "program dll library signature signed files endpoint" },

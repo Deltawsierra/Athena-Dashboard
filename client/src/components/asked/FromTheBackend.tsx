@@ -27,13 +27,13 @@ export function FromBackend({ read: { source, error }, what, children }: { read:
   return answer === null ? <p className={WARN} data-testid="records-unreadable">The answer could not be read, so {what} is not known here.</p> : <>{children(answer)}</>;
 }
 
-export function Pager({ answer, offset, onOffset }: { answer: Doc; offset: number; onOffset: (offset: number) => void }) {
+export function Pager({ answer, offset, onOffset, words: [before, after] = ["Newer", "Older"] }: { answer: Doc; offset: number; onOffset: (offset: number) => void; words?: readonly [string, string] }) {
   const size = whole(answer.page_size) ?? 0, total = whole(answer.total) ?? 0;
   if (size === 0 || total <= size) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={BUTTON} disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - size))}>Newer</button>
-      <button type="button" className={BUTTON} disabled={offset + size >= total} onClick={() => onOffset(offset + size)}>Older</button>
+      <button type="button" className={BUTTON} disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - size))}>{before}</button>
+      <button type="button" className={BUTTON} disabled={offset + size >= total} onClick={() => onOffset(offset + size)}>{after}</button>
       <span className={NOTE}>{offset + 1} to {Math.min(total, offset + size)} of {total}</span>
     </div>
   );

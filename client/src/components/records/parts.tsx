@@ -151,9 +151,10 @@ export interface FormWrite { pending: boolean; busy: boolean; said: Said | null;
  * The forms of one page, and what is open on it: one thing at a time, so a page has one more
  * read out at the most. What became of a write is said in the form it was sent from, and above
  * the list once it is recorded or that form is closed: a new revision takes its form's place.
+ * `first`: the form that is open when the page opens.
  */
-export function useForms(write: Omit<RecordWrite<never>, "onRecorded" | "send">) {
-  const [open, setOpen] = useState<string | null>(null);
+export function useForms(write: Omit<RecordWrite<never>, "onRecorded" | "send">, first: string | null = null) {
+  const [open, setOpen] = useState<string | null>(first);
   const [from, setFrom] = useState<string | null>(null);
   const { said, pending, busy, send } = useRecordWrite<{ url: string; body: Record<string, unknown> }>({
     ...write, onRecorded: () => setOpen((now) => (now === from ? null : now)), send: ({ url, body }) => [url, body],

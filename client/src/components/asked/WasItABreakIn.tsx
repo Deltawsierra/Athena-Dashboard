@@ -12,6 +12,7 @@ import { NOTE, Say, WARN, lines, recordsAt, useAdmin, useForms, type Forms } fro
 import { sentence, whole } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { FromBackend, Pager, WordBox, useStored } from "./FromTheBackend";
+import { KeysOf, KeysSay } from "./IncidentKeys";
 import { Looked, Points, Steps, Verdict, type Step } from "./Question";
 
 const ASKED: Record<string, string> = { happened: "what happened", who: "who did it", access: "whether somebody got in", action: "whether something was done" };
@@ -47,6 +48,8 @@ export function IncidentRecord({ incident, deployment, forms, admin }: { inciden
           <Points title="To look at" items={list(action?.to_look_at).map(obj).map((one) => text(one?.says) ?? "something that could not be read")} />
         </section>
       ))}
+      <KeysSay counts={obj(beside?.keys)} />
+      {ref !== null && (kind === "finding" || kind === "own_incident") && obj(beside?.keys) !== null && <OnDemand label="the keys of this incident" testId="incident-keys-of" open={forms.open === `keys ${key}`} onToggle={forms.toggle(`keys ${key}`)}>{() => <KeysOf deployment={deployment} incident={{ kind, ref }} />}</OnDemand>}
       <OnDemand label="how long each step took" testId="incident-times">{() => (
         <div className="space-y-1">
           {list(times?.stages).map(obj).map((stage, i) => <Fact key={i} label={text(stage?.is) ?? "a step"}><Say value={stage?.reads} absent="not known" />{text(stage?.because) === null ? "" : ` (${text(stage?.because)})`}</Fact>)}
