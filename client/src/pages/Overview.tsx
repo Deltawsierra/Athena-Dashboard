@@ -61,7 +61,7 @@ import {
 } from "lucide-react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import GlassCard from "@/components/GlassCard";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import Later from "@/components/Later";
@@ -88,6 +88,9 @@ import { cn } from "@/lib/utils";
 import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import { notKnownToEngine, whileRunsAreOpen } from "@/lib/engineRuns";
 import Rate from "@/components/Rate";
+import { AccountRole } from "@/hooks/use-changes-clients";
+import { WeakenedOnTheFirstPage } from "@/pages/WeakenedGuards";
+import { changesClients } from "@shared/roles";
 import { useSomeUnread } from "@/lib/unreadableReads";
 import type { RateCounts } from "@/lib/rate";
 import { notKnownCount } from "@/lib/notKnownCopy";
@@ -734,6 +737,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
           // Rows the installer wrote are real rows, so they are counted -- and
           // this says how many there are, with the means to remove them.
           : <SampleDataNotice counts={["clients", "sites", "tests", "findings"]} className="mt-5" />}
+        {!sample && <WeakenedForWhoMayLook />}
         <Watch model={model.watch} tag={tag} />
         <StartAnswers stopped={model.start.stopped} waiting={model.start.waiting} tag={tag} />
 
@@ -1001,6 +1005,12 @@ function EnvironmentBars({ rows }: { rows: { env: string; value: number; tone: s
       ))}
     </ul>
   );
+}
+
+/** The list is served to administrators and operators; a role that is not known hides nothing. */
+function WeakenedForWhoMayLook() {
+  const role = useContext(AccountRole);
+  return role !== null && !changesClients(role) ? null : <WeakenedOnTheFirstPage />;
 }
 
 function LiveOverview() {

@@ -2086,6 +2086,8 @@ export interface RetestRequest {
   scope: string[];
   /** The signed set of this one retest, whose launch id is the request's key (server/scan-permissions.ts `setOfRetest`). */
   permissions?: Record<string, unknown>;
+  /** The test account this one retest signs in with: handed on and kept nowhere. */
+  auth?: EngineAuthConfig;
 }
 
 /**
@@ -2227,6 +2229,7 @@ export async function retest(request: RetestRequest, key?: string): Promise<Rete
   const fields = {
     twin_id: request.twinId, engagement_ref: request.engagementRef, scope: request.scope,
     ...(request.permissions === undefined ? {} : { permissions: request.permissions }),
+    ...(request.auth === undefined ? {} : { auth: request.auth }),
   };
   // `wait_seconds: 0` first: athena-engine #71 then answers 202 with the run's
   // id at once, holds no engine thread waiting for the verdict, and the watch

@@ -13,6 +13,7 @@ import { Lock, LockOpen } from "lucide-react";
 
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
+import PageStrip from "@/components/PageStrip";
 import { AskWhy, OnOff } from "@/components/ScanPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,6 +126,7 @@ function OneDefault({ one, page, busy, onChange, onSystem, onTakeOver }: {
           {one.cannot !== null && (
             <p className="mt-1 text-[12px]" data-testid={`cannot-${one.id}`}>{one.on ? "Does not work here yet. " : "Off for everybody. "}{one.cannot}.</p>
           )}
+          {one.contract && <p className="mt-1 text-[12px] text-muted-foreground" data-testid={`contract-${one.id}`}>{one.contract.says}{one.contract.needed && <> <Link href="/engagements/contracts" className="underline">Customers' contracts</Link></>}</p>}
           <OfTheAssistant one={one} mine={mine} busy={busy} onTakeOver={onTakeOver} />
           <Differs one={one} mine={mine} busy={busy} onEnd={() => onChange({ on: false, end_own: true })} onSystem={onSystem} />
         </div>
@@ -275,6 +277,7 @@ export default function PermissionsPageScreen() {
   return (
     <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader title="Permissions" description="What a scan may do and what the assistant may be told: what holds for all, which one scan or one customer can differ from." />
+      <PageStrip at="/permissions" label="Permissions" />
       {isSampleMode() ? <><SampleModeBanner /><ThePage page={permissionsSample()} sample busy refused={null} onChange={() => undefined} onSystem={() => undefined} onTakeOver={() => undefined} /></> : <Served />}
     </div>
   );

@@ -25,6 +25,9 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import PageStrip from "@/components/PageStrip";
+import { dayWords } from "@/lib/timeWords";
+import type { CoversAnswer } from "@shared/customer-contracts";
 import { Link } from "wouter";
 import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, Radar } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -296,6 +299,7 @@ function EngagementCard({
               : `${when(engagement.testingWindowStart)} – ${when(engagement.testingWindowEnd)}`}
           </dd>
         </div>
+        <ContractOf id={engagement.id} />
         <div className="sm:col-span-2">
           <dt className="athena-label">{SCANS_SECTION}</dt>
           <dd className="mt-1 text-foreground" data-testid="text-engagement-scan-counts">
@@ -365,6 +369,26 @@ function RecordUnread({ error }: { error: unknown }) {
   );
 }
 
+/** Whether a customer's recorded contract covers the engagement. It changes nothing of the engagement's own checks. */
+function ContractOf({ id }: { id: number }) {
+  const covers$ = loaded(useQuery<CoversAnswer>({ queryKey: ["/api/assurance/contracts/engagements"] }));
+  const one = covers$.state === "ready" && covers$.data.served ? covers$.data.engagements[String(id)] : undefined;
+  if (covers$.state === "loading" || (covers$.state === "ready" && one === undefined)) return null;
+  return (
+    <div className="sm:col-span-2" data-testid="engagement-contract">
+      <dt className="athena-label">Customer's contract</dt>
+      <dd className="mt-1 text-foreground">
+        {one === undefined ? <span className="text-muted-foreground">Whether a contract covers it could not be read.</span> : (
+          <>
+            {one.says}{one.until !== null && ` It runs until ${dayWords(one.until)}.`}{one.named > 0 && !one.covered && ` Not named: ${one.not_named.join(", ")}.`}{" "}
+            <Link href="/engagements/contracts" className="underline">Customers' contracts</Link>
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export default function Engagements() {
   const adoption = useRecordAdoption();
   const record = useQuery<RecordView>({ queryKey: ["/api/record/engagements"] });
@@ -407,6 +431,7 @@ export default function Engagements() {
                 : adoptionOutcomeLine(adoption)}
         </p>
       </PageHeader>
+      <PageStrip at="/engagements" label="Engagements" />
 
       {record.isError ? (
         <RecordUnread error={record.error} />

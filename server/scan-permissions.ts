@@ -115,10 +115,10 @@ const retestSet = signedSet.or(z.object({ launch_id: z.null(), permissions: z.nu
  * What a retest may do, signed by Athena-Backend for this one ask of the engine; null at a backend from before it signs
  * any and where the engine takes none yet: there a retest goes as it did. Each set is good once, so a retest that is asked for again asks here again.
  */
-export async function setOfRetest(of: { url: string; engagementId: number; scan: string | null; testType: string }): Promise<RetestSet | null | { refused: { status: number; body: { error: string; reason: string } } }> {
+export async function setOfRetest(of: { url: string; engagementId: number; scan: string | null; testType: string; signIn?: { why: string } }): Promise<RetestSet | null | { refused: { status: number; body: { error: string; reason: string } } }> {
   if (!isConfigured()) return null;
   try {
-    const set = await sent("/api/pentest/retests/permissions/", retestSet, { url: of.url, engagement_id: of.engagementId, test_type: of.testType, ...(of.scan ? { scan: of.scan } : {}) }, "POST");
+    const set = await sent("/api/pentest/retests/permissions/", retestSet, { url: of.url, engagement_id: of.engagementId, test_type: of.testType, ...(of.scan ? { scan: of.scan } : {}), ...(of.signIn ? { sign_in: { on: true, why: of.signIn.why } } : {}) }, "POST");
     return set.launch_id === null ? null : set;
   } catch (cause) {
     if (cause instanceof Refused && cause.status === 404 && cause.code === null) return null;
@@ -142,7 +142,8 @@ async function withTheEngine(panel: ScanPanel): Promise<ScanPanel> {
   }
 }
 
-function answered(work: (req: Request) => Promise<unknown>, writes = false) {
+/** One page or one write, answered in the relay's words. server/weakened-guards.ts and server/customer-contracts.ts answer so too. */
+export function answered(work: (req: Request) => Promise<unknown>, writes = false) {
   return asyncHandler(async (req: Request, res: Response) => {
     try {
       res.json(await work(req));
