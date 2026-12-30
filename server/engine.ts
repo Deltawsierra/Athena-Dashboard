@@ -2141,7 +2141,7 @@ const text = (value: unknown): string | null => (typeof value === "string" ? val
 function keptFromLooking(reason: unknown): string {
   const of = reason !== null && typeof reason === "object" ? reason as Record<string, unknown> : {};
   if (of.because !== "permission_off") return "";
-  const what: Record<string, string> = { sign_in: "signing in", wrong_passwords: "trying wrong passwords", retest: "going back for a retest" };
+  const what: Record<string, string> = { sign_in: "signing in", wrong_passwords: "trying wrong passwords", retest: "going back for a retest" }; // pragma: allowlist secret
   return `Not tested: the permission for ${what[String(of.permission)] ?? "it"} was ${of.asked === false ? "off" : "turned off"}.`;
 }
 

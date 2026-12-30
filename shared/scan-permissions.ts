@@ -88,7 +88,7 @@ export const SIGN_IN_PERMISSION = "sign_in";
 
 /** What the start form asks of a sign-in. The server makes the engine's shape of it, and nothing here keeps it. */
 export interface TypedSignIn { page: string; userField: string; user: string; passwordField: string; password: string; shown: string }
-export const NO_SIGN_IN: TypedSignIn = { page: "", userField: "username", user: "", passwordField: "password", password: "", shown: "" };
+export const NO_SIGN_IN: TypedSignIn = { page: "", userField: "username", user: "", passwordField: "password", password: "", shown: "" }; // pragma: allowlist secret
 /** Whether the form has all that a sign-in needs. The text shown once signed in may be left out: then the scan cannot tell that it got in. */
 export const signInTyped = (one: TypedSignIn): boolean =>
   [one.page, one.userField, one.user, one.passwordField, one.password].every((each) => each.trim() !== "");

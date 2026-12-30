@@ -85,7 +85,7 @@ describe("the start form and a target's login", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({
       permissions: { sign_in: { on: true, why: "The shop is behind a login" } },
-      auth: { enabled: true, login_url: "https://acme.test/login", authenticated_marker: "Sign out", identities: [{ name: "test account", login_fields: { username: "tester", password: "a made-up word" } }] },
+      auth: { enabled: true, login_url: "https://acme.test/login", authenticated_marker: "Sign out", identities: [{ name: "test account", login_fields: { username: "tester", password: "a made-up word" } }] }, // pragma: allowlist secret
     });
     await waitFor(() => expect(screen.getByTestId("sign-in-password")).toHaveProperty("value", ""));
   });
