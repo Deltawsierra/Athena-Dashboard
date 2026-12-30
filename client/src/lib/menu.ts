@@ -13,7 +13,7 @@
  *   - every page that has an address is in exactly one place.
  */
 import {
-  Activity, AlertTriangle, Archive, BellRing, BookA, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
+  Activity, AlertTriangle, Archive, BellRing, BookA, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileSignature, FileText, FolderOpen, Gauge, GitBranch, Inbox,
   ArrowLeftRight, KeyRound, Landmark, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanEye, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
   ShieldQuestion, Siren, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -72,6 +72,9 @@ const SCREENS = {
   incident: { label: "Was this a break-in?", words: "incident judgments what happened who did it breach" },
   destinations: { label: "Where data may go", words: "data rules held classes fields tickets e-mail outside connectors" },
   obligations: { label: "Laws it is bound by", words: "legal obligations law regulation version replaced superseded why" },
+  package: { label: "One workflow, one package", words: "assurance package auditor recommendation limits print" },
+  agreement: { label: "Which agreement a test runs under", words: "agreement a b watch only enforce contract versions counts as evidence" },
+  crossovers: { label: "Crossovers", words: "crossover pairs harm good work not done watched held back twice" },
   traces: { label: "Who can read what the AI was asked?", words: "logs trace store prompts answers keys links access" },
   keys: { label: "What stops working if I turn this key off?", words: "keys revoke rotate dependents dns name uses" },
 } as const;
@@ -161,8 +164,11 @@ export const GROUPS: readonly MenuGroup[] = [
   {
     key: "audit", label: "Show an auditor", entries: [
       { path: "/assurance", label: "Assurance record", icon: ShieldQuestion, words: "decisions evidence gaps claims receipt aibom" },
-      screens(Scale, ["obligations"]),
-      { path: "/compliance", label: "Compliance", icon: ScrollText, words: "controls asvs framework" },
+      screens(FileSignature, ["package", "agreement", "crossovers"]),
+      {
+        path: "/compliance", label: "Compliance", icon: Scale, words: "controls asvs framework",
+        tabs: [{ path: "/compliance", label: "Compliance", words: "controls asvs framework" }, screen("obligations")],
+      },
       { path: "/evidence", label: "Evidence", icon: FileCheck2, admin: true, words: "evidence pack proof" },
       { path: "/rule-map", label: "Evidence and rules", icon: ScrollText, admin: true, words: "rule map regulation law" },
       { path: "/documents", label: "Documents", icon: FolderOpen, words: "files reports upload" },

@@ -60,6 +60,7 @@ import { askedHandler, isAsked } from "./asked";
 import * as incidentQuestions from "./incident-questions";
 import * as ownOrders from "./own-orders";
 import * as traceStores from "./trace-stores";
+import * as workflowPackages from "./workflow-packages";
 import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
@@ -9369,6 +9370,17 @@ export function registerRoutes(app: Express): void {
   app.post("/api/assurance/deployments/:uuid/trace-stores", requireAdmin, traceStores.handInStoreHandler);
   app.post("/api/assurance/deployments/:uuid/trace-store-findings", requireAdmin, traceStores.makeFindingsHandler);
   app.get("/api/traces-sample", requireAuth, traceStores.traceSampleHandler);
+  // The package on one workflow, and the agreement a test runs under (server/workflow-packages.ts).
+  app.get("/api/assurance/deployments/:uuid/workflow-packages", workflowPackages.packagesHandler);
+  app.get("/api/assurance/deployments/:uuid/workflow-packages/:package", workflowPackages.packageHandler);
+  app.get("/api/assurance/deployments/:uuid/workflow-packages/:package/file", workflowPackages.packageFileHandler);
+  app.get("/api/assurance/deployments/:uuid/workflow-packages/:package/page", workflowPackages.packagePageHandler);
+  app.post("/api/assurance/deployments/:uuid/workflow-packages", requireAdmin, workflowPackages.makePackageHandler);
+  app.get("/api/assurance/deployments/:uuid/agreement", workflowPackages.agreementHandler);
+  app.post("/api/assurance/deployments/:uuid/agreement", requireAdmin, workflowPackages.writeAgreementHandler);
+  app.get("/api/assurance/deployments/:uuid/crossovers", workflowPackages.crossoversHandler);
+  app.get("/api/assurance/deployments/:uuid/crossovers/:crossover", workflowPackages.crossoverHandler);
+  app.get("/api/assurance/agreements", requireAdmin, workflowPackages.agreementsHandler);
   // The last hours of every deployment, for the start page (server/last-hours.ts).
   app.get("/api/assurance/last-hours", lastHoursHandler);
   // Where data may go, and the laws this deployment is bound by (server/where-data-goes.ts).

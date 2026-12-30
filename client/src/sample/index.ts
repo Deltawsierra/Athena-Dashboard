@@ -10,6 +10,7 @@
  */
 import { isSampleMode, SAMPLE_MODE_ENV } from "./mode";
 import { TRACE_STORES_SAMPLE } from "./traces";
+import { AGREEMENT_SAMPLE, CROSSOVERS_SAMPLE, PACKAGE_SAMPLE, RUNS_UNDER_SAMPLE } from "./workflow-packages";
 import { ACTING_ALONE_SAMPLE, ACTING_CASES_SAMPLE } from "./acting-alone";
 import { OVERVIEW_SAMPLE } from "./overview";
 import { SETTINGS_SAMPLE } from "./settings";
@@ -76,6 +77,18 @@ export function defenseNumbersSample() {
 
 export function traceStoresSample() {
   return guarded("who can read what the AI was asked", TRACE_STORES_SAMPLE);
+}
+
+export function packageSample() {
+  return guarded("one workflow, one package", PACKAGE_SAMPLE);
+}
+
+export function agreementSample() {
+  return guarded("which agreement a test runs under", { answer: AGREEMENT_SAMPLE, runs: RUNS_UNDER_SAMPLE });
+}
+
+export function crossoversSample() {
+  return guarded("crossovers", CROSSOVERS_SAMPLE);
 }
 
 export function actingAloneSample() {

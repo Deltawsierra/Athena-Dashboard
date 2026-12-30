@@ -214,6 +214,8 @@ export interface DecisionSupport {
   note: string;
   /** What Achilles got through and is not closed (server/assurance.ts); absent where Athena-Backend does not say. */
   gotThroughElsewhere?: GotThroughElsewhere;
+  /** The agreement the system is tested under, as served (server/assurance.ts); absent where Athena-Backend does not say. */
+  testedUnder?: { known: boolean; lines: string[]; warning: string | null };
 }
 
 /** Beside the decision, and no part of it. `known` false: not known, and never "none"; `count` is then at least so many, or null. */

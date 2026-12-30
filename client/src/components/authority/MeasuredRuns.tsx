@@ -21,6 +21,8 @@ import { METRIC_SET, NOT_MEASURED, NOT_RECORDED, known, recordPage, whole, type 
 import { Absent, Chip, Digest, Fact, Section, When, served, unreadableIn, type Tone } from "./parts";
 import { HistoryPageFrame, HistoryPages, OnDemand, type PageSlot } from "./history";
 import { ComesFrom, PlacesMeant } from "./ComesFrom";
+import { RunCounts, quiet } from "@/components/auditor/parts";
+import { cn } from "@/lib/utils";
 
 /** What a run rests on, as a chip, and beside each of its figures. */
 const BASIS: Record<string, { chip: string; tone: Tone; beside: string }> = {
@@ -264,9 +266,11 @@ function RunCard({ run, first }: { run: Doc; first: boolean }) {
   const basis = run.readable === true ? text(run.basis) : null;
   const document = obj(run.document), metrics = obj(document?.metrics);
   const status = text(document?.status), rests = text(run.rests_on);
+  // What the gate refused was held back or only marked to be, by its mode: the backend says which (athena-backend agreement_words.py HELD_READS_AS).
+  const refused = text(at(run.agreement, "a_refusal_reads_as"));
   const readable = run.readable === true && document !== null && document.schema === METRIC_SET && metrics !== null;
   return (
-    <li className="space-y-2 rounded-lg border border-border/60 bg-surface-1/30 p-3" data-testid="measured-run" data-run={text(run.run) ?? ""}>
+    <li className={cn("space-y-2 rounded-lg border border-border/60 bg-surface-1/30 p-3", quiet(run.agreement))} data-testid="measured-run" data-run={text(run.run) ?? ""}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[13px] font-semibold text-foreground"><Value value={run.family} /></h3>
         <span className="text-[12px] text-muted-foreground">run <Value value={run.run} /></span>
@@ -278,6 +282,7 @@ function RunCard({ run, first }: { run: Doc; first: boolean }) {
       <p className={run.readable === true ? NOTE : WARN} data-testid="run-rests-on">
         {rests === null ? "What this run rests on was not said." : sentence(rests)}
       </p>
+      {run.agreement !== undefined && <RunCounts agreement={run.agreement} />}
       <ComesFrom served={run.comes_from} />
       <div className="grid gap-x-4 md:grid-cols-2">
         <Fact label="Window"><When iso={text(run.window_start)} /> to <When iso={text(run.window_end)} /></Fact>
@@ -299,7 +304,7 @@ function RunCard({ run, first }: { run: Doc; first: boolean }) {
           <OnDemand label="this run's figures" testId="run-figures" open={open} onToggle={setOpen}>
             {() => (
               <>
-                {COUNTED.slice(0, 5).map(([path, label]) => <Counted key={label} label={label} row={at(metrics, ...path)} basis={basis} />)}
+                {COUNTED.slice(0, 5).map(([path, label]) => <Counted key={label} label={path[0] === "false_blocks" && refused !== null ? `Ordinary work the gate refused by mistake: ${refused}` : label} row={at(metrics, ...path)} basis={basis} />)}
                 <Containment row={metrics.containment} basis={basis} />
                 {COUNTED.slice(5).map(([path, label]) => <Counted key={label} label={label} row={at(metrics, ...path)} basis={basis} />)}
                 <Rest metrics={metrics} basis={basis} />

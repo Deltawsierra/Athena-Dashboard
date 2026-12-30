@@ -33,6 +33,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { History, Scale } from "lucide-react";
 import { VerdictChip } from "./AuthorityChains";
+import { DecisionTestedUnder } from "@/components/auditor/parts";
 import { HistoryPageFrame, HistoryPages, type PageSlot } from "./history";
 import {
   Absent,
@@ -297,6 +298,7 @@ export function ReleaseGateView({ data, history, beside }: { data: DecisionSuppo
   const unread = HOLDING_LISTS.reduce((sum, list) => sum + unreadableIn(claims, list), 0);
   return (
     <div className="space-y-4" data-screen="release-gate">
+      <DecisionTestedUnder said={data.testedUnder} />
       <Section title="Release decision" icon={<Scale className="h-4 w-4 text-primary" />} testId="decision-section">
         <div className="flex flex-wrap items-center gap-2">
           <ReleaseDecisionChip decision={data.decision} label={data.decisionLabel} />

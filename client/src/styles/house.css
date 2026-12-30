@@ -442,6 +442,7 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
   .dt thead th { position: static; }
   .dt th button { display: inline !important; }
   tr, .athena-panel { break-inside: avoid; }
+  .on-paper .card-body > div:first-child, .on-paper .card-body > div:first-child + p, .on-paper :is(h3, h4) { break-after: avoid; }
 }
 
 /* ---- fields, on every page ---- */
