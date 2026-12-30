@@ -11,7 +11,7 @@ export const PERMISSIONS_SAMPLE: PermissionsPage = {
   permissions: [
     { ...shipped, id: "start_penetration_tests", title: "Start penetration tests", group: "Reaches the customer's system", on: true, at_start: true,
       what: "Penetration tests may start. Off keeps a new one from starting and ends none that runs.", asks: "New penetration tests may then start against customers' systems." },
-    { ...shipped, id: "email_report", title: "Email the report", group: "Leaves the house", on: false,
+    { ...shipped, id: "email_report", title: "Email the report", group: "Goes outside", on: false,
       what: "The report goes to the address typed for the scan. With no address nothing is sent.", asks: "Reports then go by email to the address typed for each scan." },
   ],
   who_may: { admins: "Administrators only", starters: "Also people who start scans" },

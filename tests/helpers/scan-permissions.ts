@@ -4,7 +4,7 @@ import type { PermissionsPage, ScanPanel } from "@shared/scan-permissions";
 const one = { locked: false, who_may: "admins", version: 0, stored: false, changed: null, scans: { count: 0, named: [] }, systems: { count: 0, named: [] }, may_turn_on_for_one_scan: true, what: "What it does.", asks: "Something may then happen." };
 
 export function servedPage(over: Record<string, object> = {}): PermissionsPage {
-  const [reaches, leaves] = ["Reaches the customer's system", "Leaves the house"];
+  const [reaches, leaves] = ["Reaches the customer's system", "Goes outside"];
   return {
     scope_said: "These hold for every scan of this installation that has no setting of its own.",
     permissions: [
