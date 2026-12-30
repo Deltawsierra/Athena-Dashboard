@@ -111,6 +111,7 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  * with why. Exact: the file, and the attribute's or assignment's own text.
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/components/assistant/BesideAnswer.tsx", text: "href={one.href}", why: "the Risks page, a client's and a finding's id only as encoded query values made on the server (server/assistant-alerts.ts withAlertsBeside)" },
   { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
   { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment, uuid)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
   { file: "client/src/pages/Compliance.tsx", text: "href={tab.path}", why: "the pages that share this one's place in the menu: fixed routes of this app (lib/menu.ts)" },

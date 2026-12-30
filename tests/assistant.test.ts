@@ -116,6 +116,9 @@ describe("a turn, end to end", () => {
     process.env.ATHENA_ASSISTANT_MODEL = "stub-model";
     app = await makeApp();
     agent = await signIn(app);
+    // The summary goes only while an administrator's switch says so (server/assistant-switches.ts).
+    const stands = await agent.get("/api/assistant/deployment");
+    await agent.post("/api/assistant/deployment/on").send({ boundTo: stands.body.goes.boundTo }).expect(200);
   });
 
   afterAll(async () => {

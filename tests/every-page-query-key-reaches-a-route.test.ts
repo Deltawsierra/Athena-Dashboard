@@ -55,6 +55,7 @@ import { SAMPLE, sweepClientReads, urlsOf, type FoundKey, type NamedKey, type Va
  * URL, or with any other answer, is a key that reached the wrong route.
  */
 const RECORD_ROUTES = new Map<string, string>([
+  [`/api/assistant/alerts?customer=${SAMPLE}`, "Client not found"],
   [`/api/scans/${SAMPLE}`, "Test not found"],
   [`/api/tests/${SAMPLE}/decisions`, "Test not found"],
   // A retest this server is not watching (server/retests.ts): the poll route's own answer.

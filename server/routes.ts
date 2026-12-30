@@ -23,6 +23,9 @@ import {
 } from "./auth";
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
+import { askHandler as askAboutAlerts, isAboutAlerts, switchHandler, withAlertsBeside } from "./assistant-alerts";
+import { ALERTS_SWITCH, SUMMARY_SWITCH, endWhereTheEndpointChanged, mayBeTold, sinceTheSummary, summarySwitchHandler, toldWith, turnOffHandler, turnOnHandler } from "./assistant-switches";
+import { EVERYWHERE } from "./permissions";
 import * as settings from "./settings";
 import * as engine from "./engine";
 import * as backendScans from "./backend-scans";
@@ -2401,6 +2404,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   if (method === "DELETE" && /^\/api\/emergency-accounts\/[^/]+$/i.test(fullPath)) return { kind: "stop" };
   // A file's admission taken back, and an assistant's entry taken out, only take away as well: neither waits for the switch.
   if (method === "POST" && /^\/api\/engine\/(admissions\/withdraw|known-assistants\/remove)$/i.test(fullPath)) return { kind: "stop" };
+  // What the assistant is told, turned off (server/assistant-switches.ts): it only takes away too.
+  if (method === "POST" && /^\/api\/assistant\/(alerts|deployment)\/off$/i.test(fullPath)) return { kind: "stop" };
   // A yes to a handover taken back, while nobody fetched it, only takes away too; Athena-Backend judges whether it still can (server/handovers.ts).
   // So does a customer's yes to be learned from (server/learned.ts), whose address is `.../handovers/learned/take-back`.
   if (method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/handovers\/[^/]+\/take-back$/i.test(fullPath)) return { kind: "stop" };
@@ -7993,7 +7998,7 @@ export function registerRoutes(app: Express): void {
 
   // ==== AI CHAT ====
   app.get("/api/chat", asyncHandler(async (req, res) => {
-    res.json(await storage.getChatMessagesByUser(req.session.userId!));
+    res.json(await withAlertsBeside(await storage.getChatMessagesByUser(req.session.userId!)));
   }));
 
   // ==== SETTINGS: where this deployment talks to ====
@@ -8016,6 +8021,8 @@ export function registerRoutes(app: Express): void {
   app.patch("/api/settings/connections", requireAdmin, asyncHandler(async (req, res) => {
     const data = updateConnectionSettingsSchema.parse(req.body);
     await settings.save(data, req.session.userId ?? null);
+    // Another endpoint or model for the assistant ends every yes to what it is told that was given for the one before.
+    await endWhereTheEndpointChanged();
 
     // Which fields moved, never what they moved to. An audit log that records
     // a credential is a second place the credential lives.
@@ -10785,6 +10792,16 @@ export function registerRoutes(app: Express): void {
     res.json(await assistant.status());
   }));
 
+  // What the assistant is told: the summary of this deployment, and a customer's alerts, each behind a switch
+  // (server/assistant-switches.ts); and a question about those alerts (server/assistant-alerts.ts).
+  app.get("/api/assistant/deployment", summarySwitchHandler);
+  app.post("/api/assistant/deployment/on", requireAdmin, turnOnHandler(SUMMARY_SWITCH));
+  app.post("/api/assistant/deployment/off", turnOffHandler(SUMMARY_SWITCH));
+  app.get("/api/assistant/alerts", switchHandler);
+  app.post("/api/assistant/alerts/on", requireAdmin, turnOnHandler(ALERTS_SWITCH));
+  app.post("/api/assistant/alerts/off", turnOffHandler(ALERTS_SWITCH));
+  app.post("/api/assistant/alerts/ask", askAboutAlerts);
+
   app.post("/api/chat", asyncHandler(async (req, res) => {
     // `sender` is the server's to set, not the caller's. The browser used to
     // POST `sender: "ai"` with a string it had chosen itself, so the record
@@ -10793,6 +10810,8 @@ export function registerRoutes(app: Express): void {
     // they typed; who said it is decided here.
     const data = insertAIChatMessageSchema.parse({
       ...req.body, sender: "user", userId: req.session.userId,
+      // What stands beside a question about alerts is the server's to say as well.
+      ...(isAboutAlerts(req.body ?? {}) ? { attachments: null } : {}),
     });
     const message = await storage.createChatMessage(data);
     await storage.createActivityLog({
@@ -10808,19 +10827,25 @@ export function registerRoutes(app: Express): void {
     // record cannot vouch for, so the client no longer sends one at all --
     // and a client that tries is refused above, because `sender` is now the
     // server's to set on this path.
-    if (!assistant.isConfigured()) {
+    const at = assistant.endpoint();
+    if (!assistant.isConfigured() || at === null) {
       return void res.status(201).json({ message, reply: null });
     }
 
-    const history = await storage.getChatMessagesByUser(req.session.userId!);
+    // The summary goes only while its switch is on, asked again once it is made; and while it is off, no earlier answer
+    // that was made with it goes either. Nothing said about a customer's alerts goes out again with another message.
+    const may = async () => (await mayBeTold(SUMMARY_SWITCH, EVERYWHERE, at)).on;
+    const history = (await storage.getChatMessagesByUser(req.session.userId!)).filter((one) => !isAboutAlerts(one));
+    const summary = (await may()) ? await deploymentSummary() : null;
+    const told = summary !== null && (await may()) ? summary : null;
     let text: string;
     try {
       text = await assistant.reply(
-        history.map((one) => ({
+        (told === null ? sinceTheSummary(history) : history).map((one) => ({
           role: one.sender === "ai" ? ("assistant" as const) : ("user" as const),
           content: one.message,
         })),
-        await deploymentSummary(),
+        told, at,
       );
     } catch (cause) {
       if (cause instanceof assistant.AssistantUnavailable) {
@@ -10835,7 +10860,7 @@ export function registerRoutes(app: Express): void {
     }
 
     const answer = await storage.createChatMessage({
-      userId: req.session.userId!, message: text, sender: "ai", attachments: null,
+      userId: req.session.userId!, message: text, sender: "ai", attachments: toldWith(told !== null),
     });
     res.status(201).json({ message, reply: answer });
   }));

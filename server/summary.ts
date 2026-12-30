@@ -45,9 +45,10 @@ export function describeCounts(read: ScanReading): string {
  * The reason is that this leaves the machine. An operator who points
  * ATHENA_ASSISTANT_URL at a hosted provider is sending whatever is in here to
  * a third party, and in a product whose subject matter is other companies'
- * vulnerabilities the smallest useful context is the right one. The chat
- * screen says so in a line above the composer, because a disclosure nobody
- * reads is not a disclosure.
+ * vulnerabilities the smallest useful context is the right one. It is sent
+ * only while an administrator's switch says so (server/assistant-switches.ts),
+ * which is off until then, and the chat screen says which it is in a line
+ * above the composer, because a disclosure nobody reads is not a disclosure.
  */
 export async function deploymentSummary(): Promise<string> {
   const [clients, sites, tests] = await Promise.all([
