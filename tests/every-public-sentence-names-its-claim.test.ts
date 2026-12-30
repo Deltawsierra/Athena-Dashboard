@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import { SLOGAN, SLOGAN_SAID } from "@shared/slogan";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const DIGEST = "sha256:d5c335c16ea8ef8db0878306aa3b0f2db3a5c35c384aedeb9356374688ab0405";
+const DIGEST = "sha256:0b421b7316038ec50f3f373f41bde8be07aedc37a1d2a97a242264838dadc67d";
 const RAW = readFileSync(join(ROOT, "tests", "fixtures", "claims-outward.json"));
 const FILE = JSON.parse(RAW.toString("utf8")) as {
   standing: string;
@@ -43,14 +43,6 @@ const NO_CLAIM = [
   { said: "Athena protects as before; it is being watched.", why: "which of its two ways of working is on for the system shown" },
 ];
 
-/**
- * What the owner decided on 30 December 2026 and the draft does not hold yet: its next one from Mythos-Core has these
- * two in the place of athena.keeps-watch and athena.console. Each goes from here when the file has it.
- */
-const DECIDED = [
-  SLOGAN_SAID,
-  "The console of Athena: checks an AI system before release, checks it again later, and shows what was found, repaired and stopped.",
-];
 /** Nobody stays in a customer's system between two scans, so no page says that Athena keeps watch. */
 const SAYS_IT_STAYS = /\bkeeps watch\b|\bstood guard\b|\bwatches (?:it|your|over)\b|\baround the clock\b/i;
 
@@ -95,7 +87,7 @@ function sourceFiles(dir: string): string[] {
 
 /** The sentences that claim, and what is wrong with each: no line has its words, or forbidden wording stands in it. */
 function wrong(all: Said[], places: Said[]): string[] {
-  const exempt = new Set([...NO_CLAIM.map((one) => one.said), ...DECIDED]);
+  const exempt = new Set(NO_CLAIM.map((one) => one.said));
   const claimed = [...places, ...all.flatMap(({ file, text }) => sentences(text).filter((one) => CLAIMS.test(one)).map((one) => ({ file, text: one })))];
   return [
     ...claimed.map((one) => ({ ...one, text: plain(one.text) })).filter((one) => !ID_OF.has(one.text) && !exempt.has(one.text)).map((one) => `${one.file}: no line: ${one.text}`),
@@ -120,7 +112,6 @@ describe("every public sentence names its claim", () => {
     expect(wrong(all, places)).toEqual([]);
     const said = new Set(all.flatMap((one) => sentences(one.text)));
     expect(NO_CLAIM.filter((one) => !said.has(one.said))).toEqual([]);
-    expect(DECIDED.filter((one) => ID_OF.has(one) || !places.some((place) => place.text === one))).toEqual([]);
   });
 
   it("says on no page that Athena stays and keeps watch", () => {
