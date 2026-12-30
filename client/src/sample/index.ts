@@ -25,6 +25,7 @@ import { DESTINATIONS_SAMPLE, FILES_SAMPLE, OBLIGATIONS_SAMPLE, VISITORS_SAMPLE 
 import { HANDOVERS_SAMPLE } from "./handovers";
 import { BANK_WORDS_SAMPLE } from "./bank-words";
 import { PERMISSIONS_SAMPLE } from "./permissions";
+import { CONTRACTS_SAMPLE, WEAKENED_SAMPLE } from "./contracts";
 import { LEARNED_SAMPLE } from "./learned";
 import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE } from "./repairs";
 
@@ -127,6 +128,14 @@ export function filesSample() {
 
 export function visitorsSample() {
   return guarded("assistants that visit", VISITORS_SAMPLE);
+}
+
+export function contractsSample() {
+  return guarded("customers' contracts", CONTRACTS_SAMPLE);
+}
+
+export function weakenedSample() {
+  return guarded("weakened guards", WEAKENED_SAMPLE);
 }
 
 export function permissionsSample() {

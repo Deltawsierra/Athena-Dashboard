@@ -113,6 +113,7 @@ function Row({ row, busy, engine, onSet }: { row: ScanPanelRow; busy: boolean; e
             {row.said}{row.differs && `, normally ${row.normal ? "on" : "off"}`}.
             {row.changed && row.locked === null && ` ${row.changed.by}, ${momentWords(row.changed.at)}${row.changed.why ? `: ${row.changed.why}` : ""}`}
           </Quiet>
+          {row.contract?.needed && <Quiet testId={`contract-of-${row.id}`}>{row.contract.says}</Quiet>}
           {engine !== null && <p className="text-[12px] font-medium" role="status" data-testid={`engine-${row.id}`}>{engine}</p>}
           {row.locked && (
             <Quiet testId="locked-by"><Lock className="mr-1 inline h-3 w-3" aria-hidden />Locked off by {row.locked.by}, {dayWords(row.locked.at)}{row.locked.why && `: ${row.locked.why}`}</Quiet>
@@ -218,6 +219,38 @@ export function ScanPermissionsPanel({ scan }: { scan: string }) {
       <Hands panel={panel} />
       <Quiet>{panel.running_said} {panel.off_said}</Quiet>
     </section>
+  );
+}
+
+/** What a retest signs in with: the test account, and why where the page has the sign-in off. Null where it runs signed out. */
+export type RetestAccount = { why: string; account: TypedSignIn } | null;
+
+/**
+ * Beside the retests of a scan that signed in: whether they sign in too, with a test account typed again for it. The account
+ * of the scan is kept nowhere, so it cannot be used a second time. Nothing is shown for a scan that ran signed out.
+ */
+export function RetestSignIn({ scan, value, onChange }: { scan: string; value: RetestAccount; onChange: (value: RetestAccount) => void }) {
+  const [asking, setAsking] = useState(false);
+  const panel$ = loaded(useQuery<ScanPanel>({ queryKey: [`/api/assurance/scan-permissions/scans/${scan}`] }));
+  const page$ = loaded(useQuery<PageAnswer>({ queryKey: ["/api/assurance/scan-permissions"] }));
+  if (panel$.state !== "ready" || panel$.data.signed?.signs_in !== true || page$.state !== "ready" || !page$.data.served) return null;
+  const one = page$.data.permissions.find((each) => each.id === SIGN_IN_PERMISSION);
+  if (one === undefined) return null;
+  const off = one.cannot ?? (one.on || one.may_turn_on_for_one_scan ? null : one.locked ? "Signing in is locked off for every scan" : "Signing in is off, and an administrator turns it on");
+  return (
+    <div className="mb-4 rounded-md border border-border p-3" data-testid="retest-sign-in">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="text-[14px] font-medium">Sign in for the next retest</p>
+          <Quiet>This scan signed in. A finding behind the sign-in is only looked for again by a retest that signs in as well. Signed out, the retest cannot tell.{off !== null && ` ${off}.`}</Quiet>
+        </div>
+        {off === null && <OnOff on={value !== null} label="Sign in for the next retest" testId="switch-retest-sign-in" disabled={false}
+          onChange={(on) => { if (!on) onChange(null); else if (one.on) onChange({ why: "", account: NO_SIGN_IN }); else setAsking(true); }} />}
+      </div>
+      {asking && <AskWhy question="Sign in for this retest?" says={one.asks} yes="Sign in" no="Leave off" busy={false}
+        onYes={(why) => { setAsking(false); onChange({ why, account: NO_SIGN_IN }); }} onNo={() => setAsking(false)} />}
+      {value !== null && <SignInFields value={value.account} onChange={(account) => onChange({ ...value, account })} />}
+    </div>
   );
 }
 

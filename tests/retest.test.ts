@@ -156,6 +156,31 @@ describe("retesting a finding", () => {
     expect(res.body.detail).toContain("no engine run");
   });
 
+  it("signs in with the account typed for it, only at the tested system and under a signed set, and never says it back", async () => {
+    const { retestAuthority } = await import("../server/retest-authority");
+    const unsigned = retestAuthority.permit, word = "Correct-Horse-Battery"; // pragma: allowlist secret
+    const auth = (page: string) => ({ enabled: true, login_url: page, identities: [{ name: "test account", login_fields: { username: "tester", password: word } }] });
+    const { testId } = await aScannedTest();
+    const press = (body: object) => agent.post(`/api/tests/${testId}/retest`).send({ twinId: 81, ...body });
+    sent = [];
+    expect((await press({ auth: auth("https://elsewhere.example/login") })).body.reason).toBe("sign_in_malformed");
+    // Nothing signed says that it may sign in: not sent signed out instead.
+    expect((await press({ auth: auth("https://retested.example/login") })).body.reason).toBe("auth_not_carried_by_backend");
+    expect(sent.filter((one) => one.twin_id === 81)).toEqual([]);
+    const asked: unknown[] = [];
+    retestAuthority.permit = async (of) => { asked.push(of.signIn); return { launch_id: "athena-backend-retest-0000", permissions: { payload: "signed" } }; };
+    verdict = { answer: "verdict", twin_id: 81, verdict: "still_open", detail: `seen as ${word}`, target: "https://retested.example", finding_type: "json_injection", run_id: "run-9", scan_record_id: 3, check: { checked_at: "2026-09-08T15:58:34Z" } };
+    try {
+      const answered = await press({ auth: auth("https://retested.example/login"), why: "It lay behind the login" });
+      expect(asked).toEqual([{ why: "It lay behind the login" }]);
+      expect(sent.filter((one) => one.twin_id === 81).at(-1)).toMatchObject({ twin_id: 81, permissions: { payload: "signed" }, auth: auth("https://retested.example/login") });
+      expect(JSON.stringify(answered.body)).not.toContain(word);
+      expect(JSON.stringify((await agent.get("/api/activity-logs")).body)).not.toContain(word);
+    } finally {
+      retestAuthority.permit = unsigned;
+    }
+  });
+
   it("sends the engagement and its scope, composed from the test, not the twin", async () => {
     decisions = { tenant: "default", decisions: [twin] };
     verdict = {

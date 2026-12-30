@@ -109,7 +109,12 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/athena", label: "Scan an AI system", icon: ScanEye, words: "athena agent" },
       { path: "/pentest", label: "Penetration test", icon: ScanLine, words: "pentest scanner web" },
       { path: "/tests", label: "Tests", icon: ListChecks, words: "scans results history" },
-      { path: "/engagements", label: "Engagements", icon: ClipboardList, words: "scope authorization testing window" },
+      {
+        path: "/engagements", label: "Engagements", icon: ClipboardList, words: "scope authorization testing window", tabs: [
+          { path: "/engagements", label: "Engagements", words: "scope authorization testing window" },
+          { path: "/engagements/contracts", label: "Customers' contracts", words: "contract signed agreed register take back permission clause" },
+        ],
+      },
       screens(Gauge, ["looked", "connections", "outside"]),
     ],
   },
@@ -179,7 +184,12 @@ export const GROUPS: readonly MenuGroup[] = [
   {
     key: "administration", label: "Administration", entries: [
       { path: "/admin", label: "Teams", icon: Users, admin: true, words: "people users accounts roles" },
-      { path: "/permissions", label: "Permissions", icon: ToggleRight, words: "what a scan may do allow turn on off lock defaults email tickets start" },
+      {
+        path: "/permissions", label: "Permissions", icon: ToggleRight, words: "what a scan may do allow turn on off lock defaults email tickets start", tabs: [
+          { path: "/permissions", label: "Permissions", words: "what a scan may do allow turn on off lock defaults email tickets start" },
+          { path: "/permissions/weakened", label: "Weakened guards", words: "guard turned off lowered paused second person seen" },
+        ],
+      },
       { path: "/settings", label: "Settings", icon: SettingsIcon, admin: true, words: "configuration keys" },
       {
         path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long",

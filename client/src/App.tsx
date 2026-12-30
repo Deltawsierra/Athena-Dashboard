@@ -29,6 +29,8 @@ import Ask from "@/pages/Ask";
 import RuleMapPage from "@/pages/RuleMapPage";
 import BankWordsPage from "@/pages/BankWords";
 import PermissionsPageScreen from "@/pages/Permissions";
+import CustomerContracts from "@/pages/CustomerContracts";
+import WeakenedGuards from "@/pages/WeakenedGuards";
 import Tests from "@/pages/Tests";
 import Documents from "@/pages/Documents";
 import AIHealth from "@/pages/AIHealth";
@@ -87,6 +89,7 @@ export function AppRoutes({ admin }: { admin: boolean }) {
       {/* Approved workflows, authority chains, tool contracts, release gate: read-only. */}
       <Route path="/authority/:screen?" component={Authority} />
       <Route path="/engagements" component={Engagements} />
+      <Route path="/engagements/contracts" component={CustomerContracts} />
       <Route path="/economics" component={Economics} />
       {/* Every old address of what is in Minotaur's own console now. */}
       <Route path="/replicas/*?">{() => <MovedOut to="minotaur" />}</Route>
@@ -96,6 +99,7 @@ export function AppRoutes({ admin }: { admin: boolean }) {
       {admin && <Route path="/audit-logs" component={AuditLogs} />}
       {admin && <Route path="/rule-map" component={RuleMapPage} />}
       <Route path="/permissions" component={PermissionsPageScreen} />
+      <Route path="/permissions/weakened" component={WeakenedGuards} />
       {admin && <Route path="/bank-words" component={BankWordsPage} />}
       <Route path="/kept/:screen?" component={Kept} />
       <Route path="/alerts/:screen?" component={Alerts} />

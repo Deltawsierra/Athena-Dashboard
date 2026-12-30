@@ -1739,14 +1739,36 @@ report, open tickets by itself. And what the chat assistant may be told: the ale
 site names and counts of this installation. Athena-Backend decides, keeps the history and asks again at the moment of use
 (`server/scan-permissions.ts` relays it as the signed-in person). Off is one press; on needs a reason; a lock only holds
 off. The start form, the page of a running scan and the list of tests show what one scan does differently. An old switch
-of the AI Control page that is off goes on holding until a default is stored at the backend. Athena keeps no register of customers' contracts yet, so the page says that it cannot
-tell whether a contract covers something, and nobody at the customer is asked. No stop asks any of it.
+of the AI Control page that is off goes on holding until a default is stored at the backend. For each permission the page says
+what the recorded contracts say of it; nobody at the customer is asked. No stop asks any of it.
 
 The engine keeps to four of them by a set Athena-Backend signs: signing in, wrong passwords, no mark, and retests. Turned
 off while a scan runs, the scan's panel reads "Saved. Waiting for the engine" until the engine itself says it is in force,
 and then since when. What nobody can turn on yet has no switch, and says why. A retest goes to the engine with its own
 set; a full queue is tried again with a new one, and the person is asked nothing. After a scan the panel says what was not
 tested because of a permission, never as clean.
+
+A retest of a scan that signed in can sign in as well: the test account is typed for that one retest, goes to the engine
+alone and is stored, logged and answered nowhere (`server/retest-sign-in.ts`).
+
+## Customers' contracts (`/engagements/contracts`)
+
+What each customer's signed contract allows, from when to when, and what was taken back. Our people enter the signed record
+once; Athena-Backend checks both signatures and keeps it (`server/customer-contracts.ts`). A taking back is one press, in force
+at once, also while the kill switch is engaged. By itself it stops no test: the page names those that run, with the way to Stop. An
+engagement says whether a contract covers it; its own checks stay.
+
+Where everything is taken back, a box that is ticked from the start also stops that customer's running tests
+(`client/src/lib/stopAfterTakingBack.ts`). The page presses the ordinary Stop of each (`POST /api/scans/:testId/abort`, as a person
+does) when the answer is in, after three seconds without one, and also when the taking back fails, then by the contract's systems and
+the tests this console has in hand. For each it says stopped, owed, or not known. The page also says whom Athena learns from.
+
+## Weakened guards (`/permissions/weakened`)
+
+Guards of Athena's own that somebody turned off, lowered or paused, until a second person has looked or put them back. They
+stand on the Overview with their days. Whoever did it has no button for it, and nobody is sent a message. What is done from
+this console is told to Athena-Backend after it was done (`server/weakened-guards.ts`); what the backend did not take is shown
+as not on the list yet. No change waits for the list, and no stop reads it.
 
 ## A bank's own words (`/bank-words`)
 

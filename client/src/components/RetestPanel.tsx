@@ -42,6 +42,8 @@ import type { PublicUser } from "@shared/schema";
 import type { RetestCheckRecordView } from "@shared/backend-record";
 import { ratingOf } from "@shared/latest-scans";
 import { familySentence, type FamilyAnswer, type LookedFrom } from "@shared/looked-from";
+import { RetestSignIn, type RetestAccount } from "@/components/ScanPermissions";
+import { signInBody, signInTyped } from "@shared/scan-permissions";
 import SeenFrom from "@/components/SeenFrom";
 import CameTo from "@/components/CameTo";
 import { NOT_REPORTED_AGAIN, type ScanVerdict } from "@shared/scan-verdict";
@@ -482,8 +484,11 @@ export function notStoppedNotice(reason: string): string {
   return `${/[.?!]$/.test(said) ? said : `${said}.`} Press Stop again, or use the kill switch on the AI Control page.`;
 }
 
-export default function RetestPanel({ testId }: { testId: string }) {
+export default function RetestPanel({ testId, scan = null }: { testId: string; scan?: string | null }) {
   const { toast } = useToast();
+  /** The test account of the next retest. Held by this page alone, and forgotten once a retest was sent with it. */
+  const [signIn, setSignIn] = useState<RetestAccount>(null);
+  const halfTyped = signIn !== null && !signInTyped(signIn.account);
   const [results, setResults] = useState<Record<number, RetestAnswer>>({});
   /** Why a finding's last retest was not sent, in the server's words, until it is pressed again. */
   const [refused, setRefused] = useState<Record<number, string>>({});
@@ -525,13 +530,15 @@ export default function RetestPanel({ testId }: { testId: string }) {
   const press = useKeyedPress();
   const run = useMutation({
     mutationFn: async (twinId: number) => {
-      const response = await apiRequest("POST", `/api/tests/${testId}/retest`, { twinId },
+      const response = await apiRequest("POST", `/api/tests/${testId}/retest`,
+        { twinId, ...(signIn === null ? {} : { auth: signInBody(signIn.account), ...(signIn.why ? { why: signIn.why } : {}) }) },
         press.headersFor({ testId, twinId }));
       return (await response.json()) as RetestAnswer;
     },
     onMutate: (twinId) => setRefused(({ [twinId]: _gone, ...others }) => others),
     onSuccess: (result, twinId) => {
       press.answered();
+      setSignIn(null);
       // Read `answer` first: a status is where the run is, not a verdict, and
       // changed no finding.
       if (isStatus(result)) {
@@ -596,6 +603,8 @@ export default function RetestPanel({ testId }: { testId: string }) {
         engagement. It is not a replay of the recorded input: it asks whether
         the finding is still there.
       </p>
+
+      {scan !== null && decisions.length > 0 && <RetestSignIn scan={scan} value={signIn} onChange={setSignIn} />}
 
       {decisions$.state === "error" && (
         <p className="text-sm text-muted-foreground" data-testid="text-decisions-unread">
@@ -691,7 +700,7 @@ export default function RetestPanel({ testId }: { testId: string }) {
                   variant="secondary"
                   size="sm"
                   onClick={() => run.mutate(twin.id)}
-                  disabled={run.isPending || running}
+                  disabled={run.isPending || running || halfTyped}
                   data-testid={`button-retest-${twin.id}`}
                 >
                   <RotateCcw className="mr-2 h-3.5 w-3.5" />

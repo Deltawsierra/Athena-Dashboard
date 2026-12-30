@@ -21,6 +21,8 @@ export const defaultSchema = z.object({
   may_turn_on_for_one_scan: z.boolean(),
   /** Why nobody can turn it on here yet, null where it works; and whether the engine keeps to it by a signed set. */
   cannot: z.string().nullable().default(null), of_the_engine: z.boolean().default(false),
+  /** What the recorded contracts say of it. A backend from before the register says nothing. */
+  contract: z.object({ needed: z.boolean(), says: z.string() }).optional(),
   /** This console's own: the old switch of the AI Control page still holds it off, since nothing is stored there. */
   held_by_old_switch: z.boolean().optional(),
   /** This console's own, for what the assistant may be told: where it goes, for whom it holds by a yes from before the
@@ -57,6 +59,7 @@ export const panelSchema = z.object({
     on: z.boolean(), normal: z.boolean(), own: z.boolean().nullable(), said: z.string(), differs: z.boolean(),
     version: z.number().int(), changed: changed.nullable(), locked: changed.nullable(),
     may_turn_on: z.boolean(), may_turn_off: z.boolean(), of_the_engine: z.boolean().default(false),
+    contract: z.object({ needed: z.boolean(), says: z.string() }).optional(),
   })),
   not_in_its_hands: z.array(z.object({ what: z.string(), value: z.string().nullable(), starts: when.optional(), ends: when.optional() })),
   not_done: z.array(z.object({ permission: z.string(), said: z.string(), why: z.string(), at: z.string() })),

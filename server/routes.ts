@@ -55,6 +55,9 @@ import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { bankWordsHandler } from "./bank-words";
 import { Refused as PermissionRefused } from "./permissions-relay";
 import * as scanPermissions from "./scan-permissions";
+import * as customerContracts from "./customer-contracts";
+import { notForThisTarget, withoutTheAccount } from "./retest-sign-in";
+import * as weakened from "./weakened-guards";
 import { ownPermissionsSchema } from "@shared/scan-permissions";
 import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
@@ -2409,6 +2412,8 @@ function killSwitchClass(method: string, fullPath: string, body: unknown): KillS
   // A yes to a handover taken back, while nobody fetched it, only takes away too; Athena-Backend judges whether it still can (server/handovers.ts).
   // So does a customer's yes to be learned from (server/learned.ts), whose address is `.../handovers/learned/take-back`.
   if (method === "POST" && /^\/api\/assurance\/deployments\/[^/]+\/handovers\/[^/]+\/take-back$/i.test(fullPath)) return { kind: "stop" };
+  // What a customer takes back of its contract (server/customer-contracts.ts): in force at once, whatever the switch says.
+  if (method === "POST" && /^\/api\/assurance\/contracts\/take-back$/i.test(fullPath)) return { kind: "stop" };
   if (method === "POST" && /^\/api\/failsafe\/commands$/i.test(fullPath)) {
     const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
     return typeof action === "string" && FAILSAFE_STOP_ACTIONS.has(action) ? { kind: "stop" } : null;
@@ -4294,6 +4299,9 @@ export function registerRoutes(app: Express): void {
   // server/person-credential.ts). Synchronous and reads nothing, so a stop
   // passes through it at once; no stop ever goes as the person.
   app.use("/api", asThePerson);
+
+  // What weakens a guard is noted once it was answered, and nothing waits for the note (server/weakened-guards.ts).
+  for (const [method, path] of weakened.WATCHED_ROUTES) app[method.toLowerCase() as "post" | "patch" | "delete"](path, weakened.noteWeakened(method, path));
 
   // An account that must change its password may do that, sign out, read
   // itself and send every stop; everything else answers 403 (auth.ts).
@@ -6684,7 +6692,8 @@ export function registerRoutes(app: Express): void {
     }
   }));
 
-  const retestSchema = z.object({ twinId: z.number().int().nonnegative() });
+  // `auth`: the test account of this one retest, as a scan's start takes it (server/retest-sign-in.ts); `why` where the page has it off.
+  const retestSchema = z.object({ twinId: z.number().int().nonnegative(), auth: scanAuthSchema.optional(), why: z.string().max(500).optional() });
 
   app.post("/api/tests/:testId/retest", asyncHandler(async (req, res) => {
     const data = retestSchema.parse(req.body);
@@ -6710,6 +6719,12 @@ export function registerRoutes(app: Express): void {
     const client = await storage.getClient(test.clientId);
     if (!client) return notFound(res, "Client");
     const site = test.siteId ? await storage.getSite(test.siteId) : null;
+
+    const signsInWith = data.auth?.enabled === true ? data.auth : undefined;
+    const retestTarget = (test.findings as { target?: unknown } | null)?.target;
+    const target = typeof retestTarget === "string" ? retestTarget : "";
+    const misplaced = signsInWith === undefined ? null : notForThisTarget(signsInWith, target);
+    if (misplaced !== null) return void res.status(400).json({ error: `Not started: ${misplaced}. Nothing was sent.`, reason: "sign_in_malformed" });
 
     // The hosts are the recorded sites', not taken from the twin. A retest
     // touches the customer's system, and the engine used to derive its scope
@@ -6839,12 +6854,27 @@ export function registerRoutes(app: Express): void {
     try {
       const pressKey = pressed === null ? undefined : idempotency.forwardedKey(actor(req).userId ?? "", pressed.key);
       const about = { twinId: data.twinId, engagementRef, scope };
-      const send = async (set: scanPermissions.RetestSet | null) => (set === null
-        ? engine.retest(about, pressKey)
-        : engine.retest({ ...about, permissions: set.permissions }, set.launch_id));
-      const target = (test.findings as { target?: unknown } | null)?.target;
-      const of = { url: typeof target === "string" ? target : "", engagementId: Number(engagementRef), scan: backendScanIdOf(test.findings), testType: test.testType };
-      const outcome = await retestInTurn(() => retestAuthority.permit(of), send, killed);
+      const send = async (set: scanPermissions.RetestSet | null) => {
+        if (set === null) return engine.retest(about, pressKey);
+        try {
+          return withoutTheAccount(await engine.retest({ ...about, permissions: set.permissions, ...(signsInWith ? { auth: signsInWith } : {}) }, set.launch_id), signsInWith);
+        } catch (cause) {
+          if (cause instanceof Error) cause.message = withoutTheAccount(cause.message, signsInWith);
+          throw cause;
+        }
+      };
+      const of = {
+        url: target, engagementId: Number(engagementRef), scan: backendScanIdOf(test.findings), testType: test.testType,
+        ...(signsInWith ? { signIn: { why: data.why ?? "" } } : {}),
+      };
+      const permit = async () => {
+        const set = await retestAuthority.permit(of);
+        // With no signed set nothing says that this retest may sign in, and signed out it would be another one.
+        return set === null && signsInWith !== undefined
+          ? { refused: { status: 409, body: { error: "Not started: this version of Athena-Backend cannot say that a retest may sign in. Nothing was sent.", reason: "auth_not_carried_by_backend" } } }
+          : set;
+      };
+      const outcome = await retestInTurn(permit, send, killed);
       if ("refused" in outcome) {
         retestsInFlight.delete(key);
         return void res.status(outcome.refused.status).json(outcome.refused.body);
@@ -10086,6 +10116,14 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // The register of customers' contracts and the list of weakened guards (server/customer-contracts.ts, server/weakened-guards.ts). Who may do what is Athena-Backend's to say.
+  app.get("/api/assurance/contracts", customerContracts.contractsHandler);
+  app.post("/api/assurance/contracts", customerContracts.recordContractHandler);
+  app.post("/api/assurance/contracts/take-back", customerContracts.takeBackHandler);
+  app.get("/api/assurance/contracts/engagements", customerContracts.coversHandler);
+  app.get("/api/assurance/weakened-guards", weakened.weakenedHandler);
+  app.post("/api/assurance/weakened-guards/seen", weakened.seenHandler);
 
   // What a scan may do (server/scan-permissions.ts). Everybody signed in reads it; who may change what is Athena-Backend's to say.
   app.get("/api/assurance/scan-permissions", scanPermissions.pageHandler);
