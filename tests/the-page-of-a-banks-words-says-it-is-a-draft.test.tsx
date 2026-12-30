@@ -25,7 +25,9 @@ describe("a bank's own words", () => {
     expect((await screen.findByTestId("bank-words-notice")).textContent).toContain("no publisher's definition");
     expect(screen.getAllByTestId("bank-word")[1].textContent).toContain("Our paper gives no meaning.");
     const sourced = screen.getAllByTestId("bank-word")[0];
-    expect(sourced.textContent).toContain("Our own words");
+    // Said once for all, and at the word itself only where it is somebody else's.
+    expect(screen.getByTestId("whose-words").textContent).toContain('our own words unless it says "Quoted"');
+    expect(sourced.textContent).not.toContain("Quoted");
     expect(sourced.querySelector("a")!.getAttribute("href")).toBe("https://example.org/guide");
     fireEvent.change(screen.getByTestId("word-search"), { target: { value: "mrm" } });
     expect(screen.getAllByTestId("bank-word")).toHaveLength(1);

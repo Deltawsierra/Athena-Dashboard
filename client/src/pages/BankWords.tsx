@@ -21,7 +21,6 @@ import { SampleModeBanner, SamplePanelLabel, bankWordsSample, isSampleMode } fro
 import type { BankWords, Publication, WordFile } from "@shared/bank-words";
 
 const NO_MEANING = "Our paper gives no meaning.";
-const WHOSE = { ours: "Our own words", quoted: "Quoted" } as const;
 
 /** "2026-12-30" as December 30, 2026 and "2026-01" as January 2026; anything else as it came. */
 function day(said: string): string {
@@ -55,6 +54,9 @@ function Words({ file, sample }: { file: WordFile; sample: boolean }) {
           <p className="w-full text-[12px] text-muted-foreground" data-testid="word-count">
             {wanted === "" ? `${file.words.length} words` : `${found.length} of ${file.words.length} words`}
           </p>
+          <p className="w-full text-[12px] text-muted-foreground" data-testid="whose-words">
+            Each meaning is in our own words unless it says "Quoted". Beside it stands where we read about it.
+          </p>
         </div>
         <ul>
           {found.map((word) => (
@@ -62,7 +64,7 @@ function Words({ file, sample }: { file: WordFile; sample: boolean }) {
               <p className="font-semibold">{word.term}{word.short !== null && <span className="font-normal text-muted-foreground"> ({word.short})</span>}</p>
               <p className={cn(word.meaning === null && "italic text-muted-foreground")}>{word.meaning ?? NO_MEANING}</p>
               <div className="space-y-1 text-[12px] text-muted-foreground">
-                <p className="font-medium">{WHOSE[word.wordsAre]}</p>
+                {word.wordsAre === "quoted" && <p className="font-medium text-foreground">Quoted</p>}
                 {word.sources.map((source) => (
                   <p key={`${source.address} ${source.place}`}>
                     <a href={source.address} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
