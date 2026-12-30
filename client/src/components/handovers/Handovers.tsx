@@ -53,7 +53,7 @@ const ReadAgain = ({ query, at }: { query: UseQueryResult<unknown>; at?: boolean
 
 const WhatFor = () => (
   <p className={`${NOTE} max-w-3xl`} data-testid="what-for">
-    Athena finds and repairs weak spots, and Achilles tries whether an AI can be led through them, with the customer&apos;s signed permission. What one side hands the other stands here. Nothing leaves and nothing begins without a person&apos;s yes.
+    Athena finds weak spots and keeps the record of their repair, and Achilles tries whether an AI can be led through them, with the customer&apos;s signed permission. What one side hands the other stands here. Nothing leaves and nothing begins without a person&apos;s yes.
   </p>
 );
 
@@ -132,7 +132,7 @@ function List({ deployment }: { deployment: string }) {
       <WhatCame became={steps.became} />
       <ListView answer={answer} elsewhere={besideHere.state === "ready" ? throughOf(besideHere.data) : null} deployment={deployment} now={Date.now()}
         older={next === null && before === null ? undefined : <p className="flex gap-3">{before !== null && <button type="button" className={BUTTON} onClick={() => setBefore(null)}>The latest</button>}{next !== null && <button type="button" className={BUTTON} onClick={() => setBefore(next)}>Older ones</button>}</p>}
-        draft={<><p className={NOTE}>Athena writes a draft by itself for a finding of high or critical severity. For another finding, you write it.</p>
+        draft={<><p className={NOTE}>Athena writes a draft by itself for a recent finding of high or critical severity that Achilles can try. For another finding, you write it.</p>
           {off !== null ? <><button type="button" className={BUTTON} disabled>Write a draft</button><p className={WARN} data-testid="off-because">{off}</p></>
             : <OnDemand label="the findings that can be handed over" testId="draft-open" open={drafting} onToggle={setDrafting}>{() => (offered === null || offers.isPlaceholderData ? insteadOf(offers, "which findings can be handed over") : <DraftForm offers={offered} steps={steps} />)}</OnDemand>}</>} />
       <ReadAgain query={query} at />
