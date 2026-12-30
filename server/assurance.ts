@@ -5031,6 +5031,14 @@ export interface DecisionSupport {
   note: string;
   /** What Achilles got through and is not closed: beside the decision, and no part of it. Absent where this backend does not say. */
   gotThroughElsewhere?: GotThroughElsewhere;
+  /** The agreement the system is tested under, in the backend's own lines: no part of the decision. Absent where this backend does not say. */
+  testedUnder?: TestedUnder;
+}
+/** `known` false: it could not be read, and no agreement is to be assumed. A line that is no text makes it not known. */
+export interface TestedUnder { known: boolean; lines: string[]; warning: string | null }
+function testedUnder(value: unknown): TestedUnder {
+  const raw = objOf(value), lines = strList(raw.lines);
+  return { known: raw.known === true && lines.length > 0 && Array.isArray(raw.lines) && lines.length === raw.lines.length, lines, warning: strOrNull(raw.warning) };
 }
 /** One weak spot that Achilles got through and that is not closed on both sides (athena-backend assurance/handovers/beside.py). */
 export interface GotThrough {
@@ -5112,6 +5120,7 @@ function mapDecisionSupport(raw: Record<string, unknown>): DecisionSupport {
     note: str(raw.note),
     // Only where served: an older backend says nothing of it, and the page says that.
     ...(Object.hasOwn(raw, "got_through_elsewhere") ? { gotThroughElsewhere: gotThroughElsewhere(raw.got_through_elsewhere) } : {}),
+    ...(Object.hasOwn(raw, "tested_under") ? { testedUnder: testedUnder(raw.tested_under) } : {}),
   };
 }
 

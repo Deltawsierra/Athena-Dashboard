@@ -16,6 +16,8 @@ import { BUTTON, FIELD, NOTE, WARN } from "@/components/records/parts";
 import { notKeptYet } from "@/lib/exposure";
 import { at, list, obj, text, type Doc } from "@/lib/economics";
 import { whole } from "@/lib/assuranceRecords";
+import { AgreementLines, RunCounts, quiet } from "@/components/auditor/parts";
+import { cn } from "@/lib/utils";
 import { Bound, Value } from "./MeasuredRuns";
 import { Absent, Section, When, served } from "./parts";
 
@@ -26,7 +28,8 @@ function Row({ row }: { row: Doc }) {
   const range = obj(row.range), figure = obj(row.figure), reads = text(row.reads);
   const absent = reads === null || reads.startsWith("not measured") || reads.startsWith("not known");
   return (
-    <li className="space-y-1 border-t border-border/40 pt-2" data-source={text(row.source) ?? ""}>
+    <li className={cn("space-y-1 border-t border-border/40 pt-2", quiet(row.agreement))} data-source={text(row.source) ?? ""}>
+      {row.agreement !== undefined && <RunCounts agreement={row.agreement} />}
       <p className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{text(row.what) ?? "what was counted was not said"}</p>
       <p className="text-[15px] font-semibold text-foreground [overflow-wrap:anywhere]">{absent ? <Absent>{reads ?? "not known"}</Absent> : reads}</p>
       <p className={NOTE}>
@@ -97,6 +100,7 @@ export function DefenseNumbersView({ answer, deployment }: { answer: unknown; de
   const measured = read.filter((one) => one.measured === true), not = read.filter((one) => one.measured !== true);
   return (
     <div className="space-y-3">
+      {doc.tested_under !== undefined && <AgreementLines said={obj(doc.tested_under)} />}
       <p className="text-[15px] font-semibold text-foreground" data-testid="defense-count">{count(doc.measured_count)} of {count(doc.figure_count)} measured</p>
       <p className={NOTE} data-testid="defense-period">From <When iso={text(at(doc, "period", "from"))} /> up to, and not including, <When iso={text(at(doc, "period", "to"))} />.</p>
       <p className="text-[13px] text-foreground">{text(doc.says)}</p>
