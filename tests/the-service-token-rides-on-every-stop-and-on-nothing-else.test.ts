@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/learned.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/bank-words.ts", "server/gateway.ts", "server/trace-stores.ts"]) {
+  for (const file of ["server/assurance.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/learned.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/bank-words.ts", "server/gateway.ts", "server/trace-stores.ts", "server/workflow-packages.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit|handovers)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -250,6 +250,12 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/learning": [{ body: { figure: "x", choice: "left", because: "x", digest: `sha256:${"a".repeat(64)}` } }],
     "POST /api/assurance/deployments/:uuid/economics/scenarios/:scenario/together": [{ body: { links: [{ figures: ["a", "b"], how: "clearly", because: "x" }] } }],
     "GET /api/assurance/deployments/:uuid/economics/reports/:name": [{ params: { name: "board" } }],
+    "GET /api/assurance/deployments/:uuid/workflow-packages/:package": [{ params: { package: deployment } }],
+    "GET /api/assurance/deployments/:uuid/workflow-packages/:package/file": [{ params: { package: deployment } }],
+    "GET /api/assurance/deployments/:uuid/workflow-packages/:package/page": [{ params: { package: deployment } }],
+    "POST /api/assurance/deployments/:uuid/workflow-packages": [{ body: { key: "refunds", title: "Refunds", from: "2026-10-01T00:00:00+00:00", workflows: ["refund"] } }],
+    "POST /api/assurance/deployments/:uuid/agreement": [{ body: { contract: "A", from: "2026-12-01T00:00:00.000000Z", until: null, agreed: { name: "a walk", role: "a walk" }, measured: ["a walk"], text_digest: `sha256:${"a".repeat(64)}` } }],
+    "GET /api/assurance/deployments/:uuid/crossovers/:crossover": [{ params: { crossover: deployment } }],
     "GET /api/assurance/deployments/:uuid/economics/reports/:name/page": [{ params: { name: "board" } }],
     "GET /api/assurance/deployments/:uuid/outside-reports/:report": [{ params: { report: deployment } }],
     "GET /api/assurance/deployments/:uuid/repair-plans/:plan/text": [{ params: { plan: deployment } }],

@@ -7,6 +7,7 @@
  * both counted. No color says that a change, or no difference shown, is good or bad, and no figure is made here.
  * No Stop is on this page or waits for it.
  */
+import { percent } from "@/lib/exposure";
 import { useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { SamplePanelLabel } from "@/sample";
@@ -28,12 +29,12 @@ const word = (words: Record<string, string>, served: string | null) => (served =
 
 /** One count of one way, with the bounds it stands in or why there are none. */
 function Way({ label, share }: { label: string; share: Doc | null }) {
-  const low = share?.low, high = share?.high, bounded = typeof low === "number" && typeof high === "number";
+  const low = percent(share?.low), high = percent(share?.high), bounded = low !== null && high !== null;
   return (
     <tr className="border-t border-border/50 align-top">
       <th scope="row" className="py-1.5 pr-3 text-left font-normal text-muted-foreground">{label}</th>
       <td className="py-1.5 pr-3 font-semibold text-foreground">{text(share?.reads) ?? <Absent>not known</Absent>}</td>
-      <td className="py-1.5 text-foreground">{bounded ? <span className="font-mono">{low} to {high}</span> : <Absent>none: {word(WHY, text(share?.why))}</Absent>}</td>
+      <td className="py-1.5 text-foreground">{bounded ? `${low} to ${high}` : <Absent>none: {word(WHY, text(share?.why))}</Absent>}</td>
     </tr>
   );
 }

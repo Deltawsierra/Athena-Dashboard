@@ -111,6 +111,9 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  * with why. Exact: the file, and the attribute's or assignment's own text.
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
+  { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment, uuid)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
+  { file: "client/src/pages/Compliance.tsx", text: "href={tab.path}", why: "the pages that share this one's place in the menu: fixed routes of this app (lib/menu.ts)" },
   { file: "client/src/pages/BankWords.tsx", text: "href={source.address}", why: "where a meaning was read, from the shared core's pinned word file, held to https on the server (server/bank-words.ts address)" },
   { file: "client/src/pages/BankWords.tsx", text: "href={address}", why: "a publication's address in the shared core's pinned word file, held to https on the server (server/bank-words.ts address)" },
   { file: "client/src/components/HeldLine.tsx", text: "href={more.length > 0 ? \"/stops\" : first.href}", why: "the line under the bar: routes of this app, a deployment's id only as an encoded query value (lib/stopped.ts)" },
