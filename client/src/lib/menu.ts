@@ -14,8 +14,8 @@
  */
 import {
   Activity, AlertTriangle, Archive, BellRing, BookA, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileSignature, FileText, FolderOpen, Gauge, GitBranch, Inbox,
-  ArrowLeftRight, KeyRound, Landmark, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanEye, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
-  ShieldQuestion, Siren, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
+  ArrowLeftRight, KeyRound, Landmark, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanEye, ScanLine, ScrollText, SearchCheck, Settings as SettingsIcon, ShieldAlert,
+  ShieldQuestion, Siren, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon, ToggleRight,
 } from "lucide-react";
 
 export const MOST_AT_ONCE = 7;
@@ -178,9 +178,12 @@ export const GROUPS: readonly MenuGroup[] = [
   {
     key: "administration", label: "Administration", entries: [
       { path: "/admin", label: "Teams", icon: Users, admin: true, words: "people users accounts roles" },
+      { path: "/permissions", label: "Permissions", icon: ToggleRight, words: "what a scan may do allow turn on off lock defaults email tickets start" },
       { path: "/settings", label: "Settings", icon: SettingsIcon, admin: true, words: "configuration keys" },
-      { path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long" },
-      screens(Send, ["destinations"]),
+      {
+        path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long",
+        tabs: [{ path: "/kept", label: "What is kept", words: "retention records how long" }, screen("destinations")],
+      },
       { path: "/bank-words", label: "A bank's own words", icon: BookA, admin: true, words: "banking terms glossary publications" },
       { path: "/deletion", label: "Deletion", icon: Trash2, admin: true, words: "delete client erase" },
       { path: "/ai-chat", label: "AI Chat", icon: MessageSquare, words: "assistant ask" },

@@ -30,6 +30,9 @@ import {
 } from "@/components/ui/select";
 import FindingConfidence from "@/components/FindingConfidence";
 import FindingNarrative from "@/components/FindingNarrative";
+import { ScanPermissionsPanel, StartPermissions } from "@/components/ScanPermissions";
+import type { OwnPermissions } from "@shared/scan-permissions";
+import { backendScanIdOf } from "@shared/engine-record";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import SampleDataNotice from "@/components/SampleDataNotice";
@@ -158,6 +161,8 @@ export default function AthenaScan() {
   // in (decision 10); unticked and blank by default, never defaulted.
   const [emailOptIn, setEmailOptIn] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState("");
+  // What this scan may do of its own, where it differs from the Permissions page.
+  const [ownPermissions, setOwnPermissions] = useState<OwnPermissions>({});
   // The scan a link names (?test=<id>, from the Engagements page's record of a
   // scan adopted into this dashboard): shown as the scan of this page, polled
   // and stopped as one started here. Nothing is started by opening it.
@@ -235,6 +240,7 @@ export default function AthenaScan() {
       const request = {
         clientId, siteId: siteId || undefined, target: target.trim(), consent,
         ...(emailOptIn && recipientEmail.trim() !== "" ? { recipientEmail: recipientEmail.trim() } : {}),
+        ...(Object.keys(ownPermissions).length > 0 ? { permissions: ownPermissions } : {}),
       };
       const response = await apiRequest("POST", "/api/scans", request, press.headersFor(request));
       return (await response.json()) as {
@@ -559,6 +565,8 @@ export default function AthenaScan() {
             )}
           </div>
 
+          <StartPermissions emailTyped={emailOptIn && recipientEmail.trim() !== ""} value={ownPermissions} onChange={setOwnPermissions} />
+
           <div className="flex items-center gap-3">
             <Button type="submit" data-testid="button-start-scan" disabled={!canScan || start.isPending || mayBeRunning}>
               <Play className="mr-2 h-4 w-4" />
@@ -834,6 +842,12 @@ export default function AthenaScan() {
           {backendRecord && (
             <GlassCard hover={false} glow={false} className="mt-5">
               <BackendRecordPanel backend={backendRecord} target={recordedTarget} />
+            </GlassCard>
+          )}
+          {/* What this scan may do, while it runs and after: kept at Athena-Backend. */}
+          {backendScanIdOf(scan.test.findings) !== null && (
+            <GlassCard hover={false} glow={false} className="mt-5">
+              <ScanPermissionsPanel key={scan.state} scan={backendScanIdOf(scan.test.findings)!} />
             </GlassCard>
           )}
           <GlassCard hover={false} glow={false} className="mt-5">

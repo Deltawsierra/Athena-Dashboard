@@ -75,6 +75,8 @@ const RECORD_ROUTES = new Map<string, string>([
 const REFUSES_THE_SAMPLE = new Map<string, string>([
   // The stop trail's later pages, each read on from the cursor the page before it ended with.
   [`/api/failsafe/audit?cursor=${SAMPLE}`, "cursor is one that a page of this trail gave"],
+  // The panel of one scan, named by its uuid at Athena-Backend.
+  [`/api/assurance/scan-permissions/scans/${SAMPLE}`, "It is named by one uuid, lowercase."],
 ]);
 
 /** Why the server's answer to a swept URL means the key is wrong; null when a route accepted it. */

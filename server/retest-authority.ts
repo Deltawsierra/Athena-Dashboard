@@ -24,6 +24,7 @@
 import * as backendScans from "./backend-scans";
 import { ControlPlaneRefused, ControlPlaneSignInRequired } from "./control-plane";
 import { ReadTooLate, readWithin } from "./read-deadline";
+import { gateOf } from "./scan-permissions";
 
 /** Why a retest is not sent, as the page is answered. */
 export interface RetestRefusal {
@@ -43,7 +44,7 @@ const refusal = (status: number, reason: string, why: string, act: string, more:
 const unread = (why: string): { refused: RetestRefusal } =>
   refusal(503, "backend_unavailable", `whether this testing is authorised could not be read from Athena-Backend (${why.replace(/\.$/, "")})`, "Retest it again once it answers.");
 
-async function ask(client: { name: string; backendEngagementId: number | null }, hosts: string[]): Promise<RetestAnswerOfAuthority> {
+async function ask(client: { name: string; backendEngagementId: number | null }, hosts: string[], testType: string): Promise<RetestAnswerOfAuthority> {
   if (client.backendEngagementId === null) {
     return refusal(409, "engagement_not_linked", `${client.name} is linked to no engagement at Athena-Backend, so nothing there authorises testing its systems`,
       "Start a scan of this client first: that makes its engagement.");
@@ -84,6 +85,9 @@ async function ask(client: { name: string; backendEngagementId: number | null },
     const [is, them] = beyond.length === 1 ? ["is", "it"] : ["are", "them"];
     return refusal(409, "host_not_in_scope", `${beyond.join(", ")} ${is} not named in the scope of e${it} at Athena-Backend`, `Start a scan of ${them} first, or add ${them} to the scope there.`);
   }
+  // Whether this kind of testing may start at all: the permission a scan's launch is asked there.
+  const kind = await gateOf(testType, null, true);
+  if (!kind.goes) return { refused: { status: kind.status, body: kind.body } };
   // As Athena-Backend names it to the engine when it launches a scan (pentest/views.py, str(engagement.pk)):
   // the engine stops the runs of one engagement by this text, so a scan's and a retest's are the same.
   return { engagementRef: String(at) };
