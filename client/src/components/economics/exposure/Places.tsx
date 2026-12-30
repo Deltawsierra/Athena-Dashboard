@@ -5,15 +5,16 @@
  * part of the page, and none is ever drawn as another.
  *
  * A person takes a place or drops it, with a reason, by the digest of the record that was read. A
- * taken place opens the questions of a ready scenario. Nothing is scanned, and no figure is here.
+ * taken place opens the questions of a ready scenario. Nothing is scanned, and no figure is here. A place that pays
+ * out also says whether a way to a bank names it (./Ways.tsx), or that this was not said.
  */
 import { Link } from "wouter";
 import { obj, text, type Doc } from "@/lib/economics";
-import { dayInWords, type At } from "@/lib/exposure";
+import { dayInWords, viewHref, type At } from "@/lib/exposure";
 import { firstHref } from "@/lib/firstAnswer";
 import { Chip, type Tone } from "@/components/authority/parts";
 import { OnDemand } from "@/components/authority/history";
-import { BUTTON, CARD, NOTE, useForms, type FormWrite, type Forms } from "@/components/records/parts";
+import { BUTTON, CARD, NOTE, counted, useAdmin, useForms, type FormWrite, type Forms } from "@/components/records/parts";
 import { Form, useFields } from "./forms";
 import { Known, Notes, PageLink, Panel, TEXT, rowsOf, useRead } from "./parts";
 
@@ -37,6 +38,15 @@ function Decide({ place, write }: { place: Doc; write: FormWrite }) {
   );
 }
 
+/** Whether a way to a bank names this place's part. Where the record has no part, or an older backend says nothing, that is said. */
+function WaysOf({ place, at }: { place: Doc; at: At }) {
+  const admin = useAdmin(), part = text(place.part), ways = place.ways;
+  if (place.kind !== "payments" && place.kind !== "refunds") return null;
+  if (!Array.isArray(ways) || part === null) return <p className={NOTE} data-testid="place-ways">Whether a way to a bank is entered for it is not known.</p>;
+  if (ways.length > 0) return <p className={NOTE} data-testid="place-ways">{counted(ways.length, "way")} to a bank {ways.length === 1 ? "names" : "name"} it. <PageLink view="ways" at={at}>See the ways</PageLink></p>;
+  return <p className={TEXT} data-testid="place-ways">No way to a bank is entered for it. {admin && <Link href={`${viewHref("ways", at)}&part=${encodeURIComponent(part)}`} className="font-medium text-foreground underline decoration-primary underline-offset-4" data-testid="enter-this-way">Enter this way</Link>}</p>;
+}
+
 function Place({ place, word, at, url, forms }: { place: Doc; word: Word; at: At; url: string; forms: Forms }) {
   const id = text(place.place) ?? "", record = obj(place.record), chosen = obj(place.chosen), taken = place.standing === "taken", dropped = place.standing === "dropped", fits = rowsOf(place.fits);
   const table = text(record?.table);
@@ -55,6 +65,7 @@ function Place({ place, word, at, url, forms }: { place: Doc; word: Word; at: At
           {chosen.record_changed_since === true && <strong className="text-foreground"> The record says something else since then, so it is asked again.</strong>}
         </p>
       )}
+      <WaysOf place={place} at={at} />
       {taken && (
         <div className="space-y-1" data-testid="place-fits">
           <p className={TEXT}>{fits.length === 0 ? "No ready scenario fits it." : "What could go wrong there? Choose one, and a few short questions begin."}</p>

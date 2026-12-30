@@ -13,6 +13,7 @@ import { obj, text, type Doc } from "@/lib/economics";
 import { OURS, docs, nameOf, said } from "@/lib/handovers";
 import { cn } from "@/lib/utils";
 import { sentence } from "./parts";
+import ContractOf from "./ContractOf";
 
 const LONGEST_MS = 30 * 24 * 60 * 60_000;
 const WHY_NOT: Record<string, string> = {
@@ -57,7 +58,7 @@ const sameText = (before: Doc | undefined, one: Doc): boolean => before !== unde
 
 export interface OpenDocument { digest: string | null; toggle: (digest: string) => void; body: ReactNode }
 
-function DocumentPoints({ one, before, next, thread, newest, tried, now, open }: { one: Doc; before: Doc | undefined; next: Doc | undefined; thread: Doc; newest: boolean; tried: boolean; now: number; open: OpenDocument }) {
+function DocumentPoints({ one, before, next, thread, newest, tried, now, open, deployment }: { deployment: string; one: Doc; before: Doc | undefined; next: Doc | undefined; thread: Doc; newest: boolean; tried: boolean; now: number; open: OpenDocument }) {
   const ours = one.from === OURS, side = nameOf(one.from), other = ours ? "Achilles" : "Athena", digest = text(one.document), anew = sameText(before, one);
   const fetched = obj(one.fetched), back = obj(one.taken_back), on = obj(one.taken_on), no = obj(one.not_for_us), result = obj(one.result), plan = obj(one.plan_here), signedAt = text(obj(one.yes)?.at) ?? text(one.written_at);
   const waits = ours && fetched === null && back === null;
@@ -77,6 +78,7 @@ function DocumentPoints({ one, before, next, thread, newest, tried, now, open }:
         {!anew && <p className={LINE}>{said(text(one.sentence) ?? "What it says could not be read.")}</p>}
         <p className={NOTE}>{side === "Achilles" ? "Achilles'" : `${side}'s`} word, {one.signature === "holds" ? "signed; the signature holds" : "and whether its signature holds is not known"}. {whoseYes(one)}.</p>
         {result !== null && <p className={result.kept_here === true ? NOTE : WARN}>It names the signed result of scan {text(result.scan) ?? "without a name"}{result.kept_here === true ? ", which is kept here, and its signature holds." : result.kept_here === false ? ". That result is not kept here, or its signature no longer counts." : ". Whether that is kept here was not said."}</p>}
+        {deployment !== "" && text(result?.digest) !== null && <ContractOf deployment={deployment} digest={text(result?.digest)!} />}
         {plan !== null && (plan.same === true ? <p className={NOTE}>Compared here: it tried the repair plan that is on record.</p> : <p className={WARN} data-testid="another-plan">{plan.same === false ? `It did not try the repair plan that is on record here${text(plan.why) === null ? "" : `: ${text(plan.why)}`}. So it closes nothing here, although Achilles' own page may read closed.` : "Whether it tried the repair plan on record here is not known."}</p>)}
         <p className={NOTE}>{ours ? fetched !== null ? <>Achilles fetched it on <Moment iso={text(fetched.at)} />.</> : waits && !endedYes ? "Achilles has not fetched it yet." : null : <>It came here on <Moment iso={text(one.came_at)} />.</>}</p>
         {digest !== null && <div className="space-y-2"><button type="button" className="text-left text-[12px] font-medium text-primary hover:underline" aria-expanded={open.digest === digest} onClick={() => open.toggle(digest)} data-testid="open-document">{open.digest === digest ? "Hide what was signed" : "Show what was signed, every line"}</button>{open.digest === digest && open.body}</div>}
@@ -102,12 +104,12 @@ function Closed({ thread }: { thread: Doc }) {
   );
 }
 
-export function Story({ thread, stopped, stand, now, open }: { thread: Doc; stopped: unknown; stand: string; now: number; open: OpenDocument }) {
+export function Story({ thread, stopped, stand, now, open, deployment = "" }: { deployment?: string; thread: Doc; stopped: unknown; stand: string; now: number; open: OpenDocument }) {
   const documents = docs(thread.documents), draft = obj(thread.draft);
   if (!Array.isArray(thread.documents)) return <p className={WARN}>Not known: the steps of this weak spot were not served.</p>;
   return (
     <ol data-testid="story">
-      {documents.map((one, i) => <DocumentPoints key={text(one.document) ?? i} one={one} before={documents[i - 1]} next={documents[i + 1]} thread={thread} newest={i === documents.length - 1} tried={documents.slice(0, i).some((earlier) => (earlier.what === one.what || (one.what === "tried" && earlier.what === "got_through")) && !sameText(earlier, one))} now={now} open={open} />)}
+      {documents.map((one, i) => <DocumentPoints key={text(one.document) ?? i} one={one} before={documents[i - 1]} next={documents[i + 1]} thread={thread} newest={i === documents.length - 1} tried={documents.slice(0, i).some((earlier) => (earlier.what === one.what || (one.what === "tried" && earlier.what === "got_through")) && !sameText(earlier, one))} now={now} open={open} deployment={deployment} />)}
       {draft !== null && (
         <Point at={text(draft.made_at)} side="Athena" title={text(draft.made_by) === null ? "wrote a draft by itself" : `has a draft, written by ${text(draft.made_by)}`} testId="point-draft">
           <p className={LINE}>{said(text(draft.sentence) ?? "What it says could not be read.")}</p><p className={NOTE}>It has not left. That takes a person&apos;s yes.</p>

@@ -37,9 +37,10 @@ import Reports from "./Reports";
 import Starting from "./Starting";
 import Together from "./Together";
 import Waiting from "./Waiting";
+import Ways from "./Ways";
 import { PageLink, TEXT, useRead } from "./parts";
 
-const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside, repairs: Repairs, waiting: Waiting, cover: Cover, provider: OneProvider, ahead: Ahead, others: Others, changed: Changed, company: Company, path: Paths, together: Together, learning: Learning, measure: Measure, reports: Reports, concerns: Concerns, places: Places, first: First, practice: Practice, starting: Starting };
+const PAGE: Record<Exclude<View, "report" | "desk">, (props: { at: At }) => JSX.Element> = { glance: Glance, lines: Lines, often: HowOften, insurance: Insurance, checks: Checks, outside: Outside, repairs: Repairs, waiting: Waiting, cover: Cover, provider: OneProvider, ahead: Ahead, others: Others, changed: Changed, company: Company, path: Paths, together: Together, learning: Learning, measure: Measure, reports: Reports, concerns: Concerns, places: Places, ways: Ways, first: First, practice: Practice, starting: Starting };
 
 export function ExposureTabs({ view, at }: { view: View; at: At }) {
   const admin = useAdmin(), [, setLocation] = useLocation();

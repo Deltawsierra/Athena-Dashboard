@@ -1,11 +1,12 @@
 /**
- * The dashboard's way to five records of Athena-Backend that are read once something has happened (athena-backend
+ * The dashboard's way to the records of Athena-Backend that are read once something has happened (athena-backend
  * assurance/records/incident_records.py, dependents.py, repair_objects.py, advisory_updates.py and outages.py).
  * Each path is under /api/assurance/deployments/<d>/, here and there:
  *
  *   GET  incident-records[?finding=|?own_incident=][&offset=]   what happened, who did it and what it did, each by itself
  *   GET  dependents[?kind=][&offset=]                           what hangs on a key or a DNS name before it is turned off
  *   GET  dependents/<ref>/text                                  one of them as plain text
+ *   GET  incident-keys[?finding=|?own_incident=][&offset=]      the keys of an incident, those their issuer still accepts first
  *   GET  repair-objects, outages[?offset=]                      what a repair touched, and what was done by hand meanwhile
  *   GET  advisory-updates                                       which advisories an update closed, and which it left open
  *   POST incident-records, dependents                           one word of a record, by an administrator there
@@ -15,7 +16,7 @@
  * checked here; the document and who may write it are the backend's to judge, and its refusal is passed on in its
  * words. An answer that does not come is "not known", never "refused".
  *
- * NO KEY IS TURNED OFF HERE. Nothing that turns one off reads this, waits for it or is refused by it. A value the
+ * NO KEY IS TURNED OFF OR TRIED HERE. Nothing that turns one off reads this, waits for it or is refused by it. A value the
  * backend takes for a key is refused there, and no document is written to this console's own log.
  *
  * SAFETY: none of these is a stop and none is on a stop's path. Each read has a time of its own that ends before
@@ -36,6 +37,7 @@ const reading = (list: string, what: string, filters: Record<string, RegExp>) =>
   ({ path: `/api/assurance/deployments/${deployment(req)}/${list}/${filtersOf(req, filters)}`, asked: { withinMs: WITHIN_MS } })));
 export const incidentRecordsHandler = reading("incident-records", "what is on record of an incident", { finding: UUID, own_incident: UUID });
 export const dependentsHandler = reading("dependents", "what hangs on each key", { kind: /^(key|dns_name)$/ });
+export const incidentKeysHandler = reading("incident-keys", "the keys of an incident", { finding: UUID, own_incident: UUID });
 export const repairObjectsHandler = reading("repair-objects", "what each repair touched", { finding: UUID });
 export const outagesHandler = reading("outages", "the outages", {});
 export const advisoryUpdatesHandler = asyncHandler((req, res) => relayWhole(req, res, "what the updates closed", () =>
@@ -51,8 +53,8 @@ const incidentBody = z.object({
   subject: z.object({ kind: z.enum(["finding", "own_incident"]), ref: uuid }).strict(), part: z.literal("record"), document, ...again,
 }).strict();
 const dependentsBody = z.object({
-  subject: uuid.optional(), part: z.enum(["what_it_is", "uses", "new_one_made", "both_work", "old_one_refused", "old_one_gone", "record", "resolver", "certificate"]),
-  says: z.enum(["opened", "whole", "not_whole", "yes", "no", "not_known", "as_meant", "not_as_meant"]), document: document.optional(), ...again,
+  subject: uuid.optional(), part: z.enum(["what_it_is", "uses", "new_one_made", "both_work", "old_one_refused", "old_one_gone", "record", "resolver", "certificate", "in_an_incident", "our_side", "issuer_answer"]),
+  says: z.enum(["opened", "whole", "not_whole", "yes", "no", "not_known", "as_meant", "not_as_meant", "named", "done", "refused", "still_accepted", "not_tried", "taken_back"]), document: document.optional(), ...again,
 }).strict();
 
 const writing = (list: string, body: z.ZodTypeAny, wants: string, action: string) => asyncHandler(async (req, res) => {

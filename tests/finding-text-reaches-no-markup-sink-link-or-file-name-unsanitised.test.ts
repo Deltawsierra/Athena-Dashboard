@@ -139,6 +139,7 @@ const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
   { file: "client/src/components/economics/exposure/First.tsx", text: 'href={viewHref("first", { ...at, scenario: null, simulation: null })}', why: "the same page without a round, the ids encoded (viewHref)" },
   { file: "client/src/components/economics/exposure/First.tsx", text: 'href={firstHref(at, { round: text(one.round) ?? "" })}', why: "the same page with one round of questions, its number encoded (firstHref)" },
   { file: "client/src/components/economics/exposure/Places.tsx", text: 'href={firstHref(at, { pack: text(one.pack) ?? "", template: text(one.template) ?? "", place: id })}', why: "the questions of a ready scenario, its names and the place's digest encoded (firstHref)" },
+  { file: "client/src/components/economics/exposure/Places.tsx", text: 'href={`${viewHref("ways", at)}&part=${encodeURIComponent(part)}`}', why: "this console's own page of the ways to a bank, the part's id encoded" },
   { file: "client/src/pages/Assurance.tsx", text: "href={repairHref(f.deploymentUuid, f.uuid)}", why: "the page of the finding's plan, both ids encoded (lib/repairPlan.ts)" },
   { file: "client/src/components/DataRuleSaid.tsx", text: "href={`/authority/destinations?deployment=${encodeURIComponent(deployment)}`}", why: "this app's own page of where data may go; the deployment rides only as an encoded query value" },
   { file: "client/src/components/authority/RepairPlans.tsx", text: "href={repairHref(deployment, finding)}", why: "the same page, both ids encoded (repairHref)" },

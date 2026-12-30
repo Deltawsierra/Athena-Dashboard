@@ -13,6 +13,7 @@ const BEGIN = "Begin without an expert", COST = "What it could cost", WHY = "How
 /** At most seven pages to a group: a group is one strip of tabs. `scenario: false`: the page is about the whole deployment, or about none, and asks for no scenario. */
 export const VIEWS = [
   { key: "places", label: "Where does money move?", group: BEGIN, scenario: false },
+  { key: "ways", label: "Ways to a bank", group: BEGIN, scenario: false },
   { key: "first", label: "A few short questions", group: BEGIN, scenario: false },
   { key: "practice", label: "Practise honest ranges", group: BEGIN, scenario: false },
   { key: "glance", label: "At a glance", group: COST, scenario: true },

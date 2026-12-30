@@ -18,6 +18,7 @@ import { BUTTON, CARD, FIELD, Labelled, NOTE, Say, WARN, counted, recordsAt, use
 import { OnDemand } from "@/components/authority/history";
 import { WhatBecame } from "@/components/authority/recordWrite";
 import { Chip, Fact, Moment, NotInHand, Section, served, type Tone } from "@/components/authority/parts";
+import { KeysOf } from "@/components/asked/IncidentKeys";
 import WhoWasBehind from "./WhoWasBehind";
 
 const LIST = "own-incidents";
@@ -128,6 +129,7 @@ export function Incident({ incident, deployment, forms }: { incident: Doc; deplo
       <Stages incident={incident} id={id} url={recordsAt(deployment, LIST)} forms={forms} />
       <Reports reports={obj(incident.reports)} jobs={obj(incident.jobs)} />
       {id !== null && <OnDemand label="who was behind it" testId="behind">{() => <WhoWasBehind deployment={deployment} incident={id} forms={forms} />}</OnDemand>}
+      {id !== null && <OnDemand label="the keys of this incident" testId="own-incident-keys" open={forms.open === `keys ${id}`} onToggle={forms.toggle(`keys ${id}`)}>{() => <KeysOf deployment={deployment} incident={{ kind: "own_incident", ref: id }} />}</OnDemand>}
       {id !== null && <a href={recordsAt(deployment, `${LIST}/${encodeURIComponent(id)}/text`)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary hover:underline"><Printer className="h-3.5 w-3.5" aria-hidden="true" /> Open this as a page to print (a new tab)</a>}
     </li>
   );

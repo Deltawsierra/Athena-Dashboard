@@ -69,6 +69,7 @@ import { lastHoursHandler } from "./last-hours";
 import { stoppedNow, type FirstPress } from "./stopped";
 import * as whereDataGoes from "./where-data-goes";
 import * as handovers from "./handovers";
+import { moneyWaysHandler, writeMoneyWayHandler } from "./money-ways";
 import * as learned from "./learned";
 import { FILES_REFUSED, PEOPLE_READ_REFUSED } from "@shared/engine-lists";
 import { registerBackendHealthRoutes } from "./backend-health";
@@ -9311,6 +9312,9 @@ export function registerRoutes(app: Express): void {
   // A first answer without an expert, and the values from outside (server/economics-first.ts).
   app.get("/api/assurance/deployments/:uuid/economics/money-places", first.moneyPlacesHandler);
   app.post("/api/assurance/deployments/:uuid/economics/money-places", first.decidePlaceHandler);
+  // The ways software can send money (server/money-ways.ts). Nothing here sends or holds a payment.
+  app.get("/api/assurance/deployments/:uuid/money-ways", moneyWaysHandler);
+  app.post("/api/assurance/deployments/:uuid/money-ways", writeMoneyWayHandler);
   app.get("/api/assurance/deployments/:uuid/economics/guided", first.guidedHandler);
   app.post("/api/assurance/deployments/:uuid/economics/guided", first.beginGuidedHandler);
   app.get("/api/assurance/deployments/:uuid/economics/guided/:guide", first.guidedRoundHandler);
@@ -9367,6 +9371,7 @@ export function registerRoutes(app: Express): void {
   // What is read once something has happened (server/incident-questions.ts). No key is turned off here.
   app.get("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.incidentRecordsHandler);
   app.post("/api/assurance/deployments/:uuid/incident-records", incidentQuestions.writeIncidentRecordHandler);
+  app.get("/api/assurance/deployments/:uuid/incident-keys", incidentQuestions.incidentKeysHandler);
   app.get("/api/assurance/deployments/:uuid/dependents", incidentQuestions.dependentsHandler);
   app.get("/api/assurance/deployments/:uuid/dependents/:ref/text", incidentQuestions.dependentsTextHandler);
   app.post("/api/assurance/deployments/:uuid/dependents", incidentQuestions.writeDependentsHandler);
@@ -9405,6 +9410,7 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/deployments/:uuid/legal-obligations/:obligation", whereDataGoes.obligationHandler);
   app.post("/api/assurance/deployments/:uuid/legal-obligations/:obligation/supersede", requireAdmin, whereDataGoes.supersedeObligationHandler);
   // What Athena and Achilles hand each other (server/handovers.ts): read and stepped as the person; Athena-Backend says who may.
+  app.get("/api/assurance/deployments/:uuid/achilles-scan-results", handovers.signedResultsHandler);
   app.get("/api/assurance/deployments/:uuid/handovers", handovers.listHandler);
   // What was learned from them (server/learned.ts), before the routes that take any word as a weak spot.
   app.get("/api/assurance/learned", learned.lessonsHandler);

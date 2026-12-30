@@ -4,6 +4,7 @@
  * /api/handovers/deployments/<d>/ there:
  *
  *   GET  handovers[?before=]                      the weak spots, the latest first, and how each shared system was read
+ *   GET  achilles-scan-results                     the signed results that came in, under /api/assurance/ there too
  *   GET  handovers/offers                         what can be drafted from, and the closed lists for the choosers
  *   GET  handovers/<h>                            one weak spot, with every document
  *   GET  handovers/<h>/words[?document=]          a whole document in words; without one, the draft that stands now
@@ -56,6 +57,9 @@ export const listHandler = asyncHandler((req, res) => relayWhole(req, res, "what
   const query = asked(req, "before", /^[0-9]{1,18}$/);
   return { path: `/api/handovers/deployments/${deployment(req)}/${query}`, asked: { withinMs: WITHIN_MS } };
 }));
+/** The signed results this deployment took in, each with the contract it names (athena-backend assurance/achilles_results.py). */
+export const signedResultsHandler = asyncHandler((req, res) => relayWhole(req, res, "the signed results", () =>
+  ({ path: `/api/assurance/deployments/${deployment(req)}/achilles-scan-results/`, asked: { withinMs: WITHIN_MS } })));
 export const offersHandler = asyncHandler((req, res) => relayWhole(req, res, "what can be handed over", () =>
   ({ path: `/api/handovers/deployments/${deployment(req)}/offers/`, asked: { withinMs: WITHIN_MS } })));
 export const handoverHandler = asyncHandler((req, res) => relayWhole(req, res, "this weak spot", () =>
