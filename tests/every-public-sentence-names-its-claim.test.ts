@@ -21,7 +21,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const DIGEST = "sha256:3521fe0238f02ad0411d1b73022bde5e9d3afa50f5339649323526382b84d292";
+const DIGEST = "sha256:d5c335c16ea8ef8db0878306aa3b0f2db3a5c35c384aedeb9356374688ab0405";
 const RAW = readFileSync(join(ROOT, "tests", "fixtures", "claims-outward.json"));
 const FILE = JSON.parse(RAW.toString("utf8")) as {
   standing: string;
