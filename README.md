@@ -1709,6 +1709,12 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 `tests/a-row-the-backend-served-that-cannot-be-read-is-counted-never-dropped.test.ts` and
 `tests/a-row-that-cannot-be-read-is-said-on-every-authority-screen.test.tsx`.
 
+## A bank's own words (`/bank-words`)
+
+For administrators: the words a bank uses with the meanings we give them and where we read, and the
+trade's publications with when we read each one. It is our own draft and no publisher's definition. Athena-Backend
+serves it (`server/bank-words.ts`); an older one is said plainly.
+
 ## Evidence beside the rules (`/rule-map`)
 
 For administrators, under Show an auditor: for each part of a published rule, which records could be

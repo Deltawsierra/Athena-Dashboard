@@ -21,6 +21,7 @@ import { OUTCOMES_SAMPLE } from "./outcomes";
 import { DEFENSE_NUMBERS_SAMPLE, OWN_ORDERS_SAMPLE } from "./measures";
 import { DESTINATIONS_SAMPLE, FILES_SAMPLE, OBLIGATIONS_SAMPLE, VISITORS_SAMPLE } from "./came-in";
 import { HANDOVERS_SAMPLE } from "./handovers";
+import { BANK_WORDS_SAMPLE } from "./bank-words";
 import { LEARNED_SAMPLE } from "./learned";
 import { REPAIR_PLANS_SAMPLE, STAGE_COVERAGE_SAMPLE } from "./repairs";
 
@@ -107,6 +108,10 @@ export function filesSample() {
 
 export function visitorsSample() {
   return guarded("assistants that visit", VISITORS_SAMPLE);
+}
+
+export function bankWordsSample() {
+  return guarded("a bank's own words", BANK_WORDS_SAMPLE);
 }
 
 export function handoversSample() {

@@ -13,7 +13,7 @@
  *   - every page that has an address is in exactly one place.
  */
 import {
-  Activity, AlertTriangle, Archive, BellRing, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
+  Activity, AlertTriangle, Archive, BellRing, BookA, Bug, Boxes, Brain, ClipboardList, Coins, FileCheck2, FileSearch, FileText, FolderOpen, Gauge, GitBranch, Inbox,
   ArrowLeftRight, KeyRound, Landmark, ListChecks, ListTodo, LifeBuoy, MessageSquare, OctagonX, Scale, ScanEye, ScanLine, ScrollText, SearchCheck, Send, Settings as SettingsIcon, ShieldAlert,
   ShieldQuestion, Siren, SlidersHorizontal, Trash2, UserCheck, Users, UserSearch, Waypoints, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -175,6 +175,7 @@ export const GROUPS: readonly MenuGroup[] = [
       { path: "/settings", label: "Settings", icon: SettingsIcon, admin: true, words: "configuration keys" },
       { path: "/kept", label: "What is kept", icon: Archive, words: "retention records how long" },
       screens(Send, ["destinations"]),
+      { path: "/bank-words", label: "A bank's own words", icon: BookA, admin: true, words: "banking terms glossary publications" },
       { path: "/deletion", label: "Deletion", icon: Trash2, admin: true, words: "delete client erase" },
       { path: "/ai-chat", label: "AI Chat", icon: MessageSquare, words: "assistant ask" },
     ],
