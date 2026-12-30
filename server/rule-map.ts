@@ -23,8 +23,8 @@ import { tooLargeWords } from "./answer-body";
 import { asyncHandler } from "./auth";
 import { body, call, ControlPlaneRefused, ControlPlaneSignInRequired, ControlPlaneUnavailable, jsonOf } from "./control-plane";
 import {
-  RULE_MAP_NOT_SERVED, RULE_MAP_OUTPUTS, RULE_STATES,
-  type ComingChange, type MappedPeriod, type MappedRow, type MappedRule, type RuleMap, type RuleMapOutput, type RuleState,
+  RULE_KINDS, RULE_MAP_NOT_SERVED, RULE_MAP_OUTPUTS, RULE_STATES,
+  type ComingChange, type MappedPeriod, type MappedRow, type MappedRule, type RuleMap, type RuleKind, type RuleMapOutput, type RuleState,
 } from "@shared/rule-map";
 
 // Written out whole, so a reader (and tests/the-service-token-rides-on-every-stop-and-on-nothing-else.test.ts) sees each path as sent.
@@ -54,6 +54,14 @@ function text(value: unknown, field: string): string {
   return value;
 }
 const textOrNull = (value: unknown, field: string) => (value === null ? null : text(value, field));
+/** A field an older backend does not serve: absent is null, and what is served is read as any other. */
+const textIfServed = (value: unknown, field: string) => (value === undefined ? null : textOrNull(value, field));
+function kindOf(value: unknown, field: string): RuleKind | null {
+  if (value === undefined || value === null) return null;
+  const found = RULE_KINDS.find((one) => one === value);
+  if (found === undefined) throw unread(field);
+  return found;
+}
 function flag(value: unknown, field: string): boolean {
   if (typeof value !== "boolean") throw unread(field);
   return value;
@@ -81,6 +89,9 @@ function rule(value: unknown, field: string): MappedRule {
   return {
     id: text(one.id, `${field}.id`),
     name: text(one.name, `${field}.name`),
+    kind: kindOf(one.kind, `${field}.kind`),
+    kindSays: textIfServed(one.kind_says, `${field}.kind_says`),
+    binds: textIfServed(one.binds, `${field}.binds`),
     addresses: list(one.addresses, `${field}.addresses`, text),
     version: text(one.version, `${field}.version`),
     inForceSince: text(one.in_force_since, `${field}.in_force_since`),
@@ -106,6 +117,7 @@ function row(value: unknown, field: string): MappedRow {
   if (records.length > 0 && notShown.length === 0) throw unread(`${field}.not_shown`);
   return {
     rule: text(one.rule, `${field}.rule`), number: text(one.number, `${field}.number`), asks: text(one.asks, `${field}.asks`),
+    title: textIfServed(one.title, `${field}.title`), readAtSource: textIfServed(one.read_at_source, `${field}.read_at_source`),
     nothingOfOurs, records, notShown, customerDoes: text(one.customer_does, `${field}.customer_does`),
   };
 }

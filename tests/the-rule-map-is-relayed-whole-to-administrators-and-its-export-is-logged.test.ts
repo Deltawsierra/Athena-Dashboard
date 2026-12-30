@@ -74,7 +74,7 @@ describe("the rule map, relayed", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({ state: "on", notice: NOTICE, mapVersion: 3, digest: DIGEST, signed: false });
     expect(res.body.rows[0]).toEqual({
-      rule: "door-rule", number: "D 1", asks: "Keep a list of the doors opened.", nothingOfOurs: false,
+      rule: "door-rule", number: "D 1", title: null, readAtSource: null, asks: "Keep a list of the doors opened.", nothingOfOurs: false,
       records: [{ what: "The made-up ledger of doors opened.", howToGetIt: "By API, as JSON." }],
       notShown: ["Doors opened by hand."], customerDoes: "Counts its own doors.",
     });

@@ -1,6 +1,6 @@
 /** A rule map as Athena-Backend serves it (assurance/rule_map.py served), about made-up rules. */
 export const MAP_ROUTE = "/api/assurance/rule-map";
-export const NOTICE = "DRAFT. No lawyer has read this. It names records that could be evidence for a part of a rule. It does not say that anyone meets a rule.";
+export const NOTICE = "Draft. No lawyer has read it. It names records that could be evidence for a part of a rule. It does not say that anyone meets a rule.";
 const DIGEST = `sha256:${"0".repeat(64)}`;
 
 const rule = (id: string, name: string, over: Record<string, unknown> = {}) => ({

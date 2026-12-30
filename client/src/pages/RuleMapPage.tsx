@@ -37,7 +37,10 @@ const COMING_WORDS: Record<string, string> = {
 function Part({ row }: { row: MappedRow }) {
   return (
     <li className="space-y-3 border-t border-border/50 px-5 py-4 text-[13px]" data-testid="rule-part">
-      <h3 className="font-semibold text-foreground">{row.number}</h3>
+      <div>
+        <h3 className="font-semibold text-foreground">{row.number}{row.title === null ? "" : `: ${row.title}`}</h3>
+        {row.readAtSource !== null && <p className="text-muted-foreground" data-testid="read-at-source">{row.readAtSource}</p>}
+      </div>
       <dl className="space-y-3">
         <div>
           <dt className="text-muted-foreground">What it asks</dt>
@@ -74,15 +77,22 @@ function Rule({ rule, map }: { rule: MappedRule; map: RuleMapOn }) {
   const old = rule.state === "out_of_date";
   return (
     <GlassCard hover={false} bodyClassName="p-0">
-      <section aria-label={rule.name} data-testid={`rule-${rule.id}`} data-state={rule.state}>
+      <section id={`rule-${rule.id}`} className="scroll-mt-36" aria-label={rule.name} data-testid={`rule-${rule.id}`} data-state={rule.state}>
         <div className="space-y-2 px-5 py-4 text-[13px]">
           <h2 className="text-lg font-semibold">{rule.name}</h2>
           <p data-testid="rule-state">
             <span className="rounded border border-border px-2 py-0.5 font-medium">{RULE_STATE_WORDS[rule.state]}</span>{" "}
             {rule.why}
           </p>
+          <p data-testid="rule-kind">
+            <span className={cn(rule.kind !== null && "font-medium")}>
+              {rule.kindSays ?? "This server does not say yet what kind of text this is, or whom it binds. That comes with a newer version of Athena-Backend."}
+              {rule.kind === null ? "" : "."}
+            </span>
+            {rule.binds !== null && <> Whom it binds: {rule.binds}</>}
+          </p>
           <p>
-            Made against: {rule.version}. In force since: {rule.inForceSince}. Last read {rule.lastReadOn}, to be read again by {rule.readAgainBy}.
+            Made against: {rule.version}. In force since: {rule.inForceSince.replace(/\.$/, "")}. Last read {rule.lastReadOn}, to be read again by {rule.readAgainBy}.
           </p>
           <p className="break-all text-muted-foreground">Read at: {rule.addresses.join(", ")}</p>
           {rule.noEvidence !== null && <p className="font-medium" data-testid="no-evidence">{rule.noEvidence}</p>}
@@ -125,7 +135,7 @@ function Rule({ rule, map }: { rule: MappedRule; map: RuleMapOn }) {
 function TheMap({ map }: { map: RuleMapOn }) {
   return (
     <>
-      <div className="sticky top-0 z-10 rounded-md border border-primary/60 bg-background px-5 py-3 text-[13px] font-medium" role="note" data-testid="rule-map-notice">
+      <div className="sticky top-16 z-10 rounded-md border border-primary/60 bg-background px-5 py-3 text-[13px] font-medium" role="note" data-testid="rule-map-notice">
         {map.notice}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -145,6 +155,17 @@ function TheMap({ map }: { map: RuleMapOn }) {
           {map.signed ? "" : " This file is not signed."}
         </span>
       </div>
+      {/* What is on this page and what kind of text each one is, before anybody scrolls. */}
+      <nav aria-label="The rules on this page" data-testid="rule-map-index">
+        <ul className="space-y-1 text-[13px]">
+          {map.rules.map((rule) => (
+            <li key={rule.id}>
+              <a className="text-primary hover:underline" href={`#rule-${rule.id}`}>{rule.name}</a>
+              {rule.kind !== null && <span className="text-muted-foreground"> ({rule.kind})</span>}
+            </li>
+          ))}
+        </ul>
+      </nav>
       {map.rules.map((rule) => <Rule key={rule.id} rule={rule} map={map} />)}
     </>
   );
