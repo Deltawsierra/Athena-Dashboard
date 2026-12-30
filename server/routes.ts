@@ -49,6 +49,7 @@ import * as stated from "./economics-stated";
 import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
+import { bankWordsHandler } from "./bank-words";
 import * as ownIncidents from "./own-incidents";
 import { repairPlanTextHandler, repairPlansHandler, repairTriesHandler, stageCoverageHandler, writePlanActHandler, writePlanHandler } from "./repairs";
 import { recoveriesHandler, recoveryTextHandler, resultPartsHandler, writeRecoveryActHandler, writeRetestOwnerHandler, writeWordHandler } from "./recoveries";
@@ -10019,6 +10020,9 @@ export function registerRoutes(app: Express): void {
       throw cause;
     }
   }));
+
+  // A bank's own words, as the shared core ships them (server/bank-words.ts). Reads only.
+  app.get("/api/assurance/bank-words", requireAdmin, bankWordsHandler(assuranceUnavailable));
 
   // Which records could be evidence for a part of a published rule (server/rule-map.ts), for
   // administrators: a draft no lawyer has read says so on every answer, and an installation

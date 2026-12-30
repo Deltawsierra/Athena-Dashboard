@@ -27,6 +27,7 @@ import Kept from "@/pages/Kept";
 import Alerts from "@/pages/Alerts";
 import Ask from "@/pages/Ask";
 import RuleMapPage from "@/pages/RuleMapPage";
+import BankWordsPage from "@/pages/BankWords";
 import Tests from "@/pages/Tests";
 import Documents from "@/pages/Documents";
 import AIHealth from "@/pages/AIHealth";
@@ -93,6 +94,7 @@ export function AppRoutes({ admin }: { admin: boolean }) {
       <Route path="/ai-health" component={AIHealth} />
       {admin && <Route path="/audit-logs" component={AuditLogs} />}
       {admin && <Route path="/rule-map" component={RuleMapPage} />}
+      {admin && <Route path="/bank-words" component={BankWordsPage} />}
       <Route path="/kept/:screen?" component={Kept} />
       <Route path="/alerts/:screen?" component={Alerts} />
       {/* Questions about a record a person hands in, once something has gone wrong. */}
