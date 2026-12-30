@@ -54,6 +54,8 @@ it("every route of the app is in the menu, for whoever has the route, and nothin
   for (const { tab } of placesFor(true)) expect(wanted.some(({ path }) => tab.path === path || tab.path.startsWith(`${path}/`)), tab.path).toBe(true);
   expect(placeOf("/authority")?.tab.path).toBe("/authority/workflows");
   expect([placeOf("/kept")?.group?.key, placeOf("/kept/people")?.group?.key, placeOf("/clients/c1")?.entry.path]).toEqual(["administration", "operation", "/clients"]);
+  // We check a system and come back later: no group says that we stay and watch.
+  expect(placeOf("/alerts")?.group?.label).toBe("After release");
 });
 
 it("the rail has the stops first on every page, opens one group at a time, and keeps the deployment in hand", () => {

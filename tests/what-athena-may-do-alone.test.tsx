@@ -26,7 +26,7 @@ describe("what Athena may do alone", () => {
   it("running beside never reads as taken", async () => {
     page(read(ACTING_ALONE_SAMPLE));
     expect(await standing()).toBe("beside");
-    expect(screen.getByTestId("acting-headline").textContent).toContain("Athena protects as before; it is being watched.");
+    expect(screen.getByTestId("acting-headline").textContent).toContain("Athena decides as before. The steps only run beside it.");
     expect(document.body.textContent).not.toMatch(/The steps decide\./);
     expect(within(screen.getAllByTestId("kind-card")[2]).getByTestId("rungs").textContent).toContain("cannot be taken back, so there is no such step");
   });

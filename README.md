@@ -325,7 +325,7 @@ Code: `server/product-stops.ts`, `server/achilles-stops.ts`, `server/stop-wire.t
 
 The menu follows the work of whoever defends an AI system. Above the groups, always in sight: Stops,
 Failsafe and AI Control (administrators), and Overview. Below them six groups, one open at a time, with at most seven
-entries each: **Check before release**, **Fix what was found**, **Watch in operation**, **After an
+entries each: **Check before release**, **Fix what was found**, **After release**, **After an
 incident**, **Show an auditor** and **Administration**. Pages that belong together share an entry and
 have a strip of at most seven tabs. No address changed: only where a page is listed did.
 

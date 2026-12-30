@@ -39,12 +39,10 @@ const CLAIMS = new RegExp(
 );
 const OF_A_STOP = /stop|failsafe|kill-?switch/i;
 /** Sentences that are no claim although they read like one. Each is exact, and goes when it stops matching. */
-const NO_CLAIM = [
-  { said: "Athena protects as before; it is being watched.", why: "which of its two ways of working is on for the system shown" },
-];
+const NO_CLAIM: { said: string; why: string }[] = [];
 
 /** Nobody stays in a customer's system between two scans, so no page says that Athena keeps watch. */
-const SAYS_IT_STAYS = /\bkeeps watch\b|\bstood guard\b|\bwatches (?:it|your|over)\b|\baround the clock\b/i;
+const SAYS_IT_STAYS = /\bkeeps watch\b|\bstood guard\b|\bwatches (?:it|your|over)\b|\baround the clock\b|\bwatch in operation\b/i;
 
 interface Said { file: string; text: string }
 

@@ -35,7 +35,7 @@ export function standingOf(answer: Doc | null): Standing {
 
 const HEAD: Record<Standing, { word: string; says: string; more: string; box: string; icon: typeof Eye }> = {
   nothing: { word: "No ladder", says: "Athena decides as it did before. No ladder was begun.", more: "A ladder can run beside Athena first. That takes nothing away.", box: "border border-border bg-surface-1/50", icon: Minus },
-  beside: { word: "Running beside", says: "Athena protects as before; it is being watched.", more: "What it does is written down as cases to judge. The steps below decide nothing yet.", box: "border-2 border-sky-500/50 bg-sky-500/5", icon: Eye },
+  beside: { word: "Running beside", says: "Athena decides as before. The steps only run beside it.", more: "What it does is written down as cases to judge. The steps below decide nothing yet.", box: "border-2 border-sky-500/50 bg-sky-500/5", icon: Eye },
   taken: { word: "Taken", says: "The steps decide.", more: "Each kind does what its step lets it do, and no more.", box: "border-2 border-emerald-500/60 bg-emerald-500/10", icon: ShieldCheck },
   not_known: { word: "Not known", says: "Not known: the record of the steps cannot be read.", more: "", box: "border-2 border-dashed border-sev-medium bg-sev-medium/10", icon: ShieldQuestion },
 };

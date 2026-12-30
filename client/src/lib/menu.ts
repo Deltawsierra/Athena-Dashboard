@@ -2,7 +2,7 @@
  * Where each page of this console stands: the one list the rail, the menu of a phone, the page finder
  * and the tab strips are all drawn from (components/AppShell.tsx, components/PageFinder.tsx).
  *
- * Athena is the defending side: test before release, repair what was found, watch what runs, recover
+ * Athena is the defending side: test before release, repair what was found, look again after the release, recover
  * after an incident, and show the evidence. The groups follow that work. Every address is the one the
  * page always had; only where it is listed is decided here.
  *
@@ -129,7 +129,7 @@ export const GROUPS: readonly MenuGroup[] = [
     ],
   },
   {
-    key: "operation", label: "Watch in operation", entries: [
+    key: "operation", label: "After release", entries: [
       { ...screens(Waypoints, ["gateway", "unanswered"]), tabs: [screen("gateway"), screen("unanswered"), PROTECTION] },
       {
         path: "/alerts", label: "Alerts", icon: BellRing, words: "alert policy table", tabs: [
