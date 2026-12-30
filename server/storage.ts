@@ -10,7 +10,7 @@ import {
   type ActivityLog, type InsertActivityLog,
   type AIHealthMetric, type InsertAIHealthMetric, type BenchmarkReading,
   type AIControlSetting, type InsertAIControlSetting,
-  type AIChatMessage, type InsertAIChatMessage,
+  type AIChatMessage, type InsertAIChatMessage, type NewPermissionChange, type PermissionChange,
   type Classifier, type InsertClassifier,
   type ConnectionSetting, type UpdateConnectionSettings,
   type SampleDataCounts,
@@ -283,6 +283,13 @@ export interface IStorage {
   getChatMessagesByUser(userId: string): Promise<AIChatMessage[]>;
   createChatMessage(message: InsertAIChatMessage): Promise<AIChatMessage>;
   deleteChatMessage(id: string): Promise<boolean>;
+
+  // What was allowed and taken back (server/permissions.ts): rows are only added.
+  addPermissionChange(change: NewPermissionChange): Promise<void>;
+  /** The newest row of each scope of one permission. */
+  getPermissionStates(permission: string): Promise<PermissionChange[]>;
+  /** The newest rows of one scope, newest first. */
+  getPermissionChanges(permission: string, scope: string, most: number): Promise<PermissionChange[]>;
 
   // Classifiers
   getAllClassifiers(): Promise<Classifier[]>;
@@ -1047,6 +1054,19 @@ export class MemStorage implements IStorage {
     return message;
   }
   async deleteChatMessage(id: string) { return this.chatMessages.delete(id); }
+
+  // What was allowed and taken back
+  private permissionChanges: PermissionChange[] = [];
+  async addPermissionChange(change: NewPermissionChange) {
+    this.permissionChanges.push({ ...change, seq: this.permissionChanges.length + 1, at: new Date() });
+  }
+  async getPermissionStates(permission: string) {
+    const newest = new Map(this.permissionChanges.filter((one) => one.permission === permission).map((one) => [one.scope, one]));
+    return copy(Array.from(newest.values()));
+  }
+  async getPermissionChanges(permission: string, scope: string, most: number) {
+    return copy(this.permissionChanges.filter((one) => one.permission === permission && one.scope === scope).reverse().slice(0, most));
+  }
 
   // Classifiers
   async getAllClassifiers() { return copy(Array.from(this.classifiers.values())); }

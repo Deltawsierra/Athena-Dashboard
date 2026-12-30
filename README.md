@@ -1725,6 +1725,20 @@ For administrators: the words a bank uses with the meanings we give them and whe
 trade's publications with when we read each one. It is our own draft and no publisher's definition. Athena-Backend
 serves it (`server/bank-words.ts`); an older one is said plainly.
 
+## What the assistant is told (`/ai-chat`)
+
+Two switches, both off until an administrator turns them on, and anyone signed in turns them off: the summary of this
+deployment (site names and counts, one switch for the installation; before this it went with every message), and the alerts
+of one customer (the findings on record, one switch for each). A yes is for the endpoint and model the page showed; another one
+ends it. Every press is in the switch's history and in the activity log.
+
+A question about alerts takes at most 40 of one customer and one time, chosen by the server. Passwords and keys are blacked
+out by their form, and addresses, hosts and user names go as stand-ins that the page turns back. A secret or a name in a plain
+sentence is not recognized. The alerts travel as data in a frame of their own, the assistant has no tools, and its answer is
+plain text. That does not make a model obey: beside every answer stands what Athena counted, and what the answer left out.
+`tools/assistant-bench/alerts.ts` counts how often a model follows instructions hidden in alerts, and the page shows the last
+count for exactly that endpoint and model.
+
 ## Evidence beside the rules (`/rule-map`)
 
 For administrators, under Show an auditor: for each part of a published rule, which records could be

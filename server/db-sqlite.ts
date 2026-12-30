@@ -727,6 +727,20 @@ function createSchema(handle: DatabaseType): void {
     );
     CREATE INDEX IF NOT EXISTS idx_ai_chat_messages_user_id ON ai_chat_messages(user_id);
 
+    -- Each time something was allowed or taken back (server/permissions.ts): rows are only added.
+    CREATE TABLE IF NOT EXISTS permission_changes (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      permission TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      allowed INTEGER NOT NULL,
+      bound_to TEXT,
+      bound_words TEXT,
+      changed_by TEXT,
+      because TEXT,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_permission_changes_scope ON permission_changes(permission, scope, seq);
+
     CREATE TABLE IF NOT EXISTS classifiers (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,

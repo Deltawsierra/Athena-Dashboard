@@ -12,6 +12,7 @@ import { registerRoutes } from "./routes";
 import { registerStopPage } from "./stop-page";
 import { SESSION_COOKIE, onlyOwnWrites, readAKeysForm } from "./own-page";
 import * as settings from "./settings";
+import { endWhereTheEndpointChanged } from "./assistant-switches";
 import * as health from "./health";
 import * as engine from "./engine";
 import { callerIsKnown } from "./served-connections";
@@ -164,7 +165,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // can answer synchronously. Not awaited: a database that is not ready yet
   // must not hold up the server, and until it answers the environment applies
   // -- which is what a fresh install has anyway.
-  void settings.load();
+  // And a yes to what the assistant is told, given for another endpoint or
+  // model than the one that is set now, ends (server/assistant-switches.ts).
+  void settings.load().then(endWhereTheEndpointChanged, () => undefined);
 
   // SAFETY: resolve the engine's address now and keep it warm in the DNS
   // cache, off the stop path, so a Stop's cold connection never runs a live
