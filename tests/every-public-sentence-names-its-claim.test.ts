@@ -20,6 +20,8 @@ import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { SLOGAN, SLOGAN_SAID } from "@shared/slogan";
+
 const ROOT = resolve(import.meta.dirname, "..");
 const DIGEST = "sha256:d5c335c16ea8ef8db0878306aa3b0f2db3a5c35c384aedeb9356374688ab0405";
 const RAW = readFileSync(join(ROOT, "tests", "fixtures", "claims-outward.json"));
@@ -41,12 +43,25 @@ const NO_CLAIM = [
   { said: "Athena protects as before; it is being watched.", why: "which of its two ways of working is on for the system shown" },
 ];
 
+/**
+ * What the owner decided on 30 December 2026 and the draft does not hold yet: its next one from Mythos-Core has these
+ * two in the place of athena.keeps-watch and athena.console. Each goes from here when the file has it.
+ */
+const DECIDED = [
+  SLOGAN_SAID,
+  "The console of Athena: checks an AI system before release, checks it again later, and shows what was found, repaired and stopped.",
+];
+/** Nobody stays in a customer's system between two scans, so no page says that Athena keeps watch. */
+const SAYS_IT_STAYS = /\bkeeps watch\b|\bstood guard\b|\bwatches (?:it|your|over)\b|\baround the clock\b/i;
+
 interface Said { file: string; text: string }
 
 const plain = (text: string) => text.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const sentences = (text: string) => plain(text).split(/(?<=[.!?])\s+/).filter(Boolean);
+/** The slogan stands on a page as its constant. */
+const SAID_AS: Record<string, string> = { "SLOGAN[0]": SLOGAN[0], "SLOGAN[1]": SLOGAN[1], SLOGAN_SAID };
 /** What a reader sees of an element, its inner elements' words included. */
-const wordsIn = (node: ts.Node): string => (ts.isJsxText(node) ? node.text : ts.isJsxElement(node) ? node.children.map(wordsIn).join("") : "");
+const wordsIn = (node: ts.Node): string => (ts.isJsxText(node) ? node.text : ts.isJsxElement(node) ? node.children.map(wordsIn).join("") : SAID_AS[ts.isJsxExpression(node) ? node.expression?.getText() ?? "" : ""] ?? "");
 
 function attribute(tag: ts.JsxOpeningLikeElement, name: string): string | undefined {
   for (const one of tag.attributes.properties) {
@@ -80,7 +95,7 @@ function sourceFiles(dir: string): string[] {
 
 /** The sentences that claim, and what is wrong with each: no line has its words, or forbidden wording stands in it. */
 function wrong(all: Said[], places: Said[]): string[] {
-  const exempt = new Set(NO_CLAIM.map((one) => one.said));
+  const exempt = new Set([...NO_CLAIM.map((one) => one.said), ...DECIDED]);
   const claimed = [...places, ...all.flatMap(({ file, text }) => sentences(text).filter((one) => CLAIMS.test(one)).map((one) => ({ file, text: one })))];
   return [
     ...claimed.map((one) => ({ ...one, text: plain(one.text) })).filter((one) => !ID_OF.has(one.text) && !exempt.has(one.text)).map((one) => `${one.file}: no line: ${one.text}`),
@@ -105,6 +120,12 @@ describe("every public sentence names its claim", () => {
     expect(wrong(all, places)).toEqual([]);
     const said = new Set(all.flatMap((one) => sentences(one.text)));
     expect(NO_CLAIM.filter((one) => !said.has(one.said))).toEqual([]);
+    expect(DECIDED.filter((one) => ID_OF.has(one) || !places.some((place) => place.text === one))).toEqual([]);
+  });
+
+  it("says on no page that Athena stays and keeps watch", () => {
+    expect([...all, ...places].filter((one) => SAYS_IT_STAYS.test(one.text))).toEqual([]);
+    expect(places.filter((one) => one.text === SLOGAN_SAID).map((one) => one.file)).toEqual(["client/src/components/AppShell.tsx", "client/src/pages/Login.tsx"]);
   });
 
   it("names a new claim, a changed word and a forbidden phrase", () => {

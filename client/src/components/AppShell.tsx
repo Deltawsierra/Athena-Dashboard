@@ -12,6 +12,7 @@
  * reach while it is open. The stop waits for no read, and the shell keeps none open for the menu. The search is
  * loaded when it is first asked for; when it cannot be, the field that is always here finds the pages.
  */
+import { SLOGAN_SAID } from "@shared/slogan";
 import { Link, useLocation, useSearch } from "wouter";
 import { ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -238,7 +239,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
     <div className="app bg-background text-foreground">
       <aside className="rail w-64">
         <Link href="/dashboard" className="brand" data-testid="link-brand"><Owl /><b>ATHENA</b></Link>
-        <p className="creed">Keeps watch over your AI.</p>
+        <p className="creed">{SLOGAN_SAID}</p>
         <MainMenu isAdmin={isAdmin} />
         <OfTheHouse />
       </aside>

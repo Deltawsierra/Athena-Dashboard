@@ -607,7 +607,7 @@ export default function Risks() {
           <GlassCard hover={false} ruling>
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Athena Reasoning</p>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Live</span>
+              <span className="text-[11px] text-muted-foreground">From the findings on record</span>
             </div>
             <div className="flex gap-3">
               <Owl size={34} />
