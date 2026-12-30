@@ -217,6 +217,7 @@ to do next. A count that is not known reads "not known", never zero.
 | Page | Question | Answered by |
 | --- | --- | --- |
 | `/authority/incident` | Was this a break-in? | Athena-Backend, for one deployment |
+| `/authority/taken` | Which keys of an incident does their issuer still accept, and since when? | Athena-Backend, for one deployment |
 | `/ask/open` | What is still open after a break-in? | the engine |
 | `/ask/access` | Who still has access? | the engine |
 | `/ask/loaded` | What did this program load? | the engine |
@@ -1239,6 +1240,18 @@ deadline: 20 s, headers and body together** (`server/read-deadline.ts`).
   - The failsafe console's reads, which the control plane judges stops, are not
     under it. `server/failsafe.ts` bounds each of them itself.
   - Stops in the browser are mutations (`apiRequest`), which take no signal.
+
+## Ways to a bank
+
+On the Economics screen, beside "Where does money move?" (`/economics?view=ways`): how software of one deployment can
+send money, and whether anybody outside that software approves. On top are the ways nobody outside is known to approve,
+one ranking for each currency, with those of unknown amount beside them. It holds what people entered and is no proof
+that there is no other way. Administrators enter, correct and end a way, each with a reason and a history.
+
+The keys of an incident stand with that incident and on `/authority/taken`. A key is ended only where its issuer
+refused it; what our side did stands beside it. No key is tried or turned off here, and no stop waits for either page.
+Code: `server/money-ways.ts`, `server/incident-questions.ts`, `client/src/components/economics/exposure/Ways.tsx`,
+`client/src/components/asked/IncidentKeys.tsx`.
 
 ## Economic Exposure (financial views)
 

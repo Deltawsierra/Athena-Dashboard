@@ -118,7 +118,7 @@ function captureLogs(): string[] {
  */
 function backendRoutesNamedInSource(): Array<{ literal: string; pattern: RegExp }> {
   const found = new Set<string>();
-  for (const file of ["server/assurance.ts", "server/scan-permissions.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/learned.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/bank-words.ts", "server/gateway.ts", "server/trace-stores.ts", "server/workflow-packages.ts"]) {
+  for (const file of ["server/assurance.ts", "server/scan-permissions.ts", "server/failsafe.ts", "server/reach-history.ts", "server/citing-chains.ts", "server/assurance-records.ts", "server/deployment-records.ts", "server/last-hours.ts", "server/learned.ts", "server/repairs.ts", "server/recoveries.ts", "server/own-incidents.ts", "server/handovers.ts", "server/incident-questions.ts", "server/economics-stated.ts", "server/economics-answers.ts", "server/economics-first.ts", "server/rule-map.ts", "server/bank-words.ts", "server/gateway.ts", "server/trace-stores.ts", "server/workflow-packages.ts", "server/money-ways.ts"]) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
     for (const match of source.matchAll(/[`"](\/api\/(?:assurance|failsafe|audit|handovers)\/[^`"\s]*)[`"]/g)) found.add(match[1]);
   }
@@ -276,6 +276,7 @@ async function walkEveryRoute(app: Express, admin: ReturnType<typeof request.age
     ],
     "GET /api/assurance/deployments/:uuid/dependents/:ref/text": [{ params: { ref: deployment } }],
     "POST /api/assurance/deployments/:uuid/incident-records": [{ body: { subject: { kind: "finding", ref: deployment }, part: "record", document: { happened: {} } } }],
+    "POST /api/assurance/deployments/:uuid/money-ways": [{ body: { way: deployment, says: "gone", supersedes: `sha256:${"a".repeat(64)}`, why: "x" } }],
     "POST /api/assurance/deployments/:uuid/dependents": [{ body: { subject: deployment, part: "both_work", says: "not_known", why: "x" } }],
     "POST /api/assurance/deployments/:uuid/attributions/yes": [{ body: { subject: { kind: "own_incident", ref: deployment }, to: "name_a_person", why: "x", until: "2027-01-01T00:00:00Z" } }],
     "POST /api/assurance/deployments/:uuid/recoveries": [{ body: { finding: deployment, part: "service", says: "not_back", why: "x", supersedes: null, document: null, rests_on: null, owner: null } }],

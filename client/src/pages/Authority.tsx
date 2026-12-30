@@ -46,6 +46,8 @@
  *   /authority/own         Our own incidents: what happened in a product of ours, eight stages each said
  *                          by itself, what did not report, and who was behind it.
  *   /authority/incident    Was this a break-in: each incident in three judgments, none filled from another
+ *   /authority/taken       Keys of an incident: which of them their issuers still accept, since when, and what came back
+ *                          when somebody tried one. No key is tried or turned off here.
  *   /authority/traces      Who can read what the AI was asked: from the lists a customer handed in, over all stores
  *                          and store by store; an administrator hands a list in and makes findings of it.
  *   /authority/keys        What stops working if I turn this key off: what hangs on each key and DNS name
@@ -106,6 +108,7 @@ import BeforeAKeyIsOff from "@/components/asked/BeforeAKeyIsOff";
 import { FleetPart, OutagePart, OutageSample, RepairParts } from "@/components/asked/Parts";
 import { DefenseNumbersSample } from "@/components/authority/DefenseNumbers";
 import WasItABreakIn from "@/components/asked/WasItABreakIn";
+import IncidentKeys, { IncidentKeysSample } from "@/components/asked/IncidentKeys";
 import AiLog, { AiLogSample } from "@/components/asked/AiLog";
 import OwnIncidentsScreen from "@/components/own/OwnIncidents";
 import ConnectionsScreen from "@/components/own/Connections";
@@ -116,7 +119,7 @@ import PackageScreen, { PackageSample } from "@/components/auditor/Packages";
 import AgreementScreen, { AgreementSample } from "@/components/auditor/Agreement";
 import CrossoversScreen, { CrossoversSample } from "@/components/auditor/Crossovers";
 import ObligationsScreen, { ObligationsSample } from "@/components/authority/Obligations";
-import { SampleModeBanner, agreementSample, crossoversSample, packageSample, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, traceStoresSample, watchedSample } from "@/sample";
+import { SampleModeBanner, incidentKeysSample, agreementSample, crossoversSample, packageSample, destinationsSample, handoversSample, learnedSample, obligationsSample, effectsSample, defenseNumbersSample, ownOrdersSample, isSampleMode, measuredRunsSample, outcomesSample, outsideReportsSample, reachSample, repairPlansSample, stageCoverageSample, traceStoresSample, watchedSample } from "@/sample";
 import { Absent, decisionLabel } from "@/components/authority/parts";
 import UnreadableReads from "@/components/UnreadableReads";
 import { loaded } from "@/lib/loaded";
@@ -199,6 +202,7 @@ const ABOUT: Record<Exclude<ScreenKey, "gateway" | "unanswered">, string> = {
   recovery: "Each incident's recovery steps, every one with what supports it. An administrator may declare an incident's scope.",
   back: "Whether service may be called back after an incident, and what is missing: eight gates, each with who said so and what it rests on, and beside them whether remote control can be trusted.",
   incident: "Whether somebody got in, judged apart from what happened and who did it, with what nobody has answered yet.",
+  taken: "Which keys of an incident still open a door, by what their issuer answered when somebody tried them.",
   destinations: "Which outside systems and addresses may take data of this deployment, what is taken out first, and what is held.",
   obligations: "The laws and rules on record for this deployment, each with its versions and why one was replaced.",
   package: "What is on record of one workflow, put together for somebody outside: the agreement, a recommendation with its reasons, and what is not known.",
@@ -273,6 +277,8 @@ function ScreenFor({ screen, deployment, finding }: { screen: ScreenKey; deploym
       return <div key={`${deployment} ${finding}`} className="space-y-4"><BackToServiceScreen deployment={deployment} finding={finding} /><OutagePart deployment={deployment} /></div>;
     case "incident":
       return <WasItABreakIn key={deployment} deployment={deployment} />;
+    case "taken":
+      return <IncidentKeys key={deployment} deployment={deployment} />;
     case "traces":
       return <AiLog key={deployment} deployment={deployment} />;
     case "keys":
@@ -323,6 +329,7 @@ const SAMPLED: Partial<Record<ScreenKey, () => JSX.Element>> = {
   handovers: () => <HandoversSampleScreen sample={handoversSample()} />,
   learned: () => <LearnedSampleScreen sample={learnedSample()} />,
   looked: () => <StageCoverageSampleScreen answer={stageCoverageSample()} />,
+  taken: () => <IncidentKeysSample answer={incidentKeysSample()} />,
   destinations: () => <DestinationsSample answer={destinationsSample()} />,
   obligations: () => <ObligationsSample answer={obligationsSample()} />,
   package: () => <PackageSample answer={packageSample()} />,

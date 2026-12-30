@@ -175,7 +175,7 @@ export function WeakSpotView({ answer, elsewhere, deployment, now, steps, opened
       <TakeOnOrNot key={text(docs(thread.documents).at(-1)?.document)} thread={thread} stopped={answer.stopped} steps={steps} reasons={{ open: open?.what === "reasons", toggle: toggle("reasons"), served: "answer" in offers ? obj(offers.answer.why_not_tried) : null, instead: null }} />
       <Answer thread={thread} stopped={answer.stopped} steps={steps} open={open?.what === "answer"} toggle={toggle("answer")} offers={offers} />
       <Section title="From seen to closed" testId="story-section">
-        <Story thread={thread} stopped={answer.stopped} stand={stand.words} now={now} open={{ digest: open?.what === "document" ? open.digest : null, toggle: (digest) => setOpen(open?.what === "document" && open.digest === digest ? null : { what: "document", digest }), body: opened.document }} />
+        <Story deployment={deployment} thread={thread} stopped={answer.stopped} stand={stand.words} now={now} open={{ digest: open?.what === "document" ? open.digest : null, toggle: (digest) => setOpen(open?.what === "document" && open.digest === digest ? null : { what: "document", digest }), body: opened.document }} />
       </Section>
     </div>
   );
