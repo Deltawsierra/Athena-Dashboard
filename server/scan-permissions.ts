@@ -11,7 +11,11 @@
  *
  * ATHENA-BACKEND DECIDES who may change what, by the person's own account there, and asks each permission again at the
  * moment of use. Nothing is decided here but one thing: a retest goes from this console straight to the engine, so its
- * kind is asked here before it goes (`gateOf`). A retest that cannot be asked about is not sent.
+ * kind is asked here before it goes (`gateOf`), and Athena-Backend signs what it may do (`setOfRetest`). A retest that
+ * cannot be asked about is not sent.
+ *
+ * WHAT THE ENGINE HOLDS of a running scan is read from the engine beside the panel (`withTheEngine`): only it can say
+ * since when an off is in force. Where it does not answer in two seconds the panel says so and shows the rest.
  *
  * THE OLD SWITCHES. The AI Control page switched the two kinds of start, in this console's own store. Until a default
  * is stored at the backend, an old switch that is off still holds its kind off, and is shown so. The first change on
@@ -25,8 +29,9 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, systemOfScan } from "@shared/ai-systems";
-import { START_PERMISSION, historySchema, pageSchema, panelSchema, type PageAnswer } from "@shared/scan-permissions";
+import { SIGN_IN_PERMISSION, START_PERMISSION, engineHoldsSchema, historySchema, pageSchema, panelSchema, type PageAnswer, type ScanPanel } from "@shared/scan-permissions";
 import * as assistant from "./assistant";
+import * as engine from "./engine";
 import { changeKept, ownName, sayYes, takeOver, withOwn } from "./assistant-kept";
 import { ASSISTANT_SWITCHES, sentenceOf } from "./assistant-switches";
 import { UUID } from "./assurance-records";
@@ -88,6 +93,52 @@ export async function gateOf(testType: string, oldOff: { error: string; reason: 
         reason: "permissions_not_read",
       },
     };
+  }
+}
+
+/** Whether Athena-Backend knows a scan that signs in: an older one would drop the sign-in and start the scan without it. */
+export async function signsIn(): Promise<boolean> {
+  try {
+    return (await sent(ROOT, pageSchema)).permissions.some((one) => one.id === SIGN_IN_PERMISSION);
+  } catch (cause) {
+    if (cause instanceof NotServed) return false;
+    throw cause;
+  }
+}
+
+const signedSet = z.object({ launch_id: z.string().min(16), permissions: z.record(z.string(), z.unknown()) });
+export type RetestSet = z.infer<typeof signedSet>;
+/** Or none, said in so many words: the engine takes no set yet, and a plain retest goes without. */
+const retestSet = signedSet.or(z.object({ launch_id: z.null(), permissions: z.null() }));
+
+/**
+ * What a retest may do, signed by Athena-Backend for this one ask of the engine; null at a backend from before it signs
+ * any and where the engine takes none yet: there a retest goes as it did. Each set is good once, so a retest that is asked for again asks here again.
+ */
+export async function setOfRetest(of: { url: string; engagementId: number; scan: string | null; testType: string }): Promise<RetestSet | null | { refused: { status: number; body: { error: string; reason: string } } }> {
+  if (!isConfigured()) return null;
+  try {
+    const set = await sent("/api/pentest/retests/permissions/", retestSet, { url: of.url, engagement_id: of.engagementId, test_type: of.testType, ...(of.scan ? { scan: of.scan } : {}) }, "POST");
+    return set.launch_id === null ? null : set;
+  } catch (cause) {
+    if (cause instanceof Refused && cause.status === 404 && cause.code === null) return null;
+    if (cause instanceof Refused) return { refused: { status: cause.status, body: { error: cause.message, reason: cause.code ?? "backend_refused" } } };
+    if (!(cause instanceof ControlPlaneUnavailable)) throw cause;
+    return { refused: { status: 503, body: { error: `What this retest may do could not be signed (${cause.message}), so nothing was sent. Tests that run go on, and Stop works.`, reason: "permissions_not_read" } } };
+  }
+}
+
+async function withTheEngine(panel: ScanPanel): Promise<ScanPanel> {
+  const run = panel.scan.engine_run_id;
+  if (panel.signed === null || run === null || !engine.isConfigured()) return panel;
+  try {
+    const held = await engine.permissionsOfRun(run);
+    if (held === null) return panel;
+    const read = engineHoldsSchema.safeParse(held);
+    return { ...panel, engine: read.success ? read.data : { unread: true } };
+  } catch (cause) {
+    if (!(cause instanceof engine.EngineUnavailable)) throw cause;
+    return { ...panel, engine: { unread: true } };
   }
 }
 
@@ -171,9 +222,9 @@ export const defaultHandler = answered(async (req) => {
   return { served: true, ...(await page()) };
 }, true);
 
-export const scanHandler = answered((req) => sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/`, panelSchema));
+export const scanHandler = answered(async (req) => withTheEngine(await sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/`, panelSchema)));
 export const scanSettingHandler = answered(
-  (req) => sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/${named(req.params.permission)}/`, panelSchema, change(req, setting)), true);
+  async (req) => withTheEngine(await sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/${named(req.params.permission)}/`, panelSchema, change(req, setting))), true);
 /** Back to normal, or off, for one customer. A yes is given beside where the text goes, on the assistant's page. */
 export const customerSettingHandler = answered(async (req) => {
   const own = ownName(named(req.params.permission));

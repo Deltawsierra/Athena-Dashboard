@@ -372,6 +372,8 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
   let issued = 0;
   let waiters: Array<{ match: (one: HybridSeen) => boolean; resolve: (one: HybridSeen) => void }> = [];
   const controls = {
+    /** What the ask for a retest's signed set is answered; null is a backend from before it signs any. */
+    retestSet: null as Record<string, unknown> | null,
     /** Launches held unanswered until releaseLaunches(): the dashboard's bound, not this, ends the wait. */
     holdLaunches: false,
     /** An engagement's read is never answered. */
@@ -980,6 +982,7 @@ export async function hybridBackendStandIn(opts: HybridStandInOptions) {
         }
 
         // ---- engagements ----
+        if (path === "/api/pentest/retests/permissions/" && method === "POST" && controls.retestSet !== null) return answer(200, controls.retestSet);
         if (path === "/api/pentest/engagements/") {
           if (!adminOrAnalyst) return forbidden();
           if (method === "GET") return answer(200, engagementsVisibleTo(who).map(engagementOf));

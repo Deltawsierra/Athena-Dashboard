@@ -29,6 +29,7 @@ import * as settings from "./settings";
 import * as engine from "./engine";
 import * as backendScans from "./backend-scans";
 import { retestAuthority, type RetestAnswerOfAuthority } from "./retest-authority";
+import { retestInTurn, type NotSent } from "./retest-in-turn";
 import * as retests from "./retests";
 import { CollectWatcher, type CollectHooks } from "./collect-watch";
 import { adoptBackendScans, firstDirectReads, recordEnd as endOfRecord, type AdoptionDeps, type AdoptionOutcome } from "./backend-adoption";
@@ -52,6 +53,7 @@ import { reachHistoryHandlers } from "./reach-history";
 import { citingChainsHandler } from "./citing-chains";
 import { ruleMapExportHandler, ruleMapHandler } from "./rule-map";
 import { bankWordsHandler } from "./bank-words";
+import { Refused as PermissionRefused } from "./permissions-relay";
 import * as scanPermissions from "./scan-permissions";
 import { ownPermissionsSchema } from "@shared/scan-permissions";
 import * as ownIncidents from "./own-incidents";
@@ -218,11 +220,9 @@ const startScanSchema = z.object({
   siteId: z.string().min(1).optional(),
   target: z.string().min(1).max(2000),
   testType: z.string().min(1).max(100).default("penetration_test"),
-  // Optional: present only when the operator turned on authenticated scanning.
-  // Kept in the body's shape. Athena-Backend's launch carries no login block
-  // (pentest/views.py run_pentest_scan reads url, consent, engagement_id,
-  // recipient_email and wait_seconds), so a start that asks for it is refused
-  // below, in so many words, rather than sent on and run anonymously.
+  // Optional: the test account this scan signs in with. It goes to Athena-Backend with
+  // the launch and from there to the engine; it is stored, logged and answered nowhere
+  // here. A backend that knows no such scan would drop it, so the start is refused then.
   auth: scanAuthSchema.optional(),
   /**
    * The person's consent to the scan, affirmed on the page (decision 10):
@@ -259,10 +259,10 @@ function systemOff(control: { activeSystems: string[] | null } | null | undefine
 
 /** The backend's own sentence for a launch without consent (athena-backend pentest/views.py), quoted as it is. */
 const CONSENT_REQUIRED = "User consent required. Include 'consent': true.";
-/** A start that asks for authenticated scanning: the backend's launch carries no login block, so it is refused here, not run anonymously. */
+/** A start that signs in, at a backend from before it could: refused here, not run signed out. */
 export const AUTH_NOT_CARRIED =
-  "Authenticated scanning cannot be started through Athena-Backend: its launch carries no login block, so the identities " +
-  "would be dropped and the scan would run anonymously. Nothing was sent.";
+  "This version of Athena-Backend starts no scan that signs in: the account would be dropped and the scan would run " +
+  "signed out. Nothing was sent.";
 
 /** How long a client's testing window runs when the person set none: 90 days from the first launch (decision 2). */
 const DEFAULT_TESTING_WINDOW_MS = 90 * 24 * 60 * 60_000;
@@ -5479,10 +5479,18 @@ export function registerRoutes(app: Express): void {
         reason: "consent_required",
       });
     }
-    // Authenticated scanning asks the engine to log in as the identities given;
-    // the backend's launch has no field for them, so sending the start on would
-    // drop them and run the scan anonymously while the page said otherwise.
-    if (data.auth?.enabled === true) {
+    // A backend that does not know the permission to sign in would drop the account
+    // and run the scan signed out while the page said otherwise.
+    const auth = data.auth?.enabled === true ? data.auth : undefined;
+    let carried = true;
+    try {
+      if (auth !== undefined) carried = await scanPermissions.signsIn();
+    } catch (cause) {
+      if (refuseForBackend(res, cause, "Starting a scan that signs in")) return;
+      if (!(cause instanceof PermissionRefused)) throw cause;
+      return void res.status(cause.status).json({ error: `${cause.message} Nothing was sent.`, reason: "backend_refused", backendStatus: cause.status });
+    }
+    if (!carried) {
       return void res.status(409).json({
         error: AUTH_NOT_CARRIED,
         reason: "auth_not_carried_by_backend",
@@ -5533,7 +5541,7 @@ export function registerRoutes(app: Express): void {
     try {
       launched = await backendScans.launchScan({
         url: data.target, engagementId: engagement.id, consent: true, recipientEmail, idempotencyKey: forwarded,
-        testType: data.testType, permissions: data.permissions,
+        testType: data.testType, permissions: data.permissions, auth,
       });
     } catch (cause) {
       if (cause instanceof backendScans.BackendLaunchUnanswered) {
@@ -6788,8 +6796,6 @@ export function registerRoutes(app: Express): void {
     let authority: RetestAnswerOfAuthority;
     try {
       authority = await retestAuthority.ask(client, scope, test.testType);
-      // The kill switch is asked after again: it may have been pressed while that was read.
-      if (!("refused" in authority)) await markIfEngagedElsewhere(ticket);
     } catch (cause) {
       retestsInFlight.delete(key);
       throw cause;
@@ -6802,21 +6808,48 @@ export function registerRoutes(app: Express): void {
 
     // The kill switch pressed since this retest arrived, or held engaged in
     // memory: nothing is sent, and its slot is free at once.
-    if (ticket?.press || killSwitchMemory.engaged) {
+    const killed = async (): Promise<NotSent | null> => {
+      if (!ticket?.press && !killSwitchMemory.engaged) await markIfEngagedElsewhere(ticket);
+      return ticket?.press || killSwitchMemory.engaged ? {
+        refused: {
+          status: 503,
+          body: {
+            message: KILL_SWITCH_REFUSAL,
+            error: "the kill switch was engaged while this retest was starting, so it was not started: nothing was sent to the engine",
+            reason: "kill_switch",
+          },
+        },
+      } : null;
+    };
+    let pressedAlready: NotSent | null;
+    try {
+      pressedAlready = await killed();
+    } catch (cause) {
       retestsInFlight.delete(key);
-      return void res.status(503).json({
-        message: KILL_SWITCH_REFUSAL,
-        error: "the kill switch was engaged while this retest was starting, so it was not started: nothing was sent to the engine",
-        reason: "kill_switch",
-      });
+      throw cause;
+    }
+    if (pressedAlready !== null) {
+      retestsInFlight.delete(key);
+      return void res.status(pressedAlready.refused.status).json(pressedAlready.refused.body);
     }
 
     // When Retest was pressed: the check says so, however the verdict arrives.
     const requestedAt = new Date();
     let answered: engine.RetestAnswer;
     try {
-      answered = await engine.retest({ twinId: data.twinId, engagementRef, scope },
-        pressed === null ? undefined : idempotency.forwardedKey(actor(req).userId ?? "", pressed.key));
+      const pressKey = pressed === null ? undefined : idempotency.forwardedKey(actor(req).userId ?? "", pressed.key);
+      const about = { twinId: data.twinId, engagementRef, scope };
+      const send = async (set: scanPermissions.RetestSet | null) => (set === null
+        ? engine.retest(about, pressKey)
+        : engine.retest({ ...about, permissions: set.permissions }, set.launch_id));
+      const target = (test.findings as { target?: unknown } | null)?.target;
+      const of = { url: typeof target === "string" ? target : "", engagementId: Number(engagementRef), scan: backendScanIdOf(test.findings), testType: test.testType };
+      const outcome = await retestInTurn(() => retestAuthority.permit(of), send, killed);
+      if ("refused" in outcome) {
+        retestsInFlight.delete(key);
+        return void res.status(outcome.refused.status).json(outcome.refused.body);
+      }
+      answered = outcome.answered;
     } catch (cause) {
       const heldSaid = "It may still be running this retest: this finding cannot be retested again, and its place among the " +
         "retests sent at once stays taken, until the engine lists no live retest on its target or " +

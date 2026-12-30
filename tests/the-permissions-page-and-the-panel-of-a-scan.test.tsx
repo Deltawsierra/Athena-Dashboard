@@ -10,6 +10,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ScanPermissionsPanel, StartPermissions } from "@/components/ScanPermissions";
 import { queryClient } from "@/lib/queryClient";
 import PermissionsPageScreen from "@/pages/Permissions";
+import { NO_SIGN_IN } from "@shared/scan-permissions";
 import { servedPage, servedPanel } from "./helpers/scan-permissions";
 
 let served: unknown;
@@ -116,11 +117,59 @@ describe("the panel of a scan", () => {
   });
 });
 
+describe("what the engine keeps to", () => {
+  const off = { what: "What it does.", asks: "Something may then happen.", at_start: false, changed: { at: "2026-12-30T10:00:00Z", by: "admin-1", why: "" }, locked: null, may_turn_off: true, may_turn_on: false, version: 2, id: "sign_in", title: "Sign in to the tested system", on: false, normal: false, own: false, differs: false, said: "Off for this scan", of_the_engine: true };
+  const signed = { revision: 2, signed_at: "2026-12-30T10:00:00Z", due: false, signs_in: true };
+  const holds = { revision: 1, reason: "read", in_force_since: "2026-12-30T09:00:00Z", read: "ok", not_read_since: null, off_since: {}, applied: { sign_in: { on: true } } };
+  const panel = (engine: object) => ({ ...servedPanel(true), permissions: [off], signed, engine });
+
+  it("waits for the engine until the engine says so, and says when it does not answer", async () => {
+    served = panel(holds);
+    show(<ScanPermissionsPanel scan={SCAN} />);
+    expect((await screen.findByTestId("engine-sign_in")).textContent).toBe("Saved. Waiting for the engine.");
+    queryClient.setQueryData([`/api/assurance/scan-permissions/scans/${SCAN}`], panel({ ...holds, revision: 2, off_since: { sign_in: "2026-12-30T10:00:04Z" }, applied: { sign_in: { on: false } } }));
+    await waitFor(() => expect(screen.getByTestId("engine-sign_in").textContent).toMatch(/^In force since /));
+    queryClient.setQueryData([`/api/assurance/scan-permissions/scans/${SCAN}`], panel({ unread: true }));
+    await waitFor(() => expect(screen.getByTestId("engine-sign_in").textContent).toContain("not known"));
+  });
+
+  it("says what was not tested, and that such a scan did not look at everything", async () => {
+    served = { ...servedPanel(false), not_tested: [{ check: "sign_in", permission: "sign_in", title: "Sign in to the tested system", said: "What is behind the sign-in was not tested to the end.", asked: true, at: "2026-12-30T10:00:04Z" }] };
+    show(<ScanPermissionsPanel scan={SCAN} />);
+    const said = (await screen.findByTestId("not-tested")).textContent;
+    expect(said).toContain("What is behind the sign-in was not tested to the end.");
+    expect(said).toContain("does not mean that nothing is there");
+  });
+
+  it("shows no switch for what nobody can turn on, and says why", async () => {
+    served = { served: true, ...servedPage() };
+    show(<PermissionsPageScreen />);
+    expect((await screen.findByTestId("cannot-wrong_passwords")).textContent).toContain("Off for everybody. It needs the customer's contract");
+    expect(screen.queryByTestId("switch-wrong_passwords")).toBeNull();
+    expect(screen.queryByTestId("lock-wrong_passwords")).toBeNull();
+  });
+});
+
 describe("the start form", () => {
+  it("asks for the test account only where this scan signs in, and forgets it with the switch", async () => {
+    served = { served: true, ...servedPage() };
+    const typed = vi.fn();
+    show(<StartPermissions emailTyped={false} value={{}} onChange={vi.fn()} signIn={NO_SIGN_IN} onSignIn={typed} />);
+    fireEvent.click(await screen.findByTestId("show-start-normal"));
+    expect(screen.queryByTestId("sign-in-fields")).toBeNull();
+    cleanup();
+    show(<StartPermissions emailTyped={false} value={{ sign_in: { on: true, why: "The shop" } }} onChange={vi.fn()} signIn={NO_SIGN_IN} onSignIn={typed} />);
+    expect(await screen.findByTestId("sign-in-password")).toHaveProperty("type", "password");
+    fireEvent.change(screen.getByTestId("sign-in-user"), { target: { value: "tester" } });
+    expect(typed).toHaveBeenLastCalledWith({ ...NO_SIGN_IN, user: "tester" });
+    fireEvent.click(screen.getByTestId("switch-start-sign_in"));
+    expect(typed).toHaveBeenLastCalledWith(NO_SIGN_IN);
+  });
+
   it("takes a typed address as this scan's yes, lets it be turned off, and asks why for what is off by default", async () => {
     served = { served: true, ...servedPage() };
     const change = vi.fn();
-    show(<StartPermissions emailTyped value={{}} onChange={change} />);
+    show(<StartPermissions emailTyped value={{}} onChange={change} signIn={NO_SIGN_IN} onSignIn={vi.fn()} />);
     expect((await screen.findByTestId("start-permission-email_report")).textContent).toContain("an address is typed");
     fireEvent.click(screen.getByTestId("switch-start-email_report"));
     expect(change).toHaveBeenLastCalledWith({ email_report: { on: false } });

@@ -60,7 +60,10 @@ export async function signInToBackendWithCookie(
  * it after the app is made: it answers for that app's own module.
  */
 export async function retestsAreAuthorised(): Promise<void> {
-  (await import("../server/retest-authority")).retestAuthority.ask = async (client) => ({ engagementRef: String(client.backendEngagementId ?? "7") });
+  const { retestAuthority } = await import("../server/retest-authority");
+  retestAuthority.ask = async (client) => ({ engagementRef: String(client.backendEngagementId ?? "7") });
+  // As at a backend from before it signs a retest's set.
+  retestAuthority.permit = async () => null;
 }
 
 /** Signs in and returns an agent whose cookie jar carries the session. */

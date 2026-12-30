@@ -938,11 +938,11 @@ Two preconditions when deploying:
    `endedFromRecord` and logged `ended_from_backend_record`. No 404 ever
    writes a status: nothing here invents an end.
 
-Also: a start that asks for authenticated scanning (an `auth` block with
-`enabled: true`) is refused with `auth_not_carried_by_backend`, since the
-backend's launch carries no login block and the scan would run anonymously;
-nothing is sent. The Penetration Testing page therefore asks for no login and
-says that a scan started from it runs signed out.
+Also: a scan may sign in with a test account typed at its start, where the
+permission "Sign in to the tested system" is on for it. The account goes to
+Athena-Backend with that start and is stored, logged and shown nowhere here. At
+a backend from before it could, such a start is refused with
+`auth_not_carried_by_backend` and nothing is sent.
 The report's recipient e-mail goes to the backend only when the person opted
 in on the start form and gave an address. A retest of a scan started through
 the backend runs and shows its verdict as every retest does; its verdict is
@@ -1742,6 +1742,12 @@ off. The start form, the page of a running scan and the list of tests show what 
 of the AI Control page that is off goes on holding until a default is stored at the backend. Athena keeps no register of customers' contracts yet, so the page says that it cannot
 tell whether a contract covers something, and nobody at the customer is asked. No stop asks any of it.
 
+The engine keeps to four of them by a set Athena-Backend signs: signing in, wrong passwords, no mark, and retests. Turned
+off while a scan runs, the scan's panel reads "Saved. Waiting for the engine" until the engine itself says it is in force,
+and then since when. What nobody can turn on yet has no switch, and says why. A retest goes to the engine with its own
+set; a full queue is tried again with a new one, and the person is asked nothing. After a scan the panel says what was not
+tested because of a permission, never as clean.
+
 ## A bank's own words (`/bank-words`)
 
 For administrators: the words a bank uses with the meanings we give them and where we read, and the
@@ -2214,8 +2220,8 @@ write in the server's route table as another page would send it, and every stop.
   with is not asked into the backend's record yet (see
   [Retest checks](#retest-checks-a-retests-verdict-in-the-backends-record-as-what-it-is)).
   No retest is authorised from here for an adopted scan whose engagement no
-  dashboard client names. Authenticated scanning cannot start through the
-  backend yet (`auth_not_carried_by_backend`).
+  dashboard client names. A retest does not sign in from here yet: of what was found
+  behind a sign-in it is inconclusive.
 - A retest pressed again after its first retest has finished starts a second
   retest. The engine reads the key only on `POST /api/scan` so far, and the held
   slot covers a retest only while it may be running.

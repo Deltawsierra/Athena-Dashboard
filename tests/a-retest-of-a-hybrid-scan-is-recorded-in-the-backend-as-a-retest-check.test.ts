@@ -51,7 +51,7 @@ type Run = { state: string; result: Record<string, unknown> | null; reason?: str
 
 /** An engine whose runs are what the test sets them to; its two keys (the dashboard's, the backend's) can be told apart. */
 function stubEngine() {
-  const calls: Array<{ method: string; url: string; apiKey: string | null }> = [];
+  const calls: Array<{ method: string; url: string; apiKey: string | null; body?: Record<string, unknown> }> = [];
   const runs = new Map<string, Run>();
   const twins = new Map<string, Array<Record<string, unknown>>>();
   const control = {
@@ -73,8 +73,8 @@ function stubEngine() {
     req.on("end", () => {
       const url = req.url ?? "";
       const apiKey = typeof req.headers["x-api-key"] === "string" ? req.headers["x-api-key"] : null;
-      calls.push({ method: req.method ?? "GET", url, apiKey });
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      calls.push({ method: req.method ?? "GET", url, apiKey, body });
       if (url === "/health") return json(res, 200, { status: "ok" });
       if (url === "/api/scans/active") {
         const active = Array.from(runs).filter(([, run]) => ["queued", "running", "aborting"].includes(run.state))
@@ -342,11 +342,34 @@ describe("a retest of a scan this dashboard recorded directly from the engine", 
     expect(checksFiled.map((one) => [one.verdict, one.engineRunId])).toEqual([["still_open", "rt-legacy"]]);
     // Nothing reached the backend for it.
     expect(hybrid.retestCheckCollects().length).toBe(sentBefore);
-    expect(hybrid.seen.filter((one) => one.path.includes("legacy") || one.body.includes("legacy"))).toEqual([]);
+    // It was asked what the retest may do, as of every retest, and told nothing of what came of it.
+    expect(hybrid.seen.filter((one) => one.path !== "/api/pentest/retests/permissions/" && (one.path.includes("legacy") || one.body.includes("legacy")))).toEqual([]);
     // The finding's check, as GET /api/findings serves it, says where the recording stands.
     const page = await admin.get(`/api/findings?clientId=${clientId}`);
     expect(page.status).toBe(200);
     expect(page.body.findings[0].checks[0]).toMatchObject({ verdict: "still_open", engineRunId: "rt-legacy", backend: { state: "not_in_record", reason: "dashboard_direct" } });
+  });
+});
+
+describe("the signed set of a retest", () => {
+  it("goes with it under its own launch id, and a plain retest goes without one where the backend says that the engine takes none yet", async () => {
+    const scan = await aCollectedHybridScan();
+    ingested(scan, "s1");
+    const asked = () => engine.calls.filter((one) => one.url === "/api/remediation/retest").at(-1)?.body;
+    try {
+      hybrid.controls.retestSet = { launch_id: "athena-backend-retest-1", permissions: { payload: "made up" } };
+      await aRetest(scan.testId, "rt-s1");
+      expect(asked()).toMatchObject({ permissions: { payload: "made up" } });
+      engine.verdict("rt-s1", "closed");
+      await ended("rt-s1");
+      hybrid.controls.retestSet = { launch_id: null, permissions: null, why: "The engine does not take signed permissions yet" };
+      await aRetest(scan.testId, "rt-s2");
+      expect(asked()).not.toHaveProperty("permissions");
+      engine.verdict("rt-s2", "closed");
+      await ended("rt-s2");
+    } finally {
+      hybrid.controls.retestSet = null;
+    }
   });
 });
 

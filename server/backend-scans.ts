@@ -444,6 +444,8 @@ export async function withdrawHosts(
 
 // ==== Launch ====
 
+type EngineAuthConfig = import("./engine").EngineAuthConfig;
+
 export interface LaunchInput {
   url: string;
   engagementId: number;
@@ -454,6 +456,8 @@ export interface LaunchInput {
   /** The kind of test, which the backend's permissions tell apart; and what this scan may do of its own. */
   testType?: string;
   permissions?: OwnPermissions;
+  /** The test account the scan signs in with, handed on and kept nowhere here. */
+  auth?: EngineAuthConfig;
   /** The press's key, as the route passed it on (server/idempotency.ts): the backend replays a press it has answered. */
   idempotencyKey?: string;
 }
@@ -490,6 +494,7 @@ export async function launchScan(input: LaunchInput): Promise<LaunchAnswer> {
         wait_seconds: 0,
         ...(input.recipientEmail ? { recipient_email: input.recipientEmail } : {}),
         ...(input.testType ? { test_type: input.testType } : {}),
+        ...(input.auth ? { auth: input.auth } : {}),
         ...(input.permissions && Object.keys(input.permissions).length > 0 ? { permissions: input.permissions } : {}),
       }),
       timeoutMs: launchTimeouts.launchMs,

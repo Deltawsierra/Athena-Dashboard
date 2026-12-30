@@ -31,7 +31,7 @@ import {
 import FindingConfidence from "@/components/FindingConfidence";
 import FindingNarrative from "@/components/FindingNarrative";
 import { ScanPermissionsPanel, StartPermissions } from "@/components/ScanPermissions";
-import type { OwnPermissions } from "@shared/scan-permissions";
+import { NO_SIGN_IN, signInBody, signInTyped, type OwnPermissions } from "@shared/scan-permissions";
 import { backendScanIdOf } from "@shared/engine-record";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
@@ -163,6 +163,8 @@ export default function AthenaScan() {
   const [recipientEmail, setRecipientEmail] = useState("");
   // What this scan may do of its own, where it differs from the Permissions page.
   const [ownPermissions, setOwnPermissions] = useState<OwnPermissions>({});
+  /** The test account of the next start. Held by this page alone, and forgotten once that scan has started. */
+  const [signIn, setSignIn] = useState(NO_SIGN_IN);
   // The scan a link names (?test=<id>, from the Engagements page's record of a
   // scan adopted into this dashboard): shown as the scan of this page, polled
   // and stopped as one started here. Nothing is started by opening it.
@@ -241,6 +243,7 @@ export default function AthenaScan() {
         clientId, siteId: siteId || undefined, target: target.trim(), consent,
         ...(emailOptIn && recipientEmail.trim() !== "" ? { recipientEmail: recipientEmail.trim() } : {}),
         ...(Object.keys(ownPermissions).length > 0 ? { permissions: ownPermissions } : {}),
+        ...(signInTyped(signIn) ? { auth: signInBody(signIn) } : {}),
       };
       const response = await apiRequest("POST", "/api/scans", request, press.headersFor(request));
       return (await response.json()) as {
@@ -248,6 +251,7 @@ export default function AthenaScan() {
       };
     },
     onSuccess: (result) => {
+      setSignIn(NO_SIGN_IN);
       press.answered();
       setTestId(result.test.id);
       // A scan the engine finished inline has filed its findings already.
@@ -565,7 +569,7 @@ export default function AthenaScan() {
             )}
           </div>
 
-          <StartPermissions emailTyped={emailOptIn && recipientEmail.trim() !== ""} value={ownPermissions} onChange={setOwnPermissions} />
+          <StartPermissions emailTyped={emailOptIn && recipientEmail.trim() !== ""} value={ownPermissions} onChange={setOwnPermissions} signIn={signIn} onSignIn={setSignIn} />
 
           <div className="flex items-center gap-3">
             <Button type="submit" data-testid="button-start-scan" disabled={!canScan || start.isPending || mayBeRunning}>

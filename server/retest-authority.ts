@@ -24,7 +24,7 @@
 import * as backendScans from "./backend-scans";
 import { ControlPlaneRefused, ControlPlaneSignInRequired } from "./control-plane";
 import { ReadTooLate, readWithin } from "./read-deadline";
-import { gateOf } from "./scan-permissions";
+import { gateOf, setOfRetest } from "./scan-permissions";
 
 /** Why a retest is not sent, as the page is answered. */
 export interface RetestRefusal {
@@ -93,5 +93,8 @@ async function ask(client: { name: string; backendEngagementId: number | null },
   return { engagementRef: String(at) };
 }
 
-/** The question, and how long its read may take, headers and body together. One object, so that a test can shorten or answer it. */
-export const retestAuthority = { readMs: 5_000, ask };
+/**
+ * The question, how long its read may take, headers and body together, and what the retest may do, signed there right before it
+ * goes (`permit`). One object, so that a test can shorten or answer it.
+ */
+export const retestAuthority = { readMs: 5_000, ask, permit: setOfRetest };
