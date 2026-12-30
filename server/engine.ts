@@ -1670,6 +1670,15 @@ export async function runState(runId: string): Promise<EngineScan> {
   };
 }
 
+/** How long the panel of a scan waits for the engine's word on what the run may do. */
+const PERMISSIONS_READ_MS = 2_000;
+/** What the engine says a run may do, as it sent it: null for a run that was given no signed set. Asked by the panel alone. */
+export async function permissionsOfRun(runId: string): Promise<unknown> {
+  const response = await call(`/api/scans/${encodeURIComponent(runId)}`, undefined, PERMISSIONS_READ_MS);
+  if (!response.ok) throw new EngineUnavailable(`the engine answered ${response.status}`);
+  return objectOrUnread(await jsonWithin(response, `run ${runId}`), `run ${runId}`).permissions ?? null;
+}
+
 /** One run the engine lists as still live: queued, running or aborting. */
 export interface ActiveRun {
   /**
@@ -2075,6 +2084,8 @@ export interface RetestRequest {
   /** Required by the engine. Composed from the engagement, never from the twin. */
   engagementRef: string;
   scope: string[];
+  /** The signed set of this one retest, whose launch id is the request's key (server/scan-permissions.ts `setOfRetest`). */
+  permissions?: Record<string, unknown>;
 }
 
 /**
@@ -2126,6 +2137,14 @@ function refusesWaitSeconds(status: number, raw: string): boolean {
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+/** Why a retest did not look, where a permission kept it from it: the engine's `reason`, in words. */
+function keptFromLooking(reason: unknown): string {
+  const of = reason !== null && typeof reason === "object" ? reason as Record<string, unknown> : {};
+  if (of.because !== "permission_off") return "";
+  const what: Record<string, string> = { sign_in: "signing in", wrong_passwords: "trying wrong passwords", retest: "going back for a retest" };
+  return `Not tested: the permission for ${what[String(of.permission)] ?? "it"} was ${of.asked === false ? "off" : "turned off"}.`;
+}
+
 /**
  * A verdict, read. `recordId` is the scan record id and `engineRunId` the
  * registry id, each already read by the caller for its contract.
@@ -2142,7 +2161,7 @@ function verdictOf(
     // said the finding is gone.
     verdict: typeof payload.verdict === "string" ? payload.verdict : "inconclusive",
     scanVerdict: retestVerdictOf(payload.scan_verdict, typeof payload.verdict === "string" ? payload.verdict : "inconclusive"),
-    detail: typeof payload.detail === "string" ? payload.detail : "",
+    detail: [keptFromLooking(payload.reason), typeof payload.detail === "string" ? payload.detail : ""].filter(Boolean).join(" "),
     target: typeof payload.target === "string" ? payload.target : null,
     findingType: typeof payload.finding_type === "string" ? payload.finding_type : null,
     inventoryDigest:
@@ -2205,7 +2224,10 @@ function statusOf(payload: Record<string, unknown>, httpStatus: number): RetestS
  * verdict, and nothing is filed from one.
  */
 export async function retest(request: RetestRequest, key?: string): Promise<RetestAnswer> {
-  const fields = { twin_id: request.twinId, engagement_ref: request.engagementRef, scope: request.scope };
+  const fields = {
+    twin_id: request.twinId, engagement_ref: request.engagementRef, scope: request.scope,
+    ...(request.permissions === undefined ? {} : { permissions: request.permissions }),
+  };
   // `wait_seconds: 0` first: athena-engine #71 then answers 202 with the run's
   // id at once, holds no engine thread waiting for the verdict, and the watch
   // collects it. Engine main refuses the field with a 422 before it starts
@@ -2229,7 +2251,8 @@ export async function retest(request: RetestRequest, key?: string): Promise<Rete
     const aboutTheKey = key !== undefined ? keyAnswerOf(response.status, whole) : null;
     if (aboutTheKey !== null) throw aboutTheKey;
     if (response.status !== 422) throw new EngineRefused(`the engine answered ${response.status}: ${shown}`, response.status);
-    if (!refusesWaitSeconds(422, whole)) {
+    // An engine that takes a signed set knows `wait_seconds`; and a set is good for the one ask it was signed for.
+    if (request.permissions !== undefined || !refusesWaitSeconds(422, whole)) {
       throw new EngineRefused(`the engine answered 422: ${shown}`, 422);
     }
     response = await call("/api/remediation/retest", { method: "POST", body: JSON.stringify(fields) });

@@ -232,7 +232,7 @@ describe("what authorises a scan", () => {
     expect(sent[0].scope).toEqual(["only.example", "other.example"]);
   });
 
-  it("a start that asks for authenticated scanning is refused in so many words: the backend's launch carries no login block", async () => {
+  it("a start that signs in is refused at a backend from before it could: its launch would drop the account", async () => {
     sent = [];
     const from = hybrid!.launches().length;
     const client = await agent.post("/api/clients")
@@ -256,7 +256,7 @@ describe("what authorises a scan", () => {
     // Sent on, the identities would be dropped and the scan run anonymously while the page said otherwise.
     expect(refused.status, JSON.stringify(refused.body)).toBe(409);
     expect(refused.body.reason).toBe("auth_not_carried_by_backend");
-    expect(refused.body.error).toContain("no login block");
+    expect(refused.body.error).toContain("starts no scan that signs in");
     expect(launchesSince(from)).toEqual([]);
     expect(sent).toEqual([]);
   });

@@ -19,6 +19,8 @@ export const defaultSchema = z.object({
   of_a_scan: z.boolean().default(true), of_a_customer: z.boolean().default(false),
   customers: differing(z.object({ uuid: z.string(), name: z.string().optional(), off_here: z.boolean().optional(), on: z.boolean(), version: z.number().int(), since: when })).default({ count: 0, named: [] }),
   may_turn_on_for_one_scan: z.boolean(),
+  /** Why nobody can turn it on here yet, null where it works; and whether the engine keeps to it by a signed set. */
+  cannot: z.string().nullable().default(null), of_the_engine: z.boolean().default(false),
   /** This console's own: the old switch of the AI Control page still holds it off, since nothing is stored there. */
   held_by_old_switch: z.boolean().optional(),
   /** This console's own, for what the assistant may be told: where it goes, for whom it holds by a yes from before the
@@ -34,14 +36,27 @@ export const pageSchema = z.object({
   scope_said: z.string(), permissions: z.array(defaultSchema), who_may: z.record(z.string(), z.string()),
   not_asked: z.array(z.string()), you: z.object({ may_change_defaults: z.boolean(), may_turn_off_in_a_scan: z.boolean() }),
 });
+/** What the engine holds of a run's permissions (athena-engine engine/scan_permissions.py, `told`), read from the run itself. */
+export const engineHoldsSchema = z.object({
+  revision: z.number().int().nullable(), reason: z.string(), in_force_since: z.string(), read: z.string(), not_read_since: when,
+  off_since: z.record(z.string(), z.string()),
+  applied: z.record(z.string(), z.object({ on: z.boolean() })),
+});
+export type EngineHolds = z.infer<typeof engineHoldsSchema>;
 export const panelSchema = z.object({
-  scan: z.object({ uuid: z.string(), status: z.string(), running: z.boolean() }),
+  scan: z.object({ uuid: z.string(), status: z.string(), running: z.boolean(), engine_run_id: when.default(null) }),
+  /** The newest set signed for the engine, null where it was given none. `due`: something was turned off that no set says yet. */
+  signed: z.object({ revision: z.number().int(), signed_at: z.string(), due: z.boolean(), signs_in: z.boolean() }).nullable().default(null),
+  /** This console's own: what the engine answered about the run, or that it did not. Absent where there is nothing to ask. */
+  engine: z.union([engineHoldsSchema, z.object({ unread: z.literal(true) })]).optional(),
+  /** What was not tested because a permission was off. `asked`: the scan was set to do it, so it is not whole. */
+  not_tested: z.array(z.object({ check: z.string(), permission: z.string(), title: z.string(), said: z.string(), asked: z.boolean(), at: when })).default([]),
   running_said: z.string(), off_said: z.string(), not_signed: z.string(),
   permissions: z.array(z.object({
     id: z.string(), title: z.string(), what: z.string(), asks: z.string(), at_start: z.boolean(),
     on: z.boolean(), normal: z.boolean(), own: z.boolean().nullable(), said: z.string(), differs: z.boolean(),
     version: z.number().int(), changed: changed.nullable(), locked: changed.nullable(),
-    may_turn_on: z.boolean(), may_turn_off: z.boolean(),
+    may_turn_on: z.boolean(), may_turn_off: z.boolean(), of_the_engine: z.boolean().default(false),
   })),
   not_in_its_hands: z.array(z.object({ what: z.string(), value: z.string().nullable(), starts: when.optional(), ends: when.optional() })),
   not_done: z.array(z.object({ permission: z.string(), said: z.string(), why: z.string(), at: z.string() })),
@@ -69,6 +84,19 @@ export const START_PERMISSION = {
   "vulnerability-scanner": "start_vulnerability_scans",
 } as const;
 export const EMAIL_PERMISSION = "email_report";
+export const SIGN_IN_PERMISSION = "sign_in";
+
+/** What the start form asks of a sign-in. The server makes the engine's shape of it, and nothing here keeps it. */
+export interface TypedSignIn { page: string; userField: string; user: string; passwordField: string; password: string; shown: string }
+export const NO_SIGN_IN: TypedSignIn = { page: "", userField: "username", user: "", passwordField: "password", password: "", shown: "" };
+/** Whether the form has all that a sign-in needs. The text shown once signed in may be left out: then the scan cannot tell that it got in. */
+export const signInTyped = (one: TypedSignIn): boolean =>
+  [one.page, one.userField, one.user, one.passwordField, one.password].every((each) => each.trim() !== "");
+/** The body of a start for a sign-in, as the engine takes it. */
+export const signInBody = (one: TypedSignIn) => ({
+  enabled: true, login_url: one.page.trim(), ...(one.shown.trim() ? { authenticated_marker: one.shown.trim() } : {}),
+  identities: [{ name: "test account", login_fields: { [one.userField.trim()]: one.user, [one.passwordField.trim()]: one.password } }],
+});
 
 /** What a start may ask for itself: on or off, and why where it is on. */
 export const ownPermissionsSchema = z.record(z.string().max(40), z.object({ on: z.boolean(), why: z.string().max(500).optional() }));

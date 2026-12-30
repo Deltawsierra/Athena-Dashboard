@@ -108,6 +108,7 @@ function OneDefault({ one, page, busy, onChange, onSystem, onTakeOver }: {
   const forAll = one.of_a_scan ? " for all scans" : one.of_a_customer ? " for all customers" : "";
   const single = one.of_a_scan ? "scan" : "customer";
   const mine = page.you.may_change_defaults;
+  const fixed = one.cannot !== null && !one.on && !one.locked;
   return (
     <li className="px-5 py-4" data-testid={`permission-${one.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -121,18 +122,22 @@ function OneDefault({ one, page, busy, onChange, onSystem, onTakeOver }: {
               {one.changed.by}, {dayWords(one.changed.at)}{one.changed.why && `: ${one.changed.why}`}
             </p>
           )}
+          {one.cannot !== null && (
+            <p className="mt-1 text-[12px]" data-testid={`cannot-${one.id}`}>{one.on ? "Does not work here yet. " : "Off for everybody. "}{one.cannot}.</p>
+          )}
           <OfTheAssistant one={one} mine={mine} busy={busy} onTakeOver={onTakeOver} />
           <Differs one={one} mine={mine} busy={busy} onEnd={() => onChange({ on: false, end_own: true })} onSystem={onSystem} />
         </div>
         <div className="flex flex-col items-end gap-2">
-          <OnOff on={one.on} label={`${one.title}${forAll && `,${forAll}`}`} testId={`switch-${one.id}`} disabled={!mine || busy || one.locked || (!one.on && one.assistant?.goes === null)}
-            onChange={(on) => (on ? setAsked("on") : onChange({ on: false }))} />
-          {mine && (one.locked
+          {/* What nobody can turn on has no switch: one that does nothing is never shown. */}
+          {fixed ? <span className="text-[12px] text-muted-foreground">Off</span> : <OnOff on={one.on} label={`${one.title}${forAll && `,${forAll}`}`} testId={`switch-${one.id}`} disabled={!mine || busy || one.locked || (!one.on && one.assistant?.goes === null)}
+            onChange={(on) => (on ? setAsked("on") : onChange({ on: false }))} />}
+          {mine && !fixed && (one.locked
             ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setAsked("unlock")} data-testid={`unlock-${one.id}`}><LockOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden />Unlock</Button>
             : <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onChange({ on: false, locked: true })} data-testid={`lock-${one.id}`}><Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden />Lock off</Button>)}
         </div>
       </div>
-      {!one.locked && (one.of_a_scan || one.of_a_customer) && (
+      {!fixed && !one.locked && (one.of_a_scan || one.of_a_customer) && (
         <label className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
           Where it is off, who may turn it on for one {single}
           <select value={one.who_may} disabled={!mine || busy} onChange={(event) => onChange({ who_may: event.target.value })} data-testid={`who-may-${one.id}`}

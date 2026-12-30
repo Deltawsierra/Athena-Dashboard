@@ -3,7 +3,9 @@ import type { Express } from "express";
 import type { Server } from "http";
 import type { AddressInfo } from "net";
 
-import { gateOf } from "../server/scan-permissions";
+import { EngineRefused, type RetestAnswer } from "../server/engine";
+import { retestInTurn, retestQueue } from "../server/retest-in-turn";
+import { gateOf, setOfRetest, type RetestSet } from "../server/scan-permissions";
 import { storage } from "../server/storage-unified";
 import { makeApp, signIn, signInToBackend } from "./helpers";
 import { servedPage } from "./helpers/scan-permissions";
@@ -18,6 +20,8 @@ let app: Express;
 let admin: Awaited<ReturnType<typeof signIn>>;
 let server: Server;
 let page: { status: number; body: unknown };
+/** What Athena-Backend answers when a retest's set is asked for; null for one from before it signs any. */
+let permit: { status: number; body: unknown } | null = null;
 let put: { status: number; body: unknown } | null;
 let sent: { url: string; body: Record<string, unknown> }[] = [];
 
@@ -38,6 +42,7 @@ beforeAll(async () => {
         res.end(typeof body === "string" ? body : JSON.stringify(body));
       };
       if (url.startsWith("/api/token/")) return say(200, { access: "a", refresh: "r", revoked: true });
+      if (url === "/api/pentest/retests/permissions/" && permit !== null) return say(permit.status, permit.body);
       if (!url.startsWith("/api/assurance/scan-permissions/")) return say(404, "<h1>Not Found</h1>");
       if (req.method === "PUT") {
         sent.push({ url, body: JSON.parse(raw) as Record<string, unknown> });
@@ -117,5 +122,39 @@ describe("the gate of a start", () => {
     expect(JSON.stringify(held)).toContain("Stop works");
     // A scan's launch is asked at the backend itself, so it is not held up here.
     expect(await asked(null, false)).toEqual({ goes: true });
+  });
+});
+
+describe("a retest under its signed set", () => {
+  const of = { url: "https://shop.example/", engagementId: 7, scan: null, testType: "penetration_test" };
+  const verdict = { answer: "verdict" } as unknown as RetestAnswer;
+  const free = async () => null;
+
+  it("goes as before at a backend that signs none, and is not sent where the backend refuses", async () => {
+    permit = null;
+    await storage.getAIControlSettings();
+    const relay = await admin.get("/api/assurance/scan-permissions");
+    expect(relay.status).toBe(200);
+    // Asked outside a request there is no signed-in person, and what cannot be signed is not sent.
+    expect(await setOfRetest(of)).toMatchObject({ refused: { status: 503, body: { reason: "permissions_not_read" } } });
+  });
+
+  it("asks for a new set after a full queue, asks nobody twice, and ends with the kill switch", async () => {
+    retestQueue.waitsMs = [1, 1];
+    let made = 0;
+    const sets = async (): Promise<RetestSet> => ({ launch_id: `athena-backend-retest-${(made += 1)}`, permissions: {} });
+    const used: (string | undefined)[] = [];
+    const full = async (set: RetestSet | null) => {
+      used.push(set?.launch_id);
+      if (used.length < 3) throw new EngineRefused("the engine answered 429", 429);
+      return verdict;
+    };
+    expect(await retestInTurn(sets, full, free)).toEqual({ answered: verdict });
+    expect(new Set(used).size).toBe(3);
+
+    used.length = 0;
+    const pressed = { refused: { status: 503, body: { reason: "kill_switch" } } };
+    expect(await retestInTurn(sets, full, async () => (used.length > 0 ? pressed : null))).toEqual(pressed);
+    expect(used).toHaveLength(1);
   });
 });

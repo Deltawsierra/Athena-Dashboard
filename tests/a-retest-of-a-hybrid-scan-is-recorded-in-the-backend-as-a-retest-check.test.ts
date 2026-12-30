@@ -342,7 +342,8 @@ describe("a retest of a scan this dashboard recorded directly from the engine", 
     expect(checksFiled.map((one) => [one.verdict, one.engineRunId])).toEqual([["still_open", "rt-legacy"]]);
     // Nothing reached the backend for it.
     expect(hybrid.retestCheckCollects().length).toBe(sentBefore);
-    expect(hybrid.seen.filter((one) => one.path.includes("legacy") || one.body.includes("legacy"))).toEqual([]);
+    // It was asked what the retest may do, as of every retest, and told nothing of what came of it.
+    expect(hybrid.seen.filter((one) => one.path !== "/api/pentest/retests/permissions/" && (one.path.includes("legacy") || one.body.includes("legacy")))).toEqual([]);
     // The finding's check, as GET /api/findings serves it, says where the recording stands.
     const page = await admin.get(`/api/findings?clientId=${clientId}`);
     expect(page.status).toBe(200);

@@ -12,14 +12,16 @@ export const ROOT = "/api/assurance/scan-permissions/";
 const WITHIN_MS = 5_000;
 export const NOT_SERVED = "Athena-Backend does not serve permissions yet. They come with a newer version.";
 
+type Said = { code?: unknown; detail?: unknown; reason?: unknown; error?: unknown };
+
 export class NotServed extends Error {}
 export class Refused extends Error {
   constructor(readonly status: number, readonly code: string | null, message: string) { super(message); }
 }
 
-export async function sent<T extends z.ZodTypeAny>(path: string, shape: T, change?: object): Promise<z.infer<T>> {
+export async function sent<T extends z.ZodTypeAny>(path: string, shape: T, change?: object, method: "PUT" | "POST" = "PUT"): Promise<z.infer<T>> {
   const response = await call(path, {
-    timeoutMs: WITHIN_MS, ...(change === undefined ? {} : { method: "PUT", body: JSON.stringify(change) }),
+    timeoutMs: WITHIN_MS, ...(change === undefined ? {} : { method, body: JSON.stringify(change) }),
   });
   if (response.ok) {
     const read = shape.safeParse(await jsonOf(response, "what a scan may do"));
@@ -28,16 +30,17 @@ export async function sent<T extends z.ZodTypeAny>(path: string, shape: T, chang
     }
     return read.data;
   }
-  let said: { code?: unknown; detail?: unknown } | null = null;
+  let said: Said | null = null;
   try {
-    said = JSON.parse(await body(response)) as { code?: unknown; detail?: unknown } | null;
+    said = JSON.parse(await body(response)) as Said | null;
   } catch {
     said = null;
   }
-  const code = typeof said?.code === "string" ? said.code : null;
+  // The routes of a scan say `reason` and `error`, those of the permissions `code` and `detail`.
+  const code = typeof said?.code === "string" ? said.code : typeof said?.reason === "string" ? said.reason : null;
   if (response.status === 404 && path.split("?")[0] === ROOT) throw new NotServed(NOT_SERVED);
   if (response.status === 401) throw new ControlPlaneSignInRequired("Athena-Backend no longer takes your sign-in: sign in to it again");
-  const detail = typeof said?.detail === "string" ? said.detail : `Athena-Backend answered ${response.status}`;
+  const detail = typeof said?.detail === "string" ? said.detail : typeof said?.error === "string" ? said.error : `Athena-Backend answered ${response.status}`;
   if (response.status < 500) throw new Refused(response.status, code, detail);
   throw new ControlPlaneUnavailable(detail);
 }
