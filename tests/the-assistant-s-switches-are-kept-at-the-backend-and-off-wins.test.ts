@@ -131,6 +131,12 @@ describe("what the assistant may be told", () => {
     backend.before = () => { reads += 1; if (reads === 2) backend.broken = true; };
     await ask().expect(403);
     expect([reads, models]).toEqual([2, 1]);
+    // Off at the backend, whatever was said here.
+    Object.assign(backend, { broken: false, before: () => undefined });
+    const key = `customers/${mine}/${ALERTS}`, was = row(key);
+    backend.rows.set(key, { ...was, on: false });
+    await ask().expect(403);
+    backend.rows.set(key, was);
     // Turned off here while the backend is asked, and while a yes is on its way there: the off holds.
     const { setPermission, customerScope, ASSISTANT_READS_ALERTS } = await import("../server/permissions");
     const offHere = () => void setPermission(ASSISTANT_READS_ALERTS, customerScope(mine), { on: false, by: null });
@@ -173,6 +179,13 @@ describe("what the assistant may be told", () => {
     expect(await stands(third)).toMatchObject({ on: false, because: expect.stringContaining("nobody turned it on in this console") });
     await put(ALERTS, { version: 3, on: true, why: "All of them" }).then((res) => expect(res.status, JSON.stringify(res.body)).toBe(200));
     expect([(await stands(third)).on, (await stands(other)).on]).toEqual([true, false]);
+    // An off said here that the backend did not take holds against its yes for all.
+    backend.refuses = true;
+    await operator.post("/api/assistant/alerts/off").send({ customer: third }).expect(200);
+    backend.refuses = false;
+    expect((await stands(third)).on).toBe(false);
+    await say("alerts", { customer: third, why: "Again" }).then((res) => expect(res.status, JSON.stringify(res.body)).toBe(200));
+    expect((await stands(third)).on).toBe(true);
     const back = await admin.put(`/api/assurance/scan-permissions/customers/${other}/${ALERTS}`).send({ version: 1, on: null });
     expect(back.status, JSON.stringify(back.body)).toBe(200);
     expect((await stands(other)).on).toBe(true);
