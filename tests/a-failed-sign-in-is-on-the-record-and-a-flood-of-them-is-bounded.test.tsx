@@ -43,7 +43,7 @@ describe("on the console", () => {
 
   it("each reason is recorded, and told to nobody who asks; a name no account has is not kept", async () => {
     const answers = [await sign("admin", "wrong"), await sign("left-the-team", TEST_ADMIN_PASSWORD), await sign("my-password-typed-here", "wrong")];
-    for (const one of answers) expect([one.status, one.body]).toEqual([401, { message: "Invalid username or password" }]);
+    for (const one of answers) expect([one.status, one.body]).toEqual([401, { message: "Invalid user name or password" }]);
     await vi.waitFor(async () => { await settled(); expect(await linesOf(storage)).toHaveLength(3); });
     const lines = await linesOf(storage);
     expect(lines.map(({ details }) => [details.why, details.username, details.times])).toEqual([

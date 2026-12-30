@@ -30,7 +30,7 @@ function Waiting({ person, onDone, onFailed }: { person: Person; onDone: () => v
   });
   return (
     <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (username.trim()) accept.mutate(); }}>
-      <Input className="h-8 w-44 text-[12px]" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username here" aria-label="Username here" data-testid={`input-accept-${person.id}`} />
+      <Input className="h-8 w-44 text-[12px]" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="User name here" aria-label="User name here" data-testid={`input-accept-${person.id}`} />
       <select className="h-8 rounded-md border border-border/60 bg-surface-1 px-2 text-[12px]" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
         <option value="user">user</option>
         <option value="admin">admin</option>

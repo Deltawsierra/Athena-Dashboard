@@ -106,7 +106,7 @@ describe("an all-clear says only what the record supports", () => {
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/the latest completed scan reported no critical or high one/);
     expect(text).not.toMatch(/Nothing here needs attention/);
-    expect(text).toMatch(/"RCE" — critical severity on https:\/\/app\.example\./);
+    expect(text).toMatch(/"RCE": critical severity on https:\/\/app\.example\./);
     // And the headline figures count it as open.
     const tile = (label: string) => {
       let node: Element | null = Array.from(document.querySelectorAll(".athena-label")).find((el) => el.textContent === label) ?? null;

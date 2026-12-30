@@ -154,7 +154,7 @@ function AddMemberForm({
         <input
           className={cn(memberInput, "min-w-[10rem] flex-1")}
           value={username}
-          placeholder="Username"
+          placeholder="User name"
           autoComplete="off"
           onChange={(e) => setUsername(e.target.value)}
         />

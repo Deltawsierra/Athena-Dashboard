@@ -76,7 +76,7 @@ describe("Risks", () => {
       expect(row[5]).toBe("Unknown");
       const pill = document.querySelector('tbody tr [data-testid="pill-severity"]') as HTMLElement;
       expect(pill.className).toMatch(/\btext-muted-foreground\b/);
-      expect(document.body.textContent).toContain("\"Something odd\" — no severity recorded on https://r5.example/.");
+      expect(document.body.textContent).toContain("\"Something odd\": no severity recorded on https://r5.example/.");
       expect(document.body.textContent).not.toMatch(/info severity/);
     });
   }

@@ -9,7 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Archive } from "lucide-react";
-import { KEPT_DAYS_LEAST, KEPT_DAYS_MOST, KEPT_GRACE_DAYS, KEPT_KINDS, KEPT_RULES } from "@shared/engine-lists";
+import { KEPT_DAYS_LEAST, KEPT_DAYS_MOST, KEPT_FOR_ALL, KEPT_GRACE_DAYS, KEPT_KINDS, KEPT_RULES } from "@shared/engine-lists";
 import { sentence, whole } from "@/lib/assuranceRecords";
 import { list, obj, text, type Doc } from "@/lib/economics";
 import { BUTTON, CARD, FIELD, Labelled, NOTE, Say, WARN, counted, useAdmin } from "@/components/records/parts";
@@ -21,6 +21,8 @@ const MEANS: Record<string, string> = {
   keep: "Each record is written as it was handed in, without what the engine never writes.", shorten: "Each record is written without the part named here.",
   "count only": "No record is written, only how many there were.", "do not write": "No record is written, only how many were left out.",
 };
+/** Of a file that was handed in only its bytes have an end. */
+const KEEPS_A_FILE = "The bytes of the file stay as they came until their end. The record that it came in stays after that.";
 const WRITES = ["keep", "shorten"];
 const day = (value: unknown) => (text(value) === null ? null : dayWords(text(value)!));
 
@@ -46,7 +48,7 @@ function ChooseForm({ kind, write }: { kind: Doc; write: ReturnType<typeof useEn
       {!WRITES.includes(rule) && <p className={WARN}>From then on no such record is written, and what was not written cannot be brought back.</p>}
       {shorter && (
         <p className={WARN} data-testid="kept-shorter">
-          This end is shorter{now === null ? " than one that was not said" : ` than the ${now} days of today`}. {KEPT_GRACE_DAYS} days after you choose it, it reaches older records too: those past the new end are then in no answer and are removed. Until then you can take it back by choosing the longer end again.
+          This end is shorter{now === null ? " than one that was not said" : ` than the ${now} days of today`}. {KEPT_GRACE_DAYS} days after you choose it, {KEPT_FOR_ALL.includes(text(kind.kind) ?? "") ? "it reaches the files that are here already: the bytes of those past the new end are then removed." : "it reaches older records too: those past the new end are then in no answer and are removed."} Until then you can take it back by choosing the longer end again.
         </p>
       )}
       <p className={NOTE}>It is recorded under your name, and the choice before it stays on record.</p>
@@ -58,13 +60,15 @@ function ChooseForm({ kind, write }: { kind: Doc; write: ReturnType<typeof useEn
 
 function Kind({ kind, admin }: { kind: Doc; admin: boolean }) {
   const [open, setOpen] = useState(false), write = useEngineWrite("kept", "The engine recorded your choice. The list is read again from it.");
+  const forAll = KEPT_FOR_ALL.includes(text(kind.kind) ?? "");
   const rule = text(kind.rule), chosen = obj(kind.chosen_by), not = whole(kind.not_written), by = list(kind.not_written_by_month).map(obj), earlier = list(kind.earlier).map(obj), ends = day(kind.written_today_ends), days = whole(kind.days);
   return (
     <li className={CARD} data-testid="kept-kind" data-kind={text(kind.kind) ?? ""}>
       <h3 className="text-[14px] font-semibold text-foreground"><Say value={kind.label} absent="A kind that was not named" /></h3>
       <p className={NOTE}>What a record holds: <Say value={kind.holds} absent="not said" /></p>
       <p className="text-[15px] font-semibold text-foreground" data-testid="kept-rule-says">{rule === null ? "The rule is not known." : `${sentence(rule).replace(/\.$/, "")}${rule === "shorten" && text(kind.shorten_leaves_out) !== null ? `, without ${text(kind.shorten_leaves_out)}` : ""}`}</p>
-      {rule !== null && Object.hasOwn(MEANS, rule) && <p className={NOTE}>{MEANS[rule]}</p>}
+      {rule !== null && Object.hasOwn(MEANS, rule) && <p className={NOTE}>{forAll && rule === "keep" ? KEEPS_A_FILE : MEANS[rule]}</p>}
+      {forAll && <p className={NOTE} data-testid="kept-for-all">The same for every customer of this engine. Only somebody whose key belongs to no single customer can change it.</p>}
       <div className="space-y-0.5">
         <Fact label="Who chose it">{kind.chosen_by === null ? "Nobody chose. This is how the engine comes." : chosen === null ? <span className="text-amber-400">not known</span> : <><Say value={chosen.by} />, on {day(chosen.at) ?? "a day that was not said"}</>}</Fact>
         <Fact label="Its end">{days === null ? <span className="text-amber-400">not known</span> : `${days} days after ${text(kind.days_counted_from) ?? "a day that was not said"}.`}{ends !== null ? ` What is written today ends on ${ends}.` : rule !== null && !WRITES.includes(rule) ? " Nothing is written now." : ""}</Fact>

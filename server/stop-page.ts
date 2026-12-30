@@ -72,7 +72,7 @@ ${said === null ? "" : [said].flat().map((one) => `<p role="status">${asText(one
 <h2>If nobody is signed in on this browser</h2>
 <p>A server that restarted has signed everybody out. Signing in stops nothing by itself.</p>
 <form method="post" action="/stop/sign-in">
-<p><label>Username <input name="username" autocomplete="username" required></label></p>
+<p><label>User name <input name="username" autocomplete="username" required></label></p>
 <p><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
 <p><button type="submit">Sign in</button></p>
 </form>

@@ -75,6 +75,15 @@ describe("a scan opened by its link shows the target its record names", () => {
     expect(await heading()).toBe("—");
   });
 
+  it("the client is the one the record names, and one that is not listed is said to be that, never a dash", async () => {
+    const scan = scanOf({ runId: "run-1", target: "https://app.example.test/" });
+    mount(scan);
+    await waitFor(() => expect(screen.getByTestId("text-scan-client").textContent).toBe("Engagement One"));
+    cleanup();
+    mount({ ...scan, test: { ...scan.test, clientId: "c9" } });
+    await waitFor(() => expect(screen.getByTestId("text-scan-client").textContent).toBe("Its client is not among the clients listed here."));
+  });
+
   it("a target typed into the form afterwards does not replace the recorded one", async () => {
     mount(scanOf({ runId: "run-1", target: "https://app.example.test/" }));
     expect(await heading()).toBe("https://app.example.test/");

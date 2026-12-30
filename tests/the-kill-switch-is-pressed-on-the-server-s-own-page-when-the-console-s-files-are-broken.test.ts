@@ -76,7 +76,7 @@ describe("the server's own page for the kill switch", () => {
     const word = `${TEST_ADMIN_PASSWORD}-other`;
     await storage.createUser({ username: "reader<b>", password: word, role: "user", email: null } as never);
     const wrong = await signIn(request.agent(app), "admin", "not the password");
-    expect([wrong.status, said(wrong.text)]).toEqual([401, "Not signed in. This server says: Invalid username or password."]);
+    expect([wrong.status, said(wrong.text)]).toEqual([401, "Not signed in. This server says: Invalid user name or password."]);
     const reader = request.agent(app);
     const signed = await signIn(reader, "reader<b>", word);
     // What was typed is drawn as text.

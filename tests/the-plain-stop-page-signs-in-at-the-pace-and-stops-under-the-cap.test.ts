@@ -63,7 +63,7 @@ const press = (browser: Browser) => browser.post("/stop").type("form").send({});
 describe("a sign-in on the plain page", () => {
   it("slowed by wrong passwords, says when to try again; another account's holds it not at all", async () => {
     Object.assign(pace, { firstMs: 60_000, heldMs: 0 });
-    for (let i = 0; i < pace.free; i += 1) expect(said((await signIn(request.agent(app), "wrong", "somebody")).text)).toBe("Not signed in. This server says: Invalid username or password.");
+    for (let i = 0; i < pace.free; i += 1) expect(said((await signIn(request.agent(app), "wrong", "somebody")).text)).toBe("Not signed in. This server says: Invalid user name or password.");
     const slowed = await signIn(request.agent(app), "wrong", "somebody");
     expect([slowed.status, slowed.headers["retry-after"]]).toEqual([429, "60"]);
     expect(slowed.headers["content-type"]).toBe("text/html; charset=utf-8");

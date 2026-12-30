@@ -15,8 +15,12 @@ export const ENGINE_UNREADABLE = "engine_unreadable";
 export const ENGINE_REFUSED = "engine_refused";
 export const ENGINE_OUTCOME_UNKNOWN = "engine_outcome_unknown";
 
-/** The six kinds a rule can be chosen for, the four rules, and the days the engine takes (athena-engine engine/kept.py). */
-export const KEPT_KINDS = ["ai_route_requests", "gateway_records", "assistant_lists", "exposed_person_notices", "value_sources", "looked_for_paths"] as const;
+/** The kinds a rule can be chosen for, the four rules, and the days the engine takes (athena-engine engine/kept.py). */
+export const KEPT_KINDS = ["ai_route_requests", "gateway_records", "assistant_lists", "exposed_person_notices", "value_sources", "looked_for_paths", "log_batches", "recon_marks",
+  "files_waiting", "files_ended", "files_withdrawn"] as const;
+/** The files somebody handed in: their days hold for every customer of an engine, so the engine takes them from a key that belongs to no single customer. */
+export const KEPT_FOR_ALL: readonly string[] = ["files_waiting", "files_ended", "files_withdrawn"];
+export const KEPT_FOR_ALL_REFUSED = "Nothing was changed: how long files that were handed in stay is the same for every customer of this engine, and only somebody whose key belongs to no single customer can change it. The engine refused this console's key for it.";
 export const KEPT_RULES = ["keep", "shorten", "count only", "do not write"] as const;
 export const KEPT_DAYS_LEAST = 7, KEPT_DAYS_MOST = 3650;
 /** A shorter end reaches what is already kept only so many days after it was chosen. */

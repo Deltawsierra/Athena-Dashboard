@@ -58,7 +58,7 @@ describe("a sign-in that is slowed", () => {
     answers = [SLOWED, { status: 401, body: {} }];
     await submit();
     await pass(30_100);
-    expect(screen.getByTestId("text-login-error").textContent).toBe("Incorrect username or password.");
+    expect(screen.getByTestId("text-login-error").textContent).toBe("Incorrect user name or password.");
     expect(said()).toBe("");
   });
 

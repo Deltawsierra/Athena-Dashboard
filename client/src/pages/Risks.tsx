@@ -607,7 +607,7 @@ export default function Risks() {
           <GlassCard hover={false} ruling>
             <div className="mb-3 flex items-center justify-between">
               <p className="athena-label">Athena Reasoning</p>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Live</span>
+              <span className="text-[11px] text-muted-foreground">From the findings on record</span>
             </div>
             <div className="flex gap-3">
               <Owl size={34} />
@@ -617,7 +617,7 @@ export default function Risks() {
                 {!ready
                   ? unavailable
                   : sharpest
-                    ? `"${sharpest.message || humanize(sharpest.type)}" — ${normSev(sharpest.severity) === "unrated" ? "no severity recorded" : `${normSev(sharpest.severity)} severity`} on ${sharpest.target || "the target"}.`
+                    ? `"${sharpest.message || humanize(sharpest.type)}": ${normSev(sharpest.severity) === "unrated" ? "no severity recorded" : `${normSev(sharpest.severity)} severity`} on ${sharpest.target || "the target"}.`
                     : untracked.state !== "ready"
                       ? `"No open or in-review tracked findings." ${notInHand(untracked, "what the latest completed scan reported")}`
                       : untracked.data

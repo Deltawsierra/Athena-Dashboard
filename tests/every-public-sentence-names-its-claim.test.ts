@@ -20,8 +20,10 @@ import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { SLOGAN, SLOGAN_SAID } from "@shared/slogan";
+
 const ROOT = resolve(import.meta.dirname, "..");
-const DIGEST = "sha256:d5c335c16ea8ef8db0878306aa3b0f2db3a5c35c384aedeb9356374688ab0405";
+const DIGEST = "sha256:0b421b7316038ec50f3f373f41bde8be07aedc37a1d2a97a242264838dadc67d";
 const RAW = readFileSync(join(ROOT, "tests", "fixtures", "claims-outward.json"));
 const FILE = JSON.parse(RAW.toString("utf8")) as {
   standing: string;
@@ -41,12 +43,17 @@ const NO_CLAIM = [
   { said: "Athena protects as before; it is being watched.", why: "which of its two ways of working is on for the system shown" },
 ];
 
+/** Nobody stays in a customer's system between two scans, so no page says that Athena keeps watch. */
+const SAYS_IT_STAYS = /\bkeeps watch\b|\bstood guard\b|\bwatches (?:it|your|over)\b|\baround the clock\b/i;
+
 interface Said { file: string; text: string }
 
 const plain = (text: string) => text.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const sentences = (text: string) => plain(text).split(/(?<=[.!?])\s+/).filter(Boolean);
+/** The slogan stands on a page as its constant. */
+const SAID_AS: Record<string, string> = { "SLOGAN[0]": SLOGAN[0], "SLOGAN[1]": SLOGAN[1], SLOGAN_SAID };
 /** What a reader sees of an element, its inner elements' words included. */
-const wordsIn = (node: ts.Node): string => (ts.isJsxText(node) ? node.text : ts.isJsxElement(node) ? node.children.map(wordsIn).join("") : "");
+const wordsIn = (node: ts.Node): string => (ts.isJsxText(node) ? node.text : ts.isJsxElement(node) ? node.children.map(wordsIn).join("") : SAID_AS[ts.isJsxExpression(node) ? node.expression?.getText() ?? "" : ""] ?? "");
 
 function attribute(tag: ts.JsxOpeningLikeElement, name: string): string | undefined {
   for (const one of tag.attributes.properties) {
@@ -105,6 +112,11 @@ describe("every public sentence names its claim", () => {
     expect(wrong(all, places)).toEqual([]);
     const said = new Set(all.flatMap((one) => sentences(one.text)));
     expect(NO_CLAIM.filter((one) => !said.has(one.said))).toEqual([]);
+  });
+
+  it("says on no page that Athena stays and keeps watch", () => {
+    expect([...all, ...places].filter((one) => SAYS_IT_STAYS.test(one.text))).toEqual([]);
+    expect(places.filter((one) => one.text === SLOGAN_SAID).map((one) => one.file)).toEqual(["client/src/components/AppShell.tsx", "client/src/pages/Login.tsx"]);
   });
 
   it("names a new claim, a changed word and a forbidden phrase", () => {

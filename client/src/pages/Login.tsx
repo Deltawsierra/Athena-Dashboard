@@ -13,6 +13,7 @@ import { PROVIDER_START, samlStart, signInSaid, useProviders, useUnlinked } from
 import { login, type SlowedSignIn } from "@/utils/auth";
 import type { PublicUser } from "@shared/schema";
 import type { SignedOut } from "@shared/signed-out";
+import { SLOGAN } from "@shared/slogan";
 import { timeOf } from "@/components/OwedPauses";
 
 /** The rim of her shield, which is the edge of the picture: a tenth of the window's height is 100 of these units. */
@@ -81,7 +82,7 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
     setError("");
 
     if (!username || !password) {
-      setError("Please enter username and password.");
+      setError("Please enter user name and password.");
       return;
     }
 
@@ -106,8 +107,8 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
       <main className="gate-side">
         <div className="gate-in">
           <div className="brand"><Owl size={44} /><b>ATHENA</b></div>
-          <h1 className="gate-lead">Keeps watch <em>over your AI.</em></h1>
-          <p className="myth">She stood guard over the whole city, not over one door.</p>
+          <h1 className="gate-lead">{SLOGAN[0]} <em>{SLOGAN[1]}</em></h1>
+          <p className="myth">She looked at the whole city, not at one door.</p>
 
         <StoreNotice signedIn={false} className="rounded-lg border px-3" />
 

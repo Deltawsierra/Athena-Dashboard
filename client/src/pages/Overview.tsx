@@ -4,8 +4,8 @@
  * them the assurance program at a glance: five headline figures, then the
  * three readings a leader scans first -- overall posture, how findings are
  * arriving, and which environments carry the open ones -- over the working
- * lists (scan coverage, systems needing attention, recent scans, reviews, and
- * the top open issues).
+ * lists (scan coverage, systems needing attention, recent scans, and the
+ * top open issues).
  *
  * This page used to be drawn entirely from fixtures: 42 AI systems, a 62%
  * "Moderate Risk" ring, 87% compliance readiness, "Customer Support Agent 100%"
@@ -52,7 +52,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ShieldCheck,
-  Calendar,
   ArrowRight,
   XCircle,
   ClipboardList,
@@ -142,7 +141,6 @@ export interface OverviewModel {
   coverageNote?: string;
   attention: PanelRows<{ name: string; note: string; sev: Severity | null; ago: string | null }>;
   activity: PanelRows<{ icon: LucideIcon; tone: string; text: string; meta: string; ago: string | null }>;
-  reviews: PanelRows<{ date: string; name: string; findings: number; sev: Severity }>;
   issues: PanelRows<{ t: string; sev: Severity; meta?: string }>;
   /**
    * Three populations by source (lib/sourceLabels.ts, decision 1): the findings
@@ -625,11 +623,6 @@ function useLiveOverview(): OverviewModel {
     coverageNote,
     attention,
     activity,
-    reviews: {
-      note:
-        "Not tracked yet. Athena records no human-review schedule, so there is nothing to list. " +
-        "Who owns each finding, and its status, is on the Risks page.",
-    },
     issues,
   };
 }
@@ -922,8 +915,8 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
         </Panel>
       </div>
 
-      {/* activity / reviews / issues */}
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* activity / issues */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel id="activity" title="Recent Activity" link={{ href: "/tests", label: "View all scans" }} sample={sample}>
           {"rows" in model.activity ? (
             <ul className="mt-3 space-y-3">
@@ -943,24 +936,6 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
             </ul>
           ) : (
             <Note text={model.activity.note} />
-          )}
-        </Panel>
-
-        <Panel id="reviews" title="Upcoming Human Reviews" sample={sample}>
-          {"rows" in model.reviews ? (
-            <ul className="mt-3 space-y-2.5">
-              {model.reviews.rows.map((r) => (
-                <li key={r.name} className="flex items-center gap-3">
-                  <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="w-12 shrink-0 text-[12px] text-muted-foreground">{r.date}</span>
-                  <span className="min-w-0 flex-1 break-words text-[13px] text-foreground">{r.name}</span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{r.findings} findings</span>
-                  <SeverityPill severity={r.sev} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Note text={model.reviews.note} />
           )}
         </Panel>
 

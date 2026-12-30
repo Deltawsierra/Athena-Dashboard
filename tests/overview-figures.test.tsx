@@ -146,7 +146,6 @@ function sampleStrings(): string[] {
     ...rows(s.coverage).map((r) => r.name),
     ...rows(s.attention).flatMap((r) => [r.name, r.note]),
     ...rows(s.activity).flatMap((r) => [r.text, r.meta]),
-    ...rows(s.reviews).map((r) => r.name),
     ...rows(s.issues).map((r) => r.t),
   ].filter((text) => text !== "");
 }
@@ -210,9 +209,8 @@ describe("Overview with sample mode off (the default)", () => {
     const posture = screen.getByTestId("overview-panel-posture");
     expect(within(posture).getByText(/Not scored\. Athena does not compute an overall risk score/)).toBeTruthy();
     expect(within(posture).queryByText("Moderate Risk")).toBeNull();
-    // No review schedule exists to list.
-    const reviews = screen.getByTestId("overview-panel-reviews");
-    expect(within(reviews).getByText(/Not tracked yet/)).toBeTruthy();
+    // No review schedule exists to list, so no panel promises one.
+    expect(screen.queryByText(/Human Review/i)).toBeNull();
   });
 
   it("fills the lists from the record", () => {
@@ -295,7 +293,6 @@ describe("Overview with sample mode on", () => {
       "overview-panel-coverage",
       "overview-panel-attention",
       "overview-panel-activity",
-      "overview-panel-reviews",
       "overview-panel-issues",
     ];
     for (const id of panels) {

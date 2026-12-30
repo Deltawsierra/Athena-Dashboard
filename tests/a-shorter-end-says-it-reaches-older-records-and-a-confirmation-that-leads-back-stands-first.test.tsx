@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import Kept from "@/pages/Kept";
+import { KEPT_FOR_ALL_REFUSED } from "@shared/engine-lists";
 import { KEPT, LISTS } from "./helpers/engine-lists";
 import { mountAuthority, type Answered } from "./helpers/assurance-records";
 
@@ -33,6 +34,18 @@ describe("what is kept", () => {
     expect(screen.getByTestId("kept-shorter").textContent).toMatch(/shorter than the 90 days of today\. 7 days after you choose it, it reaches older records too/);
     fireEvent.click(screen.getByTestId("button-kept"));
     await waitFor(() => expect(sent).toEqual([["/api/engine/kept", { kind: "gateway_records", rule: "shorten", days: 30 }]]));
+  });
+
+  it("the days of files that were handed in say that they hold for every customer, and a refusal says whose key can change them", async () => {
+    const waiting = { ...KEPT.kinds[1], kind: "files_waiting", label: "Files handed in that wait for a decision", rule: "keep", days: 90, may_be: ["keep"], shorten_leaves_out: null };
+    mount("", (method, url) => (method === "POST" ? [409, { error: KEPT_FOR_ALL_REFUSED, code: "engine_refused" }] : url === "/api/engine/kept" ? served({ ...KEPT, kinds: [waiting] }) : undefined));
+    const [files] = await screen.findAllByTestId("kept-kind");
+    expect(within(files).getByTestId("kept-for-all").textContent).toContain("Only somebody whose key belongs to no single customer can change it.");
+    fireEvent.click(await within(files).findByTestId("kept-change-toggle"));
+    fireEvent.change(screen.getByTestId("kept-days"), { target: { value: "30" } });
+    expect(screen.getByTestId("kept-shorter").textContent).toContain("the bytes of those past the new end are then removed");
+    fireEvent.click(screen.getByTestId("button-kept"));
+    expect((await within(files).findByTestId("engine-said")).textContent).toContain("only somebody whose key belongs to no single customer can change it");
   });
 
   it("a list that could not be read is not known, never empty; only an administrator is offered a change", async () => {
