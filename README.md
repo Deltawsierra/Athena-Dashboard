@@ -1722,10 +1722,12 @@ Tests: `tests/the-authority-screens-read-the-backend-as-the-person-and-write-not
 ## Permissions (`/permissions`)
 
 What every scan may do that has no setting of its own: start penetration tests, start vulnerability scans, email the
-report, open tickets by itself. Athena-Backend decides, keeps the history and asks again at the moment of use
+report, open tickets by itself. And what the chat assistant may be told: the alerts, where one customer can differ, and the
+site names and counts of this installation. Athena-Backend decides, keeps the history and asks again at the moment of use
 (`server/scan-permissions.ts` relays it as the signed-in person). Off is one press; on needs a reason; a lock only holds
 off. The start form, the page of a running scan and the list of tests show what one scan does differently. An old switch
-of the AI Control page that is off goes on holding until a default is stored at the backend. No stop asks any of it.
+of the AI Control page that is off goes on holding until a default is stored at the backend. Athena keeps no register of customers' contracts yet, so the page says that it cannot
+tell whether a contract covers something, and nobody at the customer is asked. No stop asks any of it.
 
 ## A bank's own words (`/bank-words`)
 
@@ -1737,7 +1739,11 @@ serves it (`server/bank-words.ts`); an older one is said plainly.
 
 Two switches, both off until an administrator turns them on, and anyone signed in turns them off: the summary of this
 deployment (site names and counts, one switch for the installation; before this it went with every message), and the alerts
-of one customer (the findings on record, one switch for each). A yes is for the endpoint and model the page showed; another one
+(the findings on record, for all customers or for one). Athena-Backend keeps both, on the Permissions page, with who, when and
+why, and is asked right before each use. This console keeps its own yes and no beside it, and off wins
+(`server/assistant-kept.ts`): an off holds here at once even where the backend cannot be told, and what the backend cannot
+answer is off. What was turned on before is taken over once, by a press on that page. Without a backend that keeps them the
+switches work as they did. A yes is for the endpoint and model the page showed; another one
 ends it. Every press is in the switch's history and in the activity log.
 
 A question about alerts takes at most 40 of one customer and one time, chosen by the server. Passwords and keys are blacked

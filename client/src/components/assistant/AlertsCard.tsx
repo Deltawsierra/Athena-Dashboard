@@ -81,7 +81,7 @@ export default function AlertsCard() {
       <div className="space-y-4">
         <Switch
           key={customer} id="alerts" title="Alerts the assistant may read" icon={<BellRing className="h-5 w-5" aria-hidden="true" />} stands={stands} ready={all.length > 0}
-          send={{ on: (boundTo) => apiRequest("POST", "/api/assistant/alerts/on", { customer, boundTo }), off: () => apiRequest("POST", "/api/assistant/alerts/off", { customer }) }}
+          send={{ on: (boundTo, why) => apiRequest("POST", "/api/assistant/alerts/on", { customer, boundTo, why }), off: () => apiRequest("POST", "/api/assistant/alerts/off", { customer }) }}
           beside={<div className="min-w-0 flex-1 basis-56"><Labelled label="Customer (each has a switch of its own)"><select className={FIELD} value={customer} onChange={(event) => setChosen(event.target.value)} data-testid="alerts-customer">
             {all.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
           </select></Labelled></div>}

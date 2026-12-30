@@ -11,7 +11,8 @@
  *   permissionHistory   every yes and no before it, newest first
  *
  * OFF IS THE ANSWER whenever there is no row, the store cannot be read, or the yes was given for something else than
- * what is there now (`boundTo`: for the assistant, its endpoint and model). A no holds in this process from the press on,
+ * what is there now (`boundTo`: for the assistant, its endpoint and model). A yes that is bound to nothing is none: it
+ * only ends a no. What Athena-Backend keeps of the assistant's two is asked beside this (server/assistant-kept.ts). A no holds in this process from the press on,
  * before it is written, and still holds if it cannot be written.
  *
  * It decides nothing about who may say yes: the route does (server/assistant-switches.ts). It knows no Stop, and no Stop
@@ -31,6 +32,8 @@ const HISTORY_MOST = 50;
 
 export interface PermissionStands {
   on: boolean;
+  /** Somebody said no and nobody yes since, or it cannot be known: off whatever is said elsewhere. */
+  no: boolean;
   /** Why it is off, or null. */
   because: string | null;
   /** The newest row, where one could be read. */
@@ -41,6 +44,9 @@ export interface PermissionStands {
 const held = new Map<string, number>();
 const heldWhole = new Set<string>();
 let presses = 0;
+/** The last no of each, by its press. */
+const saidNo = new Map<string, number>();
+export const lastNo = (permission: string, scope: string): number => saidNo.get(keyOf(permission, scope)) ?? 0;
 const keyOf = (permission: string, scope: string) => `${permission} ${scope}`;
 
 /** Writes go one after another, in the order they were pressed: the newest row is the last press. */
@@ -57,14 +63,14 @@ export async function readPermission(permission: string, scope: string, boundTo:
     last = (await storage.getPermissionChanges(permission, scope, 1))[0] ?? null;
   } catch (cause) {
     console.error("[permissions] could not be read, so it is off:", cause instanceof Error ? cause.message : cause);
-    return { on: false, because: "How it stands could not be read, so it is off.", last: null };
+    return { on: false, no: true, because: "How it stands could not be read, so it is off.", last: null };
   }
-  const off = (because: string): PermissionStands => ({ on: false, because, last });
-  if (held.has(keyOf(permission, scope))) return off("It was turned off.");
+  const off = (because: string, no = false): PermissionStands => ({ on: false, no, because, last });
+  if (held.has(keyOf(permission, scope))) return off("It was turned off.", true);
   if (last === null) return off("Nobody has turned it on.");
-  if (!last.allowed) return off(last.because ?? "It was turned off.");
+  if (!last.allowed) return off(last.because ?? "It was turned off.", true);
   if (heldWhole.has(permission) || boundTo === null || last.boundTo !== boundTo) return off("The endpoint or the model is another than the one it was turned on for.");
-  return { on: true, because: null, last };
+  return { on: true, no: false, because: null, last };
 }
 
 export interface Said {
@@ -79,7 +85,10 @@ export interface Said {
 export async function setPermission(permission: string, scope: string, said: Said): Promise<void> {
   const key = keyOf(permission, scope);
   const mine = ++presses;
-  if (!said.on) held.set(key, mine);
+  if (!said.on) {
+    held.set(key, mine);
+    saidNo.set(key, mine);
+  }
   const before = held.get(key);
   await inLine(() => storage.addPermissionChange({
     permission, scope, allowed: said.on, boundTo: said.boundTo ?? null, boundWords: said.boundWords ?? null,
@@ -92,7 +101,7 @@ export async function setPermission(permission: string, scope: string, said: Sai
 /** Every yes of this permission that was given for something else is turned off, and a row says so. */
 export async function turnOffWhereGivenForAnother(permission: string, boundTo: string | null, because: string): Promise<number> {
   heldWhole.add(permission);
-  const others = (await storage.getPermissionStates(permission)).filter((one) => one.allowed && one.boundTo !== boundTo);
+  const others = (await storage.getPermissionStates(permission)).filter((one) => one.allowed && one.boundTo !== null && one.boundTo !== boundTo);
   for (const one of others) await setPermission(permission, one.scope, { on: false, by: null, boundTo, because });
   heldWhole.delete(permission);
   return others.length;

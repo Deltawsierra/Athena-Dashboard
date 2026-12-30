@@ -63,6 +63,31 @@ describe("the Permissions page", () => {
     expect(screen.getByTestId("only-admins")).toBeTruthy();
   });
 
+  it("says where the assistant's text goes, sends a yes for exactly that, and what is still kept by this console", async () => {
+    const goes = "The text of the alerts leaves your network for models.example.test.";
+    served = { served: true, ...servedPage({
+      assistant_reads_alerts: { assistant: { goes, bound_to: "b1", before: ["Northwind"], off_here: null }, customers: { count: 1, named: [{ uuid: SCAN, name: "Northwind", on: true, version: 1, since: null }] } },
+      assistant_told_results: { assistant: { goes: null, bound_to: null, before: [], off_here: null } },
+    }) };
+    show(<PermissionsPageScreen />);
+    expect((await screen.findByTestId("goes-assistant_reads_alerts")).textContent).toBe(`Once it is on: ${goes}`);
+    // With no assistant set there is nothing to turn on, and nothing single to turn it on for.
+    expect(screen.getByTestId("switch-assistant_told_results")).toHaveProperty("disabled", true);
+    expect(screen.queryByTestId("who-may-assistant_told_results")).toBeNull();
+    fireEvent.click(screen.getByTestId("switch-assistant_reads_alerts"));
+    expect(screen.getByTestId("ask-why").textContent).toContain("for all customers?");
+    fireEvent.change(screen.getByTestId("input-why"), { target: { value: "They asked" } });
+    fireEvent.click(screen.getByTestId("button-turn-on"));
+    await waitFor(() => expect(sent.at(-1)?.body).toEqual({ version: 0, on: true, why: "They asked", bound_to: "b1" }));
+    fireEvent.click(screen.getByTestId("differs-assistant_reads_alerts"));
+    fireEvent.click(await screen.findByText("Back to normal"));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ url: expect.stringContaining(`/customers/${SCAN}/assistant_reads_alerts`), body: { version: 1, on: null } }));
+    expect(screen.getByTestId("before-assistant_reads_alerts").textContent).toContain("On since before the update");
+    // What moved here is not set elsewhere.
+    expect(screen.getByTestId("set-elsewhere").textContent).toContain("The gateway");
+    expect(screen.getByTestId("set-elsewhere").textContent).not.toMatch(/ssistant/);
+  });
+
   it("says plainly that an older backend serves none", async () => {
     served = { served: false };
     show(<PermissionsPageScreen />);
@@ -101,6 +126,7 @@ describe("the start form", () => {
     expect(change).toHaveBeenLastCalledWith({ email_report: { on: false } });
     fireEvent.click(screen.getByTestId("show-start-normal"));
     expect(screen.queryByTestId("start-permission-start_vulnerability_scans")).toBeNull();
+    expect(screen.queryByTestId("start-permission-assistant_reads_alerts")).toBeNull();
     fireEvent.click(screen.getByTestId("switch-start-open_tickets"));
     fireEvent.change(screen.getByTestId("input-why"), { target: { value: "They asked" } });
     fireEvent.click(screen.getByTestId("button-turn-on"));

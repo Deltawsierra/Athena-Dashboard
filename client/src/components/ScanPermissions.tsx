@@ -173,7 +173,7 @@ export function StartPermissions({ testType = "penetration_test", emailTyped, va
   if (!page$.data.served) return null;
   const kind = START_PERMISSION[systemOfScan(testType)];
   // Whether this kind may start is said only where it is off: whoever fills in the form means to start it.
-  const rows = page$.data.permissions.filter((one) => !one.at_start || (one.id === kind && !one.on));
+  const rows = page$.data.permissions.filter((one) => (one.of_a_scan && !one.at_start) || (one.id === kind && !one.on));
   const set = (one: PermissionDefault, on: boolean, why?: string) => {
     const { [one.id]: _was, ...rest } = value;
     onChange(on === one.on ? rest : { ...rest, [one.id]: { on, ...(why ? { why } : {}) } });

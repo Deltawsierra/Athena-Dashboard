@@ -7,6 +7,7 @@
  *   GET /api/assurance/scan-permissions/scans/<uuid>/            the panel of one scan
  *   PUT /api/assurance/scan-permissions/scans/<uuid>/<id>/       its own setting
  *   PUT /api/assurance/scan-permissions/systems/<uuid>/<id>/     a system's own setting
+ *   PUT /api/assurance/scan-permissions/customers/<uuid>/<id>/   a customer's own setting of what the assistant may read
  *
  * ATHENA-BACKEND DECIDES who may change what, by the person's own account there, and asks each permission again at the
  * moment of use. Nothing is decided here but one thing: a retest goes from this console straight to the engine, so its
@@ -16,52 +17,26 @@
  * is stored at the backend, an old switch that is off still holds its kind off, and is shown so. The first change on
  * the page stores the old off there first, so that the history says it, and from then on the backend's row counts alone.
  *
+ * THE ASSISTANT'S TWO are among them. A yes to one is for the endpoint and model the page showed, which only this console
+ * knows, so server/assistant-kept.ts puts its own yes and no beside the backend's.
+ *
  * SAFETY: none of these is a stop and none is on a stop's path. No file a stop goes through imports this one.
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AI_SYSTEMS, DEFAULT_ACTIVE_SYSTEMS, systemOfScan } from "@shared/ai-systems";
 import { START_PERMISSION, historySchema, pageSchema, panelSchema, type PageAnswer } from "@shared/scan-permissions";
+import * as assistant from "./assistant";
+import { changeKept, ownName, sayYes, takeOver, withOwn } from "./assistant-kept";
+import { ASSISTANT_SWITCHES, sentenceOf } from "./assistant-switches";
 import { UUID } from "./assurance-records";
-import { asyncHandler } from "./auth";
-import { body, call, ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable, isConfigured, jsonOf } from "./control-plane";
+import { actor, asyncHandler } from "./auth";
+import { ControlPlaneSignInRequired, ControlPlaneUnanswered, ControlPlaneUnavailable, isConfigured } from "./control-plane";
+import { NotServed, ROOT, Refused, sent } from "./permissions-relay";
 import { storage } from "./storage-unified";
 
-const ROOT = "/api/assurance/scan-permissions/";
 const HISTORY = "/api/assurance/scan-permissions/history/";
-const WITHIN_MS = 5_000;
 const MOVED = "As it was switched on the AI Control page";
-const NOT_SERVED = "Athena-Backend does not serve permissions yet. They come with a newer version.";
-
-class NotServed extends Error {}
-class Refused extends Error {
-  constructor(readonly status: number, readonly code: string | null, message: string) { super(message); }
-}
-
-async function sent<T extends z.ZodTypeAny>(path: string, shape: T, change?: object): Promise<z.infer<T>> {
-  const response = await call(path, {
-    timeoutMs: WITHIN_MS, ...(change === undefined ? {} : { method: "PUT", body: JSON.stringify(change) }),
-  });
-  if (response.ok) {
-    const read = shape.safeParse(await jsonOf(response, "what a scan may do"));
-    if (!read.success) {
-      throw new ControlPlaneUnavailable(`the Athena control plane's answer on what a scan may do could not be read (${read.error.issues[0]?.path.join(".") ?? "its shape"}), so none of it is shown`);
-    }
-    return read.data;
-  }
-  let said: { code?: unknown; detail?: unknown } | null = null;
-  try {
-    said = JSON.parse(await body(response)) as { code?: unknown; detail?: unknown } | null;
-  } catch {
-    said = null;
-  }
-  const code = typeof said?.code === "string" ? said.code : null;
-  if (response.status === 404 && path === ROOT) throw new NotServed(NOT_SERVED);
-  if (response.status === 401) throw new ControlPlaneSignInRequired("Athena-Backend no longer takes your sign-in: sign in to it again");
-  const detail = typeof said?.detail === "string" ? said.detail : `Athena-Backend answered ${response.status}`;
-  if (response.status < 500) throw new Refused(response.status, code, detail);
-  throw new ControlPlaneUnavailable(detail);
-}
 
 /** The old switches that are off, as permissions. Pressed, the kill switch empties the list itself: that is no setting. */
 async function heldByOldSwitches(): Promise<Set<string>> {
@@ -73,9 +48,13 @@ async function heldByOldSwitches(): Promise<Set<string>> {
 
 async function page(): Promise<z.infer<typeof pageSchema>> {
   const [read, held] = await Promise.all([sent(ROOT, pageSchema), heldByOldSwitches()]);
+  const at = assistant.endpoint();
   return {
     ...read,
-    permissions: read.permissions.map((one) => (!one.stored && held.has(one.id) ? { ...one, on: false, held_by_old_switch: true } : one)),
+    permissions: await Promise.all(read.permissions.map(async (one) => {
+      if (ownName(one.id) !== null) return withOwn(one, sentenceOf(one.id, at), at);
+      return !one.stored && held.has(one.id) ? { ...one, on: false, held_by_old_switch: true } : one;
+    })),
   };
 }
 
@@ -155,14 +134,30 @@ export const historyHandler = answered(async (req) => {
   const asked = new URLSearchParams();
   if (typeof req.query.permission === "string") asked.set("permission", named(req.query.permission));
   if (typeof req.query.offset === "string" && /^\d{1,6}$/.test(req.query.offset)) asked.set("offset", req.query.offset);
-  return sent(asked.size > 0 ? `${HISTORY}?${asked}` : HISTORY, historySchema);
+  const read = await sent(asked.size > 0 ? `${HISTORY}?${asked}` : HISTORY, historySchema);
+  const names = new Map((await storage.getAllClients()).map((one) => [one.id, one.name]));
+  return { ...read, changes: read.changes.map((one) => (one.of === "customer" ? { ...one, name: names.get(one.ref ?? "") } : one)) };
 });
 
 export const defaultHandler = answered(async (req) => {
   const id = named(req.params.permission);
   const asked = change(req, {
     version, on: z.boolean().optional(), locked: z.boolean().optional(), who_may: z.string().max(16).optional(), why, end_own: z.boolean().optional(),
+    bound_to: z.string().max(100).optional(),
   });
+  const own = ownName(id);
+  if (own !== null) {
+    const { bound_to, ...rest } = asked, at = assistant.endpoint(), { userId } = actor(req);
+    if (asked.on === true) {
+      if (at === null) throw new Refused(409, "no_assistant", "No assistant is set, so there is nothing to turn on.");
+      if (at.to.boundTo !== bound_to) throw new Refused(409, "endpoint_changed", "The endpoint or the model changed since this page was read. Nothing was turned on. Read where the text goes, and press again.");
+      await sayYes(own, null, at, { why: asked.why ?? "", by: userId, version: asked.version });
+    } else {
+      await changeKept(own, null, at, userId, rest);
+    }
+    await storage.createActivityLog({ action: `${own}_changed`, entityType: "assistant", entityId: null, details: { on: asked.on ?? null, locked: asked.locked ?? null }, ...actor(req) });
+    return { served: true, ...(await page()) };
+  }
   const path = `/api/assurance/scan-permissions/defaults/${id}/`;
   if (asked.version === 0 && (await heldByOldSwitches()).has(id)) {
     // What the old switch held is stored first. Where the second does not come through, it is off, as it was.
@@ -179,6 +174,20 @@ export const defaultHandler = answered(async (req) => {
 export const scanHandler = answered((req) => sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/`, panelSchema));
 export const scanSettingHandler = answered(
   (req) => sent(`/api/assurance/scan-permissions/scans/${uuidOf(req.params.uuid)}/${named(req.params.permission)}/`, panelSchema, change(req, setting)), true);
+/** Back to normal, or off, for one customer. A yes is given beside where the text goes, on the assistant's page. */
+export const customerSettingHandler = answered(async (req) => {
+  const own = ownName(named(req.params.permission));
+  if (own === null) throw new Refused(409, "not_per_customer", "This is not set for one customer.");
+  await changeKept(own, uuidOf(req.params.uuid), assistant.endpoint(), actor(req).userId, change(req, { ...setting, on: z.literal(false).nullable() }));
+  return { served: true, ...(await page()) };
+}, true);
+
+/** What the assistant's switches held before the backend kept them, stored there once. */
+export const takeOverHandler = answered(async () => {
+  for (const { permission } of ASSISTANT_SWITCHES) await takeOver(permission, assistant.endpoint());
+  return { served: true, ...(await page()) };
+}, true);
+
 export const systemSettingHandler = answered(async (req) => {
   await sent(`/api/assurance/scan-permissions/systems/${uuidOf(req.params.uuid)}/${named(req.params.permission)}/`, pageSchema, change(req, setting));
   return { served: true, ...(await page()) };

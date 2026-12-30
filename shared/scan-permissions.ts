@@ -15,9 +15,20 @@ export const defaultSchema = z.object({
   changed: changed.nullable(),
   scans: differing(z.object({ uuid: z.string(), target: z.string(), status: z.string(), on: z.boolean() })),
   systems: differing(z.object({ uuid: z.string(), name: z.string(), on: z.boolean(), version: z.number().int(), since: when })),
+  /** What no scan asks has no setting in a scan. A backend from before the assistant's two serves none of these. */
+  of_a_scan: z.boolean().default(true), of_a_customer: z.boolean().default(false),
+  customers: differing(z.object({ uuid: z.string(), name: z.string().optional(), off_here: z.boolean().optional(), on: z.boolean(), version: z.number().int(), since: when })).default({ count: 0, named: [] }),
   may_turn_on_for_one_scan: z.boolean(),
   /** This console's own: the old switch of the AI Control page still holds it off, since nothing is stored there. */
   held_by_old_switch: z.boolean().optional(),
+  /** This console's own, for what the assistant may be told: where it goes, for whom it holds by a yes from before the
+   *  backend kept it, and why it is off here where the backend has it on. */
+  assistant: z.object({ goes: z.string().nullable(), bound_to: z.string().nullable(), before: z.array(z.string()), off_here: z.string().nullable() }).optional(),
+});
+/** How one customer stands, asked with `?customer=`. */
+export const customerSchema = z.object({
+  uuid: z.string(),
+  permissions: z.record(z.string(), z.object({ on: z.boolean(), said: z.string(), level: z.string(), version: z.number().int(), may_turn_on: z.boolean() })),
 });
 export const pageSchema = z.object({
   scope_said: z.string(), permissions: z.array(defaultSchema), who_may: z.record(z.string(), z.string()),
@@ -38,7 +49,7 @@ export const panelSchema = z.object({
 const state = z.object({ on: z.boolean().nullable(), locked: z.boolean().optional(), who_may: z.string().optional() });
 export const historySchema = z.object({
   changes: z.array(z.object({
-    permission: z.string(), title: z.string(), of: z.string(), ref: z.string().nullable(), from: state, to: state,
+    permission: z.string(), title: z.string(), of: z.string(), ref: z.string().nullable(), name: z.string().optional(), from: state, to: state,
     why: z.string(), at: z.string(), by: z.string(),
   })),
   offset: z.number().int(), more: z.boolean(),

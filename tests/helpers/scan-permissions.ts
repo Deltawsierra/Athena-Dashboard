@@ -1,7 +1,7 @@
 /** What Athena-Backend serves of a scan's permissions, in its own shape (assurance/scan_permissions/showing.py). */
 import type { PermissionsPage, ScanPanel } from "@shared/scan-permissions";
 
-const one = { locked: false, who_may: "admins", version: 0, stored: false, changed: null, scans: { count: 0, named: [] }, systems: { count: 0, named: [] }, may_turn_on_for_one_scan: true, what: "What it does.", asks: "Something may then happen." };
+const one = { of_a_scan: true, of_a_customer: false, customers: { count: 0, named: [] }, locked: false, who_may: "admins", version: 0, stored: false, changed: null, scans: { count: 0, named: [] }, systems: { count: 0, named: [] }, may_turn_on_for_one_scan: true, what: "What it does.", asks: "Something may then happen." };
 
 export function servedPage(over: Record<string, object> = {}): PermissionsPage {
   const [reaches, leaves] = ["Reaches the customer's system", "Goes outside"];
@@ -12,6 +12,8 @@ export function servedPage(over: Record<string, object> = {}): PermissionsPage {
       { ...one, id: "start_vulnerability_scans", title: "Start vulnerability scans", group: reaches, at_start: true, on: true },
       { ...one, id: "email_report", title: "Email the report", group: leaves, at_start: false, on: false },
       { ...one, id: "open_tickets", title: "Open tickets by itself", group: leaves, at_start: false, on: false },
+      { ...one, id: "assistant_reads_alerts", title: "Let the assistant read alerts", group: leaves, at_start: false, on: false, of_a_scan: false, of_a_customer: true },
+      { ...one, id: "assistant_told_results", title: "Tell the assistant site names and counts", group: leaves, at_start: false, on: false, of_a_scan: false },
     ].map((each) => ({ ...each, ...(over[each.id] ?? {}) })),
     who_may: { admins: "Administrators only", starters: "Also people who start scans" },
     not_asked: ["The engagement is not signed."],
