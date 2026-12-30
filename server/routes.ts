@@ -3900,7 +3900,7 @@ export function registerRoutes(app: Express): void {
     asyncHandler(async (req, res) => {
       const parsed = loginSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ message: "Username and password are required" });
+        res.status(400).json({ message: "User name and password are required" });
         return;
       }
       // SAFETY: slowed for this account from this address alone, and never refused for long: nobody's wrong passwords
@@ -3927,7 +3927,7 @@ export function registerRoutes(app: Express): void {
         endTurn(ended);
       }
       if (!user || !user.isActive) {
-        res.status(401).json({ message: "Invalid username or password" });
+        res.status(401).json({ message: "Invalid user name or password" });
         // After the answer, and waited for by nothing: which of them it was is for the record, and never in the answer.
         void recordFailedSignIn(req.ip ?? null, parsed.data.username);
         return;
@@ -7426,7 +7426,7 @@ export function registerRoutes(app: Express): void {
       return;
     }
     if (await storage.getUserByUsername(data.username)) {
-      res.status(409).json({ message: "Username already exists" });
+      res.status(409).json({ message: "User name already exists" });
       return;
     }
     const user = await storage.createUser(data);
@@ -7578,7 +7578,7 @@ export function registerRoutes(app: Express): void {
       return void res.status(409).json({ message: "They have an account here already" });
     }
     if (await storage.getUserByUsername(username)) {
-      return void res.status(409).json({ message: "Username already exists. Its holder links their own sign-in to it, from their account menu." });
+      return void res.status(409).json({ message: "User name already exists. Its holder links their own sign-in to it, from their account menu." });
     }
     // Its password is one nobody has seen: they sign in through the provider.
     const user = await storage.createUser({

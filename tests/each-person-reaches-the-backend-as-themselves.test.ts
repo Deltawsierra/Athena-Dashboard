@@ -203,7 +203,7 @@ describe("each person reads Athena-Backend as themselves: tenancy is the backend
     const status = await w.carol.get("/api/assurance/status");
     expect(status.status).toBe(200);
     expect(status.body).toMatchObject({ authorized: false, code: "backend_sign_in_required" });
-    expect(status.body.detail).toMatch(/did not accept your username and password/);
+    expect(status.body.detail).toMatch(/did not accept your user name and password/);
     for (const url of readsOf(w.A, scenario).concat(readsOf(w.B, scenario), ["/api/assurance/deployments"])) {
       const res = await w.carol.get(url);
       expect(res.status, url).toBe(503);

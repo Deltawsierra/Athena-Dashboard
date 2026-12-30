@@ -119,15 +119,6 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
       { icon: ScanLine, tone: "text-primary", text: "Scan started", meta: "HR Policy Assistant", ago: "1d ago" },
     ],
   },
-  reviews: {
-    rows: [
-      { date: "Oct 15", name: "Customer Support Agent", findings: 3, sev: "high" },
-      { date: "Oct 16", name: "Finance Data Q&A", findings: 5, sev: "medium" },
-      { date: "Oct 17", name: "Marketing Content Generator", findings: 4, sev: "medium" },
-      { date: "Oct 18", name: "Code Review Assistant", findings: 2, sev: "low" },
-      { date: "Oct 20", name: "Vendor Data Extractor", findings: 3, sev: "low" },
-    ],
-  },
   issues: {
     rows: [
       { t: "Customer PII included in support prompts", sev: "critical" },

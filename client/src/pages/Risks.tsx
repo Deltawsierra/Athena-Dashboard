@@ -617,7 +617,7 @@ export default function Risks() {
                 {!ready
                   ? unavailable
                   : sharpest
-                    ? `"${sharpest.message || humanize(sharpest.type)}" — ${normSev(sharpest.severity) === "unrated" ? "no severity recorded" : `${normSev(sharpest.severity)} severity`} on ${sharpest.target || "the target"}.`
+                    ? `"${sharpest.message || humanize(sharpest.type)}": ${normSev(sharpest.severity) === "unrated" ? "no severity recorded" : `${normSev(sharpest.severity)} severity`} on ${sharpest.target || "the target"}.`
                     : untracked.state !== "ready"
                       ? `"No open or in-review tracked findings." ${notInHand(untracked, "what the latest completed scan reported")}`
                       : untracked.data

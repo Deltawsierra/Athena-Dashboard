@@ -89,7 +89,7 @@ export async function login(
   });
 
   if (!res.ok) {
-    if (res.status === 401) throw new Error("Incorrect username or password.");
+    if (res.status === 401) throw new Error("Incorrect user name or password.");
     const body = await res.json().catch(() => null);
     const seconds = res.status === 429 && body !== null && typeof body === "object" ? (body as { tryAgainInSeconds?: unknown }).tryAgainInSeconds : null;
     if (typeof seconds === "number" && seconds > 0 && seconds <= 600) {

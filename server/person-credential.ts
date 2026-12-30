@@ -267,7 +267,7 @@ function revokeInBackground(refresh: string | null): void {
 /** Why the backend's sign-in refused, in words for the person. */
 function signInRefusal(answer: { status: number; body: Record<string, unknown> | null }): string {
   if (answer.status === 401 || answer.status === 400) {
-    return "Athena-Backend did not accept your username and password: an account of the same username is needed there. " +
+    return "Athena-Backend did not accept your user name and password: an account of the same user name is needed there. " +
       "If its password is not the one you use here, sign in to Athena-Backend with that password";
   }
   if (answer.status === 429) {

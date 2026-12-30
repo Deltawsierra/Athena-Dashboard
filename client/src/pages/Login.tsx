@@ -81,7 +81,7 @@ export default function Login({ onAuthenticated, onEmergency, signedOut = null }
     setError("");
 
     if (!username || !password) {
-      setError("Please enter username and password.");
+      setError("Please enter user name and password.");
       return;
     }
 

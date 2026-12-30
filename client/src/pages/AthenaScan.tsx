@@ -401,7 +401,11 @@ export default function AthenaScan() {
   // The server's reading of a run the engine has not known for a while, while
   // it may still be running: said beside the Stop, which stays as it is.
   const notKnownReading = mayBeRunning && scan !== undefined && scan.engineKnowsRun === false && scan.notKnown ? scan.notKnown : null;
-  const clientName = clients.find((c) => c.id === clientId)?.name ?? "—";
+  // Whose scan it is, by the scan's own record and not by the form: a scan opened by its link has nothing chosen there.
+  const owner = scan?.test.clientId ?? null;
+  const ownerSays = owner === null ? "This scan's record names no client."
+    : clients.find((one) => one.id === owner)?.name
+      ?? (clients$.state === "ready" ? "Its client is not among the clients listed here." : clients$.state === "loading" ? "Reading whose scan this is…" : "Whose scan this is could not be read.");
 
   return (
     <div className="mx-auto max-w-[1240px] px-4 pb-14 pt-6 md:px-8">
@@ -667,7 +671,7 @@ export default function AthenaScan() {
                   scan opened by its link has nothing typed there, and a target
                   typed after the start is not this scan's. */}
               <h2 className="mt-3 break-all text-xl font-semibold text-foreground">{recordedTarget?.trim() ? recordedTarget : "—"}</h2>
-              <p className="mt-1 text-[13px] text-muted-foreground">{clientName}</p>
+              <p className="mt-1 text-[13px] text-muted-foreground" data-testid="text-scan-client">{ownerSays}</p>
               {/* Where this scan is recorded (lib/sourceLabels.ts): here, from the
                   engine; no backend verdict, claim or report applies to it. */}
               <p className="mt-2 text-[11px] text-muted-foreground" data-testid="text-scan-source">{backendRecord ? HYBRID_SOURCE : DASHBOARD_DIRECT}.</p>

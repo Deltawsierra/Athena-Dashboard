@@ -7,6 +7,7 @@ import * as engine from "../server/engine";
 import { makeApp, signIn, signInToBackend } from "./helpers";
 import { economicsStandIn, type EconomicsStandIn } from "./helpers/economics-stand-in";
 import { KEPT, LISTS } from "./helpers/engine-lists";
+import { KEPT_FOR_ALL_REFUSED } from "@shared/engine-lists";
 import held from "./fixtures/back-to-service.json";
 
 /**
@@ -76,6 +77,10 @@ describe("the engine's own lists", () => {
     say = () => [422, { detail: "exposed_person_notices takes only: keep, shorten." }];
     const refused = await admin.post("/api/engine/kept").send({ kind: "exposed_person_notices", rule: "do not write", days: 30 });
     expect([refused.status, refused.body.error]).toEqual([409, "Nothing was recorded: the engine refused it, in its own words: “exposed_person_notices takes only: keep, shorten.”"]);
+    // How long a handed-in file stays is no single customer's: the engine turns down a key that belongs to one.
+    say = () => [403, { detail: "a file that was handed in runs for every tenant of this engine" }];
+    const forAll = await admin.post("/api/engine/kept").send({ kind: "files_waiting", rule: "keep", days: 30 });
+    expect([forAll.status, forAll.body.error]).toEqual([409, KEPT_FOR_ALL_REFUSED]);
     say = () => [500, "x"];
     expect((await admin.post("/api/engine/kept").send({ kind: "value_sources", rule: "keep", days: 30 })).body.code).toBe("engine_outcome_unknown");
   });

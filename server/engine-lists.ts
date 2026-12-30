@@ -48,7 +48,7 @@ import * as engine from "./engine";
 import { storage } from "./storage";
 import {
   ENGINE_LATE, ENGINE_NOT_CONFIGURED, ENGINE_NOT_SERVED, ENGINE_NO_ANSWER, ENGINE_OUTCOME_UNKNOWN, ENGINE_REFUSED, ENGINE_REFUSED_KEY, ENGINE_UNREADABLE,
-  FILE_USES, OWN_LIMIT, ALERT_ACTIONS, ALERT_KINDS, ALERT_SECONDS_MOST, LOGS_MOST, KEPT_DAYS_LEAST, KEPT_DAYS_MOST, KEPT_KINDS, KEPT_RULES, type EngineList,
+  FILE_USES, OWN_LIMIT, ALERT_ACTIONS, ALERT_KINDS, ALERT_SECONDS_MOST, LOGS_MOST, KEPT_DAYS_LEAST, KEPT_DAYS_MOST, KEPT_FOR_ALL, KEPT_FOR_ALL_REFUSED, KEPT_KINDS, KEPT_RULES, type EngineList,
 } from "@shared/engine-lists";
 
 /** What each list is called where it could not be read, and the field an answer that is one has. */
@@ -103,7 +103,7 @@ export const knownAssistantsHandler = reading("known-assistants");
 export const lookedForHandler = reading("looked-for");
 
 /** Sent once. Refused in the engine's words where it says no; not known where no answer came after it was sent. */
-async function writing(req: Request, res: Response, path: string, body: object | typeof engine.TAKE_OUT, done: { action: string; details: Record<string, unknown> }): Promise<void> {
+async function writing(req: Request, res: Response, path: string, body: object | typeof engine.TAKE_OUT, done: { action: string; details: Record<string, unknown>; not?: string }): Promise<void> {
   const unknown = () => say(res, 503, ENGINE_OUTCOME_UNKNOWN, "Whether the engine recorded it is not known: read the list again before sending it again.");
   let got: engine.OwnListAnswer;
   try {
@@ -121,6 +121,7 @@ async function writing(req: Request, res: Response, path: string, body: object |
       .catch((cause: unknown) => console.error(`[engine lists] ${done.action} was recorded by the engine, and the line of it here was not written: ${cause instanceof Error ? cause.message : String(cause)}`));
     return void res.status(201).json({ recorded: true });
   }
+  if (status === 403 && done.not !== undefined) return say(res, 409, ENGINE_REFUSED, done.not);
   if (status === 401 || status === 403) return say(res, 502, ENGINE_REFUSED_KEY, "Nothing was recorded: the engine refused this console's key. It takes an operator key.");
   if (status >= 400 && status < 500) {
     const detail = got.answer?.detail;
@@ -137,7 +138,7 @@ const keptBody = z.object({ kind: z.enum(KEPT_KINDS), rule: z.enum(KEPT_RULES), 
 export const chooseKeptHandler = asyncHandler(async (req, res) => {
   const read = keptBody.safeParse(req.body ?? {}), by = nameOf(req);
   if (!read.success || by === null) return malformed(res, `a choice is one kind, one rule and ${KEPT_DAYS_LEAST} to ${KEPT_DAYS_MOST} days.`);
-  await writing(req, res, "/api/kept", { ...read.data, by }, { action: "kept_rule_chosen", details: read.data });
+  await writing(req, res, "/api/kept", { ...read.data, by }, { action: "kept_rule_chosen", details: read.data, ...(KEPT_FOR_ALL.includes(read.data.kind) && { not: KEPT_FOR_ALL_REFUSED }) });
 });
 
 export const takeUpNoticeHandler = asyncHandler(async (req, res) => {

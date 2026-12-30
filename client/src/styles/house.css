@@ -206,6 +206,8 @@ main tbody tr:hover { background: hsl(var(--hovered)); }
 .overflow-x-auto::-webkit-scrollbar-track { background: hsl(var(--surface-2) / 0.6); }
 .overflow-x-auto::-webkit-scrollbar-thumb { background: hsl(var(--input)); border-radius: 5px; }
 .tabs::-webkit-scrollbar { display: none; }
+/* Wider than a phone, a tab that does not fit goes to a second row: a strip that scrolls without a bar hides it. */
+@media (min-width: 640px) { .tabs { flex-wrap: wrap; overflow-x: visible; } }
 
 .dt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 12px; }
 .seg { display: flex; border: 1px solid hsl(var(--input)); border-radius: 10px; overflow: hidden; }
