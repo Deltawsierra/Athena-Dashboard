@@ -28,9 +28,18 @@ export const RULE_STATE_WORDS: Record<RuleState, string> = {
 
 export interface ComingChange { kind: string; of: string; what: string; address: string; date: string | null }
 
+/** What a rule's text is. The words for each are the backend's (`kindSays`). */
+export const RULE_KINDS = ["law", "rule", "guidance"] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+
 export interface MappedRule {
   id: string;
   name: string;
+  /** Null when the map, or an older backend, does not say. */
+  kind: RuleKind | null;
+  /** The backend's words for the kind, or that the map does not say it; null from an older backend. */
+  kindSays: string | null;
+  binds: string | null;
   addresses: string[];
   version: string;
   inForceSince: string;
@@ -46,6 +55,9 @@ export interface MappedRule {
 export interface MappedRow {
   rule: string;
   number: string;
+  /** The part's own title, and whether it was read at its source: null where the map or the backend does not say. */
+  title: string | null;
+  readAtSource: string | null;
   asks: string;
   nothingOfOurs: boolean;
   records: { what: string; howToGetIt: string }[];

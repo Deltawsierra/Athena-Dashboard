@@ -92,6 +92,8 @@ import type { UnreadableRows as UnreadableCounts } from "@/components/authority/
 import RepairStanding from "@/components/RepairStanding";
 import { ComesFrom, PlacesMeant } from "@/components/authority/ComesFrom";
 import { repairHref } from "@/lib/repairPlan";
+import FindingStandardsLines, { FindingStandardCounts } from "@/components/FindingStandards";
+import type { FindingStandards } from "@shared/finding-standards";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
 import PostureReading, { READ_AGAIN, WholePosture, readWhole, type CatalogReading, type ReadingRow } from "@/components/PostureReading";
@@ -157,6 +159,8 @@ interface Finding {
   // What the finding's repair stands on (athena-backend #248, components/RepairStanding.tsx):
   // absent from an older backend; null when served in a shape the server could not read.
   repair?: FindingRepair | null;
+  // Where it falls in two published lists (components/FindingStandards.tsx): absent from an older backend.
+  standards?: FindingStandards;
 }
 interface ClosureRunView { ran: boolean | null; outcome: string | null }
 interface FindingClosure {
@@ -1990,6 +1994,7 @@ function FindingRow({
         {f.receipt?.digest && <FindingReceiptMark receipt={f.receipt} />}
       </div>
       <DispositionCaveat text={f.statusMustNotImply} />
+      <FindingStandardsLines standards={f.standards} />
       {/* Closed is the finding's status, as the backend's gate reads it: a
           remediation "resolved" says someone called the work done, not that the
           finding is closed (Athena-Backend #125 review round 1, F3). */}
@@ -9090,6 +9095,8 @@ export default function Assurance({ admin = false }: { admin?: boolean }) {
                             are inert for lack of credentials. An admin pushes one of
                             the deployment's findings out. Self-fetch. */}
                         <ConnectorsPanel deploymentUuid={d.uuid} admin={admin} findings={depFindings} />
+
+                        <FindingStandardCounts findings={depFindings} />
 
                         {/* Assets, each with the findings attributed to it. */}
                         <section>

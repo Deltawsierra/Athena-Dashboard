@@ -27,6 +27,7 @@ import { IDEMPOTENCY_HEADER, REPLAYED_HEADER, keyRecordOf, refusesTheKey } from 
 import { NOT_A_LIST, readEach, rowsOf, textsOf, withUnreadable, type ListRead, type UnreadableRows } from "@shared/unreadable-rows";
 import { retestVerdictOf } from "@shared/scan-verdict";
 import type { ClaimStanding, FindingRepair, RepairProperty, RepairRetest } from "@shared/repair-and-standing";
+import type { FindingStandard, FindingStandards, StandardReading } from "@shared/finding-standards";
 import { basisBeside, type RatioBasis } from "@shared/ratio-basis";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf } from "./answer-body";
 import { withoutServiceToken } from "./failsafe-service-token";
@@ -163,6 +164,8 @@ export interface AssuranceFinding {
    * this server cannot read as an object. Either is "not said", never a state.
    */
   repair?: FindingRepair | null;
+  /** Where its type falls in two published lists (shared/finding-standards.ts); absent from an older backend. */
+  standards?: FindingStandards;
   /** How many rows of `evidence` and of `retestChecks` could not be read, by the list's name; absent when every one was. */
   unreadable?: UnreadableRows;
 }
@@ -1611,8 +1614,36 @@ function finding(raw: Record<string, unknown>): AssuranceFinding {
     retestChecks: readEach(raw.retest_checks, unreadable, "retestChecks", readRetestCheck),
     // Additive, and only where served: a finding from an older backend keeps the shape it had.
     ...(Object.hasOwn(raw, "repair") ? { repair: findingRepair(raw.repair) } : {}),
+    ...(Object.hasOwn(raw, "standards") ? { standards: findingStandards(raw.standards) } : {}),
     ...withUnreadable(unreadable),
   };
+}
+
+/** The backend's words for a reading. "not mapped" is an older backend's, which could not tell the two gaps apart. */
+const STANDARD_READINGS: Record<string, StandardReading> = {
+  mapped: "mapped", "fits none": "fits_none", "not mapped yet": "not_mapped_yet", "not mapped": "not_mapped_yet",
+};
+
+function findingStandard(raw: Record<string, unknown>): FindingStandard {
+  const unread: UnreadableRows = {};
+  const tags = rowsOf(raw.tags, unread, "tags").map((tag) => ({
+    label: str(tag.label), id: str(tag.id), title: str(tag.title), checked: bool(tag.checked),
+  }));
+  const said = Object.hasOwn(STANDARD_READINGS, str(raw.reads)) ? STANDARD_READINGS[str(raw.reads)] : "not_known";
+  // An item without its code or title names nothing, and a mapped type with no item left reads as not known.
+  const whole = tags.length > 0 && tags.every((tag) => tag.id !== "" && tag.title !== "") && Object.keys(unread).length === 0;
+  const reads = said === "mapped" && !whole ? "not_known" : said;
+  return {
+    family: str(raw.family), title: strOrNull(raw.title), edition: strOrNull(raw.edition), draft: raw.standing === "draft",
+    reads, why: strOrNull(raw.why), tags: reads === "mapped" ? tags : [],
+  };
+}
+
+export function findingStandards(raw: unknown): FindingStandards {
+  const held = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const unread: UnreadableRows = {};
+  const read = rowsOf(held.lists, unread, "lists").map(findingStandard);
+  return { says: str(held.says), lists: read.length === 0 || Object.keys(unread).length > 0 ? null : read };
 }
 
 /** Text as served, or null: an id the backend may serve as a number is kept as its digits. */

@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import RuleMapPage from "@/pages/RuleMapPage";
 import type { RuleMap } from "@shared/rule-map";
 import { ruleMapOf } from "../server/rule-map";
-import { NOTICE, rule, servedMap } from "./helpers/rule-maps";
+import { NOTICE, part, rule, servedMap } from "./helpers/rule-maps";
 
 afterEach(cleanup);
 
@@ -42,6 +42,24 @@ describe("the rule map's page", () => {
     expect(within(window).getByTestId("nothing-of-ours").textContent).toBe("Nothing of ours.");
     expect(within(window).getByTestId("no-evidence").textContent).toContain("We hold no record");
     expect(within(window).queryByTestId("not-shown")).toBeNull();
+  });
+
+  it("says what kind of text a rule is and whom it binds, and that an older backend does not say it", async () => {
+    show(ruleMapOf(servedMap({
+      rules: [
+        rule("door-rule", "The Door Rule", { kind: "guidance", kind_says: "Guidance: no regulation, and it binds only as said here", binds: "Nobody by itself." }),
+        rule("window-rule", "The Window Rule"),
+      ],
+      rows: [part("door-rule", "D 1", { title: "Doors opened", read_at_source: "Not checked at its source on 2031-03-01." }), part("window-rule", "W 1")],
+    })));
+    const door = await screen.findByTestId("rule-door-rule");
+    expect(within(door).getByTestId("rule-kind").textContent).toBe("Guidance: no regulation, and it binds only as said here. Whom it binds: Nobody by itself.");
+    expect(door.textContent).toContain("D 1: Doors opened");
+    expect(within(door).getByTestId("read-at-source").textContent).toBe("Not checked at its source on 2031-03-01.");
+    const window = screen.getByTestId("rule-window-rule");
+    expect(within(window).getByTestId("rule-kind").textContent).toContain("This server does not say yet what kind of text this is");
+    expect(within(window).queryByTestId("read-at-source")).toBeNull();
+    expect(() => ruleMapOf(servedMap({ rules: [rule("door-rule", "The Door Rule", { kind: "advice" })] }))).toThrow(/rules\[0\]\.kind/);
   });
 
   it("a rule that changed says so beside its name", async () => {

@@ -1794,6 +1794,15 @@ plain text. That does not make a model obey: beside every answer stands what Ath
 `tools/assistant-bench/alerts.ts` counts how often a model follows instructions hidden in alerts, and the page shows the last
 count for exactly that endpoint and model.
 
+## Where a finding falls in a published list
+
+Each finding on the Assurance page names its item in OWASP's Top 10 for Agentic Applications and in
+NIST's draft Cyber AI Profile, with title, edition and "assigned by a rule, not checked by a person"
+(`client/src/components/FindingStandards.tsx`, `shared/finding-standards.ts`). "Fits none of these" and
+"Not mapped yet" are different answers, each with the backend's reason. Above a deployment's assets stands
+how many findings fall under each item of the first list. The backend assigns; this app chooses nothing,
+and a tag never says that a list is met.
+
 ## Evidence beside the rules (`/rule-map`)
 
 For administrators, under Show an auditor: for each part of a published rule, which records could be
@@ -1805,7 +1814,9 @@ page, on every page of an export and in its file name.
 
 It is switched off as delivered: with no map on the backend the page says that and shows no
 rule. A map with one part that cannot be read is not shown at all, so the sentence about
-what a record leaves out is never dropped. An export (PDF or JSON) is the backend's own
+what a record leaves out is never dropped. Each rule says what kind of text it is (law, rule
+or guidance) and whom it binds, and each part whether it was read at its source; with an
+older backend the page says that it does not know. An export (PDF or JSON) is the backend's own
 bytes, and the activity log says who took it, which map, and the state of each rule. No stop
 goes through these routes or waits on them.
 
