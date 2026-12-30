@@ -160,7 +160,10 @@ function TheMap({ map }: { map: RuleMapOn }) {
         <ul className="space-y-1 text-[13px]">
           {map.rules.map((rule) => (
             <li key={rule.id}>
-              <a className="text-primary hover:underline" href={`#rule-${rule.id}`}>{rule.name}</a>
+              {/* A press, not a link: no served text becomes an address. */}
+              <button type="button" className="text-left text-primary hover:underline" onClick={() => document.getElementById(`rule-${rule.id}`)?.scrollIntoView()}>
+                {rule.name}
+              </button>
               {rule.kind !== null && <span className="text-muted-foreground"> ({rule.kind})</span>}
             </li>
           ))}
