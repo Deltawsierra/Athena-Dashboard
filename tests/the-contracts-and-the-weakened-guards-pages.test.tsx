@@ -19,7 +19,7 @@ beforeEach(() => {
   queryClient.clear();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method !== "POST") return new Response(JSON.stringify(served), { status: 200 });
+    if (init?.method !== "POST") return new Response(JSON.stringify(url.includes("/api/tests") ? [] : served), { status: 200 });
     sent.push({ url, body: JSON.parse(String(init.body)) });
     return new Response(JSON.stringify(answer.body), { status: answer.status });
   }));
@@ -64,6 +64,7 @@ describe("the customers' contracts", () => {
     expect(press).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByTestId("take-back-customer"), { target: { value: "northwind" } });
     fireEvent.click(screen.getByTestId("take-back-everything"));
+    fireEvent.click(screen.getByTestId("take-back-also-stop"));
     fireEvent.click(press);
     await waitFor(() => expect(screen.getByTestId("taken-back-now").textContent).toContain("https://shop.northwind.example/"));
     expect(screen.getByTestId("taken-back-now").textContent).toContain("Stop them");

@@ -44,6 +44,7 @@ export async function sent<T extends z.ZodTypeAny>(path: string, shape: T, chang
   if (response.status === 404 && PAGES.has(path.split("?")[0])) throw new NotServed(path.startsWith(ROOT) ? NOT_SERVED : NOT_SERVED_YET);
   if (response.status === 401) throw new ControlPlaneSignInRequired("Athena-Backend no longer takes your sign-in: sign in to it again");
   const detail = typeof said?.detail === "string" ? said.detail : typeof said?.error === "string" ? said.error : `Athena-Backend answered ${response.status}`;
-  if (response.status < 500) throw new Refused(response.status, code, detail);
+  // "not_stored": the backend says itself that nothing was written, which is not the same as not knowing.
+  if (response.status < 500 || code === "not_stored") throw new Refused(response.status, code, detail);
   throw new ControlPlaneUnavailable(detail);
 }

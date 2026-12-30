@@ -1755,8 +1755,13 @@ alone and is stored, logged and answered nowhere (`server/retest-sign-in.ts`).
 
 What each customer's signed contract allows, from when to when, and what was taken back. Our people enter the signed record
 once; Athena-Backend checks both signatures and keeps it (`server/customer-contracts.ts`). A taking back is one press, in force
-at once, also while the kill switch is engaged. It stops no test: the page names those that run, with the way to Stop. An
+at once, also while the kill switch is engaged. By itself it stops no test: the page names those that run, with the way to Stop. An
 engagement says whether a contract covers it; its own checks stay.
+
+Where everything is taken back, a box that is ticked from the start also stops that customer's running tests
+(`client/src/lib/stopAfterTakingBack.ts`). The page presses the ordinary Stop of each (`POST /api/scans/:testId/abort`, as a person
+does) when the answer is in, after three seconds without one, and also when the taking back fails, then by the contract's systems and
+the tests this console has in hand. For each it says stopped, owed, or not known. The page also says whom Athena learns from.
 
 ## Weakened guards (`/permissions/weakened`)
 

@@ -3,8 +3,9 @@
  * Our people enter the signed record once; Athena-Backend checks both signatures and keeps it as it is. Nobody at the
  * customer signs or is asked anything here.
  *
- * Taking back is one press and in force with the answer. It stops no test, which the page says, with the tests that still
- * run and the way to Stop.
+ * Taking back is one press and in force with the answer. By itself it stops no test: the page names those that still run,
+ * with the way to Stop. Where EVERYTHING is taken back, a box that is ticked from the start has this page press the
+ * ordinary Stop of each as well (components/TakenBackStops.tsx). They wait for nothing of the taking back.
  */
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -14,14 +15,16 @@ import { Check, Minus } from "lucide-react";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import PageStrip from "@/components/PageStrip";
+import TakenBackStops, { useStopsAfterTakingBack, type StopsSent } from "@/components/TakenBackStops";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { errorMessage, loaded, notInHand } from "@/lib/loaded";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import { dayWords, momentWords } from "@/lib/timeWords";
 import { SampleModeBanner, contractsSample, isSampleMode } from "@/sample";
 import type { ContractsAnswer, ContractsPage, CustomerContract, TakenAnswer } from "@shared/customer-contracts";
+import type { Test } from "@shared/schema";
 
 const MOST_BYTES = 200_000;
 /** A day with no hour, as it stands in a contract. */
@@ -100,12 +103,24 @@ function Enter({ busy, refused, done, onRecord }: { busy: boolean; refused: stri
   );
 }
 
-function TakeBack({ page, busy, refused, taken, onTake }: {
-  page: ContractsPage; busy: boolean; refused: string | null; taken: TakenAnswer | null; onTake: (what: object) => void;
+type Taking = { customer: string; everything?: boolean; [more: string]: unknown };
+type OnTake = (what: Taking, alsoStop: boolean) => void;
+
+/** Whether nothing was taken back, or nobody can say. */
+const notTaken = (error: unknown): string => {
+  const surely = error instanceof ApiError && (error.status < 500 || error.body?.code === "not_stored");
+  return `${surely ? "Nothing was taken back." : "Whether it was taken back is not known. Send it again."} ${errorMessage(error)}`;
+};
+
+function TakeBack({ page, busy, refused, taken, stops, onTake }: {
+  page: ContractsPage; busy: boolean; refused: string | null; taken: TakenAnswer | null; stops: StopsSent | null; onTake: OnTake;
 }) {
+  // In hand before the press, so that a Stop need not wait for it (lib/stopAfterTakingBack.ts).
+  useQuery<Test[]>({ queryKey: ["/api/tests"] });
   const customers = Array.from(new Set(page.contracts.map((one) => one.customer)));
   const [customer, setCustomer] = useState("");
   const [everything, setEverything] = useState(false);
+  const [alsoStop, setAlsoStop] = useState(true);
   const [boxes, setBoxes] = useState<string[]>([]);
   const [hosts, setHosts] = useState("");
   const [way, setWay] = useState("");
@@ -116,18 +131,22 @@ function TakeBack({ page, busy, refused, taken, onTake }: {
     <GlassCard hover={false} bodyClassName="px-5 py-4">
       <h2 className="text-lg font-semibold">The customer takes something back</h2>
       <p className="mt-1 max-w-[72ch] text-[13px] text-muted-foreground">
-        A word from the customer is enough. It is in force at once and needs no signature. It ends no test that runs: use <Link href="/stops" className="underline">Stop</Link> for that.
+        A word from the customer is enough. It is in force at once and needs no signature. By itself it ends no test that runs: <Link href="/stops" className="underline">Stop</Link> does, and waits for nothing here.
       </p>
       <form className="mt-3 space-y-3 text-[13px]" onSubmit={(event) => {
         event.preventDefault();
-        onTake({ customer: customer.trim(), ...(everything ? { everything } : { boxes, hosts: systems }), ...(way ? { way } : {}), ...(words.trim() ? { words: words.trim() } : {}) });
+        onTake({ customer: customer.trim(), ...(everything ? { everything } : { boxes, hosts: systems }), ...(way ? { way } : {}), ...(words.trim() ? { words: words.trim() } : {}) }, everything && alsoStop);
       }}>
         <label className="block max-w-sm space-y-1"><span>Customer</span>
           <Input value={customer} onChange={(event) => setCustomer(event.target.value)} list="contract-customers" maxLength={200} autoComplete="off" data-testid="take-back-customer" />
         </label>
         <datalist id="contract-customers">{customers.map((one) => <option key={one} value={one} />)}</datalist>
         <label className="flex items-center gap-2"><Checkbox checked={everything} onCheckedChange={(on) => setEverything(on === true)} data-testid="take-back-everything" /><span className="font-medium">Everything</span></label>
-        {!everything && (
+        {everything ? (
+          <label className="ml-6 flex items-start gap-2"><Checkbox className="mt-0.5" checked={alsoStop} onCheckedChange={(on) => setAlsoStop(on === true)} data-testid="take-back-also-stop" />
+            <span>Also stop this customer's running tests<span className="block text-[12px] text-muted-foreground">Each gets its ordinary Stop, whatever becomes of the taking back.</span></span>
+          </label>
+        ) : (
           <>
             <fieldset><legend className="mb-1">Or single permissions</legend>
               <div className="grid gap-1.5 sm:grid-cols-2">
@@ -158,7 +177,8 @@ function TakeBack({ page, busy, refused, taken, onTake }: {
       {taken !== null && (
         <div role="status" className="mt-3 rounded-md border border-border p-3 text-[13px]" data-testid="taken-back-now">
           <p className="font-medium">Taken back for {taken.taken_back.customer}. In force since {momentWords(taken.taken_back.at)}. A test that runs is told within seconds.</p>
-          {taken.still_running === null ? <p>Which tests still run could not be read. Look on the <Link href="/stops" className="underline">Stops page</Link>.</p>
+          {taken.learned_before && <p className="mt-1" data-testid="learned-before">{taken.learned_before}</p>}
+          {stops !== null ? null : taken.still_running === null ? <p>Which tests still run could not be read. Look on the <Link href="/stops" className="underline">Stops page</Link>.</p>
             : taken.still_running.length > 0 && (
               <>
                 <p className="mt-1">These tests still run against this customer's systems. <Link href="/stops" className="font-medium underline">Stop them</Link></p>
@@ -167,19 +187,25 @@ function TakeBack({ page, busy, refused, taken, onTake }: {
             )}
         </div>
       )}
+      {stops !== null && <TakenBackStops stops={stops} />}
     </GlassCard>
   );
 }
 
 type Asking = { busy: boolean; refused: string | null };
-function ThePage({ page, sample, record, take, done, taken, onRecord, onTake }: {
-  page: ContractsPage; sample: boolean; record: Asking; take: Asking; done: boolean; taken: TakenAnswer | null; onRecord: (record: object) => void; onTake: (what: object) => void;
+function ThePage({ page, sample, record, take, done, taken, stops, onRecord, onTake }: {
+  page: ContractsPage; sample: boolean; record: Asking; take: Asking; done: boolean; taken: TakenAnswer | null; stops: StopsSent | null; onRecord: (record: object) => void; onTake: OnTake;
 }) {
   return (
     <div className="space-y-6">
       <p className="max-w-[72ch] text-[13px]">
         A customer signs one contract at the start and is asked for nothing again. Trying wrong passwords and sending requests without our mark are on only where the contract of the tested system allows them.
       </p>
+      {page.learning && (
+        <p className="max-w-[72ch] text-[13px]" data-testid="contracts-learning">
+          <span className="font-medium">Learning from tests.</span> {page.learning.says}{page.learning.engine !== null && ` ${page.learning.engine}`}
+        </p>
+      )}
       {page.cannot !== null && <p className="text-[13px]" data-testid="contracts-cannot">{page.cannot}.</p>}
       <section aria-label="On record" className="space-y-4">
         {page.contracts.length === 0 ? <GlassCard hover={false}><p className="text-[13px]" data-testid="contracts-none">No contract is on record. What needs one is off for everybody. Everything else goes as before.</p></GlassCard>
@@ -199,7 +225,7 @@ function ThePage({ page, sample, record, take, done, taken, onRecord, onTake }: 
           </ul>
         </GlassCard>
       )}
-      {!sample && page.you.may_take_back && <TakeBack page={page} {...take} taken={taken} onTake={onTake} />}
+      {!sample && page.you.may_take_back && <TakeBack page={page} {...take} taken={taken} stops={stops} onTake={onTake} />}
       {!sample && page.you.may_enter && page.cannot === null && <Enter {...record} done={done} onRecord={onRecord} />}
     </div>
   );
@@ -216,17 +242,25 @@ function Served() {
     onSuccess: (page) => { queryClient.setQueryData(["/api/assurance/contracts"], page); again(); },
   });
   const take = useMutation({
-    mutationFn: async (what: object) => (await apiRequest("POST", "/api/assurance/contracts/take-back", what)).json() as Promise<TakenAnswer>,
+    mutationFn: async (what: Taking) => (await apiRequest("POST", "/api/assurance/contracts/take-back", what)).json() as Promise<TakenAnswer>,
     onSuccess: (taken) => {
       if (taken.page !== null) queryClient.setQueryData(["/api/assurance/contracts"], { served: true, ...taken.page });
-      else void queryClient.invalidateQueries({ queryKey: ["/api/assurance/contracts"] });
+      // Read again as well: the answer leaves out what the engine has to be asked for.
+      void queryClient.invalidateQueries({ queryKey: ["/api/assurance/contracts"] });
       again();
     },
   });
+  const { stops, go, clear } = useStopsAfterTakingBack();
   if (page$.state !== "ready") return <p className="text-[13px] text-muted-foreground" data-testid="contracts-not-in-hand">{notInHand(page$, "the contracts")}</p>;
   if (!page$.data.served) return <GlassCard hover={false}><p className="text-[13px]" data-testid="contracts-not-served">Athena-Backend keeps no register of contracts yet. It comes with a newer version. Until then what needs a contract is off for everybody.</p></GlassCard>;
   const asking = (one: { isPending: boolean; isError: boolean; error: unknown }): Asking => ({ busy: one.isPending, refused: one.isError ? errorMessage(one.error) : null });
-  return <ThePage page={page$.data} sample={false} record={asking(record)} take={asking(take)} done={record.isSuccess} taken={take.data ?? null} onRecord={(signed) => record.mutate(signed)} onTake={(what) => take.mutate(what)} />;
+  const { contracts } = page$.data;
+  const onTake: OnTake = (what, alsoStop) => {
+    const answer = take.mutateAsync(what);
+    if (alsoStop) go(what.customer, contracts, answer);
+    else { clear(); answer.catch(() => undefined); }
+  };
+  return <ThePage page={page$.data} sample={false} record={asking(record)} take={{ busy: take.isPending, refused: take.isError ? notTaken(take.error) : null }} done={record.isSuccess} taken={take.data ?? null} stops={stops} onRecord={(signed) => record.mutate(signed)} onTake={onTake} />;
 }
 
 export default function CustomerContracts() {
@@ -235,7 +269,7 @@ export default function CustomerContracts() {
     <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader title="Customers' contracts" description="What each customer's signed contract allows a scan to do, and what was taken back." />
       <PageStrip at="/engagements/contracts" label="Engagements" />
-      {isSampleMode() ? <><SampleModeBanner /><ThePage page={contractsSample()} sample record={quiet} take={quiet} done={false} taken={null} onRecord={() => undefined} onTake={() => undefined} /></> : <Served />}
+      {isSampleMode() ? <><SampleModeBanner /><ThePage page={contractsSample()} sample record={quiet} take={quiet} done={false} taken={null} stops={null} onRecord={() => undefined} onTake={() => undefined} /></> : <Served />}
     </div>
   );
 }

@@ -21,9 +21,13 @@ export const contractsPageSchema = z.object({
   contracts: z.array(contractSchema), taken_back: z.array(takenBackSchema), cannot: z.string().nullable(),
   words: z.object({ boxes: z.record(z.string(), z.string()), ways: z.record(z.string(), z.string()) }),
   you: z.object({ may_enter: z.boolean(), may_take_back: z.boolean() }),
+  /** Whom Athena learns from now, and why the engine is not told, where it is not. An older backend says neither. */
+  learning: z.object({ says: z.string(), engine: z.string().nullable() }).optional(),
 });
 export const takenAnswerSchema = z.object({
   taken_back: takenBackSchema, still_running: z.array(z.object({ uuid: z.string(), target: z.string() })).nullable(), page: contractsPageSchema.nullable(),
+  /** What becomes of what was learned before, where learning was taken back. */
+  learned_before: z.string().nullish(),
 });
 export const coverSchema = z.object({
   covered: z.boolean(), named: z.number().int(), of: z.number().int(), not_named: z.array(z.string()), customers: z.array(z.string()),
