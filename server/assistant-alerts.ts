@@ -32,7 +32,6 @@ import {
 } from "./alert-text";
 import { ALERTS_SWITCH, mayBeTold, switchState } from "./assistant-switches";
 import { resolveDbPath } from "./db-report";
-import { customerScope } from "./permissions";
 import { storage } from "./storage-unified";
 
 // ---------------------------------------------------------------- what is kept with a question and its answer
@@ -80,7 +79,7 @@ const NO_CUSTOMER = { message: "Client not found" };
 export const switchHandler = asyncHandler(async (req, res) => {
   const client = await clientOf(req.query.customer), at = assistant.endpoint();
   if (!client) return void res.status(404).json(NO_CUSTOMER);
-  const [stands, measured] = await Promise.all([switchState(ALERTS_SWITCH, customerScope(client.id)), at === null ? null : measuredWith(at.to.boundTo)]);
+  const [stands, measured] = await Promise.all([switchState(ALERTS_SWITCH, client.id), at === null ? null : measuredWith(at.to.boundTo)]);
   res.json({ ...stands, customer: { id: client.id, name: client.name }, measured } satisfies AlertsSwitch);
 });
 
@@ -104,7 +103,7 @@ export const askHandler = asyncHandler(async (req, res) => {
   if (who.userId === null) return void res.status(403).json({ error: "Only a person with an account asks about alerts." });
   const at = assistant.endpoint();
   if (at === null) return void res.status(409).json({ error: "No assistant is set. Nothing was sent." });
-  const scope = customerScope(client.id), may = () => mayBeTold(ALERTS_SWITCH, scope, at);
+  const may = () => mayBeTold(ALERTS_SWITCH, client.id, at);
   const refuse = (because: string | null) => void res.status(403).json({ error: `The assistant may not read the alerts of ${client.name}. ${because ?? ""} Nothing was sent.` });
   const first = await may();
   if (!first.on) return refuse(first.because);

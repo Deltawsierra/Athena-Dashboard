@@ -2,6 +2,7 @@
 import type { PermissionsPage } from "@shared/scan-permissions";
 
 const shipped = {
+  of_a_scan: true, of_a_customer: false, customers: { count: 0, named: [] },
   at_start: false, locked: false, who_may: "admins", version: 0, stored: false, changed: null,
   scans: { count: 0, named: [] }, systems: { count: 0, named: [] }, may_turn_on_for_one_scan: false,
 };

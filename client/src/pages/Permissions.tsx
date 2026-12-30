@@ -22,28 +22,31 @@ import { dayWords, momentWords } from "@/lib/timeWords";
 import { SampleModeBanner, isSampleMode, permissionsSample } from "@/sample";
 import type { PageAnswer, PermissionDefault, PermissionHistory, PermissionsPage } from "@shared/scan-permissions";
 
-/** Set elsewhere: shown with the way there. The assistant's own switch takes its place among the permissions once Athena-Backend keeps it. */
+/** Set elsewhere: shown with the way there. */
 const ELSEWHERE = [
   { what: "Stops, the kill switch and the failsafe", href: "/stops" },
   { what: "Hosts, window and status of a test", href: "/engagements" },
   { what: "What Athena may do alone", href: "/alerts/acting-alone" },
+  { what: "The gateway", href: "/authority/gateway" },
   { what: "Where data may go", href: "/authority/destinations" },
   { what: "How long records are kept", href: "/kept" },
   { what: "Most tests at once", href: "/ai-control" },
 ];
 
-type Change = { on?: boolean; locked?: boolean; who_may?: string; why?: string; end_own?: boolean };
+type Change = { on?: boolean; locked?: boolean; who_may?: string; why?: string; end_own?: boolean; bound_to?: string };
 type Asked = "on" | "unlock" | null;
 
 function Differs({ one, mine, busy, onEnd, onSystem }: {
-  one: PermissionDefault; mine: boolean; busy: boolean; onEnd: () => void; onSystem: (uuid: string, version: number) => void;
+  one: PermissionDefault; mine: boolean; busy: boolean; onEnd: () => void; onSystem: BackToNormal;
 }) {
   const [open, setOpen] = useState(false);
-  const { scans, systems } = one;
-  if (scans.count + systems.count === 0) return null;
+  const { scans, systems, customers } = one;
+  if (scans.count + systems.count + customers.count === 0) return null;
+  const own = scans.count + customers.count;
   const said = [
     scans.count > 0 ? `${scans.count} ${scans.count === 1 ? "scan differs" : "scans differ"}` : null,
     systems.count > 0 ? `${systems.count} ${systems.count === 1 ? "system differs" : "systems differ"}` : null,
+    customers.count > 0 ? `${customers.count} ${customers.count === 1 ? "customer differs" : "customers differ"}` : null,
   ].filter(Boolean).join(", ");
   return (
     <div className="mt-1.5">
@@ -53,27 +56,57 @@ function Differs({ one, mine, busy, onEnd, onSystem }: {
           {systems.named.map((each) => (
             <li key={each.uuid} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{each.name}: {each.on ? "on" : "off"} for this system{each.since === null && ", as it was before this page"}</span>
-              {mine && !one.on && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onSystem(each.uuid, each.version)}>Back to normal</Button>}
+              {mine && !one.on && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onSystem("systems", each.uuid, each.version)}>Back to normal</Button>}
             </li>
           ))}
+          {customers.named.map((each) => (
+            <li key={each.uuid} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{each.name ?? "one customer"}: {each.on ? "on" : "off"} for this customer{each.off_here && ", but turned off in this console, which wins"}</span>
+              {mine && !one.on && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onSystem("customers", each.uuid, each.version)}>Back to normal</Button>}
+            </li>
+          ))}
+          {customers.count > customers.named.length && <li>and {customers.count - customers.named.length} more customers</li>}
           {scans.named.map((each) => <li key={each.uuid} className="break-words">{each.target}: {each.on ? "on" : "off"} for this scan ({each.status})</li>)}
           {scans.count > scans.named.length && <li>and {scans.count - scans.named.length} more scans</li>}
         </ul>
       )}
-      {mine && !one.on && scans.count > 0 && (
+      {mine && !one.on && own > 0 && (
         <p className="mt-1.5 text-[12px] text-muted-foreground">
-          {scans.count === 1 ? "It keeps its own setting." : "They keep their own setting."}{" "}
-          <button type="button" className="font-medium text-foreground underline" disabled={busy} onClick={onEnd} data-testid={`end-own-${one.id}`}>End {scans.count === 1 ? "it" : "these"} too</button>
+          {own === 1 ? "It keeps its own setting." : "They keep their own setting."}{" "}
+          <button type="button" className="font-medium text-foreground underline" disabled={busy} onClick={onEnd} data-testid={`end-own-${one.id}`}>End {own === 1 ? "it" : "these"} too</button>
         </p>
       )}
     </div>
   );
 }
 
-function OneDefault({ one, page, busy, onChange, onSystem }: {
-  one: PermissionDefault; page: PermissionsPage; busy: boolean; onChange: (change: Change) => void; onSystem: (uuid: string, version: number) => void;
+/** Where the text of one of the assistant's two goes, what still holds from before this page kept it, and why it is off here. */
+function OfTheAssistant({ one, mine, busy, onTakeOver }: { one: PermissionDefault; mine: boolean; busy: boolean; onTakeOver: () => void }) {
+  if (one.assistant === undefined) return null;
+  const { goes, before, off_here } = one.assistant;
+  return (
+    <div className="mt-1 space-y-1 text-[12px]">
+      <p className="[overflow-wrap:anywhere]" data-testid={`goes-${one.id}`}>{goes === null ? "No assistant is set, so there is nothing to turn on." : one.on ? goes : `Once it is on: ${goes}`}</p>
+      {off_here !== null && <p data-testid={`off-here-${one.id}`}>Athena-Backend has it on. It is off in this console, and off wins: {off_here}</p>}
+      {before.length > 0 && (
+        <p data-testid={`before-${one.id}`}>
+          On since before the update, as it was turned on in this console, for {before.length > 3 ? `${before.length} customers` : before.join(", ")}.{" "}
+          {mine && <button type="button" className="font-medium underline" disabled={busy} onClick={onTakeOver} data-testid={`take-over-${one.id}`}>Keep it on this page</button>}
+        </p>
+      )}
+      <p className="text-muted-foreground">Anyone signed in can turn it off on the <Link href="/ai-chat" className="underline">assistant's page</Link>{one.of_a_customer && ", where one customer is turned on as well"}.</p>
+    </div>
+  );
+}
+
+type BackToNormal = (of: "systems" | "customers", uuid: string, version: number) => void;
+
+function OneDefault({ one, page, busy, onChange, onSystem, onTakeOver }: {
+  one: PermissionDefault; page: PermissionsPage; busy: boolean; onChange: (change: Change) => void; onSystem: BackToNormal; onTakeOver: () => void;
 }) {
   const [asked, setAsked] = useState<Asked>(null);
+  const forAll = one.of_a_scan ? " for all scans" : one.of_a_customer ? " for all customers" : "";
+  const single = one.of_a_scan ? "scan" : "customer";
   const mine = page.you.may_change_defaults;
   return (
     <li className="px-5 py-4" data-testid={`permission-${one.id}`}>
@@ -88,19 +121,20 @@ function OneDefault({ one, page, busy, onChange, onSystem }: {
               {one.changed.by}, {dayWords(one.changed.at)}{one.changed.why && `: ${one.changed.why}`}
             </p>
           )}
+          <OfTheAssistant one={one} mine={mine} busy={busy} onTakeOver={onTakeOver} />
           <Differs one={one} mine={mine} busy={busy} onEnd={() => onChange({ on: false, end_own: true })} onSystem={onSystem} />
         </div>
         <div className="flex flex-col items-end gap-2">
-          <OnOff on={one.on} label={`${one.title}, for all scans`} testId={`switch-${one.id}`} disabled={!mine || busy || one.locked}
+          <OnOff on={one.on} label={`${one.title}${forAll && `,${forAll}`}`} testId={`switch-${one.id}`} disabled={!mine || busy || one.locked || (!one.on && one.assistant?.goes === null)}
             onChange={(on) => (on ? setAsked("on") : onChange({ on: false }))} />
           {mine && (one.locked
             ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setAsked("unlock")} data-testid={`unlock-${one.id}`}><LockOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden />Unlock</Button>
             : <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onChange({ on: false, locked: true })} data-testid={`lock-${one.id}`}><Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden />Lock off</Button>)}
         </div>
       </div>
-      {!one.locked && (
+      {!one.locked && (one.of_a_scan || one.of_a_customer) && (
         <label className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-          Where it is off, who may turn it on for one scan
+          Where it is off, who may turn it on for one {single}
           <select value={one.who_may} disabled={!mine || busy} onChange={(event) => onChange({ who_may: event.target.value })} data-testid={`who-may-${one.id}`}
             className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-[12px] text-foreground disabled:opacity-70">
             {Object.entries(page.who_may).map(([id, said]) => <option key={id} value={id}>{said}</option>)}
@@ -108,10 +142,10 @@ function OneDefault({ one, page, busy, onChange, onSystem }: {
         </label>
       )}
       {asked !== null && (
-        <AskWhy busy={busy} question={asked === "on" ? `Turn on "${one.title}" for all scans?` : `Unlock "${one.title}"?`}
-          says={asked === "on" ? one.asks : "It stays off. A scan's own setting may then turn it on."}
+        <AskWhy busy={busy} question={asked === "on" ? `Turn on "${one.title}"${forAll}?` : `Unlock "${one.title}"?`}
+          says={asked === "on" ? one.asks : one.of_a_scan || one.of_a_customer ? `It stays off. A ${single}'s own setting may then turn it on.` : "It stays off until somebody turns it on."}
           yes={asked === "on" ? "Turn on" : "Unlock"} no={asked === "on" ? "Leave off" : "Leave locked"}
-          onYes={(why) => { setAsked(null); onChange(asked === "on" ? { on: true, why } : { locked: false, why }); }} onNo={() => setAsked(null)} />
+          onYes={(why) => { setAsked(null); onChange(asked === "on" ? { on: true, why, ...(one.assistant?.bound_to ? { bound_to: one.assistant.bound_to } : {}) } : { locked: false, why }); }} onNo={() => setAsked(null)} />
       )}
     </li>
   );
@@ -124,7 +158,7 @@ function fromTo(change: PermissionHistory["changes"][number]): string {
   const parts = [];
   if (from.on !== to.on) parts.push(`${word(from.on)} to ${word(to.on)}`);
   if (from.locked !== to.locked) parts.push(to.locked ? "locked off" : "unlocked");
-  if (from.who_may !== to.who_may && to.who_may) parts.push(`for one scan: ${WHO[to.who_may] ?? to.who_may}`);
+  if (from.who_may !== to.who_may && to.who_may) parts.push(`for a single one: ${WHO[to.who_may] ?? to.who_may}`);
   return parts.join(", ") || `stays ${word(to.on)}`;
 }
 
@@ -141,7 +175,7 @@ function History() {
             <li key={`${one.of}-${one.ref}-${one.permission}-${one.at}`} className="flex flex-wrap gap-x-3 gap-y-0.5 py-2">
               <span className="w-44 shrink-0 text-muted-foreground">{momentWords(one.at)}</span>
               <span className="min-w-0 flex-1 basis-60">
-                <span className="font-medium">{one.title}</span>, {one.of === "default" ? "all scans" : `one ${one.of}`}: {fromTo(one)}
+                <span className="font-medium">{one.title}</span>, {one.of === "default" ? "for all" : one.name ?? `one ${one.of}`}: {fromTo(one)}
                 <span className="block text-[12px] text-muted-foreground">{one.by}{one.why && `: ${one.why}`}</span>
               </span>
             </li>
@@ -158,9 +192,9 @@ function History() {
   );
 }
 
-function ThePage({ page, busy, refused, sample, onChange, onSystem }: {
+function ThePage({ page, busy, refused, sample, onChange, onSystem, onTakeOver }: {
   page: PermissionsPage; busy: boolean; refused: string | null; sample: boolean;
-  onChange: (one: PermissionDefault, change: Change) => void; onSystem: (one: PermissionDefault, uuid: string, version: number) => void;
+  onChange: (one: PermissionDefault, change: Change) => void; onSystem: (one: PermissionDefault, ...which: Parameters<BackToNormal>) => void; onTakeOver: () => void;
 }) {
   const [asked, setAsked] = useState("");
   const [history, setHistory] = useState(false);
@@ -184,7 +218,7 @@ function ThePage({ page, busy, refused, sample, onChange, onSystem }: {
             <ul className="divide-y divide-border">
               {found.filter((one) => one.group === group).map((one) => (
                 <OneDefault key={`${one.id}-${one.version}`} one={one} page={page} busy={busy || sample} onChange={(change) => onChange(one, change)}
-                  onSystem={(uuid, version) => onSystem(one, uuid, version)} />
+                  onSystem={(...which) => onSystem(one, ...which)} onTakeOver={onTakeOver} />
               ))}
             </ul>
           </section>
@@ -209,7 +243,7 @@ function ThePage({ page, busy, refused, sample, onChange, onSystem }: {
 function Served() {
   const page$ = loaded(useQuery<PageAnswer>({ queryKey: ["/api/assurance/scan-permissions"] }));
   const save = useMutation({
-    mutationFn: async ({ path, change }: { path: string; change: object }) => (await apiRequest("PUT", path, change)).json() as Promise<PageAnswer>,
+    mutationFn: async ({ path, change, method = "PUT" }: { path: string; change: object; method?: "PUT" | "POST" }) => (await apiRequest(method, path, change)).json() as Promise<PageAnswer>,
     onSuccess: (page) => {
       queryClient.setQueryData(["/api/assurance/scan-permissions"], page);
       void queryClient.invalidateQueries({ queryKey: ["/api/assurance/scan-permissions/history"] });
@@ -227,15 +261,16 @@ function Served() {
   return (
     <ThePage page={page$.data} sample={false} busy={save.isPending} refused={save.isError ? errorMessage(save.error) : null}
       onChange={(one, change) => save.mutate({ path: `/api/assurance/scan-permissions/defaults/${one.id}`, change: { version: one.version, ...change } })}
-      onSystem={(one, uuid, version) => save.mutate({ path: `/api/assurance/scan-permissions/systems/${uuid}/${one.id}`, change: { version, on: null } })} />
+      onSystem={(one, of, uuid, version) => save.mutate({ path: `/api/assurance/scan-permissions/${of}/${uuid}/${one.id}`, change: { version, on: null } })}
+      onTakeOver={() => save.mutate({ path: "/api/assurance/scan-permissions/take-over", change: {}, method: "POST" })} />
   );
 }
 
 export default function PermissionsPageScreen() {
   return (
     <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
-      <PageHeader title="Permissions" description="What a scan may do: the default for all scans, which one scan can differ from." />
-      {isSampleMode() ? <><SampleModeBanner /><ThePage page={permissionsSample()} sample busy refused={null} onChange={() => undefined} onSystem={() => undefined} /></> : <Served />}
+      <PageHeader title="Permissions" description="What a scan may do and what the assistant may be told: what holds for all, which one scan or one customer can differ from." />
+      {isSampleMode() ? <><SampleModeBanner /><ThePage page={permissionsSample()} sample busy refused={null} onChange={() => undefined} onSystem={() => undefined} onTakeOver={() => undefined} /></> : <Served />}
     </div>
   );
 }

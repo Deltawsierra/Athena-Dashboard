@@ -6,10 +6,16 @@ export interface SwitchState {
   on: boolean;
   /** Why it is off, or null. */
   because: string | null;
+  /** Who keeps it: Athena-Backend, this console alone, or nobody that could be read. */
+  kept: "backend" | "console" | "nobody";
+  /** It holds by a yes from before Athena-Backend kept it. */
+  before: boolean;
+  /** Whether Athena-Backend lets this person turn it on; null where it does not keep it. */
+  mayTurnOn: boolean | null;
   /** Where the text goes once it is on; null while no assistant is set. */
   goes: { host: string; model: string; place: "this machine" | "your network" | "outside"; sentence: string; boundTo: string } | null;
   /** Newest first; null when it could not be read. */
-  history: { on: boolean; at: string; by: string | null; because: string | null; goes: string | null }[] | null;
+  history: { on: boolean; /** Back to what holds for all. */ normal?: boolean; at: string; by: string | null; because: string | null; goes: string | null }[] | null;
 }
 export interface AlertsSwitch extends SwitchState { customer: { id: string; name: string }; measured: Measured | null }
 /** `sentBefore`: the summary went with every message before there was a switch, and nobody has decided since. */

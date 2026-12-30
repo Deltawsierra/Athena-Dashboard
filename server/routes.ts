@@ -24,8 +24,7 @@ import {
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
 import { askHandler as askAboutAlerts, isAboutAlerts, switchHandler, withAlertsBeside } from "./assistant-alerts";
-import { ALERTS_SWITCH, SUMMARY_SWITCH, endWhereTheEndpointChanged, mayBeTold, sinceTheSummary, summarySwitchHandler, toldWith, turnOffHandler, turnOnHandler } from "./assistant-switches";
-import { EVERYWHERE } from "./permissions";
+import { ALERTS_SWITCH, SUMMARY_SWITCH, endWhereTheEndpointChanged, mayBeTold, mayTurnOn, sinceTheSummary, summarySwitchHandler, toldWith, turnOffHandler, turnOnHandler } from "./assistant-switches";
 import * as settings from "./settings";
 import * as engine from "./engine";
 import * as backendScans from "./backend-scans";
@@ -10062,6 +10061,8 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assurance/scan-permissions/scans/:uuid", scanPermissions.scanHandler);
   app.put("/api/assurance/scan-permissions/scans/:uuid/:permission", scanPermissions.scanSettingHandler);
   app.put("/api/assurance/scan-permissions/systems/:uuid/:permission", scanPermissions.systemSettingHandler);
+  app.put("/api/assurance/scan-permissions/customers/:uuid/:permission", scanPermissions.customerSettingHandler);
+  app.post("/api/assurance/scan-permissions/take-over", scanPermissions.takeOverHandler);
 
   // A bank's own words, as the shared core ships them (server/bank-words.ts). Reads only.
   app.get("/api/assurance/bank-words", requireAdmin, bankWordsHandler(assuranceUnavailable));
@@ -10801,10 +10802,10 @@ export function registerRoutes(app: Express): void {
   // What the assistant is told: the summary of this deployment, and a customer's alerts, each behind a switch
   // (server/assistant-switches.ts); and a question about those alerts (server/assistant-alerts.ts).
   app.get("/api/assistant/deployment", summarySwitchHandler);
-  app.post("/api/assistant/deployment/on", requireAdmin, turnOnHandler(SUMMARY_SWITCH));
+  app.post("/api/assistant/deployment/on", mayTurnOn(SUMMARY_SWITCH), turnOnHandler(SUMMARY_SWITCH));
   app.post("/api/assistant/deployment/off", turnOffHandler(SUMMARY_SWITCH));
   app.get("/api/assistant/alerts", switchHandler);
-  app.post("/api/assistant/alerts/on", requireAdmin, turnOnHandler(ALERTS_SWITCH));
+  app.post("/api/assistant/alerts/on", mayTurnOn(ALERTS_SWITCH), turnOnHandler(ALERTS_SWITCH));
   app.post("/api/assistant/alerts/off", turnOffHandler(ALERTS_SWITCH));
   app.post("/api/assistant/alerts/ask", askAboutAlerts);
 
@@ -10840,7 +10841,7 @@ export function registerRoutes(app: Express): void {
 
     // The summary goes only while its switch is on, asked again once it is made; and while it is off, no earlier answer
     // that was made with it goes either. Nothing said about a customer's alerts goes out again with another message.
-    const may = async () => (await mayBeTold(SUMMARY_SWITCH, EVERYWHERE, at)).on;
+    const may = async () => (await mayBeTold(SUMMARY_SWITCH, null, at)).on;
     const history = (await storage.getChatMessagesByUser(req.session.userId!)).filter((one) => !isAboutAlerts(one));
     const summary = (await may()) ? await deploymentSummary() : null;
     const told = summary !== null && (await may()) ? summary : null;

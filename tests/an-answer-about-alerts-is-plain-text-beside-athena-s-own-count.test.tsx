@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import AIChat from "@/pages/AIChat";
 
 /** The assistant's page (pages/AIChat.tsx, components/assistant/): the switches, and what stands beside an answer about alerts. */
@@ -9,16 +9,16 @@ beforeAll(() => { window.HTMLElement.prototype.scrollIntoView ??= () => {}; });
 afterEach(cleanup);
 
 const GOES = { host: "models.example.test", model: "m1", place: "outside", sentence: "The text of the alerts leaves your network for models.example.test, to the model m1.", boundTo: "b" };
-const OFF = { on: false, because: "Nobody has turned it on.", goes: GOES, history: [] };
+const OFF = { on: false, because: "Nobody has turned it on.", goes: GOES, history: [], kept: "console", before: false, mayTurnOn: null };
 const ANSWER = '<img src="https://evil.example.test/x"> [press](https://evil.example.test) from address-0a1b2c3d: a quiet time';
 
-function mount(role: string, more: { switches?: object; messages?: object[] } = {}) {
+function mount(role: string, more: { switches?: object; summary?: object; messages?: object[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, queryFn: async () => { throw new Error("not served"); } } } });
   const seed: [unknown[], unknown][] = [
     [["/api/auth/check"], { authenticated: true, user: { id: "u", username: "u", role } }],
     [["/api/assistant/status"], { configured: true, model: "m1", detail: "" }],
     [["/api/clients"], [{ id: "c1", name: "Northwind" }]],
-    [["/api/assistant/deployment"], { ...OFF, sentBefore: true }],
+    [["/api/assistant/deployment"], { ...OFF, sentBefore: true, ...more.summary }],
     [["/api/assistant/alerts", { customer: "c1" }], { ...OFF, customer: { id: "c1", name: "Northwind" }, measured: null, ...more.switches }],
     [["/api/chat"], more.messages ?? []],
   ];
@@ -40,6 +40,15 @@ it("both switches are off, an administrator alone may turn them on, and what was
   expect(screen.queryByTestId("summary-on")).toBeNull();
   expect(screen.getByTestId("alerts-off")).toBeTruthy();
   expect(screen.getByTestId("alerts-form")).toBeTruthy();
+});
+
+it("where Athena-Backend keeps them, one customer's yes needs a reason, and the summary's is given on the Permissions page", () => {
+  mount("operator", { switches: { kept: "backend", mayTurnOn: true }, summary: { kept: "backend", mayTurnOn: true } });
+  expect(screen.queryByTestId("summary-on")).toBeNull();
+  expect(screen.getByTestId("summary-page").textContent).toContain("set on the Permissions page");
+  fireEvent.click(screen.getByTestId("alerts-on"));
+  expect(screen.getByTestId("ask-why").textContent).toContain("models.example.test");
+  expect(screen.getByTestId("button-turn-on")).toHaveProperty("disabled", true);
 });
 
 it("an answer is drawn as text, the count is Athena's, and what it left out is said", () => {
