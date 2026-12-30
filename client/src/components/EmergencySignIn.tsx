@@ -30,7 +30,7 @@ export default function EmergencySignIn({ onEmergency }: { onEmergency: (session
     <div className="mt-6 border-t border-border/60 pt-4 text-sm">
       <button
         type="button"
-        className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        className="py-1 text-left text-foreground underline underline-offset-4 hover:decoration-2"
         aria-expanded={open}
         onClick={() => setOpen((now) => !now)}
         data-testid="button-emergency-open"
