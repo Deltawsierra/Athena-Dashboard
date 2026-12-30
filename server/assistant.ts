@@ -24,6 +24,8 @@ import * as settings from "./settings";
 import { MAX_ERROR_ANSWER_BYTES, bodyOf, tooLargeWords } from "./answer-body";
 import { fetchWithin } from "./same-address";
 import { withoutTrailingSlashes } from "@shared/trim";
+import { COMPLETION } from "./alert-text";
+import { destinationOf, type Destination } from "./assistant-endpoint";
 
 const ASSISTANT_URL = settings.FIELDS.assistantUrl.env;
 const ASSISTANT_KEY = settings.FIELDS.assistantKey.env;
@@ -75,6 +77,14 @@ export function isConfigured(): boolean {
   return baseUrl() !== null;
 }
 
+/** The endpoint, the model and the key as they are at this moment, for one request that must go to exactly what was asked about. */
+export interface Endpoint { url: string; model: string; key: string | null; to: Destination }
+export function endpoint(): Endpoint | null {
+  const url = baseUrl();
+  const to = url === null ? null : destinationOf(url, model());
+  return url === null || to === null ? null : { url, model: model(), key: settings.get("assistantKey") || null, to };
+}
+
 /**
  * What the assistant is told about this deployment, and what it is told not
  * to do.
@@ -106,6 +116,25 @@ export function systemPrompt(context: string): Turn {
   };
 }
 
+/** What the assistant is told while the summary is off (server/assistant-switches.ts): that nothing is known, and nothing else. */
+export function promptWithNothing(): Turn {
+  return {
+    role: "system",
+    content: [
+      "You are the assistant inside Athena, a penetration-testing and security",
+      "record product. You are talking to the operator who runs it.",
+      "",
+      "Nothing about this deployment is known to you: not its customers, its",
+      "sites, its tests or its findings, nor how many there are. If you are",
+      "asked about them, say that you are not told, and name the screen that",
+      "would show it. Never invent a finding, a severity, a CVE, or a number. A",
+      "made-up answer here becomes part of a customer's security record.",
+      "",
+      "Be brief. The operator is working.",
+    ].join("\n"),
+  };
+}
+
 async function body(response: Response): Promise<string> {
   try {
     return (await bodyOf(response, MAX_ERROR_ANSWER_BYTES)).text.slice(0, MAX_ERROR_BODY);
@@ -114,8 +143,8 @@ async function body(response: Response): Promise<string> {
   }
 }
 
-async function call(path: string, init?: RequestInit): Promise<Response> {
-  const base = baseUrl();
+async function call(path: string, init?: RequestInit, at?: Endpoint): Promise<Response> {
+  const base = at?.url ?? baseUrl();
   if (!base) {
     throw new AssistantUnavailable(
       `no assistant is configured; set an OpenAI-compatible endpoint on the ` +
@@ -123,7 +152,7 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
         `environment`,
     );
   }
-  const key = settings.get("assistantKey");
+  const key = at ? at.key : settings.get("assistantKey");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -181,18 +210,19 @@ export async function status(): Promise<AssistantStatus> {
  * Raising rather than returning a placeholder is the whole point: there is no
  * string this can return that is honest when the endpoint did not answer.
  */
-export async function reply(history: Turn[], context: string): Promise<string> {
-  const messages = [systemPrompt(context), ...history.slice(-MAX_HISTORY)];
+export async function reply(history: Turn[], context: string | null, at?: Endpoint): Promise<string> {
+  return complete([context === null ? promptWithNothing() : systemPrompt(context), ...history.slice(-MAX_HISTORY)], at);
+}
 
+/**
+ * One completion. The request names no tool and has no field for one, and of the answer only its text is read: whatever
+ * else a model sends back is not looked at.
+ */
+export async function complete(messages: Turn[], at?: Endpoint): Promise<string> {
   const response = await call("/chat/completions", {
     method: "POST",
-    body: JSON.stringify({
-      model: model(),
-      messages,
-      temperature: 0.2,
-      max_tokens: 700,
-    }),
-  });
+    body: JSON.stringify({ model: at?.model ?? model(), messages, ...COMPLETION }),
+  }, at);
 
   if (!response.ok) {
     throw new AssistantUnavailable(

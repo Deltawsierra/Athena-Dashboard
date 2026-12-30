@@ -7,7 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { AIChatMessage } from "@shared/schema";
+import type { AIChatMessage as StoredMessage } from "@shared/schema";
+import type { AlertsBeside, SummarySwitch } from "@shared/assistant-alerts";
+import SummaryCard from "@/components/assistant/SummaryCard";
+import AlertsCard from "@/components/assistant/AlertsCard";
+import BesideAnswer, { turnedBack } from "@/components/assistant/BesideAnswer";
+
+/** A message as the server sends it: one about alerts with what Athena counted (server/assistant-alerts.ts). */
+type AIChatMessage = StoredMessage & { alerts?: AlertsBeside };
 
 interface AssistantStatus {
   configured: boolean;
@@ -33,6 +40,7 @@ export default function AIChat() {
     queryKey: ["/api/chat"],
   }));
   const messages = messages$.state === "ready" ? messages$.data : [];
+  const answered = new Set(messages.map((one) => one.alerts?.answers ?? null));
   const isLoading = messages$.state === "loading";
   const messagesFailed = messages$.state === "error";
   // A failed read is not an empty conversation: its counts are unknown.
@@ -44,6 +52,10 @@ export default function AIChat() {
     queryKey: ["/api/assistant/status"],
   }));
   const assistant = assistant$.state === "ready" ? assistant$.data : undefined;
+
+  // Whether the summary of this deployment goes with a message, as the line under the composer says it.
+  const summary$ = loaded(useQuery<SummarySwitch>({ queryKey: ["/api/assistant/deployment"] }));
+  const summaryOn = summary$.state === "ready" ? summary$.data.on : null;
 
   const sendMutation = useMutation({
     mutationFn: async (text: string) => {
@@ -117,7 +129,9 @@ export default function AIChat() {
   };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // The conversation alone moves to its end: the page stays where it is, with the switches at its top.
+    const box = messagesEndRef.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
   }, [messages]);
 
   if (isLoading) {
@@ -136,7 +150,7 @@ export default function AIChat() {
             className="min-w-0 flex-1"
             title="AI Assistant"
             icon={<MessageSquare />}
-            description="Communicate with Athena AI for security analysis and system control"
+            description="Ask the assistant. It has no tools: it stops, approves, closes and changes nothing."
           />
         </div>
 
@@ -168,6 +182,9 @@ export default function AIChat() {
             </div>
           </GlassCard>
         )}
+
+        <SummaryCard />
+        <AlertsCard />
 
         {/* Chat Container */}
         <div>
@@ -210,6 +227,7 @@ export default function AIChat() {
                   {messages.map((msg, index) => {
                     const isUser = msg.sender === "user";
                     const isCopied = copiedId === msg.id;
+                    const words = turnedBack(msg.message, msg.alerts?.standIns);
 
                     return (
                       <div
@@ -229,7 +247,7 @@ export default function AIChat() {
                         </div>
 
                         {/* Message Bubble */}
-                        <div className={`flex-1 max-w-[70%] space-y-1`}>
+                        <div className={`min-w-0 flex-1 space-y-1 ${msg.alerts ? "sm:max-w-[80%]" : "max-w-[70%]"}`}>
                           <div className={`flex items-center gap-2 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
                             <span className="text-sm font-semibold">
                               {isUser ? "You" : "Athena AI"}
@@ -246,7 +264,7 @@ export default function AIChat() {
                                 : "bg-muted"
                             }`}>
                               <p className="whitespace-pre-wrap break-words">
-                                {msg.message}
+                                {words}
                               </p>
                             </div>
                             
@@ -256,7 +274,7 @@ export default function AIChat() {
                               className={`absolute top-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity ${
                                 isUser ? "left-0" : "right-0"
                               }`}
-                              onClick={() => handleCopy(msg.message, msg.id)}
+                              onClick={() => handleCopy(words, msg.id)}
                               data-testid={`button-copy-${msg.id}`}
                             >
                               {isCopied ? (
@@ -266,6 +284,7 @@ export default function AIChat() {
                               )}
                             </Button>
                           </div>
+                          {msg.alerts && (!isUser || !answered.has(msg.id)) && <BesideAnswer alerts={msg.alerts} answered={!isUser} />}
                         </div>
                       </div>
                     );
@@ -314,7 +333,7 @@ export default function AIChat() {
                       onKeyDown={handleKeyDown}
                       placeholder={
                         assistant?.configured
-                          ? "Ask about this deployment… (Shift+Enter for a new line)"
+                          ? `${summaryOn ? "Ask about this deployment…" : "Ask the assistant…"} (Shift+Enter for a new line)`
                           : "No assistant is connected. This will be kept, not answered."
                       }
                       className="resize-none pr-12 min-h-[60px]"
@@ -343,10 +362,14 @@ export default function AIChat() {
                   {assistant?.configured ? (
                     <span data-testid="text-assistant-disclosure">
                       Sent to the configured endpoint as{" "}
-                      <span className="athena-mono">{assistant.model}</span>,
-                      with a summary of this deployment: how many clients,
-                      sites and tests exist, and the severity counts already on
-                      the record. Not the contents of findings or documents.
+                      <span className="athena-mono">{assistant.model}</span>{" "}
+                      with this conversation.{" "}
+                      {summaryOn === true
+                        ? "A summary of this deployment goes with it: how many clients, sites and tests exist, the severity counts already on the record, and the names of the sites tested last."
+                        : summaryOn === false
+                          ? "Nothing about this deployment goes with it."
+                          : summary$.state === "loading" ? "Checking whether a summary of this deployment goes with it." : "Whether a summary of this deployment goes with it could not be read."}{" "}
+                      Never the contents of findings or documents: alerts go only with a question asked above.
                     </span>
                   ) : (
                     <span>Kept on this machine. Nothing is sent anywhere.</span>

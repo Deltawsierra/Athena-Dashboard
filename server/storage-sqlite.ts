@@ -27,7 +27,7 @@ import type {
   ActivityLog, InsertActivityLog,
   AIHealthMetric, InsertAIHealthMetric, BenchmarkReading,
   AIControlSetting, InsertAIControlSetting,
-  AIChatMessage, InsertAIChatMessage,
+  AIChatMessage, InsertAIChatMessage, NewPermissionChange, PermissionChange,
   Classifier, InsertClassifier,
   ConnectionSetting, UpdateConnectionSettings,
   SampleDataCounts,
@@ -916,6 +916,20 @@ export class SqliteStorage implements StoreCalls {
   }
   async deleteChatMessage(id: string): Promise<boolean> {
     return db.delete(schema.aiChatMessages).where(eq(schema.aiChatMessages.id, id)).run().changes > 0;
+  }
+
+  // What was allowed and taken back
+  async addPermissionChange(change: NewPermissionChange): Promise<void> {
+    db.insert(schema.permissionChanges).values({ ...change, at: new Date() }).run();
+  }
+  async getPermissionStates(permission: string): Promise<PermissionChange[]> {
+    const rows = schema.permissionChanges;
+    return db.select().from(rows).where(and(eq(rows.permission, permission),
+      sql`${rows.seq} IN (SELECT MAX(seq) FROM permission_changes WHERE permission = ${permission} GROUP BY scope)`)).all();
+  }
+  async getPermissionChanges(permission: string, scope: string, most: number): Promise<PermissionChange[]> {
+    const rows = schema.permissionChanges;
+    return db.select().from(rows).where(and(eq(rows.permission, permission), eq(rows.scope, scope))).orderBy(desc(rows.seq)).limit(most).all();
   }
 
   // Classifiers

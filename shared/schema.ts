@@ -635,6 +635,26 @@ export const aiChatMessages = sqliteTable("ai_chat_messages", {
   timestamp: timestamp("timestamp").notNull(),
 });
 
+/**
+ * One row for each time something was allowed or taken back, and by whom (server/permissions.ts). Rows are added and
+ * never changed: the newest of a permission and a scope is how it stands, and all of them are its history.
+ */
+export const permissionChanges = sqliteTable("permission_changes", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  permission: text("permission").notNull(),
+  /** What it is for: `all`, or `customer:<id>`. */
+  scope: text("scope").notNull(),
+  allowed: bool("allowed").notNull(),
+  /** What a yes was given for, as a digest: it holds for exactly that. */
+  boundTo: text("bound_to"),
+  /** The same in words a person can read. */
+  boundWords: text("bound_words"),
+  /** The account that did it; null where this dashboard did. */
+  changedBy: text("changed_by"),
+  because: text("because"),
+  at: timestamp("at").notNull(),
+});
+
 export const classifiers = sqliteTable("classifiers", {
   id: id(),
   name: text("name").notNull(),
@@ -938,6 +958,8 @@ export type InsertAIControlSetting = z.infer<typeof insertAIControlSettingSchema
 export type AIControlSetting = typeof aiControlSettings.$inferSelect;
 export type InsertAIChatMessage = z.infer<typeof insertAIChatMessageSchema>;
 export type AIChatMessage = typeof aiChatMessages.$inferSelect;
+export type PermissionChange = typeof permissionChanges.$inferSelect;
+export type NewPermissionChange = Omit<PermissionChange, "seq" | "at">;
 export type ConnectionSetting = typeof connectionSettings.$inferSelect;
 export type UpdateConnectionSettings = z.infer<typeof updateConnectionSettingsSchema>;
 export type InsertClassifier = z.infer<typeof insertClassifierSchema>;

@@ -24,7 +24,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import {
   AlertTriangle,
   Flame,
@@ -298,11 +298,17 @@ function FilterSelect({
   );
 }
 
+/** Brings the row a link named into view, once, where the browser can. */
+const showIt = (row: HTMLElement | null) => row?.scrollIntoView?.({ block: "center" });
+
 export default function Risks() {
   const clientsQ = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const clients = clientsQ.state === "ready" ? clientsQ.data : [];
   const { data: tests = [] } = useQuery<{ clientId: string; startedAt: string; completedAt: string | null }[]>({ queryKey: ["/api/tests"] });
-  const [selClient, setSelClient] = useState("");
+  // `?client=` opens this page at that engagement, and `?finding=` marks one of its rows (the assistant's page links so).
+  const linked = new URLSearchParams(useSearch());
+  const marked = linked.get("finding");
+  const [selClient, setSelClient] = useState(linked.get("client") ?? "");
   // default to the most recently scanned engagement so fresh results surface
   const latestTest = tests.slice().sort((a, b) =>
     new Date(b.completedAt || b.startedAt).getTime() - new Date(a.completedAt || a.startedAt).getTime(),
@@ -399,7 +405,7 @@ export default function Risks() {
   ].filter(Boolean).join(", ") || "everything";
   const register = listed
     .map((f, i) => ({
-      n: i + 1, sev: normSev(f.severity), finding: f.message || humanize(f.type),
+      n: i + 1, id: f.id, sev: normSev(f.severity), finding: f.message || humanize(f.type),
       category: humanize(f.type), system: f.target || f.endpoint || "—",
       impact: impactOf(normSev(f.severity)), owner: userName(f.ownerId),
       status: STATUS_TONE[statusOf(f)] ?? { label: humanize(f.status), tone: "neutral" as StatusTone },
@@ -573,7 +579,8 @@ export default function Risks() {
                   </thead>
                   <tbody>
                     {register.map((r) => (
-                      <tr key={r.n} className="border-t border-border/40 hover:bg-surface-1/40">
+                      <tr key={r.n} className={cn("border-t border-border/40 hover:bg-surface-1/40", r.id === marked && "bg-surface-2 outline outline-1 outline-gold")}
+                        aria-current={r.id === marked ? "true" : undefined} ref={r.id === marked ? showIt : undefined}>
                         <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{r.n}</td>
                         <td className="px-3 py-2.5"><SeverityPill severity={r.sev} /></td>
                         <td className="px-3 py-2.5 text-[12px] text-foreground">{r.finding}</td>
