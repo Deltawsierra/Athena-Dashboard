@@ -358,10 +358,10 @@ function useLiveOverview(): OverviewModel {
   const someUnread = useSomeUnread(["/api/assurance/deployments"]);
   const watch = useWatch(deployments, deploymentsRead.dataUpdatedAt, someUnread);
   const unreadRows = Object.values(useUnreadableRows(["/api/assurance/deployments"]) ?? {});
-  const { character } = useVoice(), say = useAthenaWords();
+  const { speaks } = useVoice(), say = useAthenaWords();
   // For the greeting alone: whether a critical one is open on Athena-Backend's record, where it has findings.
   const backendRead = loaded(useQuery<BackendFinding[]>({
-    queryKey: ["/api/assurance/findings"], enabled: character && deployments.state === "ready" && deployments.data.some((one) => one.findingCount !== 0),
+    queryKey: ["/api/assurance/findings"], enabled: speaks !== "plain" && deployments.state === "ready" && deployments.data.some((one) => one.findingCount !== 0),
   }));
   const backendUnread = useSomeUnread(["/api/assurance/findings"]);
   // What the line under the bar read last (components/HeldLine.tsx): nothing is asked for here.

@@ -1,8 +1,8 @@
 /**
- * Which of her two wordings Athena speaks in (shared/athena-words.ts): with character, or plain.
+ * Which of her wordings Athena speaks in (shared/athena-words.ts): full, a trace, or plain.
  *
  * Each person chooses in the account menu (components/VoiceSwitch.tsx), and the choice stays in this browser for this
- * person. Somebody who has not chosen begins with character. An administrator can set plain for everybody
+ * person. Somebody who has not chosen begins with full. An administrator can set plain for everybody
  * (server/athena-voice.ts), and that wins.
  *
  * IN DOUBT, PLAIN: while the server's answer or the person is not in hand, when either could not be read, and when what
@@ -12,11 +12,10 @@ import { useCallback, useContext, useSyncExternalStore } from "react";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 
 import type { PublicUser } from "@shared/schema";
-import { wordsOf, type Place, type VoiceAnswer } from "@shared/athena-words";
+import { wordsOf, type Place, type Voice, type VoiceAnswer } from "@shared/athena-words";
 import { loaded, type Loaded } from "@/lib/loaded";
 import { queryClient } from "@/lib/queryClient";
 
-export type Voice = "character" | "plain";
 
 const place = (person: string) => `athena.voice.v1.${person}`;
 /** Chosen since this page was loaded: it holds also where the browser keeps nothing. */
@@ -27,14 +26,14 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-/** What this person chose; somebody who chose nothing yet begins with character. */
+/** What this person chose; somebody who chose nothing yet begins with full. */
 export function voiceOf(person: string | null): Voice {
   if (person === null) return "plain";
   const now = chosen.get(person);
   if (now !== undefined) return now;
   try {
     const kept = window.localStorage.getItem(place(person));
-    return kept === null || kept === "character" ? "character" : "plain";
+    return kept === null || kept === "full" ? "full" : kept === "trace" ? "trace" : "plain";
   } catch {
     return "plain";
   }
@@ -53,7 +52,7 @@ export function chooseVoice(person: string, voice: Voice): boolean {
   return kept;
 }
 
-export interface VoiceStands { person: string | null; mine: Voice; answer: Loaded<VoiceAnswer>; character: boolean }
+export interface VoiceStands { person: string | null; mine: Voice; answer: Loaded<VoiceAnswer>; /** What holds here now. */ speaks: Voice }
 
 export function useVoice(): VoiceStands {
   // A part drawn by itself, outside the app's own provider, still has its words.
@@ -62,11 +61,11 @@ export function useVoice(): VoiceStands {
   const who = loaded(useQuery<{ user: PublicUser | null }>({ queryKey: ["/api/auth/check"] }, client));
   const person = who.state === "ready" ? who.data?.user?.id ?? null : null;
   const mine = useSyncExternalStore(subscribe, () => voiceOf(person));
-  return { person, mine, answer, character: mine === "character" && answer.state === "ready" && answer.data?.allowed === true };
+  return { person, mine, answer, speaks: answer.state === "ready" && answer.data?.allowed === true ? mine : "plain" };
 }
 
 /** `say(WORDS.testCreated)`: the words of a place, in the wording that holds for whoever reads. */
 export function useAthenaWords(): <A extends unknown[]>(place: Place<A>, ...of: A) => string {
-  const { character } = useVoice();
-  return useCallback((which, ...of) => wordsOf(character, which, ...of), [character]);
+  const { speaks } = useVoice();
+  return useCallback((which, ...of) => wordsOf(speaks, which, ...of), [speaks]);
 }

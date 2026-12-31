@@ -1,18 +1,20 @@
 /**
- * What Athena says on her own pages, in two wordings for each place: `plain`, and `withCharacter` where it has one. A
- * wording is a text, or a function of the numbers the page has in hand. Which of the two a page draws is picked in one
+ * What Athena says on her own pages, in up to three wordings for each place: `plain`, and `trace` and
+ * `withCharacter` where it has them. A wording is a text, or a function of the numbers the page has in hand. Which of them a page draws is picked in one
  * place (client/src/lib/athenaVoice.ts).
  *
- * PLAIN IS THE ANSWER whenever there is no second wording, a number is missing or is no count, or the second wording
+ * PLAIN IS THE ANSWER whenever there is no other wording, a number is missing or is no count, or the other wording
  * cannot be made: a place is never empty and never half said.
  *
- * WHAT IS NOT HERE, and stays plain in both positions: a stop, the failsafe, an emergency, a notice of a stop, of a
+ * WHAT IS NOT HERE, and stays plain in every position: a stop, the failsafe, an emergency, a notice of a stop, of a
  * delete or of something revoked, a receipt, a report, a finding, a page for an auditor, and whatever could not be read.
  */
 
 /** One place on a page. */
 export interface Place<A extends unknown[]> {
   plain: string | ((...of: A) => string);
+  /** A trace of character: short, and no joke. */
+  trace?: string | ((...of: A) => string | null);
   withCharacter?: string | ((...of: A) => string | null);
 }
 
@@ -26,14 +28,18 @@ function known(count: Count): number {
 /** How many stand on record, where at least one does. */
 const onRecord = (total: Count): string | null => (known(total) === 0 ? null : total === 1 ? "1 is on record." : `${total} are on record.`);
 
-/** The words of `place`: with character where that is chosen and can be said, plain otherwise. */
-export function wordsOf<A extends unknown[]>(character: boolean, place: Place<A>, ...of: A): string {
-  if (character && place.withCharacter !== undefined) {
+/** How a console speaks to one person: `full` character, `trace` of it, or `plain`. The facts are the same in all three. */
+export type Voice = "full" | "trace" | "plain";
+
+/** The words of `place`: as this voice has them, where that can be said, and the next plainer ones otherwise. */
+export function wordsOf<A extends unknown[]>(voice: Voice, place: Place<A>, ...of: A): string {
+  for (const wording of voice === "full" ? [place.withCharacter, place.trace] : voice === "trace" ? [place.trace] : []) {
+    if (wording === undefined) continue;
     try {
-      const said = typeof place.withCharacter === "string" ? place.withCharacter : place.withCharacter(...of);
+      const said = typeof wording === "string" ? wording : wording(...of);
       if (typeof said === "string" && said.trim() !== "") return said;
     } catch {
-      // A number is missing: plain.
+      // A number is missing: plainer.
     }
   }
   return typeof place.plain === "string" ? place.plain : place.plain(...of);
@@ -56,7 +62,7 @@ export interface AtTheStart {
   noneCritical: boolean;
 }
 
-function greeting(at: AtTheStart): string | null {
+function greeting(at: AtTheStart, startThere = " I would start there."): string | null {
   if (at.nothingStopped !== true || at.noneCritical !== true) return null;
   const systems = known(at.systems), need = known(at.needPerson), unread = known(at.unread), unchecked = known(at.unchecked), hour = known(at.hour);
   if (systems === 0) return null;
@@ -64,7 +70,7 @@ function greeting(at: AtTheStart): string | null {
     hour >= 5 && hour < 12 ? "Good morning." : hour >= 12 && hour < 18 ? "Good afternoon." : "Good evening.",
     systems === 1 ? "1 deployment on record." : `${systems} deployments on record.`,
     need === 0 ? (systems === 1 ? "It is not waiting for a person." : "None of them is waiting for a person.")
-      : need === 1 ? "One needs a person. I would start there." : `${need} need a person. I would start there.`,
+      : need === 1 ? `One needs a person.${startThere}` : `${need} need a person.${startThere}`,
     ...(unread === 0 ? [] : [unread === 1 ? "One could not be read." : `${unread} could not be read.`]),
     ...(unchecked === 0 ? [] : [unchecked === 1 ? "One client has no completed check yet." : `${unchecked} clients have no completed check yet.`]),
   ].join(" ");
@@ -72,15 +78,16 @@ function greeting(at: AtTheStart): string | null {
 
 /** A list narrowed to nothing: its head and the line under it. `total`: how many stand in the list as a whole. */
 const nothingFits = (plainHead: string, head: string) => ({
-  head: { plain: plainHead, withCharacter: (total: Count) => (onRecord(total) === null ? null : head) } satisfies Place<[Count]>,
-  line: { plain: "Try adjusting your filters", withCharacter: onRecord } satisfies Place<[Count]>,
+  head: { plain: plainHead, trace: (total: Count) => (onRecord(total) === null ? null : head) } satisfies Place<[Count]>,
+  line: { plain: "Try adjusting your filters", trace: onRecord } satisfies Place<[Count]>,
 });
 
 export const WORDS = {
   /** The sentence under the title of the start page. */
   greeting: {
     plain: ({ systems }) => `Your AI assurance program at a glance${typeof systems === "number" && systems > 0 ? `: ${systems} ${systems === 1 ? "deployment" : "deployments"}, the last 24 hours.` : "."}`,
-    withCharacter: greeting,
+    trace: (at: AtTheStart) => greeting(at, ""),
+    withCharacter: (at: AtTheStart) => greeting(at),
   } satisfies Place<[AtTheStart]>,
 
   /** Nothing on record yet: the sentence under the head, which stays. */
@@ -101,6 +108,7 @@ export const WORDS = {
   /** Nothing matches. `total`: the rows of the table, where they were narrowed by what was typed and by nothing else. */
   noRowFits: {
     plain: "No row fits.",
+    trace: (total: Count) => (known(total) === 0 ? null : total === 1 ? "No row fits. 1 is here." : `No row fits. ${total} are here.`),
     withCharacter: (total: Count) => (known(total) === 0 ? null : total === 1 ? "No row fits. 1 is here, and it does not say that." : `No row fits. ${total} are here, and none of them says that.`),
   } satisfies Place<[Count]>,
   noTestFits: nothingFits("No Tests Found", "No test fits."),
@@ -108,12 +116,12 @@ export const WORDS = {
   noEntryFits: nothingFits("No Activity Logs Found", "No entry fits."),
 
   /** Done. What was deleted or revoked is said on its page, plain. */
-  testCreated: { plain: "Test created successfully", withCharacter: "On record." } satisfies Place<[]>,
-  testChanged: { plain: "Test updated successfully", withCharacter: "Changed, and on record." } satisfies Place<[]>,
-  documentCreated: { plain: "Document created successfully", withCharacter: "Filed." } satisfies Place<[]>,
-  documentChanged: { plain: "Document updated successfully", withCharacter: "Filed again, with the change." } satisfies Place<[]>,
-  copied: { plain: "Copied to clipboard", withCharacter: "Copied." } satisfies Place<[]>,
-  memberAdded: { plain: "Member added", withCharacter: "Added. One more pair of eyes." } satisfies Place<[]>,
+  testCreated: { plain: "Test created successfully", trace: "On record." } satisfies Place<[]>,
+  testChanged: { plain: "Test updated successfully", trace: "Changed, and on record." } satisfies Place<[]>,
+  documentCreated: { plain: "Document created successfully", trace: "Filed." } satisfies Place<[]>,
+  documentChanged: { plain: "Document updated successfully", trace: "Filed again, with the change." } satisfies Place<[]>,
+  copied: { plain: "Copied to clipboard", trace: "Copied." } satisfies Place<[]>,
+  memberAdded: { plain: "Member added", trace: "Added.", withCharacter: "Added. One more pair of eyes." } satisfies Place<[]>,
 };
 
 /** Whether anybody here may be greeted with character, as this server says it (server/athena-voice.ts). */
