@@ -127,7 +127,7 @@ const NOT_KNOWN_FILTER = "not-known";
 /** A time the server wrote, as this browser shows times; the text as sent when it is not one. */
 function shownTime(at: string): string {
   const time = new Date(at);
-  return Number.isNaN(time.getTime()) ? at : time.toLocaleString();
+  return Number.isNaN(time.getTime()) ? at : time.toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 /** What the row says of a scan the engine does not know: who recorded it and when, or since when the reading stands. */

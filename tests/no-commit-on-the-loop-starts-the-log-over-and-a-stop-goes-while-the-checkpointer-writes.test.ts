@@ -186,47 +186,75 @@ async function theThreadAnswered(marker: Database.Database, counted?: () => numb
   }
 }
 
+/**
+ * Asks `round` three times whether the loop's commit left the log's header as it was. The thread's own turn may fall
+ * between that commit and the look at the header: it starts the log over, rightly, and says so in its row. Such a
+ * round measured nothing (null), and is held again. A commit of the loop that starts the log over writes no such row.
+ */
+async function threeRounds(round: (name: string) => Promise<{ before: string; after: string } | null>) {
+  for (let measured = 0, tried = 0; measured < 3; tried += 1) {
+    if (tried === 12) throw new Error(`the thread's own turn fell into ${tried - measured} of ${tried} rounds`);
+    const seen = await round(`${measured}-${tried}`);
+    if (seen === null) continue;
+    expect(seen.after, `round ${measured}`).toBe(seen.before);
+    measured += 1;
+  }
+}
+const restartRow = (marker: Database.Database): number =>
+  (marker.prepare("SELECT restarted_at FROM log_restarts WHERE id = 1").get() as { restarted_at: number } | undefined)?.restarted_at ?? 0;
+
 describe("no commit on the event loop starts the write-ahead log over", () => {
   it("after the checkpointer thread has moved the whole log into the database, and then sat idle, a commit on the loop appends to the log", async () => {
-    const { dbPath, storage, watcher } = await boot("restart-after-checkpoint");
+    const { dbPath, dbm, storage, watcher } = await boot("restart-after-checkpoint");
+    const marker = new Database(dbPath);
     try {
-      for (let round = 0; round < 3; round += 1) {
+      await threeRounds(async (round) => {
         await someWrites(storage, `round${round}`);
-        // A checkpoint within the next second, then at least one idle second.
-        await sleep(2_300);
-        const before = logHeader(dbPath);
+        // The thread's checkpoint and its write, waited for; then at least one idle second.
+        await theThreadAnswered(marker, () => dbm.checkpointerTurns.counts.restarted ?? 0);
+        await sleep(1_100);
+        const row = restartRow(marker), before = logHeader(dbPath);
         await storage.createActivityLog({ action: `after${round}`, entityType: "test", entityId: "x", details: null });
-        expect(logHeader(dbPath), `round ${round}`).toBe(before);
-      }
+        const after = logHeader(dbPath);
+        return restartRow(marker) === row ? { before, after } : null;
+      });
     } finally {
+      marker.close();
       watcher.halt();
     }
-  }, 30_000);
+  }, 60_000);
 
   it("after another connection held the write lock across the thread's turns, the first commit on the loop once it is let go appends to the log", async () => {
-    const { dbPath, storage, watcher } = await boot("restart-after-lock");
+    const { dbPath, dbm, storage, watcher } = await boot("restart-after-lock");
+    const marker = new Database(dbPath);
+    const refused = () => dbm.checkpointerTurns.counts["skipped: busy"] ?? 0;
     try {
-      for (let round = 0; round < 2; round += 1) {
+      await threeRounds(async (round) => {
         await someWrites(storage, `locked${round}`);
         const lock = new Database(dbPath);
-        let before: string;
+        let before: string, row: number;
         try {
           lock.pragma(`busy_timeout = ${LOCK_TURN_MS}`);
           lock.exec("BEGIN IMMEDIATE");
-          // At least one of the thread's turns falls while the lock is held.
-          await sleep(1_300);
+          // At least one of the thread's turns falls while the lock is held: waited for. Where its turn for these writes
+          // came before the lock, it has nothing left to do and is refused nothing.
+          const seen = refused(), deadline = Date.now() + 3_000;
+          while (refused() === seen && Date.now() < deadline) await sleep(10);
+          row = restartRow(marker);
           before = logHeader(dbPath);
           lock.exec("ROLLBACK");
         } finally {
           lock.close();
         }
         await storage.createActivityLog({ action: `released${round}`, entityType: "test", entityId: "x", details: null });
-        expect(logHeader(dbPath), `round ${round}`).toBe(before);
-      }
+        const after = logHeader(dbPath);
+        return restartRow(marker) === row ? { before, after } : null;
+      });
     } finally {
+      marker.close();
       watcher.halt();
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("the checkpointer thread writes nothing while the database is idle, and never waits on the lock", () => {

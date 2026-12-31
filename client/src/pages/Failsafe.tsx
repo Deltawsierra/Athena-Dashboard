@@ -409,7 +409,7 @@ function isStart(action: string): boolean {
 function whenSaid(iso: string | null | undefined): string {
   if (!iso) return "not said by the control plane";
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? iso : `${iso} (${at.toLocaleString()})`;
+  return Number.isNaN(at.getTime()) ? iso : `${iso} (${at.toLocaleString(undefined, { timeZoneName: "short" })})`;
 }
 
 /** What alone lifts a stop in force: the control plane's `lifted_only_by`. Null is "nothing"; not said is said. */

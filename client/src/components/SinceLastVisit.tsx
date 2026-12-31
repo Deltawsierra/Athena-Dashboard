@@ -37,7 +37,7 @@ function putItAway(person: string, since: string): void {
   }
 }
 
-export const visitTime = (at: string | Date): string => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+export const visitTime = (at: string | Date): string => new Date(at).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const LINK = "text-primary underline-offset-4 hover:underline";
 

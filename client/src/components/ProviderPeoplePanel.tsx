@@ -19,7 +19,7 @@ interface Person {
   username: string | null; lastSeenAt: string; timesSeen: number;
 }
 
-const whenOf = (iso: string) => (Number.isNaN(Date.parse(iso)) ? "a time not given" : new Date(iso).toLocaleString());
+const whenOf = (iso: string) => (Number.isNaN(Date.parse(iso)) ? "a time not given" : new Date(iso).toLocaleString(undefined, { timeZoneName: "short" }));
 
 function Waiting({ person, onDone, onFailed }: { person: Person; onDone: () => void; onFailed: (why: string) => void }) {
   const [username, setUsername] = useState("");

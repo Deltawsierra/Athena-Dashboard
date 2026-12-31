@@ -19,7 +19,7 @@ import { queryClient } from "@/lib/queryClient";
 
 const started = (minute: number) => new Date(Date.UTC(2026, 10, 2, 10, minute, 7)).toISOString();
 /** A time as the page draws it, in the reader's own zone. */
-const drawn = (iso: string) => new Date(iso).toLocaleString();
+const drawn = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZoneName: "short" });
 const test_ = (id: string, over: Record<string, unknown> = {}) => ({
   id, clientId: "c1", siteId: null, testType: "penetration-test", status: "completed", severity: null, startedAt: started(1), completedAt: started(9),
   summary: null, findings: { runId: "r", target: "https://acme.example/", results: [] }, vulnerabilitiesFound: 0, criticalCount: 0, highCount: 0, mediumCount: 0,

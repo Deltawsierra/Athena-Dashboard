@@ -153,9 +153,9 @@ describe("detection on the Health screen", () => {
   it("names the run, the commit and the time of both measurements", () => {
     withBenchmark({ current: B, previous: A });
     const provenance = text("text-detection-provenance");
-    expect(provenance).toContain(`run bbbbbbbb, commit 2222222, measured ${new Date(B.measuredAt).toLocaleString()}`);
+    expect(provenance).toContain(`run bbbbbbbb, commit 2222222, measured ${new Date(B.measuredAt).toLocaleString(undefined, { timeZoneName: "short" })}`);
     const previous = text("text-detection-previous");
-    expect(previous).toContain(`run aaaaaaaa, commit 1111111, measured ${new Date(A.measuredAt).toLocaleString()}`);
+    expect(previous).toContain(`run aaaaaaaa, commit 1111111, measured ${new Date(A.measuredAt).toLocaleString(undefined, { timeZoneName: "short" })}`);
   });
 
   it("with nothing earlier on record, shows no change and says why", () => {

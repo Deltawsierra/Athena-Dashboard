@@ -26,7 +26,7 @@ const SHORT_ID = 8;
 /** A time in the reader's own zone, to the second; null when none that can be read is recorded. */
 function when(value: unknown): string | null {
   const at = value === null || value === undefined ? NaN : new Date(value as string).getTime();
-  return Number.isNaN(at) ? null : new Date(at).toLocaleString();
+  return Number.isNaN(at) ? null : new Date(at).toLocaleString(undefined, { timeZoneName: "short" });
 }
 const said = (value: unknown): string => (typeof value === "string" && value.trim() !== "" ? value : "not recorded");
 const added = (value: unknown): string => when(value) ?? "at a time not recorded";

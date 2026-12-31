@@ -110,11 +110,11 @@ export function WayForm({ way, part = null, write }: { way: Doc | null; part?: {
           {form.asked === "amount" && money("asked_from", "It is asked from")}
           {select("limit", "How much it may approve", { "": "Choose", no_limit: "No limit", amount: "Up to an amount", not_known: "Not known" })}
           {form.limit === "amount" && money("up_to", "It may approve up to")}
-          {input("held_what", "The last order it refused. Leave it empty if nobody saw that", { most: 300 })}{input("held_at", "When it refused that order", { type: "datetime-local" })}
+          {input("held_what", "The last order it refused. Leave it empty if nobody saw that", { most: 300 })}{input("held_at", "When it refused that order (your time)", { type: "datetime-local" })}
         </div>}
       </>)}
       {part$("How this is known", <>
-        <div className={GRID}>{select("kind", "It comes from", { person: "A person who says so", evidence: "Evidence on record" })}{input("seen", "When it was seen to be so", { type: "datetime-local" })}</div>
+        <div className={GRID}>{select("kind", "It comes from", { person: "A person who says so", evidence: "Evidence on record" })}{input("seen", "When it was seen to be so (your time)", { type: "datetime-local" })}</div>
         {input("says", "Who says so, or what shows it", { most: 500 })}
         {form.kind === "evidence" && <div className="space-y-2">
           {form.rests.map((one, i) => <div key={i} className="grid items-end gap-2 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">

@@ -63,11 +63,11 @@ function StageForm({ incident, stage, word, asks, write }: { incident: string; s
       <Labelled label="What do you say of it"><select className={FIELD} value={form.says} onChange={(e) => put({ says: e.target.value })} data-testid="stage-says"><option value="">Choose</option><option value="reached">Yes, it happened</option><option value="not_reached">No</option><option value="not_known">It is not known</option></select></Labelled>
       {reached && <div className="grid gap-2 md:grid-cols-2">
         <Labelled label="What happened"><input className={FIELD} value={form.what} maxLength={1000} onChange={(e) => put({ what: e.target.value })} data-testid="stage-what" /></Labelled>
-        <Labelled label="When. Leave it empty if it is not known"><input className={FIELD} type="datetime-local" value={form.at} onChange={(e) => put({ at: e.target.value })} /></Labelled>
+        <Labelled label="When (your time). Leave it empty if it is not known"><input className={FIELD} type="datetime-local" value={form.at} onChange={(e) => put({ at: e.target.value })} /></Labelled>
       </div>}
       {reached && needs && <div className="grid gap-2 md:grid-cols-3">
         <Labelled label="The evidence for this stage"><input className={FIELD} value={form.evidence} maxLength={1000} onChange={(e) => put({ evidence: e.target.value })} data-testid="stage-evidence" /></Labelled>
-        <Labelled label="When it was seen"><input className={FIELD} type="datetime-local" step={1} value={form.observed} onChange={(e) => put({ observed: e.target.value })} data-testid="stage-observed" /></Labelled>
+        <Labelled label="When it was seen (your time)"><input className={FIELD} type="datetime-local" step={1} value={form.observed} onChange={(e) => put({ observed: e.target.value })} data-testid="stage-observed" /></Labelled>
         <Labelled label="Did it come from a cache"><select className={FIELD} value={form.cache} onChange={(e) => put({ cache: e.target.value })} data-testid="stage-cache"><option value="">Choose</option><option value="no">No, it was read just then</option><option value="yes">Yes</option></select></Labelled>
       </div>}
       {(form.says !== "" && (!reached || word !== null)) && <Labelled label={reached ? "Why this replaces the word on record" : "Why, or what is known"}><input className={FIELD} value={form.why} maxLength={1000} onChange={(e) => put({ why: e.target.value })} data-testid="stage-why" /></Labelled>}

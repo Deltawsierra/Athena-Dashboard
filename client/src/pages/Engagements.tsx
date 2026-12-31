@@ -155,7 +155,7 @@ function countBy(rows: RecordScan[], word: (row: RecordScan) => string | null): 
 function when(iso: string | null): string {
   if (iso === null) return "—";
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString();
+  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 /** What the record says of a scan's outcome, in the backend's words. */

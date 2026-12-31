@@ -103,7 +103,7 @@ export function readingAgeWords(readAt: number | string | null | undefined, read
   const at = readTimeOf(readAt);
   // A clock alone names no day: once the reading is another day's, its date is said with it.
   const today = at !== null && read.ageMs !== null && new Date(at).toDateString() === new Date(at + read.ageMs).toDateString();
-  const clock = at === null ? "" : today || read.state === "ahead" ? new Date(at).toLocaleTimeString() : new Date(at).toLocaleString();
+  const clock = at === null ? "" : today || read.state === "ahead" ? new Date(at).toLocaleTimeString(undefined, { timeZoneName: "short" }) : new Date(at).toLocaleString(undefined, { timeZoneName: "short" });
   switch (read.state) {
     case "not-read":
       return "not read yet";

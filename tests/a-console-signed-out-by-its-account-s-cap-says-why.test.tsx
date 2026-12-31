@@ -39,7 +39,7 @@ describe("a console signed out by its account's cap", () => {
     ended = true;
     serve(() => ({ authenticated: true, user: USER }));
     render(<App />);
-    await waitFor(() => expect(said()).toBe(`${WHY} This was at ${new Date(AT).toLocaleTimeString()}.`));
+    await waitFor(() => expect(said()).toBe(`${WHY} This was at ${new Date(AT).toLocaleTimeString(undefined, { timeZoneName: "short" })}.`));
     expect(screen.getByTestId("button-signin")).toBeTruthy();
     fireEvent.change(screen.getByTestId("input-username"), { target: { value: "admin" } });
     fireEvent.change(screen.getByTestId("input-password"), { target: { value: "whatever-it-is" } });

@@ -8,6 +8,7 @@ import os from "os";
 import path from "path";
 import { createRequire } from "module";
 import { build } from "esbuild";
+import { aFreePort } from "./helpers/a-free-port";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
 
 /**
@@ -57,7 +58,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(out, "public", "assets", "app.js"), SCRIPT);
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "athena-static-"));
   made.push(data);
-  port = 20_000 + Math.floor(Math.random() * 20_000);
+  port = await aFreePort();
   server = spawn(process.execPath, [path.join(out, "server-electron.cjs")], {
     cwd: data,
     env: {
@@ -70,8 +71,11 @@ beforeAll(async () => {
   });
   server.stdout?.on("data", (piece) => { said += String(piece); });
   server.stderr?.on("data", (piece) => { said += String(piece); });
+  const started = server;
   await vi.waitFor(async () => {
-    const health = await get("/health");
+    const health = await get("/health").catch((cause: Error) => {
+      throw new Error(`${cause.message}; the server ${started.exitCode === null ? "is running" : `ended with ${started.exitCode}`} and said: ${said.slice(-2000)}`);
+    });
     expect(health.status, said.slice(-2000)).toBe(200);
   }, { timeout: 60_000, interval: 200 });
 }, 120_000);

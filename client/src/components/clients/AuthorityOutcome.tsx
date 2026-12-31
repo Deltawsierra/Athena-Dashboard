@@ -30,7 +30,7 @@ const stateThere = (word: string | null): RunAfterState => (word === "stopped" ?
 
 export const runName = (run: ClientRun) => run.target ?? (run.runId === null ? "an address that is not on record" : `run ${run.runId}`);
 export const runWords = (run: ClientRun) =>
-  `${run.kind === "retest" ? "Retest" : "Scan"}${run.startedAt === null ? "" : `, started ${new Date(run.startedAt).toLocaleString()}`}`;
+  `${run.kind === "retest" ? "Retest" : "Scan"}${run.startedAt === null ? "" : `, started ${new Date(run.startedAt).toLocaleString(undefined, { timeZoneName: "short" })}`}`;
 
 /** A run's own Stop: a scan's goes by its record, a retest's by its run. */
 export function RunStop({ run }: { run: ClientRun }) {

@@ -33,7 +33,7 @@ export function spanWords(ms: number): string {
 /** A moment in the reader's own zone, or that it could not be read. */
 export function momentWords(value: unknown): string {
   const at = instant(value);
-  return at === null ? TIME_UNREADABLE : new Date(at).toLocaleString();
+  return at === null ? TIME_UNREADABLE : new Date(at).toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 /** A date in the reader's own zone, or that it could not be read. */
@@ -55,5 +55,5 @@ export function timeLeft(
   if (at === null) return unreadable;
   const ms = at - now;
   if (ms <= 0) return passed;
-  return `${spanWords(ms)} ${said}${ms > 2 * DAY ? `, until ${new Date(at).toLocaleString()}` : ""}`;
+  return `${spanWords(ms)} ${said}${ms > 2 * DAY ? `, until ${new Date(at).toLocaleString(undefined, { timeZoneName: "short" })}` : ""}`;
 }

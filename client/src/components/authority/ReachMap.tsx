@@ -416,7 +416,7 @@ function Controls(props: ReachMapViewProps) {
       </div>
       <div className="space-y-1">
         <label htmlFor={atId} className="block text-muted-foreground">
-          Map as of
+          Map as of (your time)
         </label>
         <input
           id={atId}
@@ -434,7 +434,7 @@ function Controls(props: ReachMapViewProps) {
       </div>
       <div className="space-y-1">
         <label htmlFor={afterId} className="block text-muted-foreground">
-          After the fix, as of
+          After the fix, as of (your time)
         </label>
         <input
           id={afterId}

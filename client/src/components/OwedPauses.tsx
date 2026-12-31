@@ -23,7 +23,7 @@ const SAID_MS = 60_000;
 export function timeOf(iso: string | null): string {
   const at = new Date(iso ?? Number.NaN);
   if (Number.isNaN(at.getTime())) return "a time not given";
-  return at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString() : at.toLocaleString();
+  return at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString(undefined, { timeZoneName: "short" }) : at.toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 /** Its name, when a page has read the deployments; else what it is known by. */

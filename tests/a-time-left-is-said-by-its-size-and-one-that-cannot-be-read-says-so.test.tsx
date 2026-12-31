@@ -21,14 +21,14 @@ import Failsafe, { failsafeStateKey } from "@/pages/Failsafe";
 
 const NOW = Date.UTC(2026, 11, 25, 12, 0, 0), S = 1_000, M = 60 * S, H = 60 * M, D = 24 * H;
 const at = (ms: number) => new Date(NOW + ms).toISOString();
-const local = (ms: number) => new Date(NOW + ms).toLocaleString();
+const local = (ms: number) => new Date(NOW + ms).toLocaleString(undefined, { timeZoneName: "short" });
 
 describe("a time left", () => {
   it("is to the second up to two hours, in days and hours up to two days, and in days with its date past that", () => {
     expect([19 * S, 60 * S, 75 * M + 10 * S, 2 * H].map((ms) => timeLeft(at(ms), NOW))).toEqual(["19s left", "1m 0s left", "75m 10s left", "120m 0s left"]);
     expect([2 * H + S, 5 * H + 59 * M, D, D + H, D + 4 * H, 2 * D].map((ms) => timeLeft(at(ms), NOW))).toEqual(["2 h left", "5 h left", "1 day left", "1 day 1 h left", "1 day 4 h left", "2 days left"]);
     expect(timeLeft(at(2 * D + H), NOW)).toBe(`2 days left, until ${local(2 * D + H)}`);
-    expect(timeLeft("2099-01-01T00:00:00Z", NOW)).toBe(`26304 days left, until ${new Date("2099-01-01T00:00:00Z").toLocaleString()}`);
+    expect(timeLeft("2099-01-01T00:00:00Z", NOW)).toBe(`26304 days left, until ${new Date("2099-01-01T00:00:00Z").toLocaleString(undefined, { timeZoneName: "short" })}`);
   });
 
   it("is never more than is left, and one that has passed says so", () => {
@@ -50,7 +50,7 @@ describe("a reading's age", () => {
     expect([4 * S, 3 * M, 2 * H, 23 * H, D + 4 * H, 3 * D + 5 * H].map(ageWords)).toEqual(["4 s", "3 min", "2 h", "23 h", "1 day 4 h", "3 days"]);
     const words = (age: number) => readingAgeWords(at(-age), readingAgeOf(at(-age), NOW, M), M);
     expect(words(3 * D)).toBe(`not current: read ${local(-3 * D)}, 3 days ago, past the 1 min a reading is shown as current`);
-    expect(words(3 * M)).toContain(`read ${new Date(NOW - 3 * M).toLocaleTimeString()}, 3 min ago`);
+    expect(words(3 * M)).toContain(`read ${new Date(NOW - 3 * M).toLocaleTimeString(undefined, { timeZoneName: "short" })}, 3 min ago`);
   });
 });
 

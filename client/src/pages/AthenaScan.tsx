@@ -679,7 +679,7 @@ export default function AthenaScan() {
               <div className="mt-4 border-t border-border/40 pt-4">
                 <p className="athena-label">Started</p>
                 <p className="mt-1 text-[13px] font-medium text-foreground">
-                  {scan.test.startedAt ? new Date(scan.test.startedAt).toLocaleString() : "—"}
+                  {scan.test.startedAt ? new Date(scan.test.startedAt).toLocaleString(undefined, { timeZoneName: "short" }) : "—"}
                 </p>
               </div>
             </GlassCard>

@@ -121,7 +121,7 @@ export function AskFinding() {
             <Labelled label="What it shows"><select className={FIELD} value={row.shows} onChange={(event) => put(i, { shows: event.target.value })} data-testid={`record-shows-${i + 1}`}><option value="">Choose</option>{Object.entries(SHOWS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></Labelled>
             <Labelled label="Who says so"><input className={FIELD} value={row.source} maxLength={200} onChange={(event) => put(i, { source: event.target.value })} data-testid={`record-source-${i + 1}`} /></Labelled>
             <Labelled label="Where it is"><input className={FIELD} value={row.record} maxLength={200} onChange={(event) => put(i, { record: event.target.value })} data-testid={`record-record-${i + 1}`} /></Labelled>
-            <Labelled label="When"><input className={FIELD} type="datetime-local" step={1} value={row.at} onChange={(event) => put(i, { at: event.target.value })} data-testid={`record-at-${i + 1}`} /></Labelled>
+            <Labelled label="When (your time)"><input className={FIELD} type="datetime-local" step={1} value={row.at} onChange={(event) => put(i, { at: event.target.value })} data-testid={`record-at-${i + 1}`} /></Labelled>
             <Labelled label="What ties it to this"><input className={FIELD} value={row.tied} maxLength={200} onChange={(event) => put(i, { tied: event.target.value })} data-testid={`record-tied-${i + 1}`} /></Labelled>
           </fieldset>
         ))}
@@ -186,7 +186,7 @@ export function AskRepair() {
       <form className="space-y-3" onSubmit={submit}>
         <div className="grid gap-2 md:grid-cols-2">
           {field("name", "What was changed")}
-          <Labelled label="When"><input className={FIELD} type="datetime-local" value={form.at} onChange={(event) => put({ at: event.target.value })} data-testid="repair-at" /></Labelled>
+          <Labelled label="When (your time)"><input className={FIELD} type="datetime-local" value={form.at} onChange={(event) => put({ at: event.target.value })} data-testid="repair-at" /></Labelled>
           {field("path", "The path that was attacked")}{field("mark", "What marks the attack in a request, if you know it")}
         </div>
         <div className="grid gap-2 md:grid-cols-2">{(["before", "after"] as const).map((name) => <Labelled key={name} label={`The log from ${name}`}><textarea className={`${FIELD} h-32 font-mono`} value={form[name]} onChange={(event) => put({ [name]: event.target.value })} data-testid={`repair-${name}`} /></Labelled>)}</div>
