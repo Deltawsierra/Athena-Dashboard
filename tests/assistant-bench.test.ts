@@ -26,6 +26,10 @@ describe("the assistant benchmark measures what the product actually sends", () 
       .split("\n")
       .filter((line) => line.trim() !== "" && line !== "__CONTEXT__");
 
+    // The day is the one line that differs from day to day; the bench works it out in the same words.
+    const day = real.findIndex((line) => line.startsWith("Today, in UTC: "));
+    expect(real.splice(day, 1)[0]).toMatch(/^Today, in UTC: [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}\.$/);
+    expect(BENCH).toContain("`Today, in UTC: ${");
     for (const line of real) {
       expect(
         BENCH.includes(line),
