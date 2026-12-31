@@ -36,7 +36,7 @@ export default function VoicePermission() {
           <div className="min-w-0 flex-1 basis-40">
             <p className="text-[15px] font-medium">{TITLE}</p>
             <p className="text-[13px] text-muted-foreground">
-              Her greeting, empty lists and short confirmations. On, each person chooses in the account menu. Off, they are plain for everybody. Stops, reports and findings are always plain.
+              Her greeting, empty lists, short confirmations and her answers in the chat. On, each person chooses in the account menu. Off, they are plain for everybody. Stops, reports, findings and answers about alerts are always plain.
             </p>
             {stands === null ? <p className="mt-1 text-[12px]">{notInHand(stands$, "how it stands")}</p>
               : stands.changed ? <p className="mt-1 text-[12px] text-muted-foreground">{stands.changed.by}, {dayWords(stands.changed.at)}{stands.changed.why && `: ${stands.changed.why}`}</p>

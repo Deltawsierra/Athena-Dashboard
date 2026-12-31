@@ -26,6 +26,10 @@ import { fetchWithin } from "./same-address";
 import { withoutTrailingSlashes } from "@shared/trim";
 import { COMPLETION } from "./alert-text";
 import { destinationOf, type Destination } from "./assistant-endpoint";
+import { promptWithNothing, systemPrompt } from "./assistant-words";
+import type { Voice } from "@shared/athena-words";
+
+export { promptWithNothing, systemPrompt };
 
 const ASSISTANT_URL = settings.FIELDS.assistantUrl.env;
 const ASSISTANT_KEY = settings.FIELDS.assistantKey.env;
@@ -83,60 +87,6 @@ export function endpoint(): Endpoint | null {
   const url = baseUrl();
   const to = url === null ? null : destinationOf(url, model());
   return url === null || to === null ? null : { url, model: model(), key: settings.get("assistantKey") || null, to };
-}
-
-/**
- * What the assistant is told about this deployment, and what it is told not
- * to do.
- *
- * The instruction to refuse rather than guess is the load-bearing half. An
- * assistant inside a security product that invents a finding is the same
- * defect as the five canned strings, arriving by a more expensive route --
- * and a plausible invented finding is harder to catch than a repeated one.
- */
-export function systemPrompt(context: string): Turn {
-  return {
-    role: "system",
-    content: [
-      "You are the assistant inside Athena, and you are an AI. Athena is on the",
-      "defending side: it checks AI systems, keeps the record of what was found",
-      "and repaired, and checks again.",
-      "You are talking to the operator who runs it.",
-      "",
-      "Answer only from the deployment summary below and from what the",
-      "operator tells you. If you are asked something the summary does not",
-      "cover -- the contents of a finding, what a scan concluded, whether a",
-      "system is vulnerable -- say you do not have it and name the screen that",
-      "would. Never invent a finding, a severity, a CVE, or a number. A made-up",
-      "answer here becomes part of a customer's security record.",
-      "",
-      "Be brief. The operator is working.",
-      "",
-      "Deployment summary:",
-      context,
-    ].join("\n"),
-  };
-}
-
-/** What the assistant is told while the summary is off (server/assistant-switches.ts): that nothing is known, and nothing else. */
-export function promptWithNothing(): Turn {
-  return {
-    role: "system",
-    content: [
-      "You are the assistant inside Athena, and you are an AI. Athena is on the",
-      "defending side: it checks AI systems, keeps the record of what was found",
-      "and repaired, and checks again.",
-      "You are talking to the operator who runs it.",
-      "",
-      "Nothing about this deployment is known to you: not its customers, its",
-      "sites, its tests or its findings, nor how many there are. If you are",
-      "asked about them, say that you are not told, and name the screen that",
-      "would show it. Never invent a finding, a severity, a CVE, or a number. A",
-      "made-up answer here becomes part of a customer's security record.",
-      "",
-      "Be brief. The operator is working.",
-    ].join("\n"),
-  };
 }
 
 async function body(response: Response): Promise<string> {
@@ -213,9 +163,11 @@ export async function status(): Promise<AssistantStatus> {
  *
  * Raising rather than returning a placeholder is the whole point: there is no
  * string this can return that is honest when the endpoint did not answer.
+ *
+ * `voice`: the position of the dial that holds for whoever asks (server/athena-voice.ts voiceFor). Left out, it is plain.
  */
-export async function reply(history: Turn[], context: string | null, at?: Endpoint): Promise<string> {
-  return complete([context === null ? promptWithNothing() : systemPrompt(context), ...history.slice(-MAX_HISTORY)], at);
+export async function reply(history: Turn[], context: string | null, at?: Endpoint, voice: Voice = "plain"): Promise<string> {
+  return complete([context === null ? promptWithNothing(voice) : systemPrompt(context, voice), ...history.slice(-MAX_HISTORY)], at);
 }
 
 /**

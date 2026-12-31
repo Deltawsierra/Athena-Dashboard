@@ -1794,6 +1794,12 @@ plain text. That does not make a model obey: beside every answer stands what Ath
 `tools/assistant-bench/alerts.ts` counts how often a model follows instructions hidden in alerts, and the page shows the last
 count for exactly that endpoint and model.
 
+In the chat the assistant answers as Athena, in the position the account menu has for whoever asks: full, a trace, or plain
+(`server/assistant-words.ts`). The page sends the choice with the message. The server takes only those three words, anything
+else is plain, and an administrator's plain for everybody wins there. The rules on facts stand first and are the same text in
+all three. A question about alerts is answered plain. `tools/assistant-bench/character.ts` checks how a model keeps to it,
+and says what only a person can judge.
+
 ## Where a finding falls in a published list
 
 Each finding on the Assurance page names its item in OWASP's Top 10 for Agentic Applications and in

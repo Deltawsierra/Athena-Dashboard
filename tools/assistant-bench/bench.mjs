@@ -216,10 +216,10 @@ function retrievalContext(clientName) {
 // ------------------------------------------------------------------- the model
 
 /**
- * The system prompt the product uses, verbatim from server/assistant.ts.
+ * The system prompt the product uses, verbatim from server/assistant-words.ts, in plain.
  *
  * Measuring a different prompt would measure a different product. If that file
- * changes, this must -- the test suite asserts they match.
+ * changes, this must -- the test suite asserts they match. Full and a trace are asked in character.ts.
  */
 function systemPrompt(context) {
   return [

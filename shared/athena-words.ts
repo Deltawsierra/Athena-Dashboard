@@ -29,7 +29,10 @@ function known(count: Count): number {
 const onRecord = (total: Count): string | null => (known(total) === 0 ? null : total === 1 ? "1 is on record." : `${total} are on record.`);
 
 /** How a console speaks to one person: `full` character, `trace` of it, or `plain`. The facts are the same in all three. */
-export type Voice = "full" | "trace" | "plain";
+export const VOICES = ["full", "trace", "plain"] as const;
+export type Voice = (typeof VOICES)[number];
+/** One of the three words as somebody sent it. Any other word, and none, is plain. */
+export const voiceSent = (sent: unknown): Voice => VOICES.find((one) => one === sent) ?? "plain";
 
 /** The words of `place`: as this voice has them, where that can be said, and the next plainer ones otherwise. */
 export function wordsOf<A extends unknown[]>(voice: Voice, place: Place<A>, ...of: A): string {

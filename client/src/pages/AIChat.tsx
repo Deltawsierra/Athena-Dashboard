@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useAthenaWords } from "@/lib/athenaVoice";
+import { useAthenaWords, useVoice } from "@/lib/athenaVoice";
 import { WORDS } from "@shared/athena-words";
 import { loaded } from "@/lib/loaded";
 import { MessageSquare, Send, Paperclip, FileText, Copy, Check, Bot, User, Unplug } from "lucide-react";
@@ -31,6 +31,7 @@ import { format } from "date-fns";
 export default function AIChat() {
   const { toast } = useToast();
   const say = useAthenaWords();
+  const { speaks } = useVoice();
   const [message, setMessage] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ export default function AIChat() {
 
   const sendMutation = useMutation({
     mutationFn: async (text: string) => {
-      const response = await apiRequest("POST", "/api/chat", { message: text });
+      const response = await apiRequest("POST", "/api/chat", { message: text, voice: speaks });
       return (await response.json()) as {
         message: AIChatMessage;
         reply: AIChatMessage | null;
