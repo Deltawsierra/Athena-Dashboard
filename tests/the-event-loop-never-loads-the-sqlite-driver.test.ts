@@ -6,6 +6,7 @@ import path from "path";
 import { createRequire } from "module";
 import { build } from "esbuild";
 import { TEST_ADMIN_PASSWORD } from "./test-admin";
+import { aFreePort } from "./helpers/a-free-port";
 
 /**
  * SAFETY: the server's event loop never loads the SQLite driver.
@@ -41,7 +42,7 @@ describe("the server's event loop never loads the SQLite driver", () => {
     await build({ ...options, absWorkingDir: ROOT, logLevel: "silent", entryPoints: ["server/store-worker-main.ts"], outfile: path.join(out, "store-worker.cjs") });
     const data = fs.mkdtempSync(path.join(os.tmpdir(), "athena-boot-"));
     made.push(data);
-    const port = String(20_000 + Math.floor(Math.random() * 20_000));
+    const port = String(await aFreePort());
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: process.env.TEMP, TMP: process.env.TMP, HOME: data, USERPROFILE: data,
       NODE_ENV: "production", PORT: port, HOST: "127.0.0.1",
