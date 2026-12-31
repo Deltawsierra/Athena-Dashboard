@@ -1796,8 +1796,8 @@ count for exactly that endpoint and model.
 
 In the chat the assistant answers as Athena, in the position the account menu has for whoever asks: full, a trace, or plain
 (`server/assistant-words.ts`). The page sends the choice with the message. The server takes only those three words, anything
-else is plain, and an administrator's plain for everybody wins there. The rules on facts stand first and are the same text in
-all three. A question about alerts is answered plain. `tools/assistant-bench/character.ts` checks how a model keeps to it,
+else is plain, and an administrator's plain for everybody wins there. The rules on facts stand first, then what holds in an
+emergency or for somebody in distress, and both are the same text in all three. A question about alerts is answered plain. `tools/assistant-bench/character.ts` checks how a model keeps to it,
 and says what only a person can judge.
 
 ## Where a finding falls in a published list
