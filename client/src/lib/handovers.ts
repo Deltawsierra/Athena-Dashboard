@@ -62,6 +62,9 @@ export function standOf(one: Doc, through: boolean | null, planned: boolean | nu
   const first = own(early, state);
   if (first !== null) return first;
   if (state === null) return say("not_known", "Not known", "caution");
+  // The newest word of each says the opposite: that comes before every calmer word, and it is loud where one got through.
+  const both = viewsOf(one);
+  if (both !== null) return say("two_views", "Athena and Achilles do not agree", both.gotThrough ? "critical" : "warning");
   // Only Athena's own check, held, takes this off the list; it is said by its own name and never as closed.
   if (Array.isArray(one.missing) && one.missing.length > 0 && !lacks(one, "own_check") && !lacks(one, "whole_thread")) return say("checked", "Repair checked, not closed yet", "info");
   if (through === true) return state === "declined" ? say("got_through", "Got through, and \"not for us\" was said", "critical") : planned === true ? say("being_repaired", "Got through, being repaired", "warning") : say("got_through", "Got through", "critical");
@@ -83,10 +86,19 @@ export function nextOf(one: Doc, through: boolean | null, stopped: unknown): { w
   if (state === "withdrawn" || state === "too_old" || state === "ended_by_a_stop") return here("a person says yes again, if it is still to go");
   if (state === "fetched") return there("a person takes it on, and tries");
   if (state === "waiting") return here("a person takes it on, or says it is not for us");
+  const both = viewsOf(one);
+  if (both !== null) return both.gotThrough ? here("check it again, with the case that got through") : there("a person has it tried at the place where Athena saw it");
   if (state === "open_again" || state === "taken_on" || (Array.isArray(one.missing) && lacks(one, "own_check") && through !== false)) return here("find the way in, repair it, and check the repair");
   if (state === "nothing_got_through" || state === "way_in_not_found" || state === "declined") return here("a person decides whether more is to be done. The finding stays as it is");
   if (Array.isArray(one.missing) && !lacks(one, "own_check")) return there("a person has it tried again, by the same repair plan");
   return { who: "Not known", does: "who has to go on was not said" };
+}
+
+export interface Views { athena: string | null; achilles: string | null; settles: string | null; gotThrough: boolean }
+/** Both sides' newest words, where Athena-Backend says that they are the opposite of each other. Never worked out here. */
+export function viewsOf(one: Doc): Views | null {
+  const both = obj(one.two_views);
+  return both === null ? null : { athena: text(obj(both.ours)?.says), achilles: text(obj(both.theirs)?.says), settles: text(both.settles_says), gotThrough: both.settles !== "try_it_as_it_was_seen" };
 }
 
 const KINDS_OF_SAME: Record<string, { words: string; same: boolean }> = {

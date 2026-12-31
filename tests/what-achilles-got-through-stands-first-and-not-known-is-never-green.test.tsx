@@ -36,7 +36,7 @@ it("lists first what Achilles got through and is not closed, and asks one thing 
   open(null, (url) => (url.endsWith("/handovers") ? [200, S.list] : [200, beside(true)]));
   await waitFor(() => expect(screen.queryByTestId("through-not-known")).toBeNull());
   await screen.findByTestId("group-through");
-  expect(screen.getAllByTestId("weak-spot").map((each) => each.getAttribute("data-stand"))).toEqual(["got_through", "checked", "seen", "handed_over", "closed"]);
+  expect(screen.getAllByTestId("weak-spot").map((each) => each.getAttribute("data-stand"))).toEqual(["got_through", "two_views", "checked", "seen", "handed_over", "closed"]);
   expect(most).toBe(1);
 });
 
@@ -52,6 +52,23 @@ it("does not know whether Achilles got through where that could not be read, and
     expect(document.querySelector('[data-tone="positive"]')).toBeNull();
     cleanup();
   }
+});
+
+it("shows both views side by side where the two say the opposite, and says of neither that it is right", async () => {
+  open(H(6), one(6));
+  const views = await screen.findByTestId("two-views"), of = (name: string) => within(views).getByTestId(`view-of-${name}`).textContent;
+  expect(of("athena")).toContain("own check held");
+  expect(of("achilles")).toContain("and got through");
+  expect(screen.getByTestId("what-settles-it").textContent).toContain("a new check of the repair by Athena, with the case that got through");
+  expect(views.textContent).toContain("neither has the last word");
+  expect(screen.getByTestId("stand").textContent).toBe("Athena and Achilles do not agree");
+  expect(document.querySelector('[data-tone="positive"]')).toBeNull();
+  cleanup();
+  // An older backend does not say it: then nothing is made up.
+  const { two_views: _none, ...older } = S.threads[H(6)].thread as Record<string, unknown>;
+  open(H(6), one(6, { thread: older }));
+  await screen.findByTestId("stand");
+  expect(screen.queryByTestId("two-views")).toBeNull();
 });
 
 it("shows the whole document before a yes, sends the number that came with it, and says done where it could not be read back", async () => {
