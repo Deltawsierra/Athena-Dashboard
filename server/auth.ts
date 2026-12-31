@@ -24,6 +24,8 @@ declare module "express-session" {
     provider?: { issuer: string; subject: string; signedInAt: number; how?: "saml" };
     /** Marked at sign-in to change its password when the mark could not be written to the account. */
     mustChangePassword?: boolean;
+    /** When this session signed in: what was recorded before it is an earlier visit (since-last-visit.ts). */
+    signedInAt?: number;
   }
 }
 
