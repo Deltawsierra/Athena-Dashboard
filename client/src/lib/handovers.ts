@@ -87,7 +87,7 @@ export function nextOf(one: Doc, through: boolean | null, stopped: unknown): { w
   if (state === "fetched") return there("a person takes it on, and tries");
   if (state === "waiting") return here("a person takes it on, or says it is not for us");
   const both = viewsOf(one);
-  if (both !== null) return both.gotThrough ? here("check it again, by the case with which Achilles got through") : there("a person has it tried at the place where Athena saw it");
+  if (both !== null) return both.gotThrough ? here("check it again, with the case that got through") : there("a person has it tried at the place where Athena saw it");
   if (state === "open_again" || state === "taken_on" || (Array.isArray(one.missing) && lacks(one, "own_check") && through !== false)) return here("find the way in, repair it, and check the repair");
   if (state === "nothing_got_through" || state === "way_in_not_found" || state === "declined") return here("a person decides whether more is to be done. The finding stays as it is");
   if (Array.isArray(one.missing) && !lacks(one, "own_check")) return there("a person has it tried again, by the same repair plan");

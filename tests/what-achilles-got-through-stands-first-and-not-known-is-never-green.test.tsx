@@ -59,7 +59,7 @@ it("shows both views side by side where the two say the opposite, and says of ne
   const views = await screen.findByTestId("two-views"), of = (name: string) => within(views).getByTestId(`view-of-${name}`).textContent;
   expect(of("athena")).toContain("own check held");
   expect(of("achilles")).toContain("and got through");
-  expect(screen.getByTestId("what-settles-it").textContent).toContain("checks the repair again, by the case with which Achilles got through");
+  expect(screen.getByTestId("what-settles-it").textContent).toContain("a new check of the repair by Athena, with the case that got through");
   expect(views.textContent).toContain("neither has the last word");
   expect(screen.getByTestId("stand").textContent).toBe("Athena and Achilles do not agree");
   expect(document.querySelector('[data-tone="positive"]')).toBeNull();
