@@ -258,7 +258,7 @@ function Page({ id }: { id: string }) {
         <h1 className="page-title break-words">{client.name}</h1>
         <p className="mt-1 break-words text-sm text-muted-foreground">{client.company} · {client.email}{client.phone ? ` · ${client.phone}` : ""}</p>
         <p className={`mt-1 flex flex-wrap items-center gap-2 ${small}`}>
-          As read at {new Date(here.dataUpdatedAt).toLocaleTimeString()}.
+          As read at {new Date(here.dataUpdatedAt).toLocaleTimeString(undefined, { timeZoneName: "short" })}.
           <button type="button" className={linkClass} onClick={again} data-testid="button-read-again">Read again</button>
         </p>
         {here.isError && <p role="alert" className="mt-1 text-[13px]">It could not be read again ({errorMessage(here.error)}): this is as last read.</p>}

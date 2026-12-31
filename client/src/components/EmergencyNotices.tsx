@@ -21,7 +21,7 @@ function noticesFrom(body: unknown): EmergencyNotice[] | null {
 /** A day and time as this browser writes them; the words when there is none to write. */
 function whenOf(iso: string): string {
   const at = Date.parse(iso);
-  return Number.isNaN(at) ? "a time not given" : new Date(at).toLocaleString();
+  return Number.isNaN(at) ? "a time not given" : new Date(at).toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 export default function EmergencyNotices({ admin }: { admin: boolean }) {

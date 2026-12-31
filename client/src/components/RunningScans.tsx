@@ -234,7 +234,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                   <p className="break-all font-medium text-foreground">{target}</p>
                   <p className="text-muted-foreground">
                     {clientName(test.clientId)} · no run id from the engine · {test.status} · started{" "}
-                    {new Date(test.startedAt).toLocaleString()}
+                    {new Date(test.startedAt).toLocaleString(undefined, { timeZoneName: "short" })}
                   </p>
                 </div>
                 <NoStopPanel testId={test.id} />
@@ -260,7 +260,7 @@ export default function RunningScans({ exclude, className }: { exclude: string |
                 <p className="break-all font-medium text-foreground">{target}</p>
                 <p className="text-muted-foreground">
                   {clientName(test.clientId)} · {runId === null ? "no run id from the engine" : `engine run ${runId}`} · {test.status} · started{" "}
-                  {new Date(test.startedAt).toLocaleString()}
+                  {new Date(test.startedAt).toLocaleString(undefined, { timeZoneName: "short" })}
                 </p>
                 <RunningSince test={test} testId={`text-running-since-${test.id}`} />
                 {!both && stopReport}

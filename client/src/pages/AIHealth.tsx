@@ -356,7 +356,7 @@ export default function AIHealth() {
             {heldBefore && (
               <p className="mt-2 text-xs text-muted-foreground" data-testid="text-reading-held">
                 The last reading this page received was taken at{" "}
-                {new Date(heldBefore.timestamp).toLocaleString()}. It is not shown, because it is not current.
+                {new Date(heldBefore.timestamp).toLocaleString(undefined, { timeZoneName: "short" })}. It is not shown, because it is not current.
               </p>
             )}
           </GlassCard>

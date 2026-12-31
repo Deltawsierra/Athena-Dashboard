@@ -253,7 +253,7 @@ export default function Deployments() {
       vulns: recorded.reduce((n, one) => n + one.total, 0),
       crit: recorded.reduce((n, one) => n + one.counts.critical, 0),
       high: recorded.reduce((n, one) => n + one.counts.high, 0),
-      lastScan: lastScan ? new Date(lastScan).toLocaleString() : "—",
+      lastScan: lastScan ? new Date(lastScan).toLocaleString(undefined, { timeZoneName: "short" }) : "—",
     };
   });
 

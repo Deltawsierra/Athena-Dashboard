@@ -56,7 +56,7 @@ export function useStopReports() {
   return { reports, pressed, answered, refused };
 }
 
-const clock = (at: number) => new Date(at).toLocaleTimeString();
+const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { timeZoneName: "short" });
 
 export default function StopReport({ report, status, readAt, testId }: {
   report: StopReportState | undefined;

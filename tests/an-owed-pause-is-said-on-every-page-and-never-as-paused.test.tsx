@@ -20,7 +20,7 @@ const DEP = "11111111-2222-4333-8444-555555555555";
 // Pressed today, whenever this runs; and a day it was not.
 const FIRST = new Date().toISOString();
 const DAYS_AGO = "2026-01-02T10:20:03.000Z";
-const at = (iso: string) => new Date(iso).toLocaleTimeString();
+const at = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeZoneName: "short" });
 const pause = (over: Record<string, unknown> = {}) => ({
   deploymentUuid: DEP, state: "owed", firstPressedAt: FIRST, presses: 1, timesSent: 4, lastSentAt: FIRST,
   lastAnswer: "Not paused. Another transaction holds this deployment's record.", decision: "ready", endedAt: null, ...over,
@@ -84,7 +84,7 @@ describe("a pause that is owed", () => {
   it("pressed on another day, as one a console before this was asked for may be, says the day too", async () => {
     says(pause({ firstPressedAt: DAYS_AGO }));
     open("/dashboard");
-    await waitFor(() => expect(said()).toContain(`since ${new Date(DAYS_AGO).toLocaleString()}.`));
+    await waitFor(() => expect(said()).toContain(`since ${new Date(DAYS_AGO).toLocaleString(undefined, { timeZoneName: "short" })}.`));
   });
 
   it("is said to be paused only once an answer said so, and then only for a while", async () => {

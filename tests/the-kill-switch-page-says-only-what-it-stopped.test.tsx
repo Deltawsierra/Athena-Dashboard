@@ -341,7 +341,7 @@ describe("the AI Control page says what the kill switch stopped, and nothing mor
     const [pressed, stored] = [new Date(Date.now() - 60_000), new Date()];
     mount({ ...ENGAGED, killSwitchPressedAt: pressed.toISOString(), killSwitchStoredAt: stored.toISOString() });
     const shown = await waitFor(() => screen.getByTestId("text-kill-switch-stored-late"));
-    expect(shown.textContent).toContain(`stored at ${stored.toLocaleTimeString()}.`);
+    expect(shown.textContent).toContain(`stored at ${stored.toLocaleTimeString(undefined, { timeZoneName: "short" })}.`);
     expect(shown.textContent).toMatch(/^Engaged at .+, stored at /);
     expect(screen.queryByTestId("text-kill-switch-not-stored")).toBeNull();
     cleanup();

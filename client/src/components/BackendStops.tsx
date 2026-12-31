@@ -39,7 +39,7 @@ const record = (value: unknown): Record<string, unknown> | null =>
   (value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 const clock = (iso: string | null) => {
   const at = new Date(iso ?? Number.NaN);
-  return Number.isNaN(at.getTime()) ? "a time not given" : at.toLocaleTimeString();
+  return Number.isNaN(at.getTime()) ? "a time not given" : at.toLocaleTimeString(undefined, { timeZoneName: "short" });
 };
 
 /** `state` and `detail` as the backend gave them: only "delivered" is a stop carried out. */
@@ -143,8 +143,8 @@ export default function BackendStops({ testId, findings, onDirect, directPending
         >
           <span className="font-semibold">Athena-Backend&apos;s Stop.</span>{" "}
           {press === null ? "Last asked before this page: "
-            : press.by === "backend" ? `Pressed here at ${new Date(press.at).toLocaleTimeString()}: `
-            : `Asked by this server as the direct Stop was pressed at ${new Date(press.at).toLocaleTimeString()}: `}
+            : press.by === "backend" ? `Pressed here at ${new Date(press.at).toLocaleTimeString(undefined, { timeZoneName: "short" })}: `
+            : `Asked by this server as the direct Stop was pressed at ${new Date(press.at).toLocaleTimeString(undefined, { timeZoneName: "short" })}: `}
           {said === null ? "not answered yet, so whether it stops the run is not known" : said.words}
           {said !== null && said.at !== null ? ` (as this server read it at ${clock(said.at)})` : ""}.
         </p>

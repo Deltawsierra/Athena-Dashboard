@@ -48,7 +48,7 @@ export interface NotKnownReading {
 /** A time the server wrote, as this browser shows times; the text as sent when it is not one. */
 function shown(at: string): string {
   const time = new Date(at);
-  return Number.isNaN(time.getTime()) ? at : time.toLocaleString();
+  return Number.isNaN(time.getTime()) ? at : time.toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 /** Beside the Stop of a scan whose run the engine does not know, while it may still be running. */

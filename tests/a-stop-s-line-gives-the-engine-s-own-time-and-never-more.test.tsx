@@ -17,7 +17,7 @@ import { readStopAnswer, stopToast } from "@/lib/stopAnswer";
 afterEach(cleanup);
 
 const AT = "2026-12-20T09:00:00.123456+00:00";
-const clock = (at: number) => new Date(at).toLocaleTimeString();
+const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { timeZoneName: "short" });
 const ENGINE_TIME = `The engine says it took this stop into force at ${clock(Date.parse(AT))}, by its own clock. That is not when the run ended.`;
 const NOT_IN_FORCE = "this engine does not hold the run and the registry write that stops it has not completed, so the stop is not in force yet";
 

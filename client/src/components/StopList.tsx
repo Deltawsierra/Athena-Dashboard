@@ -149,7 +149,7 @@ export default function StopList({ admin, stopsOnly = false }: {
             <li key={one.testId} className="space-y-2 rounded-lg border border-border/60 p-3 text-[13px]" data-testid={`stop-list-scan-${one.testId}`}>
               <p className="break-all font-medium text-foreground">{one.target ?? (one.runId === null ? "A scan with no target listed" : `run ${one.runId}`)}</p>
               <p className="text-[12px] text-muted-foreground">
-                {one.runId === null ? "no run id from the engine, so no direct Stop can name it" : `engine run ${one.runId}`} · its record says {one.status}{one.startedAt !== null && ` · started ${new Date(one.startedAt).toLocaleString()}`}
+                {one.runId === null ? "no run id from the engine, so no direct Stop can name it" : `engine run ${one.runId}`} · its record says {one.status}{one.startedAt !== null && ` · started ${new Date(one.startedAt).toLocaleString(undefined, { timeZoneName: "short" })}`}
               </p>
               {one.runId !== null && (
                 <StopOne path={`/api/scans/${encodeURIComponent(one.testId)}/abort`} what={`run ${one.runId}`} testId={`button-stop-scan-${one.testId}`}
@@ -185,7 +185,7 @@ export default function StopList({ admin, stopsOnly = false }: {
               <li key={one.uuid} className="rounded-lg border border-border/60 p-3 text-[13px]" data-testid={`stop-list-deployment-${one.uuid}`}>
                 <p>
                   <span className="font-semibold text-foreground">{one.name || one.uuid}</span>{" "}
-                  <span className="text-[12px] text-muted-foreground">{one.environment} · last read {new Date(one.seenAt).toLocaleString()}</span>
+                  <span className="text-[12px] text-muted-foreground">{one.environment} · last read {new Date(one.seenAt).toLocaleString(undefined, { timeZoneName: "short" })}</span>
                 </p>
                 <DeploymentPause uuid={one.uuid} name={one.name || one.uuid} decision={null} readAt={0} admin brief stopsOnly={stopsOnly} onChanged={again} />
               </li>

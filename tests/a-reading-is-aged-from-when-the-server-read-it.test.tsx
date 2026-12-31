@@ -122,7 +122,7 @@ describe("a retest's Stop", () => {
     await act(async () => { answer({ stopped: true, runId: "rt-1", readAt: servedAt.toISOString() }); });
     await waitFor(() => expect(screen.getByTestId("stop-report-retest-rt-1-engine").getAttribute("data-engine")).toBe("accepted"));
     expect(screen.getByTestId("stop-report-retest-rt-1-served").textContent)
-      .toBe(`answer read by this console's server at ${servedAt.toLocaleTimeString()}; `);
+      .toBe(`answer read by this console's server at ${servedAt.toLocaleTimeString(undefined, { timeZoneName: "short" })}; `);
     expect(screen.getByTestId("stop-report-retest-rt-1-engine").textContent).toMatch(/answer received here at .+ · The engine's answer states no time of its own\.$/);
   });
 

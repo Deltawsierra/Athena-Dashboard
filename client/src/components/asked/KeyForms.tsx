@@ -61,7 +61,7 @@ export function AnswerForm({ subject, write }: { subject: Doc; write: FormWrite 
     intro="A person or a tool of yours tried the key at its issuer. Nothing on this page tries one."
     fields={({ says }) => ({
       says: { label: "What the issuer said", options: { refused: "It refused the key", still_accepted: "It still accepted the key", not_tried: "Nobody has tried it", not_known: "It is not known", ...(standing === null ? {} : { taken_back: "The last answer on record was a mistake" }) } },
-      ...(tried(says) ? { tried_by: { label: "Who tried it, or which tool" }, tried_at: { label: "When it was tried", type: "datetime-local" as const }, answered_by: { label: "Who answered", options: { issuer: "The issuer itself", something_else: "Something else, such as a gateway" } }, came_back: { label: "What came back, such as “401, key revoked”" } } : {}),
+      ...(tried(says) ? { tried_by: { label: "Who tried it, or which tool" }, tried_at: { label: "When it was tried (your time)", type: "datetime-local" as const }, answered_by: { label: "Who answered", options: { issuer: "The issuer itself", something_else: "Something else, such as a gateway" } }, came_back: { label: "What came back, such as “401, key revoked”" } } : {}),
       ...(says !== "" && (!tried(says) || word !== null) ? { why: WHY(word !== null) } : {}),
     })}
     body={({ says, tried_by, tried_at, answered_by, came_back, why }) => {
@@ -81,7 +81,7 @@ export function OurSideForm({ subject, write }: { subject: Doc; write: FormWrite
   return <KeyForm first={{ says: "", where: "", at: "", why: "" }} write={write} testId="our-side-form" button="Record what our side did" intro="It ends no key. Only the issuer's refusal does."
     fields={({ says }) => ({
       says: { label: "What our side did", options: { ...DID, no: "Nothing was done", not_known: "It is not known" } },
-      ...(Object.hasOwn(DID, says) ? { where: { label: "Where" }, at: { label: "When. Leave it empty if nobody knows", type: "datetime-local" as const } } : {}),
+      ...(Object.hasOwn(DID, says) ? { where: { label: "Where" }, at: { label: "When (your time). Leave it empty if nobody knows", type: "datetime-local" as const } } : {}),
       ...(says !== "" && (!Object.hasOwn(DID, says) || word !== null) ? { why: WHY(word !== null) } : {}),
     })}
     body={({ says, where, at, why }) => {
@@ -99,7 +99,7 @@ export function InIncidentForm({ subject, incident, write }: { subject: Doc; inc
   const now = obj(subject.in_an_incident), word = obj(now?.word), since = text(now?.others_may_have_it_since), before = list(now?.incidents).map(obj).filter((one) => one !== null && one.ref !== incident.ref), there = list(now?.incidents).some((one) => obj(one)?.ref === incident.ref);
   if (there && word !== null) return <p className={NOTE}>This key is already on the list of this incident.</p>;
   return <KeyForm first={{ issued_by: text(now?.issued_by) ?? "", since: "", why: "" }} write={write} testId="in-incident-form" button="This key was in the incident"
-    fields={() => ({ issued_by: { label: "Who issued the key", most: 200 }, since: { label: since === null ? "Since when others may have it. Leave it empty if nobody knows" : "Since when others may have it. Leave it empty to keep what is on record", type: "datetime-local" }, ...(word === null ? {} : { why: WHY(true) }) })}
+    fields={() => ({ issued_by: { label: "Who issued the key", most: 200 }, since: { label: since === null ? "Since when others may have it (your time). Leave it empty if nobody knows" : "Since when others may have it (your time). Leave it empty to keep what is on record", type: "datetime-local" }, ...(word === null ? {} : { why: WHY(true) }) })}
     body={(form) => (form.issued_by.trim() === "" ? "Say who issued the key." : word !== null && form.why.trim() === "" ? "Say why."
       : { subject: text(subject.ref), part: "in_an_incident", says: "named", document: { issued_by: form.issued_by.trim(), incidents: [...before, { kind: incident.kind, ref: incident.ref }], others_may_have_it_since: iso(form.since) ?? since }, ...after(word, form.why) })} />;
 }

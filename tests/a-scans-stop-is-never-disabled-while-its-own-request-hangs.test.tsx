@@ -96,7 +96,7 @@ describe("a scan's Stop is never disabled while its own request hangs", () => {
       fireEvent.click(button(stopId));
       await waitFor(() => expect(aborts).toEqual(["POST /api/scans/t-run/abort", "POST /api/scans/t-run/abort"]));
       expect(button(stopId).disabled).toBe(false);
-      expect(screen.getByTestId(`${reportId}-press`).textContent).toBe(`sent from this page at ${new Date(second).toLocaleTimeString()}`);
+      expect(screen.getByTestId(`${reportId}-press`).textContent).toBe(`sent from this page at ${new Date(second).toLocaleTimeString(undefined, { timeZoneName: "short" })}`);
       expect(screen.getByTestId(`${reportId}-engine`).getAttribute("data-engine")).toBe("pending");
     });
   }
