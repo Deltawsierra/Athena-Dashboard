@@ -79,7 +79,8 @@ it("shows nothing at first and within a day, then the counts of the lists, and n
   }
   const tests = (await agent.get("/api/tests")).body;
   for (const which of SCAN_NEWS) expect(tests.filter((row: never) => isScanNews(which, row, new Date(news.since))), which).toHaveLength(news.scans[which]);
-  // Nobody is credited, the reader who asked for the closing retest least of all; and a client without a page is not counted.
+  expect(news.hands).toBeNull();
+  // Nobody is named, the reader who asked for the closing retest least of all; and a client without a page is not counted.
   expect(answer.text).not.toMatch(/ordinary-reader|a-client-no-longer-here/);
   expect(answer.text).not.toContain(reader.id);
 
@@ -87,6 +88,44 @@ it("shows nothing at first and within a day, then the counts of the lists, and n
   vi.spyOn(storage, "getFindingsByClient").mockRejectedValueOnce(new Error("disk"));
   const unread = await agent.get(PATH);
   expect([unread.status, Object.keys(unread.body)]).toEqual([500, ["message"]]);
+});
+
+it("names the owner of the most serious confirmed repair, and nobody wherever it is not theirs for certain", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at(1000);
+  const { sinceLastVisit } = await import("../server/since-last-visit");
+  const boss = request.agent(app);
+  expect((await boss.post("/api/auth/login").send({ username: "admin", password: TEST_ADMIN_PASSWORD })).status).toBe(200);
+  const owner = await storage.createUser({ username: "first-owner", password: TEST_ADMIN_PASSWORD, role: "user", isActive: true });
+  const other = await storage.createUser({ username: "second-owner", password: TEST_ADMIN_PASSWORD, role: "user", isActive: true });
+  const client = await storage.createClient({ name: "Eastbrook", company: "Eastbrook", email: "a@eastbrook.example" } as never);
+  const hour = (h: number) => new Date(START + h * HOUR);
+  /** One finding, taken through the console's own route, repaired at hour 1080; then what the reader is told. */
+  let n = 100;
+  const told = async ({ severity = "high", reader = other.id, owned = true, after = async (_id: string) => {}, patch = {} as Record<string, unknown> } = {}) => {
+    at(1000);
+    const made = await storage.createFinding({ clientId: client.id, fingerprint: `h${n++}`, engagementRef: "e", type: "header", severity, message: "A reply named another customer", target: "https://a.example" } as never);
+    if (owned) expect((await boss.patch(`/api/findings/${made.id}`).send({ ownerId: owner.id })).status).toBe(200);
+    at(1080);
+    await storage.updateFinding(made.id, { status: "fixed", fixedAt: hour(1080), fixedScanWord: "finding_closed_on_retest", ...patch } as never);
+    at(1090);
+    await after(made.id);
+    const read = Object.assign(Object.create(storage) as IStorage, {
+      getAllClients: async () => [client], getFindingsByClient: async () => [(await storage.getFinding(made.id))!],
+      getLastVisitLine: async () => ({ timestamp: hour(1050) }) as never,
+    });
+    const answer = await sinceLastVisit(read, reader, hour(1100).getTime());
+    return answer.show ? answer.hands : "not shown";
+  };
+  const right = await told();
+  expect(right).toMatchObject({ title: "A reply named another customer", name: "first-owner" });
+  expect((right as { openHours: number }).openHours).toBeGreaterThanOrEqual(79);
+  expect(await told({ reader: owner.id }), "the reader's own").toBeNull();
+  expect(await told({ severity: "medium" })).toBeNull();
+  expect(await told({ severity: "low" })).toBeNull();
+  expect(await told({ owned: false }), "no owner").toBeNull();
+  expect(await told({ after: async (id) => { await boss.patch(`/api/findings/${id}`).send({ ownerId: other.id }); }, reader: owner.id }), "another owner since").toBeNull();
+  expect(await told({ patch: { reopenedAt: hour(1060) } }), "came back since").toBeNull();
 });
 
 it("refuses whom the lists refuse, with no count and no name", async () => {

@@ -10,6 +10,8 @@
  * delete or of something revoked, a receipt, a report, a finding, a page for an auditor, and whatever could not be read.
  */
 
+import type { InWhoseHands } from "./since-last-visit";
+
 /** One place on a page. */
 export interface Place<A extends unknown[]> {
   plain: string | ((...of: A) => string);
@@ -85,6 +87,10 @@ const nothingFits = (plainHead: string, head: string) => ({
   line: { plain: "Try adjusting your filters", trace: onRecord } satisfies Place<[Count]>,
 });
 
+/** Whole days, and hours below two days. */
+const openFor = (hours: number): string => hours >= 48 ? `${Math.floor(hours / 24)} days` : hours < 1 ? "less than an hour" : hours === 1 ? "1 hour" : `${hours} hours`;
+const hands = ({ title, name, openHours }: InWhoseHands): string => `"${title}" was in ${name}'s hands. Open for ${openFor(known(openHours))}.`;
+
 export const WORDS = {
   /** The sentence under the title of the start page. */
   greeting: {
@@ -99,6 +105,8 @@ export const WORDS = {
     plain: (date) => `Since your last visit, ${date}`,
     trace: (date) => `While you were away, since ${date}`,
   } satisfies Place<[string]> as Place<[string]>,
+  /** In whose hands a repaired finding was. */
+  inWhoseHands: { plain: hands, withCharacter: (of) => `${hands(of)} You may want to say thank you.` } satisfies Place<[InWhoseHands]>,
   noSystemYet: { plain: "Add a client and run a scan to populate this list.", withCharacter: "Add the first system, and I know where to look." } satisfies Place<[]>,
   noEngagementYet: {
     plain: "An engagement starts with one client: which of its systems may be tested and until when, so every later result has a place to stand.",

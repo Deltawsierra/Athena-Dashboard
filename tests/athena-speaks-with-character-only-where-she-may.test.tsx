@@ -31,7 +31,7 @@ it("has no wording with character that the word rules refuse, as it is put toget
   const places = Object.entries(WORDS).flatMap(([name, one]) => ("head" in one ? [[name, one.head], [name, one.line]] : [[name, one]]) as [string, Place<unknown[]>][]);
   expect(places.length).toBeGreaterThanOrEqual(18);
   for (const [name, one] of places) {
-    const numbers = name === "greeting" ? [{ ...KNOWN, needPerson: 1, unread: 2, unchecked: 1 }] : name === "noMessageYet" ? [true] : [12];
+    const numbers = name === "greeting" ? [{ ...KNOWN, needPerson: 1, unread: 2, unchecked: 1 }] : name === "noMessageYet" ? [true] : name === "inWhoseHands" ? [{ title: "A finding", name: "the-owner", openHours: 80 }] : [12];
     const said = wordsOf("full", one, ...numbers), less = wordsOf("trace", one, ...numbers), figures = (words: string) => words.match(/\d+/g) ?? [];
     expect(said, `${name} has a wording of its own`).not.toBe(wordsOf("plain", one, ...numbers));
     for (const words of [said, less]) expect(lintMicrocopy(words), words).toEqual([]);
