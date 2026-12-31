@@ -375,6 +375,9 @@ export default function AIChat() {
                     <span>Kept on this machine. Nothing is sent anywhere.</span>
                   )}
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="text-assistant-is-an-ai">
+                  This assistant is an AI. Its answers can be wrong, and Athena did not check them.
+                </p>
               </div>
             </CardContent>
           </GlassCard>

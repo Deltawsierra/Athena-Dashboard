@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Link } from "wouter";
 import { ScanPermissionsPanel } from "@/components/ScanPermissions";
 import GlassCard from "@/components/GlassCard";
-import EmptyPage, { NEW_SHOOT } from "@/components/look/EmptyPage";
+import EmptyPage from "@/components/look/EmptyPage";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -931,7 +931,7 @@ export default function Tests() {
                 <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
               </GlassCard>
             ) : (
-              <EmptyPage title="No test on record yet" myth={NEW_SHOOT}
+              <EmptyPage title="No test on record yet"
                 action={<Button asChild><Link href="/athena">Scan an AI system</Link></Button>}
                 steps={[["Choose a system", "of a client on record"], ["Run a scan", "it can be stopped at any time"], ["Read what it found", "and test each repair again"]]}>
                 Every scan stands here with what it found, the ones started here and the ones written down by hand.

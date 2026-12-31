@@ -5,7 +5,7 @@ import { DOCUMENT_TYPES, documentTypeKey, documentTypeOptions, documentTypesOf }
 import { Plus, Search, Filter, FileText, Download, Trash2, Calendar, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import GlassCard from "@/components/GlassCard";
-import EmptyPage, { OLIVE_TREE } from "@/components/look/EmptyPage";
+import EmptyPage from "@/components/look/EmptyPage";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -301,7 +301,7 @@ export default function Documents() {
                     <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
                   </GlassCard>
                 ) : (
-                  <EmptyPage title="No document on record yet" myth={OLIVE_TREE} action={<Button onClick={() => setIsCreateDialogOpen(true)}>Write down the first document</Button>}>
+                  <EmptyPage title="No document on record yet" action={<Button onClick={() => setIsCreateDialogOpen(true)}>Write down the first document</Button>}>
                     A report, a contract or a security paper of a client is kept here with who it is about and when it came.
                   </EmptyPage>
                 )}
