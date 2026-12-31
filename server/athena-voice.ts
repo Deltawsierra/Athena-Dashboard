@@ -8,9 +8,12 @@
  * a NO is what counts. No row means that each person chooses in their own browser; a no means plain for everybody; a
  * later yes ends the no and switches nothing on for anybody. A store that cannot be read counts as a no.
  *
+ * The chat assistant speaks in the same position (`voiceFor`): the page sends the reader's choice with the message, and
+ * the no is asked here, so no page can send its way past it.
+ *
  * SAFETY: no Stop reads, awaits or passes through this, and no word of a Stop is chosen by it.
  */
-import type { VoiceAnswer } from "@shared/athena-words";
+import { voiceSent, type Voice, type VoiceAnswer } from "@shared/athena-words";
 import { actor, asyncHandler } from "./auth";
 import { ATHENA_WITH_CHARACTER, EVERYWHERE, readPermission, setPermission } from "./permissions";
 import { storage } from "./storage-unified";
@@ -27,6 +30,12 @@ export async function voiceStands(): Promise<VoiceAnswer> {
     because: no ? because : null,
     changed: told === null ? null : { by: by ?? "an account that is gone", at: told.at.toISOString(), why: told.because },
   };
+}
+
+/** The position that holds for one message: what its page sent, where it is one of the three words and nobody said no. */
+export async function voiceFor(sent: unknown): Promise<Voice> {
+  const voice = voiceSent(sent);
+  return voice === "plain" || (await readPermission(ATHENA_WITH_CHARACTER, EVERYWHERE, null)).no ? "plain" : voice;
 }
 
 export const voiceHandler = asyncHandler(async (_req, res) => void res.json(await voiceStands()));

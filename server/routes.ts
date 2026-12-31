@@ -24,7 +24,7 @@ import {
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
 import { askHandler as askAboutAlerts, isAboutAlerts, switchHandler, withAlertsBeside } from "./assistant-alerts";
-import { setVoiceHandler, voiceHandler } from "./athena-voice";
+import { setVoiceHandler, voiceFor, voiceHandler } from "./athena-voice";
 import { ALERTS_SWITCH, SUMMARY_SWITCH, endWhereTheEndpointChanged, mayBeTold, mayTurnOn, sinceTheSummary, summarySwitchHandler, toldWith, turnOffHandler, turnOnHandler } from "./assistant-switches";
 import * as settings from "./settings";
 import * as engine from "./engine";
@@ -10871,7 +10871,7 @@ export function registerRoutes(app: Express): void {
     res.json(await assistant.status());
   }));
 
-  // Whether Athena may speak with character on the pages, for everybody (server/athena-voice.ts).
+  // Whether Athena may speak with character on the pages and in the chat, for everybody (server/athena-voice.ts).
   app.get("/api/athena-voice", voiceHandler);
   app.post("/api/athena-voice", requireAdmin, setVoiceHandler);
 
@@ -10921,6 +10921,7 @@ export function registerRoutes(app: Express): void {
     const history = (await storage.getChatMessagesByUser(req.session.userId!)).filter((one) => !isAboutAlerts(one));
     const summary = (await may()) ? await deploymentSummary() : null;
     const told = summary !== null && (await may()) ? summary : null;
+    const voice = await voiceFor(req.body?.voice);
     let text: string;
     try {
       text = await assistant.reply(
@@ -10928,7 +10929,7 @@ export function registerRoutes(app: Express): void {
           role: one.sender === "ai" ? ("assistant" as const) : ("user" as const),
           content: one.message,
         })),
-        told, at,
+        told, at, voice,
       );
     } catch (cause) {
       if (cause instanceof assistant.AssistantUnavailable) {
