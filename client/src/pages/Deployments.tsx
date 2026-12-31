@@ -37,6 +37,8 @@ import { Link, useLocation } from "wouter";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import EmptyPage from "@/components/look/EmptyPage";
 import { Button } from "@/components/ui/button";
 import BackendEngagementBlock from "@/components/BackendEngagementBlock";
@@ -205,6 +207,7 @@ function readinessSteps(
 
 
 export default function Deployments() {
+  const say = useAthenaWords();
   const mayChangeClients = useChangesClients();
   const clientsQ = loaded(useQuery<ApiClient[]>({ queryKey: ["/api/clients"] }));
   const testsQ = loaded(useQuery<ApiTest[]>({ queryKey: ["/api/tests"] }));
@@ -377,7 +380,7 @@ export default function Deployments() {
               <EmptyPage title="No systems on record yet"
                 steps={[["Add a client", "and the systems it runs"], ["Say what may be tested", "and until when"], ["Run a scan", "its findings appear beside the system"]]}
                 action={mayChangeClients ? <Button asChild><Link href="/clients/new">Add the first client</Link></Button> : undefined}>
-                Add a client and run a scan to populate this list.
+                {say(WORDS.noSystemYet)}
               </EmptyPage>
             </div>
           ) : (

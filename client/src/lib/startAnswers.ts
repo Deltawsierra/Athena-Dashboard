@@ -66,6 +66,19 @@ function ofFindings(source: Loaded<FindingsSummary>, caveat: (summary: FindingsS
   return { text: `Findings: ${total} open, ${critical} critical and ${high} high.${caveat(source.data)}`, alarm: critical + high > 0, href: "/findings" };
 }
 
+/**
+ * Whether it is known that no stop is in force: the kill switch, a pause, a stop sent to another product, a scan's stop
+ * that no answer took yet. False also where one of them is not known. For the greeting alone (shared/athena-words.ts).
+ */
+export function nothingStopped({ killSwitch, stopList, deployments }: Record<"killSwitch" | "stopList", Loaded<unknown>> & { deployments: Loaded<StartDeployment[]> }): boolean {
+  if (killSwitch.state !== "ready" || stopList.state !== "ready" || deployments.state !== "ready") return false;
+  const sent = productStopsIn(stopList.data);
+  return (killSwitch.data as { killSwitchEnabled?: unknown } | null)?.killSwitchEnabled === false
+    && deployments.data.every((one) => one.decision !== "paused")
+    && sent !== null && sent.minotaur.last === null && sent.achilles.customers.every((one) => one.last === null)
+    && (sent.scans?.runs ?? []).every((one) => one.last.state === "taken");
+}
+
 export function startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat }: {
   killSwitch: Loaded<unknown>;
   stopList: Loaded<unknown>;

@@ -29,6 +29,8 @@ import { Textarea } from "@/components/ui/textarea";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import StoredUrl from "@/components/StoredUrl";
 import { useToast } from "@/hooks/use-toast";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Document, Client, CreateDocument } from "@shared/schema";
 
@@ -40,6 +42,7 @@ export default function Documents() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<Document | null>(null);
   const { toast } = useToast();
+  const say = useAthenaWords();
 
   const {
     data: held,
@@ -62,7 +65,7 @@ export default function Documents() {
     mutationFn: async (data: CreateDocument) => apiRequest("POST", "/api/documents", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
-      toast({ title: "Document created successfully" });
+      toast({ title: say(WORDS.documentCreated) });
       setIsCreateDialogOpen(false);
     },
     onError: (error) => {
@@ -75,7 +78,7 @@ export default function Documents() {
       apiRequest("PATCH", `/api/documents/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
-      toast({ title: "Document updated successfully" });
+      toast({ title: say(WORDS.documentChanged) });
       setIsEditDialogOpen(false);
       setEditingDocument(null);
     },
@@ -297,12 +300,12 @@ export default function Documents() {
               <div>
                 {searchQuery || clientFilter !== "all" || typeFilter !== "all" ? (
                   <GlassCard>
-                    <h3 className="text-base font-semibold">No Documents Found</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
+                    <h3 className="text-base font-semibold">{say(WORDS.noDocumentFits.head, documents.length)}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{say(WORDS.noDocumentFits.line, documents.length)}</p>
                   </GlassCard>
                 ) : (
                   <EmptyPage title="No document on record yet" action={<Button onClick={() => setIsCreateDialogOpen(true)}>Write down the first document</Button>}>
-                    A report, a contract or a security paper of a client is kept here with who it is about and when it came.
+                    {say(WORDS.noDocumentYet)}
                   </EmptyPage>
                 )}
               </div>

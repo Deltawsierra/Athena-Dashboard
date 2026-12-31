@@ -40,6 +40,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import SampleDataNotice from "@/components/SampleDataNotice";
 import { useToast } from "@/hooks/use-toast";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import BackendStops from "@/components/BackendStops";
 import NoStopPanel from "@/components/NoStopPanel";
@@ -163,6 +165,7 @@ export default function Tests() {
   const [editingTest, setEditingTest] = useState<Test | null>(null);
   const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
   const { toast } = useToast();
+  const say = useAthenaWords();
 
   const {
     data: tests = [],
@@ -189,7 +192,7 @@ export default function Tests() {
       // Not only the list: the findings summary and every other answer
       // computed from tests (lib/invalidate.ts).
       void invalidateTestsAndFindings();
-      toast({ title: "Test created successfully" });
+      toast({ title: say(WORDS.testCreated) });
       setIsCreateDialogOpen(false);
     },
     onError: (error) => {
@@ -202,7 +205,7 @@ export default function Tests() {
       apiRequest("PATCH", `/api/tests/${id}`, data),
     onSuccess: () => {
       void invalidateTestsAndFindings();
-      toast({ title: "Test updated successfully" });
+      toast({ title: say(WORDS.testChanged) });
       setIsEditDialogOpen(false);
       setEditingTest(null);
     },
@@ -927,14 +930,14 @@ export default function Tests() {
               </GlassCard>
             ) : searchQuery || statusFilter !== "all" || clientFilter !== "all" || sourceFilter !== "all" ? (
               <GlassCard>
-                <h3 className="text-base font-semibold">No Tests Found</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters</p>
+                <h3 className="text-base font-semibold">{say(WORDS.noTestFits.head, tests.length)}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{say(WORDS.noTestFits.line, tests.length)}</p>
               </GlassCard>
             ) : (
               <EmptyPage title="No test on record yet"
                 action={<Button asChild><Link href="/athena">Scan an AI system</Link></Button>}
                 steps={[["Choose a system", "of a client on record"], ["Run a scan", "it can be stopped at any time"], ["Read what it found", "and test each repair again"]]}>
-                Every scan stands here with what it found, the ones started here and the ones written down by hand.
+                {say(WORDS.noTestYet)}
               </EmptyPage>
             )}
           </div>

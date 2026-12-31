@@ -3,7 +3,7 @@
  * a row opens beside it and the table keeps its place. What was typed, chosen, sorted and opened is in the
  * address (`<id>.find`, `.show`, `.sort`, `.row`), so a link shows somebody else the same.
  *
- * It holds what it was handed and asks the server for nothing. The rows are found, narrowed and sorted by
+ * It holds what it was handed and asks the server for nothing but the wording it speaks in (lib/athenaVoice.ts). The rows are found, narrowed and sorted by
  * @tanstack/react-table; the page is drawn here. It loses no row in silence: it says how many it shows of how
  * many, and when none fits it offers to clear what was typed. The CSV and the print hold the rows shown.
  *
@@ -17,6 +17,8 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, Download, Printer, X } from "lucide-react";
 
+import { WORDS } from "@shared/athena-words";
+import { useAthenaWords } from "@/lib/athenaVoice";
 import { saveCsv } from "@/lib/csvFile";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +77,7 @@ function useInAddress(name: string, first = ""): [string, (value: string) => voi
 }
 
 export default function DataTable<T>({ id, caption, columns, rows, keyOf, find, shows = [], beside, sort, className }: DataTableProps<T>) {
+  const say = useAthenaWords();
   const [typed, setTyped] = useInAddress(`${id}.find`);
   const [shown, setShown] = useInAddress(`${id}.show`);
   const [sorted, setSorted] = useInAddress(`${id}.sort`, sort ? `${sort.down ? "-" : ""}${sort.by}` : "");
@@ -202,7 +205,7 @@ export default function DataTable<T>({ id, caption, columns, rows, keyOf, find, 
           </table>
           {drawn.length === 0 && (
             <p className="p-7 text-center text-sm text-muted-foreground" role="status">
-              No row fits.{" "}
+              {say(WORDS.noRowFits, typed.trim() !== "" && shown === "" ? rows.length : null)}{" "}
               <button type="button" className="text-primary underline underline-offset-4" onClick={() => { setTyped(""); setShown(""); }}>Clear what was typed and chosen</button>
             </p>
           )}

@@ -75,7 +75,7 @@ import {
   backendFindingsSublabel, engineLiveLine,
 } from "@/lib/sourceLabels";
 import StartAnswers from "@/components/StartAnswers";
-import { startAnswers, type StartDeployment, type StartModel } from "@/lib/startAnswers";
+import { nothingStopped, startAnswers, type StartDeployment, type StartModel } from "@/lib/startAnswers";
 import { TREND_SERIES } from "@/lib/trendSeries";
 import { MOST_RINGS, readLastHours, verifiedRepairs, watchModel, type LastChange, type WatchModel, type WatchRow } from "@/lib/watch";
 import { decisionSign } from "@/components/mythos/atoms";
@@ -90,7 +90,11 @@ import Rate from "@/components/Rate";
 import { AccountRole } from "@/hooks/use-changes-clients";
 import { WeakenedOnTheFirstPage } from "@/pages/WeakenedGuards";
 import { changesClients } from "@shared/roles";
-import { useSomeUnread } from "@/lib/unreadableReads";
+import { useSomeUnread, useUnreadableRows } from "@/lib/unreadableReads";
+import { useAthenaWords, useVoice } from "@/lib/athenaVoice";
+import { readStopped } from "@/lib/stopped";
+import { WORDS } from "@shared/athena-words";
+import { NOT_A_LIST } from "@shared/unreadable-rows";
 import type { RateCounts } from "@/lib/rate";
 import { notKnownCount } from "@/lib/notKnownCopy";
 import { untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
@@ -176,6 +180,8 @@ const IN_FLIGHT = new Set(["pending", "queued", "running", "in-progress"]);
  * running. Such a test is not counted in progress; it is its own figure.
  */
 const notKnown = (test: ApiTest): boolean => notKnownToEngine({ findings: test.findings, status: test.status });
+/** Whether a client has a completed scan on record. */
+const hasCompletedScan = (client: ApiClient, tests: ApiTest[]): boolean => tests.some((t) => t.clientId === client.id && t.status === "completed");
 const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low", "unrated", "info"];
 /** How many clients the coverage panel lists. */
 const COVERAGE_ROWS = 6;
@@ -272,6 +278,20 @@ function recentMeta(test: ApiTest): string {
   return `${plural(read.total, "finding")} reported`;
 }
 
+/** A finding of Athena-Backend's record, as far as this page reads it. */
+interface BackendFinding { deploymentUuid: string | null; repair?: FindingRepair | null; severity?: string; remediationState?: string }
+
+/**
+ * Whether it is known that no critical finding is open, on this dashboard's record, among the results no finding stands
+ * behind, and on Athena-Backend's. False where one of them is not known: for the greeting alone (shared/athena-words.ts).
+ */
+function noneCritical(summary: Loaded<FindingsSummary>, deployments: Loaded<ApiDeployment[]>, atBackend: BackendFinding[] | null): boolean {
+  if (summary.state !== "ready" || deployments.state !== "ready" || summary.data.open.critical !== 0) return false;
+  if (summary.data.byClient.some((one) => one.untrackedScan && (one.untrackedScan.critical > 0 || (one.untrackedScan.ratedNotCounted ?? 0) > 0))) return false;
+  if (deployments.data.every((one) => one.findingCount === 0)) return true;
+  return atBackend !== null && !atBackend.some((one) => severityFrom(one.severity) === "critical" && one.remediationState !== "resolved" && one.remediationState !== "wont_fix");
+}
+
 /** What one deployment's decision history says of its last change. */
 interface HistoryPage { transitions?: Array<{ toDecision: string | null; createdAt: string | null }> }
 /** The deployments the drawing may hold, those that need somebody first: only their histories are asked for. */
@@ -293,7 +313,7 @@ function useWatch(deployments: Loaded<ApiDeployment[]>, readAt: number, someUnre
     queries: drawn.map((one) => ({ queryKey: [`/api/assurance/deployments/${encodeURIComponent(one.uuid)}/decision-history`] })),
   });
   // The shoot of a repair that was verified: only a system that is ready now can carry one.
-  const findings = useQuery<Array<{ deploymentUuid: string | null; repair?: FindingRepair | null }>>({
+  const findings = useQuery<BackendFinding[]>({
     queryKey: ["/api/assurance/findings"], enabled: listed.some((one) => one.decision === "ready" || one.decision === "ready_restricted"),
   });
   if (deployments.state === "loading") return { note: "Reading the release decisions…", waits: "…" };
@@ -337,6 +357,15 @@ function useLiveOverview(): OverviewModel {
   // A deployment that could not be read is in neither figure drawn from the list: each says so.
   const someUnread = useSomeUnread(["/api/assurance/deployments"]);
   const watch = useWatch(deployments, deploymentsRead.dataUpdatedAt, someUnread);
+  const unreadRows = Object.values(useUnreadableRows(["/api/assurance/deployments"]) ?? {});
+  const { character } = useVoice(), say = useAthenaWords();
+  // For the greeting alone: whether a critical one is open on Athena-Backend's record, where it has findings.
+  const backendRead = loaded(useQuery<BackendFinding[]>({
+    queryKey: ["/api/assurance/findings"], enabled: character && deployments.state === "ready" && deployments.data.some((one) => one.findingCount !== 0),
+  }));
+  const backendUnread = useSomeUnread(["/api/assurance/findings"]);
+  // What the line under the bar read last (components/HeldLine.tsx): nothing is asked for here.
+  const underTheBar = readStopped(useQuery<unknown>({ queryKey: ["/api/stopped"], enabled: false }).data);
   const uncounted = someUnread ? " · some deployments could not be read, and are not counted" : "";
   // Every client's findings, counted once on the server. It answers for every
   // client or errors -- a total over whichever clients happened to read cleanly
@@ -473,9 +502,7 @@ function useLiveOverview(): OverviewModel {
           };
     });
     rows.sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1));
-    const unscanned = clientData.filter(
-      (client) => !testList.some((t) => t.clientId === client.id && t.status === "completed"),
-    ).length;
+    const unscanned = clientData.filter((client) => !hasCompletedScan(client, testList)).length;
     if (clientData.length > 0) {
       const shown = Math.min(COVERAGE_ROWS, clientData.length);
       coverageNote = [
@@ -530,7 +557,7 @@ function useLiveOverview(): OverviewModel {
             ago: ago(times[times.length - 1] ?? null),
           },
         });
-      } else if (!testList.some((t) => t.clientId === client.id && t.status === "completed")) {
+      } else if (!hasCompletedScan(client, testList)) {
         flagged.push({ rank: 0, row: { name: client.name, note: "No completed scan on record", sev: null, ago: null } });
       } else if (!own) {
         // Registered since the summary was counted: its findings are unknown
@@ -593,8 +620,15 @@ function useLiveOverview(): OverviewModel {
 
   return {
     watch,
-    lead: `Your AI assurance program at a glance${deployments.state === "ready" && deployments.data.length > 0
-      ? `: ${plural(deployments.data.length, "deployment")}, the last 24 hours.` : "."}`,
+    lead: say(WORDS.greeting, {
+      hour: new Date().getHours(),
+      systems: deployments.state === "ready" ? deployments.data.length : null,
+      needPerson: "rows" in watch ? watch.waitsKnown : null,
+      unread: unreadRows.includes(NOT_A_LIST) ? null : unreadRows.reduce<number>((sum, one) => sum + Number(one), 0),
+      unchecked: clients.state === "ready" && tests.state === "ready" ? clients.data.filter((client) => !hasCompletedScan(client, tests.data)).length : null,
+      nothingStopped: nothingStopped({ killSwitch, stopList, deployments }) && underTheBar?.killSwitch.state !== "engaged" && (underTheBar?.achilles ?? []).length === 0,
+      noneCritical: noneCritical(summary, deployments, backendRead.state === "ready" && !backendUnread && Array.isArray(backendRead.data) ? backendRead.data : null),
+    }),
     held: killSwitch.state === "ready" && (killSwitch.data as { killSwitchEnabled?: unknown } | null)?.killSwitchEnabled === true,
     start: startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat: untrackedCaveat }),
     record: { backendFindings, ownFindings, engineLive },

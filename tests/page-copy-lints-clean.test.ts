@@ -52,9 +52,9 @@ import { lintMicrocopy, type Violation } from "@shared/persona-lint";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLIENT_SRC = join(ROOT, "client", "src");
-/** Page copy kept outside the client because the server writes it on a page of its own too. */
+/** Page copy kept outside the .tsx files: what the server writes on a page of its own too, and Athena's two wordings. */
 const MARKUP = "server/stop-page.ts";
-const WORDS_ELSEWHERE = [join(ROOT, "shared", "kill-switch-said.ts"), join(ROOT, MARKUP)];
+const WORDS_ELSEWHERE = [join(ROOT, "shared", "kill-switch-said.ts"), join(ROOT, "shared", "athena-words.ts"), join(ROOT, MARKUP)];
 
 /** JSX attributes whose value is code, not copy. Everything else a tag carries is read. */
 const CODE_ATTRIBUTES = new Set([
@@ -266,6 +266,7 @@ describe("page copy: every string a client page can put on screen lints clean", 
       "client/src/pages/Compliance.tsx",
       "client/src/pages/Evidence.tsx",
       "shared/kill-switch-said.ts",
+      "shared/athena-words.ts",
       "server/stop-page.ts",
     ]) {
       expect(files, `${known} is walked`).toContain(known);

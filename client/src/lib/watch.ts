@@ -58,6 +58,8 @@ export interface WatchModel {
   waits: number | null;
   /** Deployments of which that could not be read. */
   waitsUnread: number;
+  /** `waits` where it was read of every deployment listed, and a nought only where nothing was left out; null: not known. */
+  waitsKnown: number | null;
   waiting: Waiting[];
   /** What the drawing shows and does not, in the words for beside it. */
   notes: string[];
@@ -281,9 +283,12 @@ export function watchModel({ deployments, now, lastHours, lastChange, repaired }
   const answers = lastHours === null ? null : lastHours.deployments.map((one) => one.waits);
   const waits = answers === null ? new Set(waiting.map((one) => one.key)).size
     : answers.length > 0 && answers.every((one) => one.answer === "not_known") ? null : answers.filter((one) => one.answer === "yes").length;
+  const waitsUnread = answers?.filter((one) => one.answer === "not_known" || one.notRead.length > 0).length ?? 0;
+  const ofEach = waitsUnread === 0 && (lastHours === null || (lastHours.cutSays === null && deployments.every((one) => heardOf.has(one.uuid))));
   return {
-    rows: drawn, rest: rows.slice(drawn.length), waiting, waits,
-    waitsUnread: answers?.filter((one) => one.answer === "not_known" || one.notRead.length > 0).length ?? 0,
+    rows: drawn, rest: rows.slice(drawn.length), waiting, waits, waitsUnread,
+    // Without the last hours only the decisions are counted: a nought there does not say that nothing waits.
+    waitsKnown: ofEach && (waits !== 0 || (lastHours !== null && lastHours.notLookedAt.length === 0)) ? waits : null,
     heard: lastHours !== null,
     notes: lastHours === null ? [] : [
       "Solid: somebody was heard. Dots: nobody was heard who should have been, or nobody can say. Thin: nobody was expected to report.",
