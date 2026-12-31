@@ -49,6 +49,14 @@ it("pressed over the open menu of a narrow window, it leads to the stops and the
   await waitFor(() => expect(screen.queryByTestId("narrow-menu")).toBeNull());
 });
 
+it("pressed while the account menu with its switch is open, it leads to the stops", async () => {
+  const { stop, history } = shell("/dashboard");
+  fireEvent.keyDown(screen.getByTestId("button-account"), { key: "Enter" });
+  await screen.findByTestId("voice-switch");
+  stop();
+  expect(history.at(-1)).toBe("/stops");
+});
+
 it("whatever is laid over a page begins under the bar, and nothing starts a view transition", () => {
   const src = join(import.meta.dirname, "..", "client", "src"), read = (file: string) => readFileSync(join(src, file), "utf8");
   const house = read("styles/house.css"), rule = (name: string) => house.slice(house.indexOf(`\n${name} {`)).split("}")[0];

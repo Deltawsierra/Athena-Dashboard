@@ -1,6 +1,6 @@
 /**
- * A page with nothing on it yet, because nothing was ever recorded: what is missing, one sentence of the myth, why
- * it is worth beginning, one button and the first steps.
+ * A page with nothing on it yet, because nothing was ever recorded: what is missing, why it is worth beginning, one
+ * button and the first steps.
  *
  * NEVER for a list that could not be read, that was narrowed to nothing, or of which some rows were lost: each of
  * those is said in its own words, without a picture. The picture is decoration, and is loaded on such a page alone.
@@ -13,10 +13,8 @@ import pictureWebp from "@assets/look/athena-empty.webp";
 
 const KEY = keyPath(210, 210, 190, 204, 0, 360, 60);
 
-export default function EmptyPage({ title, myth, children, action, steps, testId }: {
+export default function EmptyPage({ title, children, action, steps, testId }: {
   title: string;
-  /** One sentence, from a source that is named where it is written. */
-  myth: string;
   /** Why the page is empty and what fills it. */
   children: ReactNode;
   action?: ReactNode;
@@ -31,7 +29,6 @@ export default function EmptyPage({ title, myth, children, action, steps, testId
       </div>
       <div className="grid justify-items-start gap-3.5">
         <h2 className="section-title">{title}</h2>
-        <p className="myth">{myth}</p>
         <div className="max-w-[52ch] text-[15px] leading-[22px] text-muted-foreground">{children}</div>
         {action}
         {steps && (
@@ -43,8 +40,3 @@ export default function EmptyPage({ title, myth, children, action, steps, testId
     </section>
   );
 }
-
-/** She won the city with an olive tree, and Poseidon struck the rock: Apollodorus, Library 3.14.1. */
-export const OLIVE_TREE = "Athena did not win her city with a spear. She planted one olive tree.";
-/** Burned by the Persians, the tree had a new shoot a day later: Herodotus 8.55. */
-export const NEW_SHOOT = "The day after her olive tree was burned, it had put out a new shoot.";

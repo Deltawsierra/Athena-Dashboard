@@ -24,6 +24,7 @@ import {
 import { verifyPassword, isLegacyDefaultPassword, newPasswordRefusal } from "./password";
 import * as assistant from "./assistant";
 import { askHandler as askAboutAlerts, isAboutAlerts, switchHandler, withAlertsBeside } from "./assistant-alerts";
+import { setVoiceHandler, voiceHandler } from "./athena-voice";
 import { ALERTS_SWITCH, SUMMARY_SWITCH, endWhereTheEndpointChanged, mayBeTold, mayTurnOn, sinceTheSummary, summarySwitchHandler, toldWith, turnOffHandler, turnOnHandler } from "./assistant-switches";
 import * as settings from "./settings";
 import * as engine from "./engine";
@@ -10869,6 +10870,10 @@ export function registerRoutes(app: Express): void {
   app.get("/api/assistant/status", asyncHandler(async (_req, res) => {
     res.json(await assistant.status());
   }));
+
+  // Whether Athena may speak with character on the pages, for everybody (server/athena-voice.ts).
+  app.get("/api/athena-voice", voiceHandler);
+  app.post("/api/athena-voice", requireAdmin, setVoiceHandler);
 
   // What the assistant is told: the summary of this deployment, and a customer's alerts, each behind a switch
   // (server/assistant-switches.ts); and a question about those alerts (server/assistant-alerts.ts).

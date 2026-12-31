@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import { errorMessage } from "@/lib/loaded";
 import { Search, Filter, FileText, Calendar, User, Activity } from "lucide-react";
 import { format } from "date-fns";
@@ -32,6 +34,7 @@ export function failedSignInWords(log: Pick<ActivityLog, "action" | "details">):
 }
 
 export default function AuditLogs() {
+  const say = useAthenaWords();
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
   const [entityTypeFilter, setEntityTypeFilter] = useState<string>("all");
@@ -55,6 +58,8 @@ export default function AuditLogs() {
     
     return matchesSearch && matchesAction && matchesEntityType;
   });
+
+  const narrowed = searchQuery !== "" || actionFilter !== "all" || entityTypeFilter !== "all";
 
   const uniqueActions = Array.from(new Set(logs.map(l => l.action)));
   const uniqueEntityTypes = Array.from(new Set(logs.map(l => l.entityType)));
@@ -169,11 +174,9 @@ export default function AuditLogs() {
             ) : filteredLogs.length === 0 ? (
               <div className="text-center py-12">
                 <Activity className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-semibold mb-2">No Activity Logs Found</h3>
+                <h3 className="text-lg font-semibold mb-2">{narrowed ? say(WORDS.noEntryFits.head, logs.length) : "No Activity Logs Found"}</h3>
                 <p className="text-muted-foreground">
-                  {searchQuery || actionFilter !== "all" || entityTypeFilter !== "all"
-                    ? "Try adjusting your filters"
-                    : "Activity will appear here as actions are performed"}
+                  {narrowed ? say(WORDS.noEntryFits.line, logs.length) : say(WORDS.noActivityYet)}
                 </p>
               </div>
             ) : (

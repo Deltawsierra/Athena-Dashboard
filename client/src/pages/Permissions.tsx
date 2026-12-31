@@ -4,7 +4,8 @@
  * reason. A lock only holds a permission off. The history is every change with who, when and why.
  *
  * What is set on another page is shown read-only with its link, and a switch for something that does not exist yet is
- * not shown. No stop is a switch here and none waits for this page.
+ * not shown. No stop is a switch here and none waits for this page. The last line, whether Athena may speak with
+ * character, is this console's own (components/VoicePermission.tsx) and is there whatever the backend serves.
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import { Lock, LockOpen } from "lucide-react";
 import GlassCard from "@/components/GlassCard";
 import PageHeader from "@/components/PageHeader";
 import PageStrip from "@/components/PageStrip";
+import VoicePermission from "@/components/VoicePermission";
 import { AskWhy, OnOff } from "@/components/ScanPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -278,7 +280,7 @@ export default function PermissionsPageScreen() {
     <div className="mx-auto max-w-[1240px] space-y-6 px-4 pb-14 pt-6 md:px-8">
       <PageHeader title="Permissions" description="What a scan may do and what the assistant may be told: what holds for all, which one scan or one customer can differ from." />
       <PageStrip at="/permissions" label="Permissions" />
-      {isSampleMode() ? <><SampleModeBanner /><ThePage page={permissionsSample()} sample busy refused={null} onChange={() => undefined} onSystem={() => undefined} onTakeOver={() => undefined} /></> : <Served />}
+      {isSampleMode() ? <><SampleModeBanner /><ThePage page={permissionsSample()} sample busy refused={null} onChange={() => undefined} onSystem={() => undefined} onTakeOver={() => undefined} /></> : <><Served /><VoicePermission /></>}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import ThemeToggle from "./ThemeToggle";
+import VoiceSwitch from "./VoiceSwitch";
 import BackendHealthStrip from "./BackendHealthStrip";
 import EmergencyNotices from "./EmergencyNotices";
 import HeldLine from "./HeldLine";
@@ -280,7 +281,7 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                   {initials}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" sideOffset={16} className="w-48">
                 <DropdownMenuLabel className="truncate" title={username}>{username}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* Admins only, as in the rail: the route is registered for nobody else. */}
@@ -294,6 +295,9 @@ export default function AppShell({ children, onLogout, isAdmin, username }: AppS
                     <DropdownMenuItem>Sign-in through {provider}</DropdownMenuItem>
                   </Link>
                 )}
+                <DropdownMenuSeparator />
+                <VoiceSwitch />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onLogout} data-testid="button-logout">
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign out

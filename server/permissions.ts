@@ -24,6 +24,8 @@ import { storage } from "./storage-unified";
 /** The chat assistant may read the alerts of one customer; and may be told the summary of this deployment. */
 export const ASSISTANT_READS_ALERTS = "assistant_reads_alerts";
 export const ASSISTANT_READS_SUMMARY = "assistant_reads_summary";
+/** Athena may speak with character on this console's pages (server/athena-voice.ts, where only a no counts). */
+export const ATHENA_WITH_CHARACTER = "athena_speaks_with_character";
 /** The scope of the whole installation, and of one customer. */
 export const EVERYWHERE = "all";
 export const customerScope = (id: string): string => `customer:${id}`;

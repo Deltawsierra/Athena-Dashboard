@@ -33,7 +33,9 @@ import { Boxes, CalendarClock, ClipboardList, FileDown, Handshake, ListChecks, R
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
-import EmptyPage, { OLIVE_TREE } from "@/components/look/EmptyPage";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
+import EmptyPage from "@/components/look/EmptyPage";
 import { Button } from "@/components/ui/button";
 import { UnreadableLists, notAListIn, unreadableIn } from "@/components/authority/parts";
 import AppFileLink from "@/components/AppFileLink";
@@ -390,6 +392,7 @@ function ContractOf({ id }: { id: number }) {
 }
 
 export default function Engagements() {
+  const say = useAthenaWords();
   const adoption = useRecordAdoption();
   const record = useQuery<RecordView>({ queryKey: ["/api/record/engagements"] });
   const now = Date.now();
@@ -470,11 +473,11 @@ export default function Engagements() {
               <GlassCard data-testid="panel-no-engagements"><p className="text-sm text-muted-foreground">{NO_ENGAGEMENT_THAT_COULD_BE_READ}</p></GlassCard>
             ) : (
               <EmptyPage
-                title="No engagement yet" myth={OLIVE_TREE} testId="panel-no-engagements"
+                title="No engagement yet" testId="panel-no-engagements"
                 action={<Button asChild><Link href="/clients">Go to the clients</Link></Button>}
                 steps={[["Name one system", "one client is enough to begin"], ["Say what is allowed", "the hosts, and the window for testing"], ["Start the first scan", "its result stands here"]]}
               >
-                {NO_ENGAGEMENTS} An engagement starts with one client: which of its systems may be tested and until when, so every later result has a place to stand.
+                {NO_ENGAGEMENTS} {say(WORDS.noEngagementYet)}
               </EmptyPage>
             )
           ) : null}

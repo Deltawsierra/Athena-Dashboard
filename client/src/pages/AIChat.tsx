@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import { loaded } from "@/lib/loaded";
 import { MessageSquare, Send, Paperclip, FileText, Copy, Check, Bot, User, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,7 @@ import { format } from "date-fns";
 
 export default function AIChat() {
   const { toast } = useToast();
+  const say = useAthenaWords();
   const [message, setMessage] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -297,7 +300,7 @@ export default function AIChat() {
                       <p className="text-muted-foreground">
                         {messages$.state === "error"
                           ? `Could not load the conversation: ${messages$.message}`
-                          : "No messages yet. Start a conversation with Athena AI"}
+                          : say(WORDS.noMessageYet, assistant?.configured === true)}
                       </p>
                     </div>
                   </div>
@@ -375,6 +378,9 @@ export default function AIChat() {
                     <span>Kept on this machine. Nothing is sent anywhere.</span>
                   )}
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="text-assistant-is-an-ai">
+                  This assistant is an AI. Its answers can be wrong, and Athena did not check them.
+                </p>
               </div>
             </CardContent>
           </GlassCard>

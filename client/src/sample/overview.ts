@@ -24,7 +24,7 @@ export const OVERVIEW_SAMPLE: OverviewModel = {
   lead: "Your AI assurance program at a glance: made-up deployments, and 24 made-up hours.",
   held: false,
   watch: {
-    heard: true, waits: 3, waitsUnread: 0, rest: [],
+    heard: true, waits: 3, waitsUnread: 0, waitsKnown: null, rest: [],
     rows: [
       ring("sample-1", "Customer Support Agent", "production", "bad", "Requires remediation", "since 9:04 AM", [[24, 17, "ok", "solid"], [17, 15.5, "ok", "dots"], [15.5, 5, "ok", "solid"], [5, 0, "bad", "solid"]]),
       ring("sample-2", "Vendor Data Extractor", "production", "held", "Deployment paused", "since 5:20 AM", [[24, 9, "ok", "solid"], [9, 0, "held", "solid"]]),

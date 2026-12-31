@@ -34,6 +34,8 @@ import EmergencyAccountsPanel from "@/components/EmergencyAccountsPanel";
 import ProviderPeoplePanel from "@/components/ProviderPeoplePanel";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useAthenaWords } from "@/lib/athenaVoice";
+import { WORDS } from "@shared/athena-words";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface ApiUser { id: string; username: string; role: string; email: string | null; isActive: boolean; createdAt: string }
@@ -247,10 +249,11 @@ function ApiKeysPanel({
   onDismissFresh: () => void;
 }) {
   const { toast } = useToast();
+  const say = useAthenaWords();
   const [name, setName] = useState("");
   const copy = (text: string) => {
     navigator.clipboard?.writeText(text).then(
-      () => toast({ title: "Copied to clipboard" }),
+      () => toast({ title: say(WORDS.copied) }),
       () => toast({ title: "Could not copy", variant: "destructive" }),
     );
   };
@@ -358,6 +361,7 @@ function ApiKeysPanel({
 
 export default function Teams() {
   const { toast } = useToast();
+  const say = useAthenaWords();
   const {
     data: users = [],
     isLoading,
@@ -401,7 +405,7 @@ export default function Teams() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       setAddingMember(false);
-      toast({ title: "Member added" });
+      toast({ title: say(WORDS.memberAdded) });
     },
     onError: (error: Error) =>
       toast({ title: "Could not add member", description: error.message, variant: "destructive" }),
