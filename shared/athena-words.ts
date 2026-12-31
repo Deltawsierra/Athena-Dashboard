@@ -62,7 +62,7 @@ function greeting(at: AtTheStart): string | null {
   if (systems === 0) return null;
   return [
     hour >= 5 && hour < 12 ? "Good morning." : hour >= 12 && hour < 18 ? "Good afternoon." : "Good evening.",
-    systems === 1 ? "1 system on record." : `${systems} systems on record.`,
+    systems === 1 ? "1 deployment on record." : `${systems} deployments on record.`,
     need === 0 ? (systems === 1 ? "It is not waiting for a person." : "None of them is waiting for a person.")
       : need === 1 ? "One needs a person. I would start there." : `${need} need a person. I would start there.`,
     ...(unread === 0 ? [] : [unread === 1 ? "One could not be read." : `${unread} could not be read.`]),

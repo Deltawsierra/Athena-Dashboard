@@ -16,8 +16,8 @@ const PLAIN = "Your AI assurance program at a glance: 7 deployments, the last 24
 const greet = (more: Partial<AtTheStart> = {}) => wordsOf(true, WORDS.greeting, { ...KNOWN, ...more });
 
 it("greets with the numbers it has, and plainly where one is missing, a stop is in force or a critical finding is open", () => {
-  expect(greet()).toBe("Good morning. 7 systems on record. 2 need a person. I would start there.");
-  expect(greet({ hour: 14, needPerson: 0, unread: 1, unchecked: 3 })).toBe("Good afternoon. 7 systems on record. None of them is waiting for a person. One could not be read. 3 clients have no completed check yet.");
+  expect(greet()).toBe("Good morning. 7 deployments on record. 2 need a person. I would start there.");
+  expect(greet({ hour: 14, needPerson: 0, unread: 1, unchecked: 3 })).toBe("Good afternoon. 7 deployments on record. None of them is waiting for a person. One could not be read. 3 clients have no completed check yet.");
   for (const missing of ["needPerson", "unread", "unchecked"] as const) expect(greet({ [missing]: null }), missing).toBe(PLAIN);
   expect(greet({ systems: null })).toBe("Your AI assurance program at a glance.");
   expect(greet({ nothingStopped: false })).toBe(PLAIN);
