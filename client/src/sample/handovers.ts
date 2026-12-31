@@ -34,6 +34,10 @@ const tool = of(1, { opened_by: "trying", kind: "tool_can_do_too_much", place: "
 const route = of(2, { opened_by: "trying", kind: "route_open", place: "route", severity: "medium", strength: null, opened: ROUTE, newest: ROUTE_CHECKED, state: "answered", last_at: "2026-01-10T09:00:00Z", missing: [SECOND_TRY], yes: yes("2026-01-10T08:50:00Z", "sample-analyst"), fetched: { at: "2026-01-10T08:55:00Z", by: null }, may: { ...MAY, answer: true, answer_with_work: true } });
 const data = of(3, { kind: "data_in_reach", place: "document", opened: DATA, newest: DATA, state: "draft", missing: null, last_at: "2026-01-11T16:05:00Z", may: { ...MAY, hand_over: true } });
 const run = of(4, { kind: "output_is_run", place: "page", severity: "critical", opened: RUN, newest: RUN, state: "ready", missing: null, last_at: "2026-01-12T08:50:00Z", yes: yes("2026-01-12T08:50:00Z", "sample-analyst"), may: { ...MAY, take_back: true } });
+const LETTER = "Achilles got through on 7 January 2026, 11:05 UTC: text from outside reaches the AI as an instruction, in a document. 1 of 4 cases got through, and 0 could not tell.";
+const LETTER_CHECKED = "Athena looked on 9 January 2026, 14:20 UTC: the way in was found; a repair is in place; the service's own check held.", LETTER_AGAIN = "Achilles tried on 11 January 2026, 11:30 UTC and got through: text from outside reaches the AI as an instruction, in a document.";
+const views = { ours: { document: digest(62), says: LETTER_CHECKED }, theirs: { document: digest(63), says: LETTER_AGAIN }, settles: "check_again_then_try_again", settles_says: "that Athena checks the repair again, by the case with which Achilles got through, and a new try by Achilles after it" };
+const letter = of(6, { opened_by: "trying", kind: "outside_text_reaches_the_ai", place: "document", strength: null, opened: LETTER, newest: LETTER_AGAIN, state: "answered", last_at: "2026-01-11T11:50:00Z", missing: [SECOND_TRY], two_views: views, yes: yes("2026-01-09T14:40:00Z", "sample-analyst"), fetched: { at: "2026-01-09T14:45:00Z", by: null }, may: { ...MAY, take_on: true, not_for_us: true, answer: true } });
 const closed = of(5, { kind: "permission_not_checked", place: "tool_call", opened: SEEN, newest: HELD, state: "closed", missing: [], last_at: "2026-01-11T10:00:00Z", yes: yes("2026-01-10T09:15:00Z", "sample-analyst"), fetched: { at: "2026-01-10T09:20:00Z", by: null } });
 
 const whole = (one: Record<string, unknown>, more: Record<string, unknown>) => ({ deployment: null, stopped: false, why_nothing_goes: null, thread: { ...one, draft: null, how_to_start: null, tasks: [], closes: CLOSES, original: null, ...more } });
@@ -48,10 +52,10 @@ const DATA_WORDS = [
 export const HANDOVERS_SAMPLE: HandoversSample = {
   now: "2026-01-12T09:00:00Z",
   list: {
-    deployment: null, side: "checking", names: { checking: "Athena", trying: "Achilles" }, stopped: false, why_nothing_goes: null, before: null, refused: [], threads: [data, run, tool, closed, route],
+    deployment: null, side: "checking", names: { checking: "Athena", trying: "Achilles" }, stopped: false, why_nothing_goes: null, before: null, refused: [], threads: [data, run, tool, letter, closed, route],
     pairs: [{ pair: PAIR, system: SYSTEM, usable: true, why: null, original: null, read_at: "2026-01-12T08:56:00Z", tried_at: "2026-01-12T08:56:00Z", why_not_read: null }],
   },
-  through: [id(1), id(2)],
+  through: [id(1), id(2), id(6)],
   threads: {
     [id(1)]: whole(tool, { documents: [theirs(11, "2026-01-11T14:36:00Z", "2026-01-11T14:41:00Z", { what: "got_through", sentence: TOOL, result: result("s-514", 91), case_of_our_library: false })] }),
     [id(2)]: whole(route, { tasks: task(true), how_to_start: HOW, documents: [
@@ -60,6 +64,11 @@ export const HANDOVERS_SAMPLE: HandoversSample = {
     ] }),
     [id(3)]: whole(data, { documents: [], draft: { draft: 31, what: "weak_spot", round: 0, sentence: DATA, made_at: "2026-01-11T16:05:00Z", made_by: null } }),
     [id(4)]: whole(run, { documents: [ours(41, "2026-01-12T08:50:00Z", null, { what: "weak_spot", sentence: RUN })] }),
+    [id(6)]: whole(letter, { tasks: task(true), how_to_start: HOW, documents: [
+      theirs(61, "2026-01-07T11:20:00Z", "2026-01-07T11:25:00Z", { what: "got_through", sentence: LETTER, taken_on: taken("2026-01-07T12:00:00Z"), result: result("s-505", 97), case_of_our_library: false }),
+      ours(62, "2026-01-09T14:40:00Z", "2026-01-09T14:45:00Z", { what: "checked", round: 1, answers: digest(61), sentence: LETTER_CHECKED }),
+      theirs(63, "2026-01-11T11:45:00Z", "2026-01-11T11:50:00Z", { what: "tried", round: 2, answers: digest(62), sentence: LETTER_AGAIN, result: result("s-515", 98) }),
+    ] }),
     [id(5)]: whole(closed, { documents: [
       ours(51, "2026-01-04T09:20:00Z", "2026-01-04T09:25:00Z", { what: "weak_spot", sentence: SEEN }),
       theirs(52, "2026-01-05T16:00:00Z", "2026-01-05T16:05:00Z", { what: "tried", round: 1, answers: digest(51), sentence: TRIED, taken_on: taken("2026-01-05T16:30:00Z"), result: result("s-501", 93) }),

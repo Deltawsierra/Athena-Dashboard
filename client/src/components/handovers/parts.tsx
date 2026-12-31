@@ -9,7 +9,7 @@ import { Chip, Fact, Moment } from "@/components/authority/parts";
 import { RECORD_WRITE } from "@/components/authority/recordWrite";
 import { NOTE, WARN, lines } from "@/components/records/parts";
 import { list, obj, text, type Doc } from "@/lib/economics";
-import { A_WHILE_MS, becameOf, docs, missingOf, said, severityTone, type Became, type Stand, type StepName } from "@/lib/handovers";
+import { A_WHILE_MS, becameOf, docs, missingOf, said, severityTone, viewsOf, type Became, type Stand, type StepName } from "@/lib/handovers";
 import { apiFetch, throwIfResNotOk } from "@/lib/queryClient";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -62,8 +62,33 @@ export function StandChips({ stand, one }: { stand: Stand; one: Doc }) {
     <span className="flex flex-wrap items-center gap-2">
       <Chip tone={stand.tone} testId="stand">{stand.words}</Chip>
       <Chip tone={severityTone(severity)}>{severity === null ? "severity not known" : `${severity} severity`}</Chip>
+      {stand.key !== "two_views" && viewsOf(one) !== null && <Chip tone="warning" testId="two-views-chip">Athena and Achilles do not agree</Chip>}
       {one.whole === false && <Chip tone="warning" testId="not-whole">a signature no longer counts</Chip>}
     </span>
+  );
+}
+
+/**
+ * Where the two say the opposite, by Athena-Backend's word: each in its own signed sentence, side by side and of the
+ * same size, and under both what would settle it. Neither is the answer, and nothing here says who is right.
+ */
+export function TwoViews({ one }: { one: Doc }) {
+  const views = viewsOf(one);
+  if (views === null) return null;
+  return (
+    <section aria-label="Two views" className="space-y-3 rounded-lg border border-amber-400/60 p-4" data-testid="two-views">
+      <h3 className="text-[15px] font-semibold text-foreground">Athena and Achilles do not agree</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([["Athena", views.athena, "border-sky-400"], ["Achilles", views.achilles, "border-orange-400"]] as const).map(([name, says, edge]) => (
+          <div key={name} className={`rounded-md border-t-2 bg-surface-1/50 p-3 ${edge}`} data-testid={`view-of-${name.toLowerCase()}`}>
+            <p className="text-[13px] font-semibold text-foreground">{name} says</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-foreground">{says === null ? "What it says could not be read." : said(says)}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-[13px] leading-relaxed text-foreground" data-testid="what-settles-it"><span className="font-semibold">What would settle it:</span> {views.settles === null ? "that was not said." : ended(views.settles)}</p>
+      <p className={NOTE}>Both are signed, and neither has the last word. The finding stays as it is until a person decides.</p>
+    </section>
   );
 }
 

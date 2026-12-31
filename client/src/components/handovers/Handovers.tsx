@@ -29,7 +29,7 @@ import { THEIRS, docs, gotThrough, hrefOf, isClosed, nextOf, said, sameSystem, s
 import { repairHref } from "@/lib/repairPlan";
 import { plainHttps } from "@shared/other-consoles";
 import { SamplePanelLabel, isSampleMode } from "@/sample";
-import { NextStep, ReadOf, StandChips, StillMissing, StopFirst, WhatCame, Words, sentence, useSteps, type Steps } from "./parts";
+import { NextStep, ReadOf, StandChips, StillMissing, StopFirst, TwoViews, WhatCame, Words, sentence, useSteps, type Steps } from "./parts";
 import { Story } from "./Story";
 import { Answer, DraftForm, ReadThenYes, TakeBack, TakeOnOrNot, Tasks, offBecause } from "./Yes";
 
@@ -169,6 +169,7 @@ export function WeakSpotView({ answer, elsewhere, deployment, now, steps, opened
         </div>
         <StillMissing one={thread} />
       </Section>
+      <TwoViews one={thread} />
       {obj(thread.draft) !== null && <ReadThenYes thread={thread} words={opened.words} stopped={answer.stopped} steps={steps} />}
       <TakeBack thread={thread} steps={steps} />
       <Tasks thread={thread} deployment={deployment} />
