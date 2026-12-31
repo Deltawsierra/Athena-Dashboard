@@ -141,6 +141,7 @@ describe("a bare list's unreadable rows are said on the screen that draws it", (
         at: new Date().toISOString(), throttled: false, listed: 0, adopted: [], alreadyRecorded: 0, awaitingRun: 0, unlinked: 0, remaining: 0,
         detailUnread: [], writeFailed: null, endedFromRecord: 0, unreadable: 0,
       },
+      "/api/assurance/contracts/engagements": { served: true, engagements: { 7: { covered: false, says: "No recorded contract covers it.", until: null, named: 0, not_named: [] } } },
     });
 
     it("say how many rows of each could not be read, and draw no figure from the rest as if it were the whole", async () => {
@@ -174,8 +175,10 @@ describe("a bare list's unreadable rows are said on the screen that draws it", (
       serve(record());
       mount(<Engagements />);
       await waitFor(() => expect(text()).toContain("No scans recorded for this engagement."));
-      expect(text()).not.toMatch(/could not be read/);
       await waitFor(() => expect(screen.getByTestId("text-adoption-outcome").textContent).toBe("Every scan the record lists has its row in this dashboard."));
+      // Once every answer is in, so that the order they came in does not decide.
+      await waitFor(() => expect(screen.getByTestId("engagement-contract").textContent).toContain("No recorded contract covers it."));
+      expect(text()).not.toMatch(/could not be read/);
     });
 
     it("the sync never says every scan has its row when some could not be read", async () => {
