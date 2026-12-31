@@ -1,6 +1,6 @@
 import { db, sqlite } from "./db-sqlite";
 import * as schema from "@shared/schema";
-import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 import crypto from "crypto";
 import { randomUUID } from "crypto";
 import { isDeepStrictEqual } from "util";
@@ -731,6 +731,13 @@ export class SqliteStorage implements StoreCalls {
       .where(and(eq(schema.activityLogs.entityType, entityType), eq(schema.activityLogs.entityId, entityId)))
       .orderBy(desc(schema.activityLogs.timestamp), desc(sql`rowid`))
       .all();
+  }
+  async getLastVisitLine(userId: string, before: Date): Promise<ActivityLog | undefined> {
+    return db.select().from(schema.activityLogs)
+      .where(and(eq(schema.activityLogs.userId, userId), lt(schema.activityLogs.timestamp, before),
+        // Text of a person's own holds its quotation marks escaped, so this finds the field's name alone.
+        sql`coalesce(${schema.activityLogs.details}, '') NOT LIKE '%"filedBy":%'`))
+      .orderBy(desc(schema.activityLogs.timestamp)).limit(1).get();
   }
   async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
     const row: ActivityLog = {

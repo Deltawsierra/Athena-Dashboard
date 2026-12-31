@@ -36,6 +36,9 @@
  * - what is stopped                /api/ai-control, /api/stop-list and the same
  *                                  deployments: read once as the page opens, never
  *                                  polled, and let go of when it is left
+ * - what is new since the reader was last here
+ *                                  /api/since-last-visit, once the stops above
+ *                                  have answered (components/SinceLastVisit.tsx)
  * - overall risk score, compliance readiness, the review schedule
  *                                  nothing computes these, so they say so
  *
@@ -74,6 +77,7 @@ import {
   ENGINE_NOT_CONFIGURED, OVERVIEW_RECORD_SOURCES, OVERVIEW_SOURCES, OWN_FINDINGS_LABEL, OWN_FINDINGS_SUBLABEL, OWN_FINDINGS_UNREAD,
   backendFindingsSublabel, engineLiveLine,
 } from "@/lib/sourceLabels";
+import SinceLastVisit from "@/components/SinceLastVisit";
 import StartAnswers from "@/components/StartAnswers";
 import { nothingStopped, startAnswers, type StartDeployment, type StartModel } from "@/lib/startAnswers";
 import { TREND_SERIES } from "@/lib/trendSeries";
@@ -132,6 +136,8 @@ export interface OverviewModel {
   watch: WatchModel | { note: string; waits: string };
   /** The sentence under the title: how many deployments, and as of when. */
   lead: string;
+  /** What is new since the last visit: whether it may be asked for yet, and whether its words are plain whatever was chosen. Absent from the sample model. */
+  since?: { ask: boolean; plain: boolean };
   /** Whether the kill switch is known to be engaged: the scenery then has no colour. */
   held: boolean;
   metrics: OverviewMetric[];
@@ -618,16 +624,20 @@ function useLiveOverview(): OverviewModel {
     return rowsOr(rows, "No open tracked findings on record." + untrackedCaveat(summary.data));
   })();
 
+  const noStop = nothingStopped({ killSwitch, stopList, deployments }) && underTheBar?.killSwitch.state !== "engaged" && (underTheBar?.achilles ?? []).length === 0;
+  const noCritical = noneCritical(summary, deployments, backendRead.state === "ready" && !backendUnread && Array.isArray(backendRead.data) ? backendRead.data : null);
+
   return {
     watch,
+    since: { ask: killSwitch.state !== "loading" && stopList.state !== "loading", plain: !noStop || !noCritical },
     lead: say(WORDS.greeting, {
       hour: new Date().getHours(),
       systems: deployments.state === "ready" ? deployments.data.length : null,
       needPerson: "rows" in watch ? watch.waitsKnown : null,
       unread: unreadRows.includes(NOT_A_LIST) ? null : unreadRows.reduce<number>((sum, one) => sum + Number(one), 0),
       unchecked: clients.state === "ready" && tests.state === "ready" ? clients.data.filter((client) => !hasCompletedScan(client, tests.data)).length : null,
-      nothingStopped: nothingStopped({ killSwitch, stopList, deployments }) && underTheBar?.killSwitch.state !== "engaged" && (underTheBar?.achilles ?? []).length === 0,
-      noneCritical: noneCritical(summary, deployments, backendRead.state === "ready" && !backendUnread && Array.isArray(backendRead.data) ? backendRead.data : null),
+      nothingStopped: noStop,
+      noneCritical: noCritical,
     }),
     held: killSwitch.state === "ready" && (killSwitch.data as { killSwitchEnabled?: unknown } | null)?.killSwitchEnabled === true,
     start: startAnswers({ killSwitch, stopList, deployments, someUnread, summary, caveat: untrackedCaveat }),
@@ -760,6 +770,7 @@ export function OverviewView({ model, sample }: { model: OverviewModel; sample: 
       <div className="scene" data-held={model.held || undefined} aria-hidden="true" />
       <div className="mx-auto max-w-[1240px] px-4 pb-14 pt-[104px] min-[900px]:pt-6 md:px-8">
         <PageHeader title="Overview" description={model.lead} className="min-[900px]:max-w-[60%]" />
+        {model.since && <SinceLastVisit {...model.since} />}
         {sample ? <SampleModeBanner />
           // Rows the installer wrote are real rows, so they are counted -- and
           // this says how many there are, with the means to remove them.

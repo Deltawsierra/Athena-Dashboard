@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/loaded";
+import { NewsShown } from "@/components/SinceLastVisit";
+import { SCAN_NEWS, isScanNews, newsAsked } from "@shared/since-last-visit";
 import { Plus, Search, Filter, Calendar, MapPin, Shield, AlertTriangle, CheckCircle, XCircle, Pencil, FileText, Square, Trash2, ToggleRight } from "lucide-react";
 import { format } from "date-fns";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { ScanPermissionsPanel } from "@/components/ScanPermissions";
 import GlassCard from "@/components/GlassCard";
 import EmptyPage from "@/components/look/EmptyPage";
@@ -117,6 +119,8 @@ function notesOf(findings: unknown): string | null {
   return typeof details === "string" ? details : null;
 }
 
+/** What the list shows when it was asked for what is new. */
+const NEWS_SAID = { ended: "scans that ended", amiss: "scans that ended and not as they should", unknown: "scans put down as not known to the engine" } as const;
 /** The status filter's value for "Not known to the engine" (lib/engineRuns.ts notKnownToEngine): no status word is spelled so. */
 const NOT_KNOWN_FILTER = "not-known";
 
@@ -160,6 +164,9 @@ export default function Tests() {
   const [clientFilter, setClientFilter] = useState<string>("all");
   // By source (lib/sourceLabels.ts): the backend's record, this dashboard's direct record, or no engine run at all.
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  // `?news=` and `?since=` narrow it to the scans that ended since then (the start page's counts link so).
+  const search = useSearch();
+  const [news, setNews] = useState(() => newsAsked(search, SCAN_NEWS));
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<Test | null>(null);
@@ -331,6 +338,7 @@ export default function Tests() {
   };
 
   const filteredTests = tests.filter((test) => {
+    if (news !== null && !isScanNews(news.which, test, news.since)) return false;
     const matchesSearch = test.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          (test.testType ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     // "Not known to the engine": a scan a person recorded so, or one whose reading stands
@@ -653,6 +661,8 @@ export default function Tests() {
             </div>
           </GlassCard>
         </div>
+
+        {news !== null && <NewsShown says={NEWS_SAID[news.which]} since={news.since} onAll={() => setNews(null)} />}
 
         <div>
           <div className="grid gap-6">

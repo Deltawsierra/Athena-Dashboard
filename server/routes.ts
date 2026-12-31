@@ -13,6 +13,7 @@ import { storeHealth, untilItSaves, whyTheStoreFailed } from "./store-health";
 import { STOPS_WITHOUT_THIS_CONSOLE } from "@shared/store-health";
 import { patiently, STORE_NOT_ANSWERED } from "./store-protocol";
 import { loadFindingsSummary, SummaryReadError } from "./findings-summary";
+import { sinceLastVisitHandler } from "./since-last-visit";
 import {
   requireAuth, requireAdmin, requireAdminOrOperator, requireAdminUnlessStop, requireClientChanger, type StopKind, asyncHandler, actor, sessionUser, accountNow, accountOfSession, noteAccount, noteAccountDeleted, reviseLiveSessions,
   refreshAccount, ACCOUNT_REFRESH_MS,
@@ -3973,6 +3974,7 @@ export function registerRoutes(app: Express): void {
       req.session.username = user.username;
       req.session.role = user.role;
       req.session.passwordStamp = passwordStamp(verifiedHash);
+      req.session.signedInAt = Date.now();
       if (markedInSession) req.session.mustChangePassword = true;
       // The account as it is now: what this session's stops are authorised by (auth.ts).
       noteAccount(user);
@@ -4044,6 +4046,7 @@ export function registerRoutes(app: Express): void {
     req.session.username = user.username;
     req.session.role = user.role;
     req.session.passwordStamp = passwordStamp(user.password);
+    req.session.signedInAt = Date.now();
     req.session.provider = { issuer: person.issuer, subject: person.subject, signedInAt: Date.now(), ...(how ? { how } : {}) };
     noteAccount(user);
   };
@@ -10678,6 +10681,9 @@ export function registerRoutes(app: Express): void {
     }
     res.json(summary);
   }));
+
+  // What is new since the reader was last here, for the start page: counts of the rows the two lists show.
+  app.get("/api/since-last-visit", sinceLastVisitHandler(storage));
 
   app.get("/api/findings", asyncHandler(async (req, res) => {
     const clientId = typeof req.query.clientId === "string" ? req.query.clientId : null;

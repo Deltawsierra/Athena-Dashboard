@@ -94,6 +94,11 @@ export const WORDS = {
   } satisfies Place<[AtTheStart]>,
 
   /** Nothing on record yet: the sentence under the head, which stays. */
+  /** The head of what is new since the reader was last here: never how long that was. */
+  sinceLastVisit: {
+    plain: (date) => `Since your last visit, ${date}`,
+    trace: (date) => `While you were away, since ${date}`,
+  } satisfies Place<[string]> as Place<[string]>,
   noSystemYet: { plain: "Add a client and run a scan to populate this list.", withCharacter: "Add the first system, and I know where to look." } satisfies Place<[]>,
   noEngagementYet: {
     plain: "An engagement starts with one client: which of its systems may be tested and until when, so every later result has a place to stand.",

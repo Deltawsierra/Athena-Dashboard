@@ -245,6 +245,8 @@ export interface IStorage {
   getAllActivityLogs(): Promise<ActivityLog[]>;
   getActivityLogsByEntity(entityType: string, entityId: string): Promise<ActivityLog[]>;
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  /** The newest line under this account from before `before`, leaving out what a watch filed for it later (its details say `filedBy`). */
+  getLastVisitLine(userId: string, before: Date): Promise<ActivityLog | undefined>;
   /** Of the lines of one action keep the newest `keep`, and remove those before them. How many it removed. */
   trimActivityLogs(action: string, keep: number): Promise<number>;
 
@@ -940,6 +942,10 @@ export class MemStorage implements IStorage {
     return (await this.getAllActivityLogs()).filter(
       (l) => l.entityType === entityType && l.entityId === entityId,
     );
+  }
+  async getLastVisitLine(userId: string, before: Date) {
+    return (await this.getAllActivityLogs()).find((one) => one.userId === userId && one.timestamp < before &&
+      (one.details as { filedBy?: unknown } | null)?.filedBy === undefined);
   }
   async createActivityLog(insertLog: InsertActivityLog): Promise<ActivityLog> {
     const log: ActivityLog = {

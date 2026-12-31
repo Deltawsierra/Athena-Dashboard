@@ -43,6 +43,7 @@ import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/mythos/StatCard";
 import GlassCard from "@/components/GlassCard";
 import CameTo from "@/components/CameTo";
+import { NewsShown } from "@/components/SinceLastVisit";
 import ExportFindings from "@/components/ExportFindings";
 import { UnreadableLists } from "@/components/authority/parts";
 import SampleDataNotice from "@/components/SampleDataNotice";
@@ -64,6 +65,7 @@ import { figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import Rate from "@/components/Rate";
 import { NOT_REPORTED_AGAIN, SCAN_WORD_LABEL, closedOnRetest, notReportedAgain, scanVerdictOf } from "@shared/scan-verdict";
 import Disagreement, { verdictsSplit } from "@/components/Disagreement";
+import { FINDING_NEWS, isFindingNews, newsAsked } from "@shared/since-last-visit";
 import { isOpenStatus, untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 
 /* ---- live types (subset of the API shapes) ---------------------------- */
@@ -73,6 +75,7 @@ interface ApiFinding {
   target: string | null; endpoint: string | null; status: string; ownerId: string | null;
   /** For the stored status `fixed`: the engine's word for the retest behind it; null when it did not say. */
   fixedScanWord?: string | null;
+  firstSeenAt?: string | null; fixedAt?: string | null; reopenedAt?: string | null;
 }
 interface FindingsView { findings: ApiFinding[]; counts: Record<string, number> }
 interface ApiUser { id: string; username: string }
@@ -127,6 +130,9 @@ const STATUS_TONE: Record<string, { label: string; tone: StatusTone }> = {
 };
 /** A finding's status as it is told and filtered by here. */
 const statusOf = (f: ApiFinding): string => (closedOnRetest(f) ? "closed_on_retest" : notReportedAgain(f) ? "not_reported_again" : f.status);
+
+/** What the list shows when it was asked for what is new. */
+const NEWS_SAID = { new: "new findings", confirmed: "repairs confirmed by a later check", back: "findings that came back" } as const;
 
 const RIPPLE = [
   { icon: ShieldAlert, text: "Exposure of additional customer PII across connected systems" },
@@ -308,6 +314,8 @@ export default function Risks() {
   // `?client=` opens this page at that engagement, and `?finding=` marks one of its rows (the assistant's page links so).
   const linked = new URLSearchParams(useSearch());
   const marked = linked.get("finding");
+  // `?news=` and `?since=` narrow it to what is new since then (the start page's counts link so).
+  const [news, setNews] = useState(() => newsAsked(linked.toString(), FINDING_NEWS));
   const [selClient, setSelClient] = useState(linked.get("client") ?? "");
   // default to the most recently scanned engagement so fresh results surface
   const latestTest = tests.slice().sort((a, b) =>
@@ -374,13 +382,14 @@ export default function Risks() {
   const catOptions = Array.from(new Set(findings.map((f) => humanize(f.type)))).sort();
   const q = search.trim().toLowerCase();
   const view = findings.filter((f) =>
+    (news === null || isFindingNews(news.which, f, news.since)) &&
     (sevF === "all" || normSev(f.severity) === sevF) &&
     (statusF === "all" || statusOf(f) === statusF) &&
     (catF === "all" || humanize(f.type) === catF) &&
     (q === "" || (f.message ?? "").toLowerCase().includes(q) || (f.target ?? "").toLowerCase().includes(q) || f.type.toLowerCase().includes(q)),
   );
-  const filtersActive = sevF !== "all" || statusF !== "all" || catF !== "all" || q !== "";
-  const clearFilters = () => { setSevF("all"); setStatusF("all"); setCatF("all"); setSearch(""); };
+  const filtersActive = sevF !== "all" || statusF !== "all" || catF !== "all" || q !== "" || news !== null;
+  const clearFilters = () => { setSevF("all"); setStatusF("all"); setCatF("all"); setSearch(""); setNews(null); };
   const open = view.filter((f) => isOpenStatus(f.status));
 
   // category (by finding type) breakdown for the donut + legend
@@ -402,6 +411,7 @@ export default function Risks() {
   const filterWords = [
     sevF === "all" ? null : `severity ${sevF}`, statusF === "all" ? null : `status ${statusF.replace(/_/g, " ")}`,
     catF === "all" ? null : `category ${catF}`, q === "" ? null : `search ${q}`,
+    news === null ? null : `${NEWS_SAID[news.which]} since ${news.since.toISOString()}`,
   ].filter(Boolean).join(", ") || "everything";
   const register = listed
     .map((f, i) => ({
@@ -489,6 +499,8 @@ export default function Risks() {
           <button onClick={clearFilters} className="flex items-center gap-1.5 pb-2 text-[12px] font-medium text-primary hover:text-primary"><X className="h-3.5 w-3.5" /> Clear filters</button>
         )}
       </GlassCard>
+
+      {news !== null && <NewsShown says={NEWS_SAID[news.which]} since={news.since} onAll={() => setNews(null)} />}
 
       <div className="mt-5 grid grid-cols-1 gap-5 min-[1584px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
