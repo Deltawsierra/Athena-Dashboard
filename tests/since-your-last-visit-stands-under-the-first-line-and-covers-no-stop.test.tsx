@@ -15,6 +15,7 @@ const NEWS: SinceLastVisit = {
   show: true, since: "2026-03-02T08:00:00.000Z", newBySeverity: { critical: 0, high: 2, unrated: 0 },
   findings: { new: [{ clientId: "c1", clientName: "Northwind", count: 3 }], confirmed: [], back: [{ clientId: "c1", clientName: "Northwind", count: 1 }] },
   scans: { ended: 4, amiss: 1, unknown: 0, notDated: 0 },
+  hands: { title: `A reply named another customer ${"and went on ".repeat(12)}`, name: "first-owner", openHours: 80 },
 };
 const NONE = { total: 0, critical: 0, high: 0, medium: 0, low: 0, info: 0, unrated: 0 };
 function mount({ news = NEWS as unknown, stopped = false, page = <Overview />, more = {} as Record<string, unknown> } = {}) {
@@ -38,15 +39,18 @@ afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
 it("says the same facts in all three positions, and is plain with a stop in force", async () => {
   mount();
-  const heads: string[] = [], lines = new Set<string | null>();
+  const hands: string[] = [], heads: string[] = [], lines = new Set<string | null>();
   await screen.findByText(/^While you were away, since /);
   for (const voice of VOICES) {
     act(() => { chooseVoice("p1", voice); });
     heads.push(screen.getByTestId("since-last-visit-head").textContent!.replace(/since .*|visit, .*/, ""));
+    hands.push(screen.getByTestId("since-hands").textContent!);
     lines.add(screen.getByTestId("since-last-visit-lines").innerHTML);
   }
   expect(heads).toEqual(["While you were away, ", "While you were away, ", "Since your last "]);
   expect(lines.size).toBe(1);
+  expect(hands[1]).toMatch(/^"A reply named another customer and went on .*…" was in first-owner's hands\. Open for 3 days\.$/);
+  expect(hands).toEqual([`${hands[1]} You may want to say thank you.`, hands[1], hands[1]]);
   expect(screen.getByTestId("since-last-visit-lines").textContent).toBe("3 new findings, 2 high: Northwind 31 finding came back: Northwind 14 scans ended, 1 of them not as it should.");
   cleanup();
   act(() => { chooseVoice("p1", "full"); });

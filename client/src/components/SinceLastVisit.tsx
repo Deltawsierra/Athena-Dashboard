@@ -41,6 +41,13 @@ export const visitTime = (at: string | Date): string => new Date(at).toLocaleStr
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const LINK = "text-primary underline-offset-4 hover:underline";
 
+/** A finding's title, in one line. It is the scanned target's own text, and drawn as text. */
+const LONGEST = 90;
+const inOneLine = (title: string): string => {
+  const letters = Array.from(title.replace(/\s+/g, " "));
+  return letters.length <= LONGEST ? letters.join("") : `${letters.slice(0, LONGEST - 1).join("").trimEnd()}…`;
+};
+
 type Shown = Extract<Answer, { show: true }>;
 /** The lines, as they are said in every position. */
 function linesOf(news: Shown): Array<{ key: string; said: ReactNode }> {
@@ -82,16 +89,17 @@ export default function SinceLastVisit({ ask, plain }: { ask: boolean; plain: bo
   const news = loaded(useQuery<Answer>({ queryKey: ["/api/since-last-visit"], enabled: ask && person !== null }));
   const [, drawAgain] = useState(0);
   if (person === null || news.state !== "ready" || news.data?.show !== true || isPutAway(person, news.data.since)) return null;
-  const { since } = news.data, lines = linesOf(news.data);
+  const { since, hands } = news.data, lines = linesOf(news.data), voice = plain ? "plain" : speaks;
   return (
     <section aria-labelledby="since-last-visit" className="mt-5 flex flex-wrap items-start gap-x-4 gap-y-2 rounded-md border border-border bg-card px-4 py-3 text-[13px]" data-testid="since-last-visit">
       <div className="min-w-0 flex-1 basis-60">
-        <h2 id="since-last-visit" className="text-[14px] font-medium" data-testid="since-last-visit-head">{wordsOf(plain ? "plain" : speaks, WORDS.sinceLastVisit, visitTime(since))}</h2>
+        <h2 id="since-last-visit" className="text-[14px] font-medium" data-testid="since-last-visit-head">{wordsOf(voice, WORDS.sinceLastVisit, visitTime(since))}</h2>
         {lines.length === 0 ? <p className="mt-1 text-muted-foreground">Nothing new since then.</p> : (
           <ul className="mt-1.5 space-y-1 leading-[21px]" data-testid="since-last-visit-lines">
             {lines.map((one) => <li key={one.key} className="break-words" data-testid={`since-${one.key}`}>{one.said}</li>)}
           </ul>
         )}
+        {hands && <p className="mt-2 break-words leading-[21px]" title={hands.title} data-testid="since-hands">{wordsOf(voice, WORDS.inWhoseHands, { ...hands, title: inOneLine(hands.title) })}</p>}
       </div>
       <button type="button" className="inline-flex h-9 items-center rounded-lg border border-input px-3.5 text-sm font-medium hover:bg-surface-2 max-[899px]:h-11"
         onClick={() => { putItAway(person, since); drawAgain((n) => n + 1); }} data-testid="button-since-read">Read</button>

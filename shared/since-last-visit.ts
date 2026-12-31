@@ -5,8 +5,8 @@
  * to (client/src/pages/Risks.tsx, Tests.tsx), so a count and its list are the same rows.
  *
  * WHAT IT DOES NOT SAY. A finding that a retest did not report again is no confirmed repair: only one whose retest the
- * engine called closed is. And it names nobody: a finding is closed by a retest, and this console records who asked for
- * that retest, not that somebody closed it.
+ * engine called closed is. And it says of nobody that they closed a finding: a retest does. It may say in whose hands one
+ * repaired finding was, its owner.
  */
 import { NOT_KNOWN_STATUS } from "./engine-record";
 import { closedOnRetest, type RetestedFinding } from "./scan-verdict";
@@ -56,6 +56,9 @@ export const endNotDated = (scan: DatedScan, since: Date): boolean =>
 /** So many of one client's findings. */
 export interface OfClient { clientId: string; clientName: string; count: number }
 
+/** A repaired finding and its owner while it was repaired. `openHours`: from when it was found, or last came back, to the check that confirmed the repair. */
+export interface InWhoseHands { title: string; name: string; openHours: number }
+
 /** The answer of GET /api/since-last-visit. */
 export type SinceLastVisit = { show: false } | {
   show: true;
@@ -65,6 +68,8 @@ export type SinceLastVisit = { show: false } | {
   /** Of the new ones. `unrated`: no severity is recorded. */
   newBySeverity: { critical: number; high: number; unrated: number };
   scans: Record<ScanNews, number> & { notDated: number };
+  /** Of the most serious repair among the confirmed ones, or null: nobody is named where it cannot be told. */
+  hands: InWhoseHands | null;
 };
 
 /** What follows `/findings?` and `/tests?` for these rows alone. */
