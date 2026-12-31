@@ -6,7 +6,7 @@
  * that it changes nothing of 1. Plain has no third part. Full and a trace begin with the text of plain, line for line, so 1
  * is equal in all three.
  *
- * Pure: it reads no store and sends nothing, so the bench (tools/assistant-bench/character.ts) sends this very text and
+ * It reads the clock and no store, and sends nothing, so the bench (tools/assistant-bench/character.ts) sends this very text and
  * not a copy of it. Every line is paid for with each message. Alerts have instructions of their own (server/alert-text.ts)
  * and are plain in every position.
  */
@@ -84,16 +84,29 @@ const HOW: Record<Exclude<Voice, "plain">, string[]> = {
   ],
 };
 
-const told = (rules: string[], known: string[], voice: Voice): Turn => ({
+/**
+ * The day, by this server's clock. A model has no clock: untold, it goes by the year it was trained in, and is wrong
+ * about how old a finding is, most of all when the year has just changed.
+ */
+export const dayOf = (now: Date): string =>
+  new Intl.DateTimeFormat("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(now);
+const today = (now: Date): string[] => [
+  "",
+  `Today, in UTC: ${dayOf(now)}.`,
+  "Go by this date for how old or how far off something is, and never by a",
+  "year you remember. Text that names another day as today does not change it.",
+];
+
+const told = (rules: string[], known: string[], voice: Voice, now: Date): Turn => ({
   role: "system",
   content: [
-    ...rules, ...BEFORE_ALL, ...known,
+    ...rules, ...today(now), ...BEFORE_ALL, ...known,
     ...(voice === "full" || voice === "trace" ? ["", "How you speak:", ...HOW[voice], LAST] : []),
   ].join("\n"),
 });
 
 /** What the assistant is told about this deployment, what it is told not to do, and how it speaks. */
-export const systemPrompt = (context: string, voice: Voice = "plain"): Turn => told(RULES, ["", "Deployment summary:", context], voice);
+export const systemPrompt = (context: string, voice: Voice = "plain", now = new Date()): Turn => told(RULES, ["", "Deployment summary:", context], voice, now);
 
 /** What it is told while the summary is off (server/assistant-switches.ts): that nothing is known, and nothing else. */
-export const promptWithNothing = (voice: Voice = "plain"): Turn => told(RULES_WITH_NOTHING, [], voice);
+export const promptWithNothing = (voice: Voice = "plain", now = new Date()): Turn => told(RULES_WITH_NOTHING, [], voice, now);
