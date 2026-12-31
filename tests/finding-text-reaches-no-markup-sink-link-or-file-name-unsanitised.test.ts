@@ -111,6 +111,10 @@ const CLIENT_SRC = join(ROOT, "client", "src");
  * with why. Exact: the file, and the attribute's or assignment's own text.
  */
 const HREF_ALLOWED: Array<{ file: string; text: string; why: string }> = [
+  { file: "client/src/components/SinceLastVisit.tsx", text: "href={`/findings?${findingNewsQuery(which, one.clientId, since)}`}", why: "a fixed path of this app; the client's id, the word and the time are written by URLSearchParams" },
+  { file: "client/src/components/SinceLastVisit.tsx", text: "href={`/tests?${scanNewsQuery(\"ended\", since)}`}", why: "a fixed path of this app; the time is written by URLSearchParams" },
+  { file: "client/src/components/SinceLastVisit.tsx", text: "href={`/tests?${scanNewsQuery(\"amiss\", since)}`}", why: "a fixed path of this app; the time is written by URLSearchParams" },
+  { file: "client/src/components/SinceLastVisit.tsx", text: "href={`/tests?${scanNewsQuery(\"unknown\", since)}`}", why: "a fixed path of this app; the time is written by URLSearchParams" },
   { file: "client/src/components/assistant/BesideAnswer.tsx", text: "href={one.href}", why: "the Risks page, a client's and a finding's id only as encoded query values made on the server (server/assistant-alerts.ts withAlertsBeside)" },
   { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
   { file: "client/src/components/auditor/Packages.tsx", text: "href={hrefOf(deployment, uuid)}", why: "a route of this app, the deployment's and the package's id only as encoded query values (components/auditor/Packages.tsx hrefOf)" },
