@@ -164,7 +164,7 @@ export interface AssuranceFinding {
    * this server cannot read as an object. Either is "not said", never a state.
    */
   repair?: FindingRepair | null;
-  /** Where its type falls in two published lists (shared/finding-standards.ts); absent from an older backend. */
+  /** Where its type falls in three published lists (shared/finding-standards.ts); absent from an older backend. */
   standards?: FindingStandards;
   /** How many rows of `evidence` and of `retestChecks` could not be read, by the list's name; absent when every one was. */
   unreadable?: UnreadableRows;

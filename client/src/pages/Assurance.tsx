@@ -160,7 +160,7 @@ interface Finding {
   // What the finding's repair stands on (athena-backend #248, components/RepairStanding.tsx):
   // absent from an older backend; null when served in a shape the server could not read.
   repair?: FindingRepair | null;
-  // Where it falls in two published lists (components/FindingStandards.tsx): absent from an older backend.
+  // Where it falls in three published lists (components/FindingStandards.tsx): absent from an older backend.
   standards?: FindingStandards;
 }
 interface ClosureRunView { ran: boolean | null; outcome: string | null }
