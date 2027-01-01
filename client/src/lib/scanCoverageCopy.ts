@@ -36,6 +36,8 @@ export const SCAN_COVERAGE_COPY = {
   notPerformedHeading: "Did not run",
   unmeasuredHeading: "Ran, but did not count its probes",
   otherHeading: "In a state this page does not know",
+  siteHeading: "How your site bore this scan",
+  siteUnsaid: "The engine said that it looked, and not what it saw.",
   limitationsHeading: "Declared limits of checks that did run",
   notesHeading: "Notes from the engine",
   probes: (attempted: number) => `${attempted} ${attempted === 1 ? "probe" : "probes"}`,
@@ -64,7 +66,7 @@ export function allScanCoverageStrings(): string[] {
   return [
     c.heading, c.lead, c.pending, c.notSent, c.completeTrue, c.completeFalse, c.completeUnsaid, c.noRows,
     c.performed(2, 6), c.performedHeading, c.degradedHeading, c.notPerformedHeading, c.unmeasuredHeading,
-    c.otherHeading, c.limitationsHeading, c.notesHeading, c.probes(1), c.probes(12), c.probesLost(3, 8),
+    c.otherHeading, c.siteHeading, c.siteUnsaid, c.limitationsHeading, c.notesHeading, c.probes(1), c.probes(12), c.probesLost(3, 8),
     c.unreadRows(1), c.unreadRows(2),
     ...Object.values(COVERAGE_REASON),
   ];

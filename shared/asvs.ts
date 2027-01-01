@@ -2792,7 +2792,7 @@ export const FINDING_MAPPING: Record<string, FindingMapping> = {
   }
 };
 
-/** `missing_security_header` carries the header name; each header is its own control. */
+/** `missing_security_header` and `weak_security_header` carry the header name; each header is its own control. */
 export const HEADER_MAPPING: Record<string, FindingMapping> = {
   "Content-Security-Policy": {
     "requirements": [
@@ -2884,7 +2884,8 @@ export const SCANNER_FINDINGS: Record<string, string[]> = {
     "header_injection"
   ],
   "header_scanner": [
-    "missing_security_header"
+    "missing_security_header",
+    "weak_security_header"
   ],
   "json_injection": [
     "json_injection"

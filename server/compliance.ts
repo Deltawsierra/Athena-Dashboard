@@ -70,15 +70,18 @@ export interface ScanFinding {
   internal?: boolean;
 }
 
+/** The types that name a header: it is missing, or it is there and its value does not protect. */
+const PER_HEADER = ["missing_security_header", "weak_security_header"];
+
 /**
  * Which requirements each finding type bears on.
  *
- * `missing_security_header` is expanded per header, because five different
+ * A type of PER_HEADER is expanded per header, because five different
  * controls arrive under one finding type and reporting them as one control
  * would say a site with no CSP has the same gap as one with no Referrer-Policy.
  */
 function requirementsFor(finding: ScanFinding): { ids: string[]; why: string | null; approximate: boolean } {
-  if (finding.type === "missing_security_header") {
+  if (finding.type !== undefined && PER_HEADER.includes(finding.type)) {
     // No header name means the finding cannot be attributed to a control:
     // five different requirements arrive under this one type. Unmapped is the
     // honest answer, and the summary says which case it was.
@@ -118,7 +121,7 @@ function reachIndex(): Map<string, { scanners: Set<string>; why: string; approxi
     add(entry.requirements, [type], entry.why, entry.approximate === true);
   }
   for (const entry of Object.values(HEADER_MAPPING)) {
-    add(entry.requirements, ["missing_security_header"], entry.why, entry.approximate === true);
+    add(entry.requirements, PER_HEADER, entry.why, entry.approximate === true);
   }
   return index;
 }
@@ -208,12 +211,12 @@ export function controlMap(
       unmapped: Array.from(unmappedCounts.entries())
         .map(([type, count]) => ({
           type,
-          // A missing-header finding is not unmapped because the standard is
+          // A header finding is not unmapped because the standard is
           // silent -- it is unmapped because this header is not one of the
           // five the mapping knows, or the finding did not name one. Saying
           // "the standard does not cover it" there would be false.
           reason: UNMAPPED_FINDINGS[type]
-            ?? (type === "missing_security_header"
+            ?? (PER_HEADER.includes(type)
               ? "the finding did not name a header this mapping knows, so it cannot be attributed to one of the five header requirements"
               : "no requirement in this version of the standard covers it"),
           count,

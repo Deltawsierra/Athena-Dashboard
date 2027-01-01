@@ -93,7 +93,8 @@ import RepairStanding from "@/components/RepairStanding";
 import { ComesFrom, PlacesMeant } from "@/components/authority/ComesFrom";
 import { repairHref } from "@/lib/repairPlan";
 import FindingStandardsLines, { FindingStandardCounts } from "@/components/FindingStandards";
-import type { FindingStandards } from "@shared/finding-standards";
+import { codeWithYear, showsTwoEditions, type FindingStandards } from "@shared/finding-standards";
+import { TwoEditions, WithoutAnItem } from "@/components/LlmEditions";
 import type { ClaimStanding, FindingRepair } from "@shared/repair-and-standing";
 import { claimGone, standingView } from "@/lib/claimStanding";
 import PostureReading, { READ_AGAIN, WholePosture, readWhole, type CatalogReading, type ReadingRow } from "@/components/PostureReading";
@@ -426,6 +427,8 @@ interface ComplianceFramework {
   name: string;
   controls: ComplianceControl[];
   summary: { controlsTouched: number; controlsWithActiveFindings: number; worstSeverity: string | null };
+  assigned?: string | null;
+  withoutAnItem?: { findingType: string; reads: string; why: string | null; activeFindingCount: number }[];
 }
 interface ComplianceUnmapped {
   findingType: string;
@@ -436,6 +439,7 @@ interface ComplianceUnmapped {
 interface ComplianceEngineReference {
   taxonomy: string;
   id: string;
+  shown: string;
   findingCount: number;
   findingTypes: string[];
 }
@@ -3257,7 +3261,8 @@ export function DataBoundaryPanel({ deploymentUuid, admin }: { deploymentUuid: s
 /**
  * The Compliance Map (Phase 2.1) for one deployment: an HONEST gap map of its
  * findings against the compliance frameworks (NIST 800-53, OWASP 2021, OWASP LLM
- * 2025, DoD Zero Trust, in the backend's fixed order). Self-fetching (mounted
+ * 2026 and 2025, DoD Zero Trust, in the backend's fixed order, the newer edition
+ * first). A code of the LLM list never stands without its year. Self-fetching (mounted
  * only inside an expanded deployment). A "touched" control is a control with an
  * open finding against it — its active-finding count and worst severity are the
  * gap signal, never a claim the control is met or passed. A framework with
@@ -3349,6 +3354,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
 
           {/* Each framework, in the backend's fixed order. A framework with no
               touched controls reads as "no findings mapped here", never passing. */}
+          {showsTwoEditions(data.frameworks) && <TwoEditions />}
           <div className="space-y-2.5">
             {data.frameworks.map((fw) => (
               <div key={fw.key} className="rounded-lg border border-border/40 bg-surface-0/40 p-2.5">
@@ -3380,7 +3386,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                           className="font-mono text-[11px] font-semibold text-foreground"
                           title={c.familyName ? `${c.family ?? ""} · ${c.familyName}` : undefined}
                         >
-                          {c.controlId}
+                          {codeWithYear(fw.key, c.controlId)}
                         </span>
                         {c.name && <span className="text-muted-foreground">{c.name}</span>}
                         {!c.catalogued && (
@@ -3408,6 +3414,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                     ))}
                   </ul>
                 )}
+                <WithoutAnItem framework={fw} />
               </div>
             ))}
           </div>
@@ -3451,7 +3458,7 @@ export function CompliancePanel({ deploymentUuid }: { deploymentUuid: string }) 
                     <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
                       {e.taxonomy}
                     </span>
-                    <span className="font-mono text-foreground">{e.id}</span>
+                    <span className="font-mono text-foreground">{e.shown}</span>
                     <span>×{e.findingCount}</span>
                   </li>
                 ))}
@@ -4421,6 +4428,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                     <SeverityPill severity={asSeverity(applied.data.summary.worstSeverity)} />
                   )}
                 </div>
+                {showsTwoEditions(applied.data.frameworks) && <TwoEditions />}
                 <div className="space-y-2">
                   {applied.data.frameworks.map((fw) => (
                     <div key={fw.key} className="rounded-md border border-border/40 bg-surface-1/30 p-2">
@@ -4452,7 +4460,7 @@ export function VerticalPacksPanel({ deploymentUuid }: { deploymentUuid: string 
                               className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]"
                             >
                               <span className="font-mono font-semibold text-foreground">
-                                {c.controlId}
+                                {codeWithYear(fw.key, c.controlId)}
                               </span>
                               {c.name && <span className="text-muted-foreground">{c.name}</span>}
                               {c.activeFindingCount > 0 ? (

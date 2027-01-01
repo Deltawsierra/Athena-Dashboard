@@ -1,5 +1,5 @@
 /**
- * Where one finding falls in two published lists, and how many of a deployment's findings
+ * Where one finding falls in three published lists, and how many of a deployment's findings
  * fall under each item (shared/finding-standards.ts).
  *
  * Every item is drawn with its title and its edition, and with who assigned it: a rule,
@@ -11,8 +11,8 @@ import {
   BY_A_RULE, CHECKED, NOT_SERVED, READING_WORDS, type FindingStandard, type FindingStandards,
 } from "@shared/finding-standards";
 
-/** The list the counts are of: its items tell one kind of finding from another. */
-const COUNTED = "owasp-agentic";
+/** The lists the counts are of, the newest first: their items have codes, and tell one kind of finding from another. */
+const COUNTED = ["owasp-llm", "owasp-agentic"];
 
 /** The list with its edition. A draft is called one, once: some titles say it themselves. */
 const nameOf = (one: FindingStandard) => {
@@ -20,6 +20,10 @@ const nameOf = (one: FindingStandard) => {
   if (one.draft) return /\bdraft\b/i.test(one.title) ? one.title : `${one.title}, a draft`;
   return one.edition === null ? one.title : `${one.title}, ${one.edition}`;
 };
+
+/** An item's code, never without the year of its edition: the same code stands for another item in another year. */
+const codeOf = (one: FindingStandard, tag: FindingStandard["tags"][number]) =>
+  tag.label !== "" ? tag.label : `${tag.id} (${one.edition ?? "edition not stated"})`;
 
 export default function FindingStandardsLines({ standards }: { standards?: FindingStandards }) {
   if (standards === undefined || standards.lists === null) {
@@ -36,7 +40,7 @@ export default function FindingStandardsLines({ standards }: { standards?: Findi
           <dt className="text-muted-foreground">{nameOf(one)}:</dt>
           {one.reads === "mapped" ? one.tags.map((tag) => (
             <dd key={tag.id}>
-              <span className="font-medium text-foreground">{one.family === COUNTED ? `${tag.id} ` : ""}{tag.title}</span>{" "}
+              <span className="font-medium text-foreground">{COUNTED.includes(one.family) ? `${codeOf(one, tag)} ` : ""}{tag.title}</span>{" "}
               <span className="text-muted-foreground">({tag.checked ? CHECKED : BY_A_RULE})</span>
             </dd>
           )) : (
@@ -51,17 +55,17 @@ export default function FindingStandardsLines({ standards }: { standards?: Findi
   );
 }
 
-/** The counts by item, the items in the order of their codes and the findings under none after them. */
-export function countByItem(findings: { standards?: FindingStandards }[]): { list: string; counts: [string, number][] } | null {
+/** The counts by item of one list, the items in the order of their codes and the findings under none after them. */
+export function countByItem(findings: { standards?: FindingStandards }[], family: string): { list: string; counts: [string, number][] } | null {
   const items = new Map<string, number>();
   const rest = new Map<string, number>();
   const add = (to: Map<string, number>, key: string) => to.set(key, (to.get(key) ?? 0) + 1);
   let list: string | null = null;
   for (const finding of findings) {
-    const one = finding.standards?.lists?.find((held) => held.family === COUNTED);
+    const one = finding.standards?.lists?.find((held) => held.family === family);
     if (one === undefined) { add(rest, "Not said"); continue; }
     if (one.title !== null) list ??= nameOf(one);
-    if (one.reads === "mapped") for (const tag of one.tags) add(items, `${tag.id} ${tag.title}`);
+    if (one.reads === "mapped") for (const tag of one.tags) add(items, `${codeOf(one, tag)} ${tag.title}`);
     else add(rest, READING_WORDS[one.reads]);
   }
   if (list === null) return null;
@@ -69,10 +73,14 @@ export function countByItem(findings: { standards?: FindingStandards }[]): { lis
 }
 
 export function FindingStandardCounts({ findings }: { findings: { standards?: FindingStandards }[] }) {
-  const counted = countByItem(findings);
+  return <>{COUNTED.map((family) => <CountsOfOneList key={family} findings={findings} family={family} />)}</>;
+}
+
+function CountsOfOneList({ findings, family }: { findings: { standards?: FindingStandards }[]; family: string }) {
+  const counted = countByItem(findings, family);
   if (counted === null) return null;
   return (
-    <section className="text-[12px]" data-testid="finding-standard-counts">
+    <section className="text-[12px]" data-testid={`finding-standard-counts-${family}`}>
       <p className="text-muted-foreground">
         {findings.length === 1 ? "1 finding" : `${findings.length} findings`} by item of {counted.list}. Each item is {BY_A_RULE}, unless the finding says otherwise. A finding can fall under two.
       </p>

@@ -103,6 +103,7 @@ import type { RateCounts } from "@/lib/rate";
 import { notKnownCount } from "@/lib/notKnownCopy";
 import { untrackedResults, type FindingsSummary, type UntrackedScan } from "@shared/findings-summary";
 import { readScan } from "@shared/latest-scans";
+import { ENDED_BY_ATHENA, endedByAthena } from "@shared/scan-coverage";
 
 /* ---- the page's model: what every panel renders, live or sample ------- */
 
@@ -601,7 +602,7 @@ function useLiveOverview(): OverviewModel {
         return {
           icon: done ? CheckCircle2 : failed ? XCircle : ScanLine,
           tone: done ? "text-emerald-400" : failed ? "text-sev-high" : "text-primary",
-          text: `${humanize(t.status)}: ${humanize(t.testType)}`,
+          text: `${endedByAthena(t) ? ENDED_BY_ATHENA : humanize(t.status)}: ${humanize(t.testType)}`,
           // From the whole record, and never a 0 nobody recorded: a total left
           // at 0 beside "Critical Count: 2" said "0 findings reported", and so
           // did one left at 0 beside "Severity: Critical".

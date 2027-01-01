@@ -369,6 +369,14 @@ describe("assurance BFF", () => {
                 controls: [],
                 summary: { controls_touched: 0, controls_with_active_findings: 0, worst_severity: null },
               },
+              {
+                key: "owasp_llm_2026", name: "OWASP Top 10 for LLM Applications 2026", edition: "2026", controls: [],
+                map: { version: 1, sha256: "a".repeat(64) }, assigned: "assigned by a rule, not checked by a person",
+                without_an_item: [
+                  { finding_type: "misinformation", reads: "not known", why: "nobody has decided yet", active_finding_count: 1, resolved_finding_count: 0 },
+                ],
+                summary: { controls_touched: 0, controls_with_active_findings: 0, worst_severity: null },
+              },
             ],
             unmapped: [
               {
@@ -378,6 +386,7 @@ describe("assurance BFF", () => {
             ],
             engine_references: [
               { taxonomy: "cwe", id: "CWE-89", finding_count: 2, finding_types: ["sql_injection"] },
+              { taxonomy: "owasp-llm", id: "LLM06", shown: "LLM06 (edition not stated)", finding_count: 1, finding_types: ["xss"] },
             ],
             summary: {
               total_findings: 7, active_findings: 5, resolved_findings: 2,
@@ -2025,6 +2034,13 @@ describe("assurance BFF", () => {
       taxonomy: "cwe", id: "CWE-89", findingCount: 2,
     });
     expect(res.body.engineReferences[0].findingTypes).toEqual(["sql_injection"]);
+    expect(res.body.engineReferences.map((one: { shown: string }) => one.shown)).toEqual(["CWE-89", "LLM06 (edition not stated)"]);
+    // The edition read from a published map says who assigned it, and which types have no item there.
+    expect(owasp).not.toHaveProperty("withoutAnItem");
+    expect(res.body.frameworks.find((f: { key: string }) => f.key === "owasp_llm_2026")).toMatchObject({
+      assigned: "assigned by a rule, not checked by a person",
+      withoutAnItem: [{ findingType: "misinformation", reads: "not known", why: "nobody has decided yet", activeFindingCount: 1 }],
+    });
   });
 
   it("refuses the compliance map to anyone not signed in", async () => {

@@ -679,6 +679,9 @@ export interface ComplianceFramework {
   name: string;
   controls: ComplianceControl[];
   summary: { controlsTouched: number; controlsWithActiveFindings: number; worstSeverity: string | null };
+  /** Of an edition read from a published map: who assigned its items, and the finding types without one. Absent where the backend serves none. */
+  assigned?: string | null;
+  withoutAnItem?: { findingType: string; reads: string; why: string | null; activeFindingCount: number }[];
 }
 export interface ComplianceUnmapped {
   findingType: string;
@@ -689,6 +692,8 @@ export interface ComplianceUnmapped {
 export interface ComplianceEngineReference {
   taxonomy: string;
   id: string;
+  /** The code as a reader sees it: one of the LLM list with its year, or that none was stated. */
+  shown: string;
   findingCount: number;
   findingTypes: string[];
 }
@@ -2095,22 +2100,7 @@ function mapCompliance(raw: Record<string, unknown>): AssuranceCompliance {
       ? (raw.summary as Record<string, unknown>)
       : {};
   return {
-    frameworks: rowsOf(raw.frameworks, unreadable, "frameworks").map((f) => {
-      const fSummary =
-        f.summary && typeof f.summary === "object" && !Array.isArray(f.summary)
-          ? (f.summary as Record<string, unknown>)
-          : {};
-      return {
-        key: str(f.key),
-        name: str(f.name),
-        controls: rowsOf(f.controls, unreadable, "frameworks.controls").map(complianceControl),
-        summary: {
-          controlsTouched: num(fSummary.controls_touched, 0),
-          controlsWithActiveFindings: num(fSummary.controls_with_active_findings, 0),
-          worstSeverity: strOrNull(fSummary.worst_severity),
-        },
-      };
-    }),
+    frameworks: rowsOf(raw.frameworks, unreadable, "frameworks").map((one) => complianceFrameworkSlice(one, unreadable)),
     unmapped: rowsOf(raw.unmapped, unreadable, "unmapped").map((u) => ({
       findingType: str(u.finding_type),
       activeFindingCount: num(u.active_finding_count, 0),
@@ -2120,6 +2110,7 @@ function mapCompliance(raw: Record<string, unknown>): AssuranceCompliance {
     engineReferences: rowsOf(raw.engine_references, unreadable, "engineReferences").map((e) => ({
       taxonomy: str(e.taxonomy),
       id: str(e.id),
+      shown: str(e.shown) || str(e.id),
       findingCount: num(e.finding_count, 0),
       findingTypes: strList(e.finding_types),
     })),
@@ -2481,7 +2472,7 @@ function mapAssurancePacks(raw: Record<string, unknown>): AssurancePacksCatalog 
 }
 
 /** One compliance framework slice (key, name, controls, summary), snake→camel.
- *  The same shape mapCompliance builds inline; reused for the pack view, whose
+ *  Read for the map itself and for the pack view, whose
  *  frameworks are the compliance map's own slices, filtered to the pack. A
  *  touched control is carried through unchanged — an open gap, never "passed". */
 function complianceFrameworkSlice(f: Record<string, unknown>, unreadable: UnreadableRows): ComplianceFramework {
@@ -2498,6 +2489,14 @@ function complianceFrameworkSlice(f: Record<string, unknown>, unreadable: Unread
       controlsWithActiveFindings: num(fSummary.controls_with_active_findings, 0),
       worstSeverity: strOrNull(fSummary.worst_severity),
     },
+    // Additive, and only where served: a framework mapped by the backend's own table has none of it.
+    ...(Object.hasOwn(f, "without_an_item") ? {
+      assigned: strOrNull(f.assigned),
+      withoutAnItem: rowsOf(f.without_an_item, unreadable, "frameworks.withoutAnItem").map((one) => ({
+        findingType: str(one.finding_type), reads: str(one.reads), why: strOrNull(one.why),
+        activeFindingCount: num(one.active_finding_count, 0),
+      })),
+    } : {}),
   };
 }
 
@@ -3585,7 +3584,7 @@ export async function dataBoundary(uuid: string): Promise<AssuranceDataBoundary>
 
 /**
  * A deployment's compliance map (Phase 2.1): an honest gap map of its findings
- * against the compliance frameworks (NIST 800-53, OWASP 2021, OWASP LLM 2025,
+ * against the compliance frameworks (NIST 800-53, OWASP 2021, OWASP LLM 2026 and 2025,
  * DoD Zero Trust). A touched control is a control with an open finding against
  * it — its active-finding count and worst severity are the gap signal, never a
  * claim the control is met; the unmapped finding types and engine taxonomy
