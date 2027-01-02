@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 
-import IncidentKeys, { KeysOf } from "@/components/asked/IncidentKeys";
+import IncidentKeys, { IncidentKeysSample, KeysOf } from "@/components/asked/IncidentKeys";
 import WasItABreakIn from "@/components/asked/WasItABreakIn";
 import Places from "@/components/economics/exposure/Places";
 import Ways from "@/components/economics/exposure/Ways";
@@ -11,6 +11,7 @@ import { ContractView } from "@/components/handovers/ContractOf";
 import { looksLikeAKey } from "@/lib/keyShape";
 import { queryClient } from "@/lib/queryClient";
 import Stops from "@/pages/Stops";
+import { INCIDENT_KEYS_SAMPLE } from "@/sample/incident-keys";
 import held from "./fixtures/ways-to-a-bank-and-keys.json";
 
 /** The page of the ways to a bank and the keys of an incident: what is on top, what is never said as none, and what is never sent. */
@@ -83,10 +84,28 @@ it("a key still accepted stands on top with since when, and what our side did is
   expect(keys.map((one) => one.dataset.says)).toEqual(["still_accepted", "not_known", "not_tried", "refused"]);
   expect(within(keys[0]).getByTestId("key-open-since").textContent).toMatch(/^Open since .*2026/);
   expect(within(keys[0]).getByTestId("key-our-side").textContent).toMatch(/Deleted in a list of our own.*What our side did ends no key/);
-  expect(within(keys[0]).queryByText(/^Ended/)).toBeNull();
+  expect(within(keys[0]).queryByText(/^Ended: /)).toBeNull();
   expect(words("keys-say")).toBe(held.incident_keys.counts.says);
   // No button on the page tries a key or turns one off.
   expect(screen.getAllByRole("button").map((one) => one.textContent).filter((one) => /\b(try|test|revoke|turn|end)\b/i.test(one ?? ""))).toEqual([]);
+});
+
+it("a key refused once reads as turned off with when to ask again, and ended only after half an hour of refusals", async () => {
+  show(<IncidentKeysSample answer={INCIDENT_KEYS_SAMPLE} />);
+  const keys = screen.getAllByTestId("incident-key"), [once, ended] = [keys[3], keys[4]];
+  expect(within(once).getByTestId("key-ask-again").textContent).toMatch(/^Turned off already\. Ask its issuer once more from .*2026.* on\.$/);
+  expect(within(once).getByTestId("key-issuer").textContent).toContain("only one more look is missing");
+  expect(within(once).queryByText(/^Ended: /)).toBeNull();
+  expect(within(ended).getByText(/^Ended: its issuer has refused it over half an hour, since/)).toBeTruthy();
+  expect(within(ended).queryByTestId("key-ask-again")).toBeNull();
+  expect(screen.getByTestId("incident-keys").textContent).toContain("End it now, where it was issued, and read this after");
+  cleanup();
+  // A backend that does not serve since when: its "ended" is drawn as the refusal it rests on.
+  show(<IncidentKeys deployment={D} />);
+  const older = (await screen.findAllByTestId("incident-key"))[3];
+  expect(held.incident_keys.keys[3].issuer.ended).toBe(true);
+  expect(within(older).queryByText(/^Ended: /)).toBeNull();
+  expect(within(older).getByTestId("key-issuer").textContent).toMatch(/Its issuer refused it, so it is turned off already\..*look once more/);
 });
 
 it("what looks like a key is not sent and its field is emptied, and so is a field the backend refused", async () => {

@@ -4,7 +4,7 @@
  * made up; no key, and no part or digest of one, is in it.
  */
 export const INCIDENT_KEYS_SAMPLE = {
- "is": "The keys somebody said were in an incident. A key is ended only when its issuer refused it. That it was deleted in a list of our own ends nothing. This service tries no key: a person or a tool of the customer's own records what came back.",
+ "is": "The keys somebody said were in an incident. A key counts as ended once its issuer has refused it over half an hour: some issuers go on accepting an ended key for a while. Turn a key off at once, and look again after. That it was deleted in a list of our own ends nothing. This service tries no key: a person or a tool of the customer's own records what came back.",
  "holds": "It holds the keys that were entered, and is no proof that no other was taken.",
  "what_is_kept": "Of a key only the name it goes by, who issued it, where it is used, and what was done and answered are kept. No key, no part of one and no digest of one is stored or shown.",
  "words": {
@@ -14,18 +14,19 @@ export const INCIDENT_KEYS_SAMPLE = {
   "refused": "refused by the issuer"
  },
  "counts": {
-  "total": 4,
+  "total": 5,
   "ended": 1,
+  "to_ask_again": 1,
   "all_ended": false,
   "by_answer": {
    "still_accepted": 1,
    "not_known": 1,
    "not_tried": 1,
-   "refused": 1
+   "refused": 2
   },
-  "says": "1 of 4 keys on record are still accepted. 1 of 4 keys on record are ended: their issuer refused them."
+  "says": "1 of 5 keys on record are still accepted. 1 of 5 keys on record are ended: their issuer has refused them over half an hour. 1 of 5 were refused and are turned off already: only one more look is missing."
  },
- "total": 4,
+ "total": 5,
  "offset": 0,
  "page_size": 10,
  "keys": [
@@ -77,6 +78,8 @@ export const INCIDENT_KEYS_SAMPLE = {
      "at": "2026-01-06T08:55:00Z",
      "is": "others may have had it from then on"
     },
+    "refused_since": null,
+    "ask_again_from": null,
     "tried_at": "2026-01-11T08:55:00Z",
     "tried_by": "The nightly check",
     "answered_by": "issuer",
@@ -185,6 +188,8 @@ export const INCIDENT_KEYS_SAMPLE = {
     "ended": false,
     "because": "nobody has said what the issuer answered",
     "open_since": null,
+    "refused_since": null,
+    "ask_again_from": null,
     "tried_at": null,
     "tried_by": null,
     "answered_by": null,
@@ -255,6 +260,8 @@ export const INCIDENT_KEYS_SAMPLE = {
     "ended": false,
     "because": "The backup job is still running",
     "open_since": null,
+    "refused_since": null,
+    "ask_again_from": null,
     "tried_at": null,
     "tried_by": null,
     "answered_by": null,
@@ -286,6 +293,123 @@ export const INCIDENT_KEYS_SAMPLE = {
     {
      "part": "in_an_incident",
      "digest": "sha256:0505050505050505050505050505050505050505050505050505050505050505",
+     "version": 1,
+     "says": "named",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z",
+     "was": null,
+     "said": {
+      "issued_by": "Example Registry",
+      "incidents": [
+       {
+        "kind": "finding",
+        "ref": "00000000-0000-4000-8000-0000000b0002"
+       }
+      ],
+      "others_may_have_it_since": "2026-01-06T08:55:00Z"
+     }
+    }
+   ]
+  },
+  {
+   "ref": "00000000-0000-4000-8000-0000000b0006",
+   "name": "Report reader key",
+   "used_at": "the weekly report",
+   "in_an_incident": {
+    "issued_by": "Example Registry",
+    "incidents": [
+     {
+      "kind": "finding",
+      "ref": "00000000-0000-4000-8000-0000000b0002"
+     }
+    ],
+    "others_may_have_it_since": "2026-01-06T08:55:00Z",
+    "word": {
+     "digest": "sha256:1212121212121212121212121212121212121212121212121212121212121212",
+     "version": 1,
+     "says": "named",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z"
+    }
+   },
+   "our_side": {
+    "reads": "done",
+    "did": "ended_at_the_issuer",
+    "is": "ended it in the issuer's own pages",
+    "where": "the registry's own page",
+    "at": "2026-01-11T08:40:00Z",
+    "because": null,
+    "says": "What our side did ends no key. Only the issuer's refusal does.",
+    "word": {
+     "digest": "sha256:1313131313131313131313131313131313131313131313131313131313131313",
+     "version": 1,
+     "says": "done",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z"
+    }
+   },
+   "issuer": {
+    "says": "refused",
+    "reads": "refused by the issuer",
+    "ended": false,
+    "because": "its issuer refused it once, at 2026-01-11T08:55:00Z. So it is turned off already, and only one more look is missing: some issuers go on accepting an ended key for a while. Ask the issuer again from 2026-01-11T09:25:00Z on",
+    "open_since": null,
+    "refused_since": "2026-01-11T08:55:00Z",
+    "ask_again_from": "2026-01-11T09:25:00Z",
+    "tried_at": "2026-01-11T08:55:00Z",
+    "tried_by": "The nightly check",
+    "answered_by": "issuer",
+    "came_back": "401, key revoked",
+    "answer": "sha256:1414141414141414141414141414141414141414141414141414141414141414",
+    "tried_after_our_side_acted": true,
+    "line": "Report reader key was refused and does not count as ended yet: its issuer refused it once, at 2026-01-11T08:55:00Z. So it is turned off already, and only one more look is missing: some issuers go on accepting an ended key for a while. Ask the issuer again from 2026-01-11T09:25:00Z on.",
+    "word": {
+     "digest": "sha256:1414141414141414141414141414141414141414141414141414141414141414",
+     "version": 1,
+     "says": "refused",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z"
+    }
+   },
+   "history": [
+    {
+     "part": "issuer_answer",
+     "digest": "sha256:1414141414141414141414141414141414141414141414141414141414141414",
+     "version": 1,
+     "says": "refused",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z",
+     "was": null,
+     "said": {
+      "tried_at": "2026-01-11T08:55:00Z",
+      "tried_by": "The nightly check",
+      "answered_by": "issuer",
+      "came_back": "401, key revoked"
+     }
+    },
+    {
+     "part": "our_side",
+     "digest": "sha256:1313131313131313131313131313131313131313131313131313131313131313",
+     "version": 1,
+     "says": "done",
+     "why": "",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z",
+     "was": null,
+     "said": {
+      "did": "ended_at_the_issuer",
+      "where": "the registry's own page",
+      "at": "2026-01-11T08:40:00Z"
+     }
+    },
+    {
+     "part": "in_an_incident",
+     "digest": "sha256:1212121212121212121212121212121212121212121212121212121212121212",
      "version": 1,
      "says": "named",
      "why": "",
@@ -350,18 +474,20 @@ export const INCIDENT_KEYS_SAMPLE = {
     "ended": true,
     "because": null,
     "open_since": null,
+    "refused_since": "2026-01-10T08:10:00Z",
+    "ask_again_from": null,
     "tried_at": "2026-01-10T08:55:00Z",
     "tried_by": "The nightly check",
     "answered_by": "issuer",
     "came_back": "401, key revoked",
     "answer": "sha256:0909090909090909090909090909090909090909090909090909090909090909",
     "tried_after_our_side_acted": true,
-    "line": "Deploy key is ended: its issuer refused it at 2026-01-10T08:55:00Z, tried by The nightly check.",
+    "line": "Deploy key is ended: its issuer has refused it from 2026-01-10T08:10:00Z to 2026-01-10T08:55:00Z, last tried by The nightly check.",
     "word": {
      "digest": "sha256:0909090909090909090909090909090909090909090909090909090909090909",
-     "version": 2,
+     "version": 3,
      "says": "refused",
-     "why": "Tried again after it was ended",
+     "why": "Looked at once more",
      "by": "sample-admin",
      "at": "2026-01-12T09:00:00Z"
     }
@@ -370,6 +496,22 @@ export const INCIDENT_KEYS_SAMPLE = {
     {
      "part": "issuer_answer",
      "digest": "sha256:0909090909090909090909090909090909090909090909090909090909090909",
+     "version": 3,
+     "says": "refused",
+     "why": "Looked at once more",
+     "by": "sample-admin",
+     "at": "2026-01-12T09:00:00Z",
+     "was": "refused",
+     "said": {
+      "tried_at": "2026-01-10T08:55:00Z",
+      "tried_by": "The nightly check",
+      "answered_by": "issuer",
+      "came_back": "401, key revoked"
+     }
+    },
+    {
+     "part": "issuer_answer",
+     "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
      "version": 2,
      "says": "refused",
      "why": "Tried again after it was ended",
@@ -377,7 +519,7 @@ export const INCIDENT_KEYS_SAMPLE = {
      "at": "2026-01-12T09:00:00Z",
      "was": "still_accepted",
      "said": {
-      "tried_at": "2026-01-10T08:55:00Z",
+      "tried_at": "2026-01-10T08:10:00Z",
       "tried_by": "The nightly check",
       "answered_by": "issuer",
       "came_back": "401, key revoked"

@@ -1248,8 +1248,9 @@ send money, and whether anybody outside that software approves. On top are the w
 one ranking for each currency, with those of unknown amount beside them. It holds what people entered and is no proof
 that there is no other way. Administrators enter, correct and end a way, each with a reason and a history.
 
-The keys of an incident stand with that incident and on `/authority/taken`. A key is ended only where its issuer
-refused it; what our side did stands beside it. No key is tried or turned off here, and no stop waits for either page.
+The keys of an incident stand with that incident and on `/authority/taken`. A key counts as ended once its
+issuer has refused it over half an hour: some issuers go on accepting an ended key for a while. One refused for less reads
+as turned off already, with the time from which to ask again. What our side did stands beside it. No key is tried or turned off here, and no stop waits for either page.
 Code: `server/money-ways.ts`, `server/incident-questions.ts`, `client/src/components/economics/exposure/Ways.tsx`,
 `client/src/components/asked/IncidentKeys.tsx`.
 
