@@ -157,6 +157,15 @@ const endsOnPoll = (answer: Record<string, unknown>) => {
 const ABORTED_BEFORE_START = { state: "aborted", reason: STOP_REASON, done: true, result: null };
 /** The work raised: FAILED, with the raise as the stored result's `error` (jobs.py submit_scan, runs.py result_of). */
 const FAILED_ON_RAISE = { state: "failed", reason: null, done: true, result: { error: RAISED } };
+/** Ended by the engine itself, because the site had trouble: the manifest says so, and its own sentence is the reason. */
+const SITE_SAYS = "The site stopped answering during the scan and did not answer after 3 pauses, so the scan was ended.";
+const endedForSite = (reason: string) => ({
+  state: "aborted", reason, done: true,
+  result: {
+    results: [{ type: "scan_incomplete", internal: true, severity: "info", details: `${reason} The remaining scanners did not run.` }],
+    coverage: { complete: false, checks: [{ check: "csrf", state: "performed" }], notes: [SITE_SAYS], site: { state: "ended", says: SITE_SAYS } },
+  },
+});
 /** Refused at preflight, with the engine's reason. */
 const REFUSED_AT_PREFLIGHT = { state: "refused", reason: REFUSAL, done: true, result: null };
 
@@ -284,6 +293,28 @@ describe("Athena: a scan that ended short of completed, with nothing gradable on
     expect(screen.getByTestId("scan-came-to").textContent).toContain("not said by the engine then");
     expect(screen.queryByTestId("text-not-completed")).toBeNull();
     expect(text()).not.toMatch(/Not assessed|did not finish/);
+  });
+});
+
+describe("a scan Athena ended by itself because the site had trouble", () => {
+  it.each([["Athena", AthenaScan], ["Penetration testing", PentestScan]])("%s: says whose end it was, and never that somebody stopped it", async (_name, Page) => {
+    endsOnPoll(endedForSite(SITE_SAYS));
+    realRoutes();
+    render(<QueryClientProvider client={queryClient}><Page /></QueryClientProvider>);
+    await startAScan("ended by Athena");
+    await waitFor(() => expect(notFinishedText()).toBe(`Ended by Athena because your site had trouble. ${SITE_SAYS} ${NOTHING_HERE}`));
+    expect(screen.getByTestId("scan-coverage-site").textContent).toContain(SITE_SAYS);
+    expect(screen.queryByTestId("list-coverage-notes")).toBeNull();
+    expectNoVerdict();
+  });
+
+  it("a stop that came while the site had trouble stays that stop", async () => {
+    endsOnPoll(endedForSite(STOP_REASON));
+    realRoutes();
+    render(<QueryClientProvider client={queryClient}><PentestScan /></QueryClientProvider>);
+    await startAScan("aborted");
+    await waitFor(() => expect(notFinishedText()).toContain(`The scan did not finish: ${STOP_REASON}.`));
+    expect(text()).not.toContain("Ended by Athena");
   });
 });
 

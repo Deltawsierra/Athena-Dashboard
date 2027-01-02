@@ -21,7 +21,7 @@
  */
 import { ShieldQuestion } from "lucide-react";
 
-import { readCoverage, type CoverageCheck } from "@shared/scan-coverage";
+import { readCoverage, readSite, type CoverageCheck } from "@shared/scan-coverage";
 import { COVERAGE_REASON, SCAN_COVERAGE_COPY as COPY } from "@/lib/scanCoverageCopy";
 import { COVERAGE_SOURCE } from "@/lib/sourceLabels";
 import { cn } from "@/lib/utils";
@@ -74,6 +74,9 @@ export default function ScanCoverage({ coverage, running = false, source = COVER
   className?: string;
 }) {
   const read = readCoverage(coverage);
+  const site = readSite(coverage);
+  // The engine puts what it says of the site among its notes too: said once here.
+  const notes = read?.notes.filter((one) => one !== site?.says) ?? [];
   return (
     <section className={className} data-testid="panel-scan-coverage">
       <div className="flex items-center gap-2">
@@ -92,6 +95,16 @@ export default function ScanCoverage({ coverage, running = false, source = COVER
       ) : (
         <>
           <p className="mt-2 text-[11px] text-muted-foreground">{COPY.lead}</p>
+
+          {/* In the engine's words, and nothing from an engine that does not look. */}
+          {site !== null && (
+            <div className="mt-3" data-testid="scan-coverage-site">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{COPY.siteHeading}</p>
+              <p className={cn("mt-1 text-[12px] leading-snug", site.state === "bore_it" ? "text-foreground" : "text-sev-medium")}>
+                {site.says ?? COPY.siteUnsaid}
+              </p>
+            </div>
+          )}
 
           {/* The engine's own flag, verbatim: true, false, or not said. */}
           <p
@@ -141,11 +154,11 @@ export default function ScanCoverage({ coverage, running = false, source = COVER
             </div>
           )}
 
-          {read.notes.length > 0 && (
+          {notes.length > 0 && (
             <div className="mt-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{COPY.notesHeading}</p>
               <ul className="mt-1 space-y-1" data-testid="list-coverage-notes">
-                {read.notes.map((note) => (
+                {notes.map((note) => (
                   <li key={note} className="text-[12px] leading-snug text-muted-foreground">{note}</li>
                 ))}
               </ul>

@@ -157,8 +157,9 @@ const MAPPING = {
 };
 
 /**
- * Which security header maps where. `missing_security_header` findings carry
- * the header name, so this is keyed on the header rather than lumping five
+ * Which security header maps where. `missing_security_header` findings, and
+ * `weak_security_header` ones (the header is there and its value does not
+ * protect), carry the header name, so this is keyed on the header rather than lumping five
  * different controls under one finding type.
  */
 const HEADER_MAPPING = {
@@ -223,7 +224,7 @@ const SCANNER_FINDINGS = {
   directory_traversal: ["directory_traversal"],
   endpoint_discovery: ["endpoint_exposed"],
   header_injection: ["header_injection"],
-  header_scanner: ["missing_security_header"],
+  header_scanner: ["missing_security_header", "weak_security_header"],
   json_injection: ["json_injection"],
   open_redirect: ["open_redirect"],
   port_scanner: ["open_port"],
@@ -409,7 +410,7 @@ export const ASVS_CATALOGUE: AsvsRequirement[] = ${JSON.stringify(catalogue, nul
 /** Engine finding type to the requirements it bears on. */
 export const FINDING_MAPPING: Record<string, FindingMapping> = ${JSON.stringify(MAPPING, null, 2)};
 
-/** \`missing_security_header\` carries the header name; each header is its own control. */
+/** \`missing_security_header\` and \`weak_security_header\` carry the header name; each header is its own control. */
 export const HEADER_MAPPING: Record<string, FindingMapping> = ${JSON.stringify(HEADER_MAPPING, null, 2)};
 
 /**

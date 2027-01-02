@@ -24,6 +24,8 @@
  * authored here.
  */
 
+import { ENDED_BY_ATHENA } from "@shared/scan-coverage";
+
 /** The engine's terminal states short of completed: nothing is derived from a run in one. */
 export type EndedState = "aborted" | "failed" | "refused";
 
@@ -62,6 +64,14 @@ export function notFinished(state: EndedState, said: string | null): string {
   return `The scan did not finish: ${said ?? ENDED_HOW[state]}.`;
 }
 
+/** The same for a run Athena ended by itself because the site had trouble: no stop of anybody's. `says` is the engine's, verbatim. */
+export function endedForSite(says: string | null): string {
+  return says === null ? `${ENDED_BY_ATHENA}.` : `${ENDED_BY_ATHENA}. ${says}`;
+}
+
+/** The word for its state, where a page prints the run's. */
+export const ENDED_BY_ATHENA_STATE = "ended by Athena";
+
 /** After it, when the run's results were read and hold no finding. */
 export const NOTHING_HERE_IS_A_RESULT = "Nothing here is a result.";
 
@@ -87,6 +97,8 @@ export function allScanSummaryStrings(): string[] {
     notFinished("aborted", null),
     notFinished("failed", null),
     notFinished("refused", null),
+    endedForSite(null),
+    ENDED_BY_ATHENA_STATE,
     NOTHING_HERE_IS_A_RESULT,
     FINDINGS_BEFORE_END,
     ENGINE_ERROR_LABEL,

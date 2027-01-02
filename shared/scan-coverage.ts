@@ -23,6 +23,7 @@
  *   manifest: { complete, checks[{ check, team, state, reason?, detail?,
  *               probes_attempted?, probes_failed?, lost_on?, lost_unplaced?, answered_on? }],
  *               not_performed[], degraded[], unmeasured[], limitations{ check: [text] }, notes[] }
+ * A later engine adds `site` (engine/site_bears.py), how the site bore the scan: readSite below.
  *
  * This is the ENGINE's manifest for ONE scan the dashboard dispatched. The
  * Assurance page's coverage manifest is the backend's, for a deployment the
@@ -136,6 +137,52 @@ export function readCoverage(raw: unknown): ScanCoverage | null {
     limitations,
     notes,
   };
+}
+
+/**
+ * How the site bore the scan, as the engine says it (`coverage.site`; engine/site_bears.py): it
+ * bore it, it was slowed for, it was ended for, its last answers were not well, or it was not
+ * watched. An engine before that says nothing, and then nothing is said here.
+ */
+export type SiteState = "bore_it" | "slowed" | "ended" | "unsettled" | "not_watched" | "not_known";
+const SITE_STATES: readonly string[] = ["bore_it", "slowed", "ended", "unsettled", "not_watched"];
+
+export interface SiteUnderScan {
+  state: SiteState;
+  /** The engine's sentence, verbatim; null when it gave none. */
+  says: string | null;
+}
+
+/** What a manifest says of the site; null when it says nothing. A state this console does not know reads "not_known". */
+export function readSite(coverage: unknown): SiteUnderScan | null {
+  const site = objectOf(objectOf(coverage)?.site);
+  if (site === null) return null;
+  const state = textOf(site.state);
+  return { state: state !== null && SITE_STATES.includes(state) ? (state as SiteState) : "not_known", says: textOf(site.says) };
+}
+
+export const ENDED_BY_ATHENA = "Ended by Athena because your site had trouble";
+
+/** How many characters two of the engine's sentences share when they are of one end. */
+const SAME_SENTENCE = 30;
+
+/**
+ * Whether a run that was ended was ended by Athena itself because the site had trouble, and by
+ * nobody's stop. The manifest says that it was; the run's own row about what did not run
+ * (`scan_incomplete`) begins with why, and where that is another reason, somebody stopped it first.
+ */
+export function endedForTheSite(state: string | null | undefined, coverage: unknown, results: unknown): boolean {
+  const site = readSite(coverage);
+  if (state !== "aborted" || site === null || site.state !== "ended") return false;
+  const row = (Array.isArray(results) ? results : []).map(objectOf).find((one) => one?.type === "scan_incomplete");
+  const why = textOf(row?.details);
+  return why === null || site.says === null || why.slice(0, SAME_SENTENCE) === site.says.slice(0, SAME_SENTENCE);
+}
+
+/** A scan's state as a list reads it, from the row kept of it: Athena's own end is told from a stop. */
+export function endedByAthena(test: { status: string; findings?: unknown }): boolean {
+  const held = objectOf(test.findings);
+  return endedForTheSite(test.status, held?.coverage, held?.results);
 }
 
 /** The engine's state words this reader groups by (engine/coverage.py). */

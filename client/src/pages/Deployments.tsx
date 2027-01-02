@@ -50,6 +50,7 @@ import { both, figure, loaded, notInHand, type Loaded } from "@/lib/loaded";
 import { cn } from "@/lib/utils";
 import type { FindingsSummary } from "@shared/findings-summary";
 import { completedTime, latestCompletedBySite, readScan } from "@shared/latest-scans";
+import { ENDED_BY_ATHENA, endedByAthena } from "@shared/scan-coverage";
 
 interface ApiClient {
   id: string; name: string; company: string; status: string; lastTestDate: string | null; notes: string | null;
@@ -239,7 +240,7 @@ export default function Deployments() {
     const lastScan = newest?.completedAt || c.lastTestDate || null;
     return {
       id: c.id, system: c.name, company: c.company, status: c.status,
-      readiness: t ? readinessLabel(t.status) : "Not scanned",
+      readiness: t ? (endedByAthena(t) ? "Ended by Athena" : readinessLabel(t.status)) : "Not scanned",
       readinessTone: t ? (READINESS_TONE[t.status] ?? "neutral") : ("neutral" as StatusTone),
       band: done.map(bandOf).reduce(worse, "unscanned" as Band),
       scanned: done.length > 0,
@@ -312,7 +313,7 @@ export default function Deployments() {
     .slice(0, 5)
     .map((t) => {
       const c = clients.find((x) => x.id === t.clientId);
-      return { title: `${readinessLabel(t.status)} — ${(t.testType ?? "type not said").replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
+      return { title: `${endedByAthena(t) ? ENDED_BY_ATHENA : readinessLabel(t.status)} — ${(t.testType ?? "type not said").replace(/-/g, " ")}`, note: c?.name ?? "system", when: new Date(t.completedAt || t.startedAt).toLocaleDateString() };
     });
 
   const table = both(clientsQ, testsQ);

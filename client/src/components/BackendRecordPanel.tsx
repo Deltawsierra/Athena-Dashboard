@@ -22,7 +22,9 @@ import {
   NO_VERDICT_DID_NOT_FINISH, NO_VERDICT_SERVED, PDF_LINK, engagementLine,
 } from "@/lib/backendRecordCopy";
 import { backendVerdictTone } from "@/lib/backendVerdictTone";
+import { ENDED_BY_ATHENA_STATE } from "@/lib/scanSummaryCopy";
 import type { BackendRecordView } from "@shared/backend-record";
+import { ENDED_BY_ATHENA } from "@shared/scan-coverage";
 
 /** The engine's and the backend's states for a run that did not finish. */
 const DID_NOT_FINISH = new Set(["stopped", "failed", "aborted", "refused"]);
@@ -31,6 +33,8 @@ const DID_NOT_FINISH = new Set(["stopped", "failed", "aborted", "refused"]);
 function pillOf(backend: BackendRecordView): { tone: StatusTone; text: string } {
   if (backend.collected === null) return { tone: "neutral", text: "not asked yet" };
   if (backend.collected === false) return { tone: backend.watch === "unwatched" ? "neutral" : "progress", text: backend.watch === "unwatched" ? "no longer asked" : "collecting" };
+  // The record says it in its first words, and it was nobody's stop.
+  if (backend.status === "stopped" && backend.detail.startsWith(ENDED_BY_ATHENA)) return { tone: "neutral", text: ENDED_BY_ATHENA_STATE };
   if (backend.status !== null && DID_NOT_FINISH.has(backend.status)) return { tone: "neutral", text: backend.status };
   // The words are the backend's; the colour follows its verdict word, and is neutral for one not known here.
   if (backend.verdictLabel !== null || backend.verdict !== null) return { tone: backendVerdictTone(backend.verdict), text: backend.verdictLabel ?? backend.verdict ?? "" };

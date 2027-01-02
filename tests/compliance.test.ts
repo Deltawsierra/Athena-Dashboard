@@ -125,6 +125,15 @@ describe("mapping findings to ASVS requirements", () => {
     expect(rows.find((one) => one.requirement.id === "V14.4.6")?.state).toBe("tested");
   });
 
+  it("counts a header whose value does not protect under the same control as one that is missing", () => {
+    const { rows, summary } = controlMap(
+      [finding({ type: "weak_security_header", header: "Content-Security-Policy" }), finding({ type: "weak_security_header" })],
+      ["header_scanner"],
+    );
+    expect(rows.find((one) => one.requirement.id === "V14.4.3")?.findings.map((one) => one.type)).toEqual(["weak_security_header"]);
+    expect(summary.unmapped).toEqual([expect.objectContaining({ type: "weak_security_header", reason: expect.stringContaining("did not name a header") })]);
+  });
+
   it("pairs HSTS with the requirement that names it, exactly", () => {
     // V14.4.5 names the Strict-Transport-Security header. This pairing once
     // read "ASVS 4.0.3 names no HSTS requirement" and pointed at V9.1.1 as

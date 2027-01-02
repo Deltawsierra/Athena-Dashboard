@@ -53,7 +53,9 @@ import { cn } from "@/lib/utils";
 import {
   ENGINE_ERROR_LABEL, FINDINGS_BEFORE_END, NONE_REPORTED, NOTHING_HERE_IS_A_RESULT, NOT_ASSESSED, NOT_ASSESSED_BASIS, RETURNED_NONE,
   endedState, notFinished,
+  ENDED_BY_ATHENA_STATE, endedForSite,
 } from "@/lib/scanSummaryCopy";
+import { endedForTheSite, readSite } from "@shared/scan-coverage";
 import type { ScanVerdict } from "@shared/scan-verdict";
 import { DASHBOARD_DIRECT, HYBRID_SOURCE, coverageSourceFor } from "@/lib/sourceLabels";
 import { NOT_KNOWN_BASIS } from "@/lib/notKnownCopy";
@@ -342,6 +344,8 @@ export default function AthenaScan() {
   // result. FINISHED itself is untouched: it is what the polling and the Stop
   // read, and a Stop is offered for the same scans it always was.
   const ended = scan !== undefined ? endedState(scan.state) : null;
+  // Ended by Athena itself, because the site had trouble: never drawn as somebody's stop.
+  const bySite = scan !== undefined && endedForTheSite(scan.state, scan.coverage, returned) ? readSite(scan.coverage) : null;
   // The engine's own words for how it ended -- its `reason` (the stop's), and
   // the error it stored (server/engine.ts runState) -- shown verbatim, when sent.
   const engineReason = ended !== null && typeof scan?.engine?.detail === "string" && scan.engine.detail.trim() !== ""
@@ -664,7 +668,7 @@ export default function AthenaScan() {
                   data-testid="text-state"
                 >
                   {running && <span className="h-2 w-2 rounded-full bg-primary" />}
-                  {scan.state}
+                  {bySite !== null ? ENDED_BY_ATHENA_STATE : scan.state}
                 </span>
               </div>
               {/* The target this scan's record names, not the form's field: a
@@ -780,7 +784,7 @@ export default function AthenaScan() {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                 <div className="space-y-1 text-[13px] text-muted-foreground">
                   <p>
-                    {notFinished(ended, engineReason ?? engineError)}
+                    {bySite !== null ? endedForSite(bySite.says) : notFinished(ended, engineReason ?? engineError)}
                     {returned !== null && ` ${findings.length === 0 ? NOTHING_HERE_IS_A_RESULT : FINDINGS_BEFORE_END}`}
                   </p>
                   {engineReason !== null && engineError !== null && (
