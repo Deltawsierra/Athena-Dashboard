@@ -123,6 +123,9 @@ export const EXAMPLES = {
       { "who": "mail-app", "may": "can_execute", "on": "mail", "origin": "configured" }
     ],
     "tried": [
+      { "thing": "anna.k", "system": null, "result": "fails now", "at": "2026-12-27T11:20:00Z", "record": "first check" },
+      { "thing": "session-1", "system": "mail", "result": "fails now", "at": "2026-12-27T11:25:00Z", "record": "first check" },
+      { "thing": "report-key", "system": null, "result": "fails now", "at": "2026-12-27T11:40:00Z", "record": "first check" },
       { "thing": "anna.k", "system": null, "result": "fails now", "at": "2026-12-27T12:00:00Z", "record": "check" },
       { "thing": "session-1", "system": "mail", "result": "fails now", "at": "2026-12-27T12:05:00Z", "record": "check" },
       { "thing": "session-1", "system": "crm", "result": "still works", "at": "2026-12-27T12:06:00Z", "record": "check" },

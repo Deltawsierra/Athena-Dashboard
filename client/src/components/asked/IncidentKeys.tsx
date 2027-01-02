@@ -1,9 +1,11 @@
 /**
  * The keys of an incident: which of them their issuer still accepts, and since when (athena-backend
  * assurance/records/incident_keys.py). The ones still accepted stand on top, then what is not known, what nobody
- * tried, and at the end what the issuer refused. The order and every word are the backend's.
+ * tried, what the issuer has refused for less than half an hour, and at the end what is ended. The order and every word
+ * are the backend's.
  *
- * ENDED IS SAID ONLY WHERE THE ISSUER REFUSED A KEY. What our side did stands beside it, under its own heading, and is
+ * ENDED IS SAID ONLY WHERE THE ISSUER HAS REFUSED A KEY OVER HALF AN HOUR, and only as the backend serves it
+ * (`refused_since`). One that serves no such field says that the issuer refused the key, and no more is drawn. What our side did stands beside it, under its own heading, and is
  * never drawn as an end. NO KEY IS TRIED OR TURNED OFF HERE, and nothing that turns one off reads this or waits for it.
  */
 import { useState } from "react";
@@ -57,7 +59,9 @@ function Key({ subject, deployment, incident, forms, admin }: { subject: Doc; de
           <h4 className={HEAD}>What the issuer said</h4>
           {says === "still_accepted" && <p className="text-[14px] font-semibold text-foreground" data-testid="key-open-since">Open since <Moment iso={text(open?.at)} absent="a time not known" /></p>}
           {says === "still_accepted" && text(open?.is) !== null && <p className={NOTE}>{sentence(text(open?.is)!)}</p>}
-          {issuer?.ended === true && <p className={TEXT}>Ended: its issuer refused it.</p>}
+          {issuer?.ended === true && (text(issuer.refused_since) !== null ? <p className={TEXT}>Ended: its issuer has refused it over half an hour, since <Moment iso={text(issuer.refused_since)} />.</p>
+            : <p className={TEXT}>Its issuer refused it, so it is turned off already. Whether it was refused over half an hour is not served by this Athena-Backend. Some issuers go on accepting an ended key for a while, so look once more.</p>)}
+          {says === "refused" && text(issuer?.ask_again_from) !== null && <p className="text-[14px] font-semibold text-foreground" data-testid="key-ask-again">Turned off already. Ask its issuer once more from <Moment iso={text(issuer?.ask_again_from)} /> on.</p>}
           {text(issuer?.because) !== null && <p className={TEXT}>{sentence(text(issuer?.because)!)}</p>}
           {tried && <p className={NOTE}>Last tried <Moment iso={text(issuer?.tried_at)} /> by <Say value={issuer?.tried_by} />. What came back: “<Say value={issuer?.came_back} />”</p>}
           {tried && issuer?.answered_by === "something_else" && <p className={WARN}>Something other than the issuer answered.</p>}
